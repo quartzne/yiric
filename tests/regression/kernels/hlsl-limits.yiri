@@ -1,0 +1,299 @@
+struct Page { v: float[512] }
+
+resource ids: texture2d<uint>;
+resource img: texture2d<float4>;
+resource smp: sampler;
+resource pages: buffer<Page>;
+resource o: buffer<uint>;
+
+fn unused_sample(uv: float2) -> uint {
+    return ids.sample(smp, uv);
+}
+
+fn first_free(from: uint) -> uint {
+    let i = from;
+    while true {
+        if o[i] == 0u { return i; }
+        i += 1u;
+    }
+    return 0u;
+}
+
+@kernel
+@numthreads(16, 1, 64)
+fn mark(@dispatch_id d: uint3) {
+    let i = 0u;
+    while true {
+        if i > d.x { break; }
+        i += ids.load(d.xy);
+    }
+    do {
+        i += 1u;
+        if i > 9u { return; }
+        o[i] = first_free(i) + uint(pages[d.x].v[d.y] + img.sample(smp, float2(0.5)).x);
+    } while (true);
+}
+
+@kernel
+@numthreads(1024, 1, 1)
+fn pick(@dispatch_id d: uint3) {
+    let v = o[d.x];
+    if false {
+        while true { o[0] = 1u; }
+    }
+    if v == 0u { o[0] = 3u; }
+    else if v == 1u { o[0] = 7u; }
+    else if v == 2u { o[0] = 14u; }
+    else if v == 3u { o[0] = 21u; }
+    else if v == 4u { o[0] = 28u; }
+    else if v == 5u { o[0] = 35u; }
+    else if v == 6u { o[0] = 42u; }
+    else if v == 7u { o[0] = 49u; }
+    else if v == 8u { o[0] = 56u; }
+    else if v == 9u { o[0] = 63u; }
+    else if v == 10u { o[0] = 70u; }
+    else if v == 11u { o[0] = 77u; }
+    else if v == 12u { o[0] = 84u; }
+    else if v == 13u { o[0] = 91u; }
+    else if v == 14u { o[0] = 98u; }
+    else if v == 15u { o[0] = 4u; }
+    else if v == 16u { o[0] = 11u; }
+    else if v == 17u { o[0] = 18u; }
+    else if v == 18u { o[0] = 25u; }
+    else if v == 19u { o[0] = 32u; }
+    else if v == 20u { o[0] = 39u; }
+    else if v == 21u { o[0] = 46u; }
+    else if v == 22u { o[0] = 53u; }
+    else if v == 23u { o[0] = 60u; }
+    else if v == 24u { o[0] = 67u; }
+    else if v == 25u { o[0] = 74u; }
+    else if v == 26u { o[0] = 81u; }
+    else if v == 27u { o[0] = 88u; }
+    else if v == 28u { o[0] = 95u; }
+    else if v == 29u { o[0] = 1u; }
+    else if v == 30u { o[0] = 8u; }
+    else if v == 31u { o[0] = 15u; }
+    else if v == 32u { o[0] = 22u; }
+    else if v == 33u { o[0] = 29u; }
+    else if v == 34u { o[0] = 36u; }
+    else if v == 35u { o[0] = 43u; }
+    else if v == 36u { o[0] = 50u; }
+    else if v == 37u { o[0] = 57u; }
+    else if v == 38u { o[0] = 64u; }
+    else if v == 39u { o[0] = 71u; }
+    else if v == 40u { o[0] = 78u; }
+    else if v == 41u { o[0] = 85u; }
+    else if v == 42u { o[0] = 92u; }
+    else if v == 43u { o[0] = 99u; }
+    else if v == 44u { o[0] = 5u; }
+    else if v == 45u { o[0] = 12u; }
+    else if v == 46u { o[0] = 19u; }
+    else if v == 47u { o[0] = 26u; }
+    else if v == 48u { o[0] = 33u; }
+    else if v == 49u { o[0] = 40u; }
+    else if v == 50u { o[0] = 47u; }
+    else if v == 51u { o[0] = 54u; }
+    else if v == 52u { o[0] = 61u; }
+    else if v == 53u { o[0] = 68u; }
+    else if v == 54u { o[0] = 75u; }
+    else if v == 55u { o[0] = 82u; }
+    else if v == 56u { o[0] = 89u; }
+    else if v == 57u { o[0] = 96u; }
+    else if v == 58u { o[0] = 2u; }
+    else if v == 59u { o[0] = 9u; }
+    else if v == 60u { o[0] = 16u; }
+    else if v == 61u { o[0] = 23u; }
+    else if v == 62u { o[0] = 30u; }
+    else if v == 63u { o[0] = 37u; }
+    else if v == 64u { o[0] = 44u; }
+    else if v == 65u { o[0] = 51u; }
+    else if v == 66u { o[0] = 58u; }
+    else if v == 67u { o[0] = 65u; }
+    else if v == 68u { o[0] = 72u; }
+    else if v == 69u { o[0] = 79u; }
+    else if v == 70u { o[0] = 86u; }
+    else if v == 71u { o[0] = 93u; }
+    else if v == 72u { o[0] = 100u; }
+    else if v == 73u { o[0] = 6u; }
+    else if v == 74u { o[0] = 13u; }
+    else if v == 75u { o[0] = 20u; }
+    else if v == 76u { o[0] = 27u; }
+    else if v == 77u { o[0] = 34u; }
+    else if v == 78u { o[0] = 41u; }
+    else if v == 79u { o[0] = 48u; }
+    else if v == 80u { o[0] = 55u; }
+    else if v == 81u { o[0] = 62u; }
+    else if v == 82u { o[0] = 69u; }
+    else if v == 83u { o[0] = 76u; }
+    else if v == 84u { o[0] = 83u; }
+    else if v == 85u { o[0] = 90u; }
+    else if v == 86u { o[0] = 97u; }
+    else if v == 87u { o[0] = 3u; }
+    else if v == 88u { o[0] = 10u; }
+    else if v == 89u { o[0] = 17u; }
+    else if v == 90u { o[0] = 24u; }
+    else if v == 91u { o[0] = 31u; }
+    else if v == 92u { o[0] = 38u; }
+    else if v == 93u { o[0] = 45u; }
+    else if v == 94u { o[0] = 52u; }
+    else if v == 95u { o[0] = 59u; }
+    else if v == 96u { o[0] = 66u; }
+    else if v == 97u { o[0] = 73u; }
+    else if v == 98u { o[0] = 80u; }
+    else if v == 99u { o[0] = 87u; }
+    else if v == 100u { o[0] = 94u; }
+    else if v == 101u { o[0] = 0u; }
+    else if v == 102u { o[0] = 7u; }
+    else if v == 103u { o[0] = 14u; }
+    else if v == 104u { o[0] = 21u; }
+    else if v == 105u { o[0] = 28u; }
+    else if v == 106u { o[0] = 35u; }
+    else if v == 107u { o[0] = 42u; }
+    else if v == 108u { o[0] = 49u; }
+    else if v == 109u { o[0] = 56u; }
+    else if v == 110u { o[0] = 63u; }
+    else if v == 111u { o[0] = 70u; }
+    else if v == 112u { o[0] = 77u; }
+    else if v == 113u { o[0] = 84u; }
+    else if v == 114u { o[0] = 91u; }
+    else if v == 115u { o[0] = 98u; }
+    else if v == 116u { o[0] = 4u; }
+    else if v == 117u { o[0] = 11u; }
+    else if v == 118u { o[0] = 18u; }
+    else if v == 119u { o[0] = 25u; }
+    else if v == 120u { o[0] = 32u; }
+    else if v == 121u { o[0] = 39u; }
+    else if v == 122u { o[0] = 46u; }
+    else if v == 123u { o[0] = 53u; }
+    else if v == 124u { o[0] = 60u; }
+    else if v == 125u { o[0] = 67u; }
+    else if v == 126u { o[0] = 74u; }
+    else if v == 127u { o[0] = 81u; }
+    else if v == 128u { o[0] = 88u; }
+    else if v == 129u { o[0] = 95u; }
+    else if v == 130u { o[0] = 1u; }
+    else if v == 131u { o[0] = 8u; }
+    else if v == 132u { o[0] = 15u; }
+    else if v == 133u { o[0] = 22u; }
+    else if v == 134u { o[0] = 29u; }
+    else if v == 135u { o[0] = 36u; }
+    else if v == 136u { o[0] = 43u; }
+    else if v == 137u { o[0] = 50u; }
+    else if v == 138u { o[0] = 57u; }
+    else if v == 139u { o[0] = 64u; }
+    else if v == 140u { o[0] = 71u; }
+    else if v == 141u { o[0] = 78u; }
+    else if v == 142u { o[0] = 85u; }
+    else if v == 143u { o[0] = 92u; }
+    else if v == 144u { o[0] = 99u; }
+    else if v == 145u { o[0] = 5u; }
+    else if v == 146u { o[0] = 12u; }
+    else if v == 147u { o[0] = 19u; }
+    else if v == 148u { o[0] = 26u; }
+    else if v == 149u { o[0] = 33u; }
+    else if v == 150u { o[0] = 40u; }
+    else if v == 151u { o[0] = 47u; }
+    else if v == 152u { o[0] = 54u; }
+    else if v == 153u { o[0] = 61u; }
+    else if v == 154u { o[0] = 68u; }
+    else if v == 155u { o[0] = 75u; }
+    else if v == 156u { o[0] = 82u; }
+    else if v == 157u { o[0] = 89u; }
+    else if v == 158u { o[0] = 96u; }
+    else if v == 159u { o[0] = 2u; }
+    else if v == 160u { o[0] = 9u; }
+    else if v == 161u { o[0] = 16u; }
+    else if v == 162u { o[0] = 23u; }
+    else if v == 163u { o[0] = 30u; }
+    else if v == 164u { o[0] = 37u; }
+    else if v == 165u { o[0] = 44u; }
+    else if v == 166u { o[0] = 51u; }
+    else if v == 167u { o[0] = 58u; }
+    else if v == 168u { o[0] = 65u; }
+    else if v == 169u { o[0] = 72u; }
+    else if v == 170u { o[0] = 79u; }
+    else if v == 171u { o[0] = 86u; }
+    else if v == 172u { o[0] = 93u; }
+    else if v == 173u { o[0] = 100u; }
+    else if v == 174u { o[0] = 6u; }
+    else if v == 175u { o[0] = 13u; }
+    else if v == 176u { o[0] = 20u; }
+    else if v == 177u { o[0] = 27u; }
+    else if v == 178u { o[0] = 34u; }
+    else if v == 179u { o[0] = 41u; }
+    else if v == 180u { o[0] = 48u; }
+    else if v == 181u { o[0] = 55u; }
+    else if v == 182u { o[0] = 62u; }
+    else if v == 183u { o[0] = 69u; }
+    else if v == 184u { o[0] = 76u; }
+    else if v == 185u { o[0] = 83u; }
+    else if v == 186u { o[0] = 90u; }
+    else if v == 187u { o[0] = 97u; }
+    else if v == 188u { o[0] = 3u; }
+    else if v == 189u { o[0] = 10u; }
+    else if v == 190u { o[0] = 17u; }
+    else if v == 191u { o[0] = 24u; }
+    else if v == 192u { o[0] = 31u; }
+    else if v == 193u { o[0] = 38u; }
+    else if v == 194u { o[0] = 45u; }
+    else if v == 195u { o[0] = 52u; }
+    else if v == 196u { o[0] = 59u; }
+    else if v == 197u { o[0] = 66u; }
+    else if v == 198u { o[0] = 73u; }
+    else if v == 199u { o[0] = 80u; }
+    else if v == 200u { o[0] = 87u; }
+    else if v == 201u { o[0] = 94u; }
+    else if v == 202u { o[0] = 0u; }
+    else if v == 203u { o[0] = 7u; }
+    else if v == 204u { o[0] = 14u; }
+    else if v == 205u { o[0] = 21u; }
+    else if v == 206u { o[0] = 28u; }
+    else if v == 207u { o[0] = 35u; }
+    else if v == 208u { o[0] = 42u; }
+    else if v == 209u { o[0] = 49u; }
+    else if v == 210u { o[0] = 56u; }
+    else if v == 211u { o[0] = 63u; }
+    else if v == 212u { o[0] = 70u; }
+    else if v == 213u { o[0] = 77u; }
+    else if v == 214u { o[0] = 84u; }
+    else if v == 215u { o[0] = 91u; }
+    else if v == 216u { o[0] = 98u; }
+    else if v == 217u { o[0] = 4u; }
+    else if v == 218u { o[0] = 11u; }
+    else if v == 219u { o[0] = 18u; }
+    else if v == 220u { o[0] = 25u; }
+    else if v == 221u { o[0] = 32u; }
+    else if v == 222u { o[0] = 39u; }
+    else if v == 223u { o[0] = 46u; }
+    else if v == 224u { o[0] = 53u; }
+    else if v == 225u { o[0] = 60u; }
+    else if v == 226u { o[0] = 67u; }
+    else if v == 227u { o[0] = 74u; }
+    else if v == 228u { o[0] = 81u; }
+    else if v == 229u { o[0] = 88u; }
+    else if v == 230u { o[0] = 95u; }
+    else if v == 231u { o[0] = 1u; }
+    else if v == 232u { o[0] = 8u; }
+    else if v == 233u { o[0] = 15u; }
+    else if v == 234u { o[0] = 22u; }
+    else if v == 235u { o[0] = 29u; }
+    else if v == 236u { o[0] = 36u; }
+    else if v == 237u { o[0] = 43u; }
+    else if v == 238u { o[0] = 50u; }
+    else if v == 239u { o[0] = 57u; }
+    else if v == 240u { o[0] = 64u; }
+    else if v == 241u { o[0] = 71u; }
+    else if v == 242u { o[0] = 78u; }
+    else if v == 243u { o[0] = 85u; }
+    else if v == 244u { o[0] = 92u; }
+    else if v == 245u { o[0] = 99u; }
+    else if v == 246u { o[0] = 5u; }
+    else if v == 247u { o[0] = 12u; }
+    else if v == 248u { o[0] = 19u; }
+    else if v == 249u { o[0] = 26u; }
+    else if v == 250u { o[0] = 33u; }
+    else if v == 251u { o[0] = 40u; }
+    else if v == 252u { o[0] = 47u; }
+    else if v == 253u { o[0] = 54u; }
+    else if v == 254u { o[0] = 61u; }
+}

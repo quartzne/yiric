@@ -24,7 +24,7 @@ fn k(@dispatch_id id: uint3) {
     if a { hits[1u] = 1u; }
     let wide = float3(a.xy);
     let sum = a.xy + b;
-    let pick = id.x > 0u ? 1.0 : b;
+    let pick = id.x > 0u ? 1.0 : b.x;
     let turn = dot(1.0, 2.0);
     let copy = pts;
     let whole = cam;

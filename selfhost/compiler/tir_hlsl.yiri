@@ -2473,6 +2473,12 @@ fn thl_arr_const_decls(inout st: THl, inout m: TMod, ids: vec<int>) -> string {
         let t: int = m.insts[v].ty;
         let el: int = tir_ty_elem(m, t);
         thl_mark_ty(st, m, t);
+        if m.insts[v].op != TOP_CONST_COMPOSITE && tir_ty_len(m, t) > 65536 {
+            if tir_ty_kind(m, el) == TTY_STRUCT { st.used_ty[el] = true; }
+            str_push(o, "static const " + thl_decl(st, m, t, thl_arr_const_name(v)) + " = (" + thl_ty(st, m, el) + "[" + int_to_str(tir_ty_len(m, t)) + "])0;\n");
+            i = i + 1;
+            continue;
+        }
         let parts: string = "";
         let k: int = 0;
         while k < tir_ty_len(m, t) {

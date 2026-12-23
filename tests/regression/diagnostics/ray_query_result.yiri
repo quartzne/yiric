@@ -1,0 +1,21 @@
+resource scene: accel;
+resource hits: buffer<uint>;
+
+fn start(p: float3) -> ray_query {
+    let q = ray_query();
+    q.trace(scene, 0u, 255u, ray_make(p, 0.0, p, 1.0));
+    return q;
+}
+
+fn cast(inout q: ray_query, p: float3) -> bool {
+    q.trace(scene, 0u, 255u, ray_make(p, 0.0, p, 1.0));
+    while q.proceed() { }
+    return q.committed();
+}
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let q = ray_query();
+    if cast(q, float3(id)) { hits[id.x] = 1u; }
+}

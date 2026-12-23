@@ -1,0 +1,24 @@
+resource src: buffer<float>;
+resource outf: buffer<float>;
+resource small: buffer<half>;
+
+const T = float[2](1.0, 2.0);
+const PICK = src[1.9];
+const ROW = T[0.5];
+const IDLE = src[0.5];
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let x = src[id.x];
+    let on = x > 0.5;
+    outf[0] = src[1.9];
+    outf[1] = src[x * 4.0];
+    outf[2] = src[small[id.x]];
+    outf[3] = src[on];
+    outf[x] = 1.0;
+    outf[on] += 1.0;
+    outf[4] = T[x];
+    outf[5] = float3(1.0)[x];
+    outf[6] = PICK + ROW;
+}

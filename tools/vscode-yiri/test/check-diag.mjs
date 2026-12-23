@@ -114,7 +114,10 @@ if (!yiric) {
     eq(b.diags.map((d) => diag.diagRange(d, (n) => lines[n] || "")), [{ start: { line: 7, character: 27 }, end: { line: 7, character: 37 } }], "byte column after Hangul -> the identifier's UTF-16 range");
     const nbsp = path.join(repo, "tests", "regression", "cli", "diag_json_nbsp.yiri");
     const n = diag.parseDiagOutput(run(nbsp).stderr);
-    eq(n.diags.map((d) => d.message), ["unexpected character `\ufffd`", "unexpected character `\ufffd`"], "non-UTF-8 bytes arrive as U+FFFD");
+    eq(n.diags.map((d) => [d.col, d.end_col, d.message]), [[17, 19, "unexpected invisible character U+00A0; delete it or write a space"]], "one diagnostic for a character of two bytes");
+    const cp949 = path.join(repo, "tests", "regression", "cli", "names_not_utf8.yiri");
+    const w = diag.parseDiagOutput(run(cp949).stderr);
+    eq(w.diags.map((d) => d.message), ["`\ufffd\ufffd`", "`max\ufffd\ufffd`"].map((t) => `unexpected characters ${t}: the file is not UTF-8 here; save it as UTF-8`), "non-UTF-8 bytes arrive as U+FFFD");
     const rec = path.join(repo, "tests", "regression", "cli", "const_rec_import.yiri");
     const c = run(rec);
     const cp = diag.parseDiagOutput(c.stderr);

@@ -1,0 +1,299 @@
+<yiri version="1.0">
+  <struct name="reflect">
+    <field name="gain">
+      <type name="float" />
+    </field>
+    <field name="tint">
+      <type name="float3" />
+    </field>
+    <field name="on">
+      <type name="bool" />
+    </field>
+  </struct>
+  <struct name="lerp">
+    <field name="from">
+      <type name="float" />
+    </field>
+    <field name="to">
+      <type name="float" />
+    </field>
+  </struct>
+  <struct name="atomic_add">
+    <field name="slot">
+      <type name="uint" />
+    </field>
+    <field name="by">
+      <type name="uint" />
+    </field>
+    <field name="times">
+      <type name="uint" />
+    </field>
+  </struct>
+  <struct name="sign">
+    <field name="v">
+      <type name="int" />
+    </field>
+  </struct>
+  <struct name="float3">
+    <field name="v">
+      <type name="int" />
+    </field>
+  </struct>
+  <const name="START">
+    <call callee="lerp">
+      <arg>
+        <lit kind="float" value="0.5" />
+      </arg>
+      <arg>
+        <lit kind="float" value="1.5" />
+      </arg>
+    </call>
+  </const>
+  <resource name="outf">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="counts">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="blend">
+    <param name="l" inout="false">
+      <type name="lerp" />
+    </param>
+    <param name="t" inout="false">
+      <type name="float" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <return>
+        <call callee="lerp">
+          <arg>
+            <member name="from">
+              <ident name="l" />
+            </member>
+          </arg>
+          <arg>
+            <member name="to">
+              <ident name="l" />
+            </member>
+          </arg>
+          <arg>
+            <ident name="t" />
+          </arg>
+        </call>
+      </return>
+    </body>
+  </fn>
+  <fn name="flip">
+    <param name="s" inout="false">
+      <type name="sign" />
+    </param>
+    <returns>
+      <type name="sign" />
+    </returns>
+    <body>
+      <return>
+        <call callee="sign">
+          <arg>
+            <unary op="neg">
+              <member name="v">
+                <ident name="s" />
+              </member>
+            </unary>
+          </arg>
+        </call>
+      </return>
+    </body>
+  </fn>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="id" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="v">
+        <call callee="float3">
+          <arg>
+            <ident name="id" />
+          </arg>
+        </call>
+      </let>
+      <let name="r">
+        <call callee="reflect">
+          <arg>
+            <lit kind="float" value="2.0" />
+          </arg>
+          <arg>
+            <call callee="reflect">
+              <arg>
+                <ident name="v" />
+              </arg>
+              <arg>
+                <call callee="float3">
+                  <arg>
+                    <lit kind="float" value="0.0" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="1.0" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="0.0" />
+                  </arg>
+                </call>
+              </arg>
+            </call>
+          </arg>
+          <arg>
+            <binary op="gt">
+              <member name="x">
+                <ident name="id" />
+              </member>
+              <lit kind="uint" value="1" />
+            </binary>
+          </arg>
+        </call>
+      </let>
+      <let name="named">
+        <call callee="lerp">
+          <arg key="from">
+            <member name="x">
+              <ident name="v" />
+            </member>
+          </arg>
+          <arg key="to">
+            <member name="y">
+              <ident name="v" />
+            </member>
+          </arg>
+        </call>
+      </let>
+      <let name="add">
+        <call callee="atomic_add">
+          <arg>
+            <member name="x">
+              <ident name="id" />
+            </member>
+          </arg>
+          <arg>
+            <lit kind="uint" value="3" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="2" />
+          </arg>
+        </call>
+      </let>
+      <exprstmt>
+        <call callee="atomic_add">
+          <arg>
+            <index>
+              <ident name="counts" />
+              <member name="slot">
+                <ident name="add" />
+              </member>
+            </index>
+          </arg>
+          <arg>
+            <binary op="mul">
+              <member name="by">
+                <ident name="add" />
+              </member>
+              <member name="times">
+                <ident name="add" />
+              </member>
+            </binary>
+          </arg>
+        </call>
+      </exprstmt>
+      <let name="s">
+        <call callee="flip">
+          <arg>
+            <call callee="sign">
+              <arg>
+                <call callee="int">
+                  <arg>
+                    <member name="y">
+                      <ident name="id" />
+                    </member>
+                  </arg>
+                </call>
+              </arg>
+            </call>
+          </arg>
+        </call>
+      </let>
+      <if>
+        <cond>
+          <member name="on">
+            <ident name="r" />
+          </member>
+        </cond>
+        <then>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="outf" />
+                <member name="x">
+                  <ident name="id" />
+                </member>
+              </index>
+            </target>
+            <value>
+              <call callee="float4">
+                <arg>
+                  <binary op="mul">
+                    <member name="tint">
+                      <ident name="r" />
+                    </member>
+                    <member name="gain">
+                      <ident name="r" />
+                    </member>
+                  </binary>
+                </arg>
+                <arg>
+                  <binary op="add">
+                    <binary op="add">
+                      <call callee="blend">
+                        <arg>
+                          <ident name="named" />
+                        </arg>
+                        <arg>
+                          <lit kind="float" value="0.25" />
+                        </arg>
+                      </call>
+                      <call callee="blend">
+                        <arg>
+                          <ident name="START" />
+                        </arg>
+                        <arg>
+                          <lit kind="float" value="0.5" />
+                        </arg>
+                      </call>
+                    </binary>
+                    <call callee="float">
+                      <arg>
+                        <member name="v">
+                          <ident name="s" />
+                        </member>
+                      </arg>
+                    </call>
+                  </binary>
+                </arg>
+              </call>
+            </value>
+          </assign>
+        </then>
+      </if>
+    </body>
+  </fn>
+</yiri>

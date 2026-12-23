@@ -144,13 +144,6 @@ fn pack_align(t: string) -> int {
     return 4;
 }
 
-fn scalar_elem_stride(t: string) -> int {
-    let sz = pack_size(t);
-    if sz == 0 { return 0; }
-    let a = pack_align(t);
-    return (sz + a - 1) / a * a;
-}
-
 fn is_arr_ty(t: string) -> bool {
     if t.len() < 4 { return false; }
     if t.byte(t.len() - 1) != 93 { return false; }

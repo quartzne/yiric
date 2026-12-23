@@ -1,0 +1,5 @@
+<yiri version="1.0">
+  <resource name=o><type name="buffer"><type name="uint" /></type></resource>
+  <resource name="a" name="b"><type name="buffer"><type name="uint" /></type></resource>
+  <resource name><type name="buffer"><type name="uint" /></type></resource>
+</yiri>

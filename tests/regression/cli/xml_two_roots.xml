@@ -1,0 +1,4 @@
+<yiri version="1.0">
+  <resource name="o"><type name="buffer"><type name="uint" /></type></resource>
+</yiri>
+<yiri version="0.3" />

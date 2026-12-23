@@ -860,11 +860,22 @@ int spawn_yiric(const std::vector<std::string>& args, const fs::path* err_file, 
 #endif
 }
 
+std::string shown(const std::vector<std::string>& words) {
+  std::string out;
+  for (const auto& w : words) out += " " + w;
+  return out;
+}
+
 int exec_yiric(const std::vector<std::string>& args, const fs::path* err_file = nullptr) {
   std::string err;
   const int rc = spawn_yiric(args, err_file, err);
-  if (!err.empty()) std::cerr << "yiri: " << err << "\n";
+  if (!err.empty()) std::cerr << "yiri: " << err << "; the arguments were" << shown(args) << "\n";
   return rc;
+}
+
+void print_failed(const std::vector<std::string>& failed, size_t all) {
+  if (failed.empty() || all < 2) return;
+  std::cerr << "yiri: " << failed.size() << " of " << all << " files failed:" << shown(failed) << "\n";
 }
 
 bool is_ident_start(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'; }
@@ -1032,7 +1043,7 @@ std::string take_output_flag(std::vector<std::string>& args, std::string& bad,
     if (args[i] == "-o" || args[i] == "--output") {
       if (i + 1 >= args.size())
         trailing = args[i];
-      else if (!args[i + 1].empty() && args[i + 1][0] == '-')
+      else if (args[i + 1].empty() || args[i + 1][0] == '-')
         bad = args[i];
       else
         o = args[++i];
@@ -1046,10 +1057,9 @@ std::string take_output_flag(std::vector<std::string>& args, std::string& bad,
 
 bool lib_alone_may_succeed(const std::vector<std::string>& args) {
   for (const auto& a : args) {
-    if (a == "--check" || a == "--dump-types" || a == "--emit-tir" || a == "--emit-tir-wave" ||
-        a == "--emit-xml" || a == "--from-xml" || a == "-h" || a == "--help" || a == "-V" ||
-        a == "--version" || a == "--tir-selftest" || a == "--tir-spv-selftest" ||
-        a == "--tir-hlsl-selftest" || a == "--spv-selftest")
+    if (a == "--dump-types" || a == "--emit-tir" || a == "--emit-tir-wave" || a == "--emit-xml" ||
+        a == "--from-xml" || a == "-h" || a == "--help" || a == "-V" || a == "--version" ||
+        a == "--tir-selftest" || a == "--tir-spv-selftest" || a == "--tir-hlsl-selftest" || a == "--spv-selftest")
       return true;
   }
   return false;
@@ -1170,13 +1180,18 @@ int cmd_check(const std::vector<std::string>& args) {
     return 2;
   }
   int rc = 0;
+  std::vector<std::string> failed;
   for (const auto& f : files) {
     std::vector<std::string> fwd = extra;
     fwd.insert(fwd.begin(), f);
     fwd.push_back("--check");
     const int c = exec_yiric(fwd);
-    if (c != 0) rc = c;
+    if (c != 0) {
+      rc = c;
+      failed.push_back(f);
+    }
   }
+  print_failed(failed, files.size());
   return rc;
 }
 
@@ -1248,7 +1263,7 @@ int cmd_plan(const std::vector<std::string>& args) {
   }
   yiri::HostPlan plan;
   if (!yiri::plan_kernel(man.kernels[0], req, plan, err)) {
-    std::cerr << "yiri: " << err << "\n";
+    std::cerr << "yiri: " << input << ": " << err << "\n";
     return 1;
   }
   print_host_plan(plan);
@@ -1408,7 +1423,14 @@ int compile_dir(const fs::path& dir, std::vector<std::string> rest) {
     }
     return files.size();
   };
+  const auto xml_writers = std::count_if(shapes.begin(), shapes.end(), [](const SrcShape& s) { return !looks_host(s); });
+  if (std::find(rest.begin(), rest.end(), "--emit-xml") != rest.end() && xml_writers > 1) {
+    std::cerr << "yiri: compile: --emit-xml names one file, and " << xml_writers << " files of " << dir.string()
+              << " would write it; compile them one by one\n";
+    return 2;
+  }
   int rc = 0;
+  std::vector<std::string> failed;
   for (size_t n = 0; n < files.size(); n++) {
     const fs::path& f = files[n];
     const bool host = looks_host(shapes[n]);
@@ -1432,11 +1454,15 @@ int compile_dir(const fs::path& dir, std::vector<std::string> rest) {
     }
     if (!outdir.empty()) {
       fwd.push_back("-o");
-      fwd.push_back((fs::path(outdir) / f.stem()).string());
+      fwd.push_back((fs::path(outdir) / (host ? f.stem().string() + ".cpp" : f.filename().string())).string());
     }
     const int c = exec_yiric(fwd);
-    if (c != 0) rc = c;
+    if (c != 0) {
+      rc = c;
+      failed.push_back(f.string());
+    }
   }
+  print_failed(failed, files.size());
   return rc;
 }
 
@@ -1620,6 +1646,10 @@ constexpr CommandUsage kUsages[] = {
      "Then says whether compiling to SPIR-V and to DXIL works, by compiling a small kernel in the\n"
      "temporary directory, whether a kernel can run on the GPU, and what to install if not.\n"
      "The GPU is not started.\n"},
+    {"help",
+     "usage: yiri help [command]\n"
+     "\n"
+     "Lists the commands, or prints what one of them takes, like `yiri <command> --help`.\n"},
     {"version",
      "usage: yiri version\n"
      "\n"
@@ -1726,7 +1756,7 @@ void print_help() {
 
 }
 
-int main(int argc, char** argv) try {
+static int run(int argc, char** argv) {
   if (argc > 0 && argv[0]) g_argv0 = argv[0];
   std::vector<std::string> args;
   for (int i = 1; i < argc; i++) args.emplace_back(argv[i]);
@@ -1845,6 +1875,16 @@ int main(int argc, char** argv) try {
     return 2;
   }
   return exec_yiric(args);
+}
+
+int main(int argc, char** argv) try {
+  const int rc = run(argc, argv);
+  std::cout.flush();
+  if (rc == 0 && !std::cout) {
+    std::cerr << "yiri: cannot write to the standard output\n";
+    return 1;
+  }
+  return rc;
 } catch (const std::exception& e) {
   std::cerr << "yiri: " << e.what() << "\n";
   return 1;

@@ -1,0 +1,61 @@
+resource scene: accel;
+resource src: buffer<float4>;
+resource outf: buffer<float>;
+resource outv: buffer<float4>;
+resource outn: buffer<int>;
+resource small: buffer<half>;
+
+const ROOT = sqrt(2);
+const LOW = min(3, 2.5);
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let v = src[id.x].xyz;
+    let x = v.x;
+    let n = outn[id.x];
+    let h = small[id.x];
+    let p = int3(n, 2, 3);
+
+    outf[0] = ROOT + LOW;
+    outf[1] = sqrt(2);
+    outf[2] = min(0, x);
+    outf[3] = clamp(5, 0, 2.5);
+    outf[4] = pow(2, n);
+    outf[5] = atan2(1, x);
+    outf[6] = max(0u, x);
+    outf[7] = float(max(0, h));
+    outf[8] = lerp(0, h, x);
+
+    outf[9] = max(x, 0);
+    outf[10] = clamp(x, 0, 1);
+    outf[11] = pow(x, n);
+    outf[12] = min(x, id.y);
+    outf[13] = length(p);
+    outf[14] = dot(p, v);
+    outf[15] = dot(v, 2);
+    outf[16] = length(3);
+
+    outv[0] = float4(max(v, 0.0), 1.0);
+    outv[1] = float4(lerp(v, src[id.y].xyz, 0.5), x);
+    outv[2] = float4(clamp(v, 0, 1), x);
+    outv[3] = float4(cross(v, p), x);
+    outv[4] = float4(min(v, p), x);
+
+    outn[1] = abs(n);
+    outn[2] = min(n, 3);
+    outn[3] = max(0, n);
+    outn[4] = clamp(n, 0, int(id.y));
+    outn[5] = min(n, id.y);
+    outn[6] = sign(n) + wave_active_sum(int(x > 0.5));
+    outn[7] = int(sqrt(float(n)));
+    outn[8] = max(p, 0).x;
+    outn[9] = floor(n / 2) + ceil(n) + frac(n) + saturate(n);
+    outn[10] = cross(p, int3(1, n, 2)).z + reflect(p, int3(0, 1, 0)).y;
+    outn[11] = lerp(n, 3, 1);
+
+    let q = ray_query();
+    q.trace(scene, 0, n, ray_make(v, 0, v, 100));
+    while q.proceed() { }
+    outn[12] = int(q.committed());
+}

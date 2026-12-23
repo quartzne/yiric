@@ -1,0 +1,24 @@
+import hlsl_refused_lib;
+
+struct Page { v: float[513] }
+
+resource ids: texture2d<uint>;
+resource smp: sampler;
+resource pages: buffer<Page>;
+resource o: buffer<uint>;
+
+@kernel
+@numthreads(2048, 1, 1)
+fn mark(@dispatch_id d: uint3) {
+    let i = 0;
+    while true {
+        o[i] = nearest(float2(0.5)) + uint(pages[d.x].v[i]);
+        i += 1;
+    }
+}
+
+@kernel
+@numthreads(8, 1, 1)
+fn wait(@dispatch_id d: uint3) {
+    do { o[d.x] += 1u; } while (true);
+}

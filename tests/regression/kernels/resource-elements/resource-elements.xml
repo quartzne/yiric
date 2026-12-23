@@ -1,0 +1,274 @@
+<yiri version="1.0">
+  <struct name="float2x2">
+    <field name="a">
+      <type name="float2" />
+    </field>
+    <field name="b">
+      <type name="float2" />
+    </field>
+  </struct>
+  <struct name="Leaf">
+    <field name="at">
+      <type name="float3" />
+    </field>
+    <field name="w">
+      <type name="float" />
+    </field>
+  </struct>
+  <struct name="Tree">
+    <field name="leaf">
+      <type name="Leaf" />
+    </field>
+    <field name="m">
+      <type name="float2x2" />
+    </field>
+    <field name="tags">
+      <type name="uint[4]" />
+    </field>
+  </struct>
+  <resource name="outf">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <resource name="outb">
+    <type name="buffer">
+      <type name="bool" />
+    </type>
+  </resource>
+  <resource name="ints">
+    <type name="buffer">
+      <type name="int2" />
+    </type>
+  </resource>
+  <resource name="tints">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="pairs">
+    <type name="buffer">
+      <type name="float2x2" />
+    </type>
+  </resource>
+  <resource name="trees">
+    <type name="buffer">
+      <type name="Tree" />
+    </type>
+  </resource>
+  <resource name="rays">
+    <type name="buffer">
+      <type name="ray" />
+    </type>
+  </resource>
+  <resource name="idle">
+    <type name="buffer">
+      <type name="uint4" />
+    </type>
+  </resource>
+  <fn name="det">
+    <param name="m" inout="false">
+      <type name="float2x2" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <return>
+        <binary op="sub">
+          <binary op="mul">
+            <member name="x">
+              <member name="a">
+                <ident name="m" />
+              </member>
+            </member>
+            <member name="y">
+              <member name="b">
+                <ident name="m" />
+              </member>
+            </member>
+          </binary>
+          <binary op="mul">
+            <member name="y">
+              <member name="a">
+                <ident name="m" />
+              </member>
+            </member>
+            <member name="x">
+              <member name="b">
+                <ident name="m" />
+              </member>
+            </member>
+          </binary>
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="id" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="t">
+        <index>
+          <ident name="trees" />
+          <member name="x">
+            <ident name="id" />
+          </member>
+        </index>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="pairs" />
+            <member name="y">
+              <ident name="id" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <call callee="float2x2">
+            <arg>
+              <member name="b">
+                <member name="m">
+                  <ident name="t" />
+                </member>
+              </member>
+            </arg>
+            <arg>
+              <member name="a">
+                <member name="m">
+                  <ident name="t" />
+                </member>
+              </member>
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <member name="x">
+              <ident name="id" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <binary op="add">
+                <call callee="det">
+                  <arg>
+                    <index>
+                      <ident name="pairs" />
+                      <member name="x">
+                        <ident name="id" />
+                      </member>
+                    </index>
+                  </arg>
+                </call>
+                <call callee="det">
+                  <arg>
+                    <member name="m">
+                      <ident name="t" />
+                    </member>
+                  </arg>
+                </call>
+              </binary>
+              <member name="w">
+                <member name="leaf">
+                  <ident name="t" />
+                </member>
+              </member>
+            </binary>
+            <call callee="float">
+              <arg>
+                <index>
+                  <member name="tags">
+                    <ident name="t" />
+                  </member>
+                  <member name="x">
+                    <ident name="id" />
+                  </member>
+                </index>
+              </arg>
+            </call>
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outb" />
+            <member name="x">
+              <ident name="id" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <binary op="and">
+            <binary op="gt">
+              <member name="y">
+                <index>
+                  <ident name="ints" />
+                  <member name="x">
+                    <ident name="id" />
+                  </member>
+                </index>
+              </member>
+              <lit kind="int" value="2" />
+            </binary>
+            <index>
+              <ident name="outb" />
+              <member name="y">
+                <ident name="id" />
+              </member>
+            </index>
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="tints" />
+            <member name="x">
+              <ident name="id" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <call callee="float4">
+            <arg>
+              <member name="dir">
+                <index>
+                  <ident name="rays" />
+                  <member name="x">
+                    <ident name="id" />
+                  </member>
+                </index>
+              </member>
+            </arg>
+            <arg>
+              <member name="tmax">
+                <index>
+                  <ident name="rays" />
+                  <member name="y">
+                    <ident name="id" />
+                  </member>
+                </index>
+              </member>
+            </arg>
+          </call>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

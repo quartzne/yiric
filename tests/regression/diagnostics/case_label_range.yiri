@@ -1,0 +1,25 @@
+const NONE = 0xFFFFFFFF;
+const EVERY: uint = 0xFFFFFFFF;
+const MINUS = -1;
+
+resource keys: buffer<int>;
+resource out_u: buffer<uint>;
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    switch keys[id.x] {
+        case 4294967295: out_u[0] = 1u; break;
+        case 0xFFFFFFFFu: out_u[0] = 2u; break;
+        case EVERY: out_u[0] = 3u; break;
+        case 0x1FFFFFFFF: out_u[0] = 4u; break;
+        case 0xFFFFFFFF: out_u[0] = 5u; break;
+        case -1: out_u[0] = 6u; break;
+        case NONE: out_u[0] = 7u; break;
+    }
+    switch id.x {
+        case -1: out_u[1] = 1u; break;
+        case MINUS: out_u[1] = 2u; break;
+        default: break;
+    }
+}

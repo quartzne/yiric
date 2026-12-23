@@ -1,0 +1,32 @@
+resource src: buffer<int>;
+resource outn: buffer<int>;
+resource outu: buffer<uint>;
+resource outp: buffer<int2>;
+
+const STEP = 1 << 4;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let n = src[id.x];
+    let u = id.y;
+    let x = float(n) * 0.5;
+    let p = int2(n, src[id.y]);
+    outn[0] = n << 1;
+    outn[1] = n >> 2u;
+    outn[2] = n << u;
+    outn[3] = n << 33;
+    outn[4] = n << int(x);
+    outn[5] = STEP >> n;
+    outu[0] = u >> n;
+    outu[1] = u << STEP;
+    outp[0] = p << 1;
+    outp[1] = p >> id.xy;
+    outp[2] = n << p;
+    n <<= u;
+    n >>= 3;
+    p <<= 2u;
+    p >>= p;
+    outn[6] = n;
+    outp[3] = p;
+}

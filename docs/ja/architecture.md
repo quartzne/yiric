@@ -428,7 +428,7 @@ ctest --test-dir build -C Release -R reg.kernel.loop-bound    # 名前で選択
 
 `tests/gate-count.txt`には、登録されるべきテストの数が書かれています。登録された数がこれより少ないと、CMakeの構成に失敗します。合格率だけを見ても、なくなったテストには気付けないからです。`spirv-val`、`dxc`、Python、Node.js、Vulkan SDKがなければ、それを必要とするテストは登録されず、構成するときにその名前が表示されます。
 
-CI(`.github/workflows/ci.yml`)は、UbuntuのGCCとClang、WindowsのMSVCでビルドしてテストし、LinuxではAddressSanitizerとUndefinedBehaviorSanitizerを有効にしたビルドもテストします。これらのマシンには、GPU、Vulkan SDK、`dxc`がありません。そのため、VulkanランタイムはCIではビルドされません。`spirv`、`dxil`、`runtime`のテストは、必要なものがあるマシンで別に実行する必要があります。GPUのテストとベンチマークは、AMD Radeon RX 9070 XTでしか実行していません。
+CI(`.github/workflows/ci.yml`)は、UbuntuのGCCとClang、WindowsのMSVC、macOSのClangでビルドしてテストし、LinuxではAddressSanitizerとUndefinedBehaviorSanitizerを有効にしたビルドもテストします。UbuntuのGCCとClang、WindowsのMSVCのジョブは、Vulkan SDKをインストールするので、Vulkanランタイムをビルドし、`spirv`と`dxil`のテストも実行します。これらのマシンにはGPUがないため、`runtime`のテストは、GPUのあるマシンで別に実行する必要があります。GPUのテストとベンチマークは、AMD Radeon RX 9070 XTでしか実行していません。
 
 ## 変更する場所を探す
 

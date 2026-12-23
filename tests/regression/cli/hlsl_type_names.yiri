@@ -1,4 +1,4 @@
-struct Twice { x: uint, y: float2, x: float3 }
+struct Twice { x: uint, y: float2, z: float3 }
 
 resource vertices: buffer<uint>;
 resource pairs: buffer<Twice>;

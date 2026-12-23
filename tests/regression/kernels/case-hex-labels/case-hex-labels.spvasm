@@ -1,0 +1,115 @@
+; entry k
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 65
+; Schema: 0
+               OpCapability Shader
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %15 "k" %5 %10 %11 %14
+               OpExecutionMode %15 LocalSize 8 1 1
+               OpName %3 "buffer<i32>"
+               OpName %5 "keys"
+               OpName %8 "buffer<u32>"
+               OpName %10 "bits"
+               OpName %11 "out_u"
+               OpName %14 "dispatch_id"
+               OpName %15 "k"
+               OpDecorate %2 ArrayStride 4
+               OpDecorate %3 Block
+               OpMemberDecorate %3 0 Offset 0
+               OpDecorate %5 Binding 0
+               OpDecorate %5 DescriptorSet 0
+               OpDecorate %7 ArrayStride 4
+               OpDecorate %8 Block
+               OpMemberDecorate %8 0 Offset 0
+               OpDecorate %10 Binding 1
+               OpDecorate %10 DescriptorSet 0
+               OpDecorate %11 Binding 2
+               OpDecorate %11 DescriptorSet 0
+               OpDecorate %14 BuiltIn GlobalInvocationId
+          %1 = OpTypeInt 32 1
+          %2 = OpTypeRuntimeArray %1
+          %3 = OpTypeStruct %2
+          %4 = OpTypePointer StorageBuffer %3
+          %5 = OpVariable %4 StorageBuffer
+          %6 = OpTypeInt 32 0
+          %7 = OpTypeRuntimeArray %6
+          %8 = OpTypeStruct %7
+          %9 = OpTypePointer StorageBuffer %8
+         %10 = OpVariable %9 StorageBuffer
+         %11 = OpVariable %9 StorageBuffer
+         %12 = OpTypeVector %6 3
+         %13 = OpTypePointer Input %12
+         %14 = OpVariable %13 Input
+         %32 = OpTypeVoid
+         %33 = OpTypeFunction %32
+         %36 = OpTypePointer StorageBuffer %1
+         %37 = OpConstant %1 0
+         %40 = OpConstant %6 1
+         %41 = OpConstant %6 2
+         %42 = OpConstant %6 3
+         %43 = OpConstant %6 4
+         %44 = OpConstant %6 5
+         %45 = OpConstant %6 0
+         %47 = OpConstant %6 16
+         %49 = OpTypePointer StorageBuffer %6
+         %59 = OpConstant %6 256
+         %61 = OpConstant %6 512
+         %15 = OpFunction %32 None %33
+         %16 = OpLabel
+         %34 = OpLoad %12 %14
+         %35 = OpCompositeExtract %6 %34 0
+         %38 = OpAccessChain %36 %5 %37 %35
+         %39 = OpLoad %1 %38
+               OpSelectionMerge %23 None
+               OpSwitch %39 %22 -2 %17 -1 %18 -2147483648 %19 2147483647 %19 -2147483647 %20 3 %21
+         %17 = OpLabel
+               OpBranch %23
+         %18 = OpLabel
+               OpBranch %23
+         %19 = OpLabel
+               OpBranch %23
+         %20 = OpLabel
+               OpBranch %23
+         %21 = OpLabel
+               OpBranch %23
+         %22 = OpLabel
+               OpBranch %23
+         %23 = OpLabel
+         %46 = OpPhi %6 %40 %17 %41 %18 %42 %19 %43 %20 %44 %21 %45 %22
+         %48 = OpIMul %6 %46 %47
+         %50 = OpAccessChain %49 %10 %37 %35
+         %51 = OpLoad %6 %50
+               OpSelectionMerge %27 None
+               OpSwitch %51 %27 4294967295 %24 2147483648 %25 4294967294 %25 3 %26
+         %24 = OpLabel
+         %52 = OpIAdd %6 %48 %40
+               OpBranch %27
+         %25 = OpLabel
+         %53 = OpIAdd %6 %48 %41
+               OpBranch %27
+         %26 = OpLabel
+         %54 = OpIAdd %6 %48 %42
+               OpBranch %27
+         %27 = OpLabel
+         %55 = OpPhi %6 %48 %23 %52 %24 %53 %25 %54 %26
+         %56 = OpCompositeExtract %6 %34 1
+         %57 = OpAccessChain %36 %5 %37 %56
+         %58 = OpLoad %1 %57
+               OpSelectionMerge %31 None
+               OpSwitch %58 %30 -1 %28 16 %29
+         %28 = OpLabel
+         %60 = OpIAdd %6 %55 %59
+               OpBranch %31
+         %29 = OpLabel
+         %62 = OpIAdd %6 %55 %61
+               OpBranch %31
+         %30 = OpLabel
+               OpBranch %31
+         %31 = OpLabel
+         %63 = OpPhi %6 %60 %28 %62 %29 %55 %30
+         %64 = OpAccessChain %49 %11 %37 %35
+               OpStore %64 %63
+               OpReturn
+               OpFunctionEnd

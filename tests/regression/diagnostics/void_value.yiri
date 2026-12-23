@@ -1,0 +1,38 @@
+struct Cell { gain: float }
+
+resource scene: accel;
+resource outf: buffer<float>;
+resource img: rwtexture2d<float4>;
+
+fn mark() { outf[7] += 1.0; }
+fn noted() -> void { return mark(); }
+fn twice(x: float) -> float { return x * 2.0; }
+fn wrong() -> float { return mark(); }
+
+const PICK = float(mark());
+const IDLE = mark();
+
+@kernel
+@numthreads(8, 8, 1)
+fn k(@dispatch_id id: uint3) {
+    let x = outf[id.x];
+    let on = x > 0.5;
+    outf[0] = float(mark());
+    outf[mark()] = 1.0;
+    outf[1] = mark();
+    outf[2] += mark();
+    outf[3] = on ? 1.0 : mark();
+    outf[4] = min(1.0, mark());
+    outf[5] = twice(mark()) + Cell(mark()).gain;
+    img[mark()] = float4(1.0);
+    if mark() { outf[6] = 1.0; }
+    while noted() { outf[6] = 1.0; }
+    for (let i = 0; mark(); i++) { outf[6] = 1.0; }
+    do { outf[6] = 1.0; } while mark();
+    let y = mark();
+    let q = ray_query();
+    let v = float3(x, 0.0, 1.0);
+    if q.trace(scene, 0u, 255u, ray_make(v, 0.0, v, 1.0)) { outf[6] = 1.0; }
+    outf[6] = float(q.commit_candidate());
+    outf[7] = PICK;
+}

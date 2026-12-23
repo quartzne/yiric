@@ -1,0 +1,270 @@
+<yiri version="1.0">
+  <struct name="Cell">
+    <field name="gain">
+      <type name="float" />
+    </field>
+    <field name="pad0">
+      <type name="uint" />
+    </field>
+    <field name="count">
+      <type name="uint" />
+    </field>
+    <field name="pad1">
+      <type name="uint" />
+    </field>
+  </struct>
+  <struct name="Other">
+    <field name="gain">
+      <type name="uint" />
+    </field>
+    <field name="count">
+      <type name="float" />
+    </field>
+    <field name="pad0">
+      <type name="uint" />
+    </field>
+    <field name="pad1">
+      <type name="uint" />
+    </field>
+  </struct>
+  <resource name="cells">
+    <type name="buffer">
+      <type name="Cell" />
+    </type>
+  </resource>
+  <resource name="others">
+    <type name="buffer">
+      <type name="Other" />
+    </type>
+  </resource>
+  <resource name="gain">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <fn name="scale">
+    <param name="gain" inout="false">
+      <type name="float" />
+    </param>
+    <param name="count" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <return>
+        <binary op="mul">
+          <ident name="gain" />
+          <call callee="float">
+            <arg>
+              <ident name="count" />
+            </arg>
+          </call>
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="bias">
+    <param name="gain" inout="false">
+      <type name="uint" />
+    </param>
+    <param name="count" inout="false">
+      <type name="float" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <let name="gain">
+        <binary op="add">
+          <call callee="float">
+            <arg>
+              <ident name="gain" />
+            </arg>
+          </call>
+          <ident name="count" />
+        </binary>
+      </let>
+      <return>
+        <ident name="gain" />
+      </return>
+    </body>
+  </fn>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="id" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <param name="gid" inout="false">
+      <annotation name="group_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="sum">
+        <lit kind="float" value="0.0" />
+      </let>
+      <for>
+        <init>
+          <let name="i">
+            <lit kind="uint" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="i" />
+            <lit kind="uint" value="4" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="i" />
+            </target>
+            <value>
+              <lit kind="uint" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <let name="c">
+            <index>
+              <ident name="cells" />
+              <binary op="add">
+                <member name="x">
+                  <ident name="id" />
+                </member>
+                <ident name="i" />
+              </binary>
+            </index>
+          </let>
+          <for>
+            <init>
+              <let name="i">
+                <lit kind="uint" value="0" />
+              </let>
+            </init>
+            <cond>
+              <binary op="lt">
+                <ident name="i" />
+                <lit kind="uint" value="2" />
+              </binary>
+            </cond>
+            <step>
+              <assign op="add">
+                <target>
+                  <ident name="i" />
+                </target>
+                <value>
+                  <lit kind="uint" value="1" />
+                </value>
+              </assign>
+            </step>
+            <body>
+              <let name="c">
+                <index>
+                  <ident name="others" />
+                  <binary op="add">
+                    <member name="y">
+                      <ident name="id" />
+                    </member>
+                    <ident name="i" />
+                  </binary>
+                </index>
+              </let>
+              <assign op="add">
+                <target>
+                  <ident name="sum" />
+                </target>
+                <value>
+                  <call callee="bias">
+                    <arg>
+                      <member name="gain">
+                        <ident name="c" />
+                      </member>
+                    </arg>
+                    <arg>
+                      <member name="count">
+                        <ident name="c" />
+                      </member>
+                    </arg>
+                  </call>
+                </value>
+              </assign>
+            </body>
+          </for>
+          <assign op="add">
+            <target>
+              <ident name="sum" />
+            </target>
+            <value>
+              <call callee="scale">
+                <arg>
+                  <member name="gain">
+                    <ident name="c" />
+                  </member>
+                </arg>
+                <arg>
+                  <member name="count">
+                    <ident name="c" />
+                  </member>
+                </arg>
+              </call>
+            </value>
+          </assign>
+        </body>
+      </for>
+      <if>
+        <cond>
+          <binary op="gt">
+            <ident name="sum" />
+            <lit kind="float" value="1.0" />
+          </binary>
+        </cond>
+        <then>
+          <let name="sum">
+            <call callee="float">
+              <arg>
+                <member name="x">
+                  <ident name="gid" />
+                </member>
+              </arg>
+            </call>
+          </let>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="gain" />
+                <member name="y">
+                  <ident name="id" />
+                </member>
+              </index>
+            </target>
+            <value>
+              <ident name="sum" />
+            </value>
+          </assign>
+        </then>
+      </if>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="gain" />
+            <member name="x">
+              <ident name="id" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <ident name="sum" />
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

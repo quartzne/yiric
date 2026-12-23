@@ -20,6 +20,18 @@ fn is_alnum(c: int) -> bool {
     return is_alpha(c) || is_digit(c);
 }
 
+fn ascii_lower(s: string) -> string {
+    let o: string = "";
+    let i: int = 0;
+    while i < s.len() {
+        let c: int = s.byte(i);
+        if c >= 65 && c <= 90 { c = c + 32; }
+        str_push(o, str_from_byte(c));
+        i = i + 1;
+    }
+    return o;
+}
+
 fn hex_val(c: int) -> int {
     if is_digit(c) {
         return c - 48;
@@ -310,4 +322,38 @@ fn write_output(path: string, data: string) -> bool {
         return false;
     }
     return true;
+}
+
+fn out_begin(path: string) -> bool {
+    if !write_output(path, "") { return false; }
+    remove_file(path);
+    return true;
+}
+
+fn out_undo(made: vec<string>) {
+    let i: int = 0;
+    while i < made.len() {
+        remove_file(made[i]);
+        i = i + 1;
+    }
+}
+
+fn path_key(p: string) -> string {
+    let o: string = "";
+    let i: int = 0;
+    while i <= p.len() {
+        let from: int = i;
+        while i < p.len() && p.byte(i) != 47 && p.byte(i) != 92 { i = i + 1; }
+        let part: string = p.slice(from, i);
+        let cut: int = o.len();
+        while cut > 0 && (cut == o.len() || o.byte(cut) != 47) { cut = cut - 1; }
+        if part == ".." && o != "" && o.slice(cut, o.len()) != "/.." {
+            o = o.slice(0, cut);
+        } else {
+            if (part != "" && part != ".") || (from == 0 && i == 0 && p.len() > 0) { o = o + "/" + part; }
+        }
+        i = i + 1;
+    }
+    if env_get("OS") == "Windows_NT" { return ascii_lower(o); }
+    return o;
 }

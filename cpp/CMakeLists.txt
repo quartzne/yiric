@@ -425,6 +425,11 @@ if(TARGET yiric)
   yiri_manager_test(compile_dir CASE compile_dir
     SRC_DIR ${CMAKE_SOURCE_DIR}/tests/regression/yiri-cli/compile-dir)
   yiri_manager_test(compile_dir_import CASE compile_dir_import)
+  yiri_manager_test(outputs_apart CASE outputs_apart)
+  yiri_manager_test(compile_dir_check CASE compile_dir_check)
+  yiri_manager_test(failures_say_so CASE failures_say_so)
+  yiri_manager_test(plan_capacity CASE plan_capacity
+    SRC_DIR ${CMAKE_SOURCE_DIR}/tests/regression/schedule)
   yiri_manager_test(compile_dir_flags CASE compile_dir_flags
     SRC_DIR ${CMAKE_SOURCE_DIR}/tests/regression/yiri-cli/compile-dir)
   yiri_manager_test(forward_args CASE forward_args)

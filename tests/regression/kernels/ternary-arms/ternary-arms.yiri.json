@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "k",
+      "schedule": "megakernel",
+      "numthreads": [8, 8, 1],
+      "stages": [
+        { "entry": "k", "dispatch": "extent", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "outf", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 1, "name": "outv", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "outn", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 3, "name": "outu", "kind": "buffer", "stride": 8, "generated": false },
+        { "slot": 4, "name": "small", "kind": "buffer", "generated": false }
+      ]
+    }
+  ]
+}

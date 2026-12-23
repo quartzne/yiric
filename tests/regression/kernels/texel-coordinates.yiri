@@ -1,0 +1,24 @@
+resource tex: texture2d<float4>;
+resource img: rwtexture2d<float4>;
+resource vol: texture3d<float4>;
+resource rvol: rwtexture3d<float>;
+resource smp: sampler;
+resource outf: buffer<float4>;
+
+const CORNER = tex.load(int2(0, 0));
+
+@kernel
+@numthreads(8, 8, 1)
+fn k(@dispatch_id id: uint3) {
+    let v = outf[id.x].xy;
+    let p = int2(id.xy) + 1;
+    let uv = (float2(id.xy) + 0.5) / float2(tex.size());
+    let sum = tex.load(id.xy) + tex.load(p) + tex.load(int2(v)) + CORNER;
+    sum += tex.sample(smp, uv) + tex.sample(smp, float2(0.5)) + tex.sample(smp, v);
+    sum += vol.load(id) + vol.load(int3(p, 0)) + vol.sample(smp, float3(uv, 0.5));
+    img[id.xy] = sum;
+    img[p] += 1.0;
+    img[int2(v)].x = 1.0;
+    img[uint2(3u, id.y)] = img[p];
+    rvol[id] = rvol[int3(p, 1)] * 2.0;
+}

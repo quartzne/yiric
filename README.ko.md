@@ -239,8 +239,9 @@ Vulkan과 D3D12의 참조 런타임(`yiri::runtime_vk`, `yiri::runtime_dx12`)은
 
 - **버전.** 패키지 1.0.0, 언어 v1, 매니페스트 schema 1, XML 교환 형식 1.0입니다. 1.x에서는 컴파일되던 소스가 같은 뜻으로 계속 컴파일되고, 명령줄,
   매니페스트, XML, 설치되는 헤더와 CMake 패키지의 호환을 깨지 않습니다. 자세한 내용은 [버전과 호환](docs/ko/compatibility.md)에 있습니다.
-- **운영체제.** Windows에서 개발합니다. Linux에서는 CI가 Ubuntu의 GCC와 Clang으로 빌드하고 테스트합니다. 이 CI에는 Vulkan SDK가 없어서 Vulkan 런타임은
-  Linux에서 확인하지 않았습니다. macOS에서는 아무것도 확인하지 않았습니다. D3D12 런타임과 뷰어는 Windows에서만 빌드합니다.
+- **운영체제.** Windows에서 개발합니다. CI는 Windows의 MSVC, Ubuntu의 GCC와 Clang, macOS의 Clang으로 빌드하고 테스트합니다. CI의 컴퓨터에는 GPU가
+  없습니다. 그래서 Linux에서는 Vulkan 런타임을 빌드만 했고 커널을 실행해 본 적은 없습니다. macOS에서는 이 런타임을 빌드하지 않습니다. D3D12 런타임과
+  뷰어는 Windows에서만 빌드합니다.
 - **GPU.** 광선을 쏘는 커널에는 Vulkan의 `VK_KHR_ray_query`나 D3D12의 레이 트레이싱 티어 1.1이 필요합니다. 출력하는 SPIR-V가 1.6이므로 Vulkan은 1.3
   이상이어야 합니다. 이 컴파일러의 출력을 측정하고 테스트한 GPU는 AMD Radeon RX 9070 XT뿐입니다.
 - **Godot.** Godot 4.8에서 wavefront 커널을 실행하려면 Godot를 `--generate-spirv-debug-info`로 시작해야 합니다. 기본 설정의 Godot는 SPIR-V를 다시

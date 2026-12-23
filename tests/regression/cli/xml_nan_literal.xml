@@ -1,0 +1,13 @@
+<yiri version="1.0">
+  <resource name="o"><type name="buffer"><type name="float" /></type></resource>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads"><arg kind="int" value="1" /><arg kind="int" value="1" /><arg kind="int" value="1" /></annotation>
+    <param name="d" inout="false"><annotation name="dispatch_id" /><type name="uint3" /></param>
+    <body>
+      <assign op="assign"><target><index><ident name="o" /><lit kind="uint" value="0" /></index></target><value><lit kind="float" value="nan" /></value></assign>
+      <assign op="assign"><target><index><ident name="o" /><lit kind="uint" value="1" /></index></target><value><lit kind="float" value="-inf" /></value></assign>
+      <assign op="assign"><target><index><ident name="o" /><lit kind="uint" value="2" /></index></target><value><lit kind="float" value="1e39" /></value></assign>
+    </body>
+  </fn>
+</yiri>

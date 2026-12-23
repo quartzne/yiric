@@ -1,0 +1,34 @@
+resource src: buffer<float>;
+resource outf: buffer<float>;
+
+const T = float[2](1.0, 2.0);
+const V = float3(1.0, 2.0, 3.0);
+const N = 7;
+
+const OVER = T[5];
+const BEFORE = src[-1];
+const BY_NAME = V[N];
+const BEHIND = BY_NAME + 1.0;
+const IN_CALL = T[2];
+const LABEL = T[-1];
+const IDLE = T[3];
+const FAR = V[4];
+const HIDDEN = V[3];
+const TABLE = float[2](T[2], 1.0);
+const ROW = float[2](V[-1], 1.0);
+
+fn used() -> float { return IN_CALL; }
+fn idle() -> float { return FAR; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    for (let i = 0; i < 2; i++) {
+        outf[id.x] += OVER + BEFORE;
+    }
+    if id.x > 1u {
+        let HIDDEN = 1.0;
+        outf[id.x] = BEHIND + used() + HIDDEN + ROW[1];
+    }
+    do { outf[id.y] = 1.0; } while outf[id.z] < LABEL;
+}

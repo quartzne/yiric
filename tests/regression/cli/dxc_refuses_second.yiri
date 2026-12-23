@@ -1,0 +1,16 @@
+resource o: buffer<int>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn first(@dispatch_id d: uint3) { o[d.x] = 1; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn waits(@dispatch_id d: uint3) {
+    if o[d.x] > 3 {
+        while true { o[1] = 2; }
+    }
+    let i = 0u;
+    while i < d.y { o[2] += 1; }
+    o[d.y] = o[d.z] / 0;
+}

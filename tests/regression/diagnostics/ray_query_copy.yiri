@@ -1,0 +1,27 @@
+resource scene: accel;
+resource hits: buffer<uint>;
+
+fn cast(p: float3) -> bool {
+    let q = ray_query();
+    q.trace(scene, 0u, 255u, ray_make(p, 0.0, p, 1.0));
+    while q.proceed() { }
+    return q.committed();
+}
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let v = float3(id);
+    let a = ray_query();
+    a.trace(scene, 0u, 255u, ray_make(v, 0.0, v, 1.0));
+    let b: ray_query = a;
+    let c: ray_query;
+    c = a;
+    c = ray_query();
+    for (let d: ray_query = a; hits[0] < 4u; hits[0] += 1u) {
+        hits[1] = 1u;
+    }
+    let e: ray_query = cast(v);
+    while a.proceed(1) { }
+    if a.committed(id.x) { hits[id.x] = a.committed_hit(0).instance; }
+}

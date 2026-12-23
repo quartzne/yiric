@@ -510,10 +510,10 @@ Some tests do not compare with golden files but check a rule directly.
 alone does not show that tests have disappeared. If `spirv-val`, `dxc`, Python, Node.js or the Vulkan SDK is missing, the tests that need it are not
 registered, and their names are printed when you configure.
 
-CI (`.github/workflows/ci.yml`) builds and tests with GCC and Clang on Ubuntu and with MSVC on Windows. On Linux, it also tests a build with
-AddressSanitizer and UndefinedBehaviorSanitizer. These machines have no GPU, no Vulkan SDK and no `dxc`. The Vulkan runtime is therefore not built in
-CI, and the `spirv`, `dxil` and `runtime` tests have to be run separately on a machine that has what they need. The GPU tests and the benchmark have
-only been run on an AMD Radeon RX 9070 XT.
+CI (`.github/workflows/ci.yml`) builds and tests with GCC and Clang on Ubuntu, with MSVC on Windows and with Clang on macOS. On Linux, it also
+tests a build with AddressSanitizer and UndefinedBehaviorSanitizer. The jobs with GCC, Clang on Ubuntu and MSVC install the Vulkan SDK, so they build
+the Vulkan runtime and run the `spirv` and `dxil` tests. None of these machines has a GPU: the `runtime` tests have to be run separately on one that
+does. The GPU tests and the benchmark have only been run on an AMD Radeon RX 9070 XT.
 
 ## Where to make a change
 

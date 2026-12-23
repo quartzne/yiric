@@ -1,0 +1,14 @@
+resource outf: buffer<float>;
+
+fn trace_of(m: float2x2, n: float3x3) -> float {
+    return 1.0;
+}
+
+fn rows_of(inout m: float4x3) {
+}
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    outf[id.x] = 1.0;
+}

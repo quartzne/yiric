@@ -1,0 +1,30 @@
+<yiri version="1.0">
+  <resource><type name="buffer"><type name="uint" /></type></resource>
+  <resource name="a b"><type name="buffer"><type name="uint" /></type></resource>
+  <resource name="flat"><type name="buffer&lt;uint&gt;" /></resource>
+  <resource name="o" />
+  <const name="K"><type name="uint" /></const>
+  <struct name="while"><field name="x" /></struct>
+  <fn><body /></fn>
+  <fn name="out/k"><annotatoin name="kernel" /><body /></fn>
+  <fn name="nobody"><returns /></fn>
+  <fn name="f">
+    <param name="x" inout="yes"><type name="uint" /></param>
+    <body>
+      <let name="i"><annotation name="uniform"><arg kind="int" value="1" /></annotation><lit kind="uint" value="0" /></let>
+      <for><init /><cond><lit kind="bool" value="1" /></cond><body /></for>
+      <for><init /><cond><lit kind="bool" value="false" /></cond><step /></for>
+      <for><cond><lit kind="bool" value="false" /></cond><step /><body /></for>
+      <if><cond><lit kind="bool" value="true" /></cond><cond><lit kind="bool" value="false" /></cond></if>
+      <while><cond><lit kind="bool" value="false" /><lit kind="bool" value="false" /></cond></while>
+      <switch><selector><ident name="i" /></selector><case><body><break /></body></case></switch>
+      <assign><target><ident /></target><value><lit kind="long" value="1" /></value></assign>
+      <assign op="pow"><target><ident name="i" /></target><value><lit value="1" /></value></assign>
+      <exprstmt><call><arg /></call></exprstmt>
+      <let name="s"><binary op="add"><ident name="i" /><ident name="i" /><ident name="i" /></binary></let>
+      <let name="t"><array type="float"><lit kind="float" value="1.0" /></array></let>
+      <let name="u"><type name="uint" />7</let>
+      <return><break /></return>
+    </body>
+  </fn>
+</yiri>

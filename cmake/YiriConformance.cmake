@@ -329,6 +329,18 @@ function(yiri_add_conformance)
     message(STATUS "yiri gates: spirv-val not found; spv_selftest_val is not registered")
   endif()
 
+  set(_limits_val "")
+  if(YIRI_SPIRV_VAL_EXE)
+    set(_limits_val -D SPIRV_VAL=${YIRI_SPIRV_VAL_EXE})
+  endif()
+  add_test(NAME yiric_limits
+    COMMAND ${CMAKE_COMMAND}
+      -D YIRIC=$<TARGET_FILE:yiric>
+      ${_limits_val}
+      -D OUT_DIR=${CMAKE_BINARY_DIR}/limits
+      -P ${CMAKE_SOURCE_DIR}/cmake/YiriLimitCheck.cmake)
+  set_tests_properties(yiric_limits PROPERTIES LABELS "cli")
+
   if(YIRI_SPIRV_VAL_EXE)
     add_test(NAME tir_spv_selftest_val
       COMMAND ${CMAKE_COMMAND}

@@ -1,0 +1,527 @@
+<yiri version="1.0">
+  <resource name="outf">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <resource name="outv">
+    <type name="buffer">
+      <type name="float2" />
+    </type>
+  </resource>
+  <resource name="outp">
+    <type name="buffer">
+      <type name="int2" />
+    </type>
+  </resource>
+  <resource name="small">
+    <type name="buffer">
+      <type name="half" />
+    </type>
+  </resource>
+  <const name="HALF">
+    <binary op="mul">
+      <call callee="float2">
+        <arg>
+          <call callee="int2">
+            <arg>
+              <lit kind="int" value="5" />
+            </arg>
+            <arg>
+              <lit kind="int" value="7" />
+            </arg>
+          </call>
+        </arg>
+      </call>
+      <lit kind="float" value="0.5" />
+    </binary>
+  </const>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="id" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="h">
+        <index>
+          <ident name="small" />
+          <member name="x">
+            <ident name="id" />
+          </member>
+        </index>
+      </let>
+      <let name="x">
+        <index>
+          <ident name="outf" />
+          <member name="x">
+            <ident name="id" />
+          </member>
+        </index>
+      </let>
+      <let name="v">
+        <index>
+          <ident name="outv" />
+          <member name="y">
+            <ident name="id" />
+          </member>
+        </index>
+      </let>
+      <let name="p">
+        <index>
+          <ident name="outp" />
+          <member name="x">
+            <ident name="id" />
+          </member>
+        </index>
+      </let>
+      <let name="n">
+        <member name="x">
+          <ident name="p" />
+        </member>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <lit kind="int" value="1" />
+            <ident name="x" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <binary op="mul">
+            <ident name="x" />
+            <lit kind="int" value="2" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="2" />
+          </index>
+        </target>
+        <value>
+          <binary op="mul">
+            <ident name="n" />
+            <ident name="x" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="3" />
+          </index>
+        </target>
+        <value>
+          <binary op="sub">
+            <ident name="x" />
+            <member name="x">
+              <ident name="id" />
+            </member>
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="4" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <ident name="h" />
+            <ident name="x" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="5" />
+          </index>
+        </target>
+        <value>
+          <call callee="float">
+            <arg>
+              <binary op="mul">
+                <ident name="h" />
+                <lit kind="int" value="2" />
+              </binary>
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="6" />
+          </index>
+        </target>
+        <value>
+          <call callee="float">
+            <arg>
+              <binary op="sub">
+                <ident name="h" />
+                <ident name="n" />
+              </binary>
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="7" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <call callee="float">
+              <arg>
+                <ident name="n" />
+              </arg>
+            </call>
+            <ident name="h" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="8" />
+          </index>
+        </target>
+        <value>
+          <binary op="div">
+            <lit kind="uint" value="3" />
+            <ident name="x" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outv" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <binary op="div">
+            <binary op="add">
+              <call callee="float2">
+                <arg>
+                  <member name="xy">
+                    <ident name="id" />
+                  </member>
+                </arg>
+              </call>
+              <lit kind="float" value="0.5" />
+            </binary>
+            <call callee="float2">
+              <arg>
+                <lit kind="float" value="1280.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="720.0" />
+              </arg>
+            </call>
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outv" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <ident name="v" />
+            <ident name="p" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outv" />
+            <lit kind="int" value="2" />
+          </index>
+        </target>
+        <value>
+          <binary op="mul">
+            <ident name="v" />
+            <member name="xy">
+              <ident name="id" />
+            </member>
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outv" />
+            <lit kind="int" value="3" />
+          </index>
+        </target>
+        <value>
+          <binary op="div">
+            <ident name="v" />
+            <ident name="n" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outv" />
+            <lit kind="int" value="4" />
+          </index>
+        </target>
+        <value>
+          <binary op="mul">
+            <ident name="n" />
+            <ident name="v" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outv" />
+            <lit kind="int" value="5" />
+          </index>
+        </target>
+        <value>
+          <binary op="mul">
+            <lit kind="int" value="2" />
+            <ident name="v" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outv" />
+            <lit kind="int" value="6" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <call callee="float2">
+              <arg>
+                <ident name="p" />
+              </arg>
+            </call>
+            <ident name="v" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outv" />
+            <lit kind="int" value="7" />
+          </index>
+        </target>
+        <value>
+          <binary op="mul">
+            <ident name="v" />
+            <ident name="h" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outv" />
+            <lit kind="int" value="8" />
+          </index>
+        </target>
+        <value>
+          <ident name="HALF" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <binary op="mul">
+            <ident name="p" />
+            <lit kind="int" value="2" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <binary op="div">
+            <ident name="p" />
+            <call callee="int2">
+              <arg>
+                <member name="xy">
+                  <ident name="id" />
+                </member>
+              </arg>
+            </call>
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <lit kind="int" value="2" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <ident name="p" />
+            <member name="xy">
+              <ident name="id" />
+            </member>
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <lit kind="int" value="3" />
+          </index>
+        </target>
+        <value>
+          <binary op="mul">
+            <ident name="n" />
+            <ident name="p" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <lit kind="int" value="4" />
+          </index>
+        </target>
+        <value>
+          <call callee="int2">
+            <arg>
+              <binary op="mul">
+                <call callee="float2">
+                  <arg>
+                    <ident name="p" />
+                  </arg>
+                </call>
+                <lit kind="float" value="0.5" />
+              </binary>
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <lit kind="int" value="5" />
+          </index>
+        </target>
+        <value>
+          <binary op="div">
+            <ident name="p" />
+            <lit kind="int" value="2" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <ident name="p" />
+        </target>
+        <value>
+          <call callee="int2">
+            <arg>
+              <binary op="mul">
+                <call callee="float2">
+                  <arg>
+                    <ident name="p" />
+                  </arg>
+                </call>
+                <ident name="x" />
+              </binary>
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <ident name="n" />
+        </target>
+        <value>
+          <call callee="int">
+            <arg>
+              <binary op="mul">
+                <call callee="float">
+                  <arg>
+                    <ident name="n" />
+                  </arg>
+                </call>
+                <ident name="x" />
+              </binary>
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <lit kind="int" value="6" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <ident name="p" />
+            <ident name="n" />
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

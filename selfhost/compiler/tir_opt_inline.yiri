@@ -367,6 +367,67 @@ fn topt_call_order(inout m: TMod, inout cyc: vec<bool>) -> vec<int> {
     return order;
 }
 
+const TOPT_INLINE_DOWN = 300000000;
+
+fn topt_inline_cost(inout m: TMod, inout order: vec<int>) -> int {
+    let size: vec<int> = tir_ints(m.fns.len(), 0);
+    let calls: int = 0;
+    let all: int = 0;
+    let i: int = 0;
+    while i < order.len() {
+        let f: int = order[i];
+        let n: int = 0;
+        let b: int = m.fns[f].bfirst;
+        while b >= 0 {
+            let x: int = m.blks[b].first;
+            while x >= 0 {
+                n = n + 1;
+                if m.insts[x].op == TOP_CALL {
+                    calls = calls + 1;
+                    n = n + size[m.insts[x].a];
+                }
+                x = m.insts[x].next;
+            }
+            b = m.blks[b].next;
+        }
+        if n > 1000000000 { n = 1000000000; }
+        size[f] = n;
+        all = all + n;
+        i = i + 1;
+    }
+    return calls * all;
+}
+
+fn topt_inline_down(inout o: TOpt, inout m: TMod, inout cyc: vec<bool>) -> bool {
+    let changed: bool = false;
+    let f: int = 0;
+    while f < m.fns.len() {
+        let more: bool = m.fns[f].kernel;
+        let did: bool = false;
+        while more {
+            more = false;
+            let calls: vec<int> = topt_calls_of(m, f);
+            let ci: int = 0;
+            while ci < calls.len() {
+                let g: int = m.insts[calls[ci]].a;
+                if m.insts[calls[ci]].op == TOP_CALL && g != f && !cyc[g] && !cyc[f] {
+                    if topt_inline_call(o, m, f, calls[ci], g) { more = true; }
+                }
+                ci = ci + 1;
+            }
+            if more { did = true; }
+        }
+        if did {
+            topt_sweep(o, m, f);
+            topt_fix_phis(o, m, f);
+            topt_dead_cont_fn(m, f);
+            changed = true;
+        }
+        f = f + 1;
+    }
+    return changed;
+}
+
 fn topt_inline_module(inout o: TOpt, inout m: TMod) -> bool {
     let nf: int = m.fns.len();
     let cyc: vec<bool> = vec_new();
@@ -376,6 +437,7 @@ fn topt_inline_module(inout o: TOpt, inout m: TMod) -> bool {
         i = i + 1;
     }
     let order: vec<int> = topt_call_order(m, cyc);
+    if topt_inline_cost(m, order) > TOPT_INLINE_DOWN { return topt_inline_down(o, m, cyc); }
     let changed: bool = false;
     let oi: int = 0;
     while oi < order.len() {

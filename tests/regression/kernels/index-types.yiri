@@ -1,0 +1,24 @@
+struct Cell { n: int, x: float }
+
+resource src: buffer<float>;
+resource cells: buffer<Cell>;
+resource counts: buffer<uint>;
+resource outf: buffer<float>;
+
+const T = float[3](1.0, 2.0, 3.0);
+const LAST = 2;
+const PICK = src[LAST];
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let x = src[id.x];
+    let n = cells[id.x].n;
+    let on = x > 0.5;
+    outf[0] = src[3] + src[n] + src[id.y + 1u] + src[LAST];
+    outf[1] = src[uint(x * 4.0)] + src[int(x)] + PICK;
+    outf[2] = T[n] + T[id.x] + T[LAST] + T[uint(x)];
+    outf[3] = float3(x, 1.0, 2.0)[id.y];
+    counts[uint(on)] += 1u;
+    cells[on ? 1 : 0].x = x;
+}

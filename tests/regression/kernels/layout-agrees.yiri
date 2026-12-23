@@ -1,0 +1,22 @@
+struct Lens { radius: float, focus: float }
+struct Camera { eye: float3, frame: uint, view: float4x4, dir: float3, near: float, lens: Lens }
+struct Vel { v: float3 }
+struct Small { a: half, b: float, c: half }
+
+resource cam: constant<Camera>;
+resource vels: buffer<Vel>;
+resource xforms: buffer<float4x4>;
+resource small: buffer<Small>;
+resource spare: buffer<float3>;
+resource out_f: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn gather(@dispatch_id d: uint3) {
+    let i = d.x;
+    let s = small[i];
+    xforms[i] = xforms[i + 1u] + cam.view;
+    small[i] = Small(s.c, s.b * 2.0, s.a);
+    vels[i].v = vels[i].v * cam.lens.focus + cam.dir;
+    out_f[i] = float4(cam.eye + vels[i + 1u].v, float(cam.frame) + cam.near + cam.lens.radius);
+}

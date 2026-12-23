@@ -48,6 +48,15 @@
     ]
   },
   {
+    "name": "bounce_not",
+    "source": "bounce_not.yiri",
+    "code": 0,
+    "bounces": 3,
+    "excludes": [
+      "warning:"
+    ]
+  },
+  {
     "name": "buckets_1024",
     "source": "buckets_1024.yiri",
     "code": 0,
@@ -236,6 +245,15 @@
     "bounces": 2147483647,
     "contains": [
       "bounce_wrap\\.yiri:15:35: warning: the number of rounds of `path_trace`'s bounce loop cannot be counted, so the manifest's `bounces` is 2147483647,"
+    ]
+  },
+  {
+    "name": "bounce_not_uint",
+    "source": "bounce_not_uint.yiri",
+    "code": 0,
+    "bounces": 4,
+    "excludes": [
+      "warning:"
     ]
   },
   {
@@ -461,6 +479,15 @@
     "excludes": [
       "warning:",
       "error"
+    ]
+  },
+  {
+    "name": "bounce_loop_name",
+    "source": "bounce_loop_name.yiri",
+    "code": 0,
+    "bounces": 3,
+    "contains": [
+      "bounce_loop_name\\.yiri:16:11: warning: the number of rounds of `path_trace`'s bounce loop cannot be counted, so the manifest's `bounces` is 3, [^\n]*as in `for \\(let depth = 0[;] depth < 4[;] depth \\+= 1\\)`, and do not change `depth` in its body"
     ]
   },
   {

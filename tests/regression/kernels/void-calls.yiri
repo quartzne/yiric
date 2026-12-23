@@ -1,0 +1,30 @@
+resource scene: accel;
+resource outf: buffer<float>;
+resource counts: buffer<uint>;
+
+fn mark(i: uint) { outf[i] += 1.0; }
+fn noted(i: uint) -> void {
+    if i > 3u { return; }
+    mark(i);
+}
+fn next(inout state: uint) -> uint {
+    state = state * 747796405u + 1u;
+    return state;
+}
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let v = float3(outf[id.x], 0.0, 1.0);
+    let state = id.x;
+    mark(id.x);
+    noted(id.y);
+    next(state);
+    atomic_add(counts[0], 1u);
+    let q = ray_query();
+    q.trace(scene, 0u, 255u, ray_make(v, 0.0, v, 1.0));
+    while q.proceed() {
+        if q.candidate_is_nonopaque_triangle() { q.commit_candidate(); }
+    }
+    if q.committed() { mark(state & 7u); } else { noted(1u); }
+}

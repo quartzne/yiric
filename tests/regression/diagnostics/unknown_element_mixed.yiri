@@ -1,0 +1,10 @@
+resource lost: buffer<nope>;
+resource outf: buffer<float>;
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let n: int = 1.5;
+    lost[id.x] = 1.0;
+    outf[id.x] = lost[id.y] + float(n);
+}

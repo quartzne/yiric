@@ -251,8 +251,9 @@ dispatches and barriers. They can use your engine's device and command buffer. A
 - **Versions.** Package 1.0.0, language v1, manifest schema 1, XML interchange format 1.0. Within 1.x, source code that compiles keeps compiling with
   the same meaning, and the command line, the manifest, the XML, the installed headers and the CMake package stay compatible. The details are in
   [Versions and compatibility](docs/en/compatibility.md).
-- **Operating systems.** yiri is developed on Windows. For Linux, CI builds and tests it with GCC and Clang on Ubuntu. That CI has no Vulkan SDK, so
-  the Vulkan runtime has not been checked on Linux. On macOS, nothing has been checked. The D3D12 runtime and the viewers are built only on Windows.
+- **Operating systems.** yiri is developed on Windows. CI builds and tests it on Windows with MSVC, on Ubuntu with GCC and Clang, and on macOS with
+  Clang. The machines of CI have no GPU. On Linux, the Vulkan runtime has therefore been built, but it has never run a kernel. On macOS, it is not
+  built. The D3D12 runtime and the viewers are built only on Windows.
 - **GPU.** Kernels that trace rays need `VK_KHR_ray_query` on Vulkan or raytracing tier 1.1 on D3D12. The compiler writes SPIR-V 1.6, so you need
   Vulkan 1.3 or later. The AMD Radeon RX 9070 XT is the only GPU on which the output of this compiler has been measured and tested.
 - **Godot.** To run wavefront kernels in Godot 4.8, you have to start Godot with `--generate-spirv-debug-info`. With its default settings, Godot

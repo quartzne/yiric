@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "k",
+      "schedule": "megakernel",
+      "numthreads": [8, 8, 1],
+      "stages": [
+        { "entry": "k", "dispatch": "extent", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "tex", "kind": "texture2d", "generated": false },
+        { "slot": 1, "name": "img", "kind": "rwtexture2d", "generated": false },
+        { "slot": 2, "name": "vol", "kind": "texture3d", "generated": false },
+        { "slot": 3, "name": "rvol", "kind": "rwtexture3d", "generated": false },
+        { "slot": 4, "name": "smp", "kind": "sampler", "generated": false },
+        { "slot": 5, "name": "outf", "kind": "buffer", "stride": 16, "generated": false }
+      ]
+    }
+  ]
+}

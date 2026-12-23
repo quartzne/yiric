@@ -479,9 +479,10 @@ ctest --test-dir build -C Release -R reg.kernel.loop-bound    # 이름으로 고
 `tests/gate-count.txt`에는 등록되어야 할 테스트의 수가 있습니다. 그보다 적게 등록되면 CMake의 구성 단계가 실패합니다. 통과율만 보면 사라진 테스트를 알
 수 없기 때문입니다. `spirv-val`, `dxc`, Python, Node.js, Vulkan SDK가 없으면 그것이 필요한 테스트는 등록되지 않고, 구성할 때 그 이름이 표시됩니다.
 
-CI(`.github/workflows/ci.yml`)는 Ubuntu의 GCC와 Clang, Windows의 MSVC로 빌드하고 테스트하며, Linux에서 AddressSanitizer와 UndefinedBehaviorSanitizer를
-켠 빌드도 테스트합니다. 이 기계들에는 GPU, Vulkan SDK, `dxc`가 없습니다. 그래서 Vulkan 런타임은 CI에서 빌드되지 않고, `spirv`, `dxil`, `runtime`
-테스트는 그것이 있는 기계에서 따로 실행해야 합니다. GPU 테스트와 벤치마크는 AMD Radeon RX 9070 XT에서만 실행해 보았습니다.
+CI(`.github/workflows/ci.yml`)는 Ubuntu의 GCC와 Clang, Windows의 MSVC, macOS의 Clang으로 빌드하고 테스트하며, Linux에서 AddressSanitizer와
+UndefinedBehaviorSanitizer를 켠 빌드도 테스트합니다. Ubuntu의 GCC와 Clang, Windows의 MSVC 작업은 Vulkan SDK를 설치하므로, Vulkan 런타임을 빌드하고
+`spirv`와 `dxil` 테스트도 실행합니다. 이 컴퓨터들에는 GPU가 없어서 `runtime` 테스트는 GPU가 있는 컴퓨터에서 따로 실행해야 합니다. GPU 테스트와
+벤치마크는 AMD Radeon RX 9070 XT에서만 실행해 보았습니다.
 
 ## 고칠 곳 찾기
 

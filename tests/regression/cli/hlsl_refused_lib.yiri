@@ -1,0 +1,7 @@
+fn nearest(uv: float2) -> uint {
+    return ids.sample(smp, uv);
+}
+
+fn never(uv: float2) -> uint {
+    return ids.sample(smp, uv) + 1u;
+}

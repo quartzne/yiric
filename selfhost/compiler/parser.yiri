@@ -246,6 +246,7 @@ struct Parse {
     eh: int,
     ed: int,
     stop: bool,
+    seen: DiagPos,
 }
 
 fn cur(inout p: Parse) -> Tok {
@@ -288,14 +289,14 @@ fn parse_error(inout p: Parse, msg: string) {
     if p.stop { return; }
     let t: Tok = cur(p);
     let no_notes: vec<string> = vec_new();
-    emit_diag_full(p.path, p.src, t.start, t.end, "error", msg, p.chain, no_notes);
+    emit_diag_at(p.path, p.src, t.start, t.end, "error", msg, p.chain, no_notes, p.seen);
     p.errs = p.errs + 1;
 }
 
 fn parse_error_at(inout p: Parse, off: int, msg: string) {
     if p.stop { return; }
     let no_notes: vec<string> = vec_new();
-    emit_diag_full(p.path, p.src, off, 0 - 1, "error", msg, p.chain, no_notes);
+    emit_diag_at(p.path, p.src, off, 0 - 1, "error", msg, p.chain, no_notes, p.seen);
     p.errs = p.errs + 1;
 }
 
@@ -1040,20 +1041,31 @@ fn parse_ann_arg(inout p: Parse) -> Expr {
     return e;
 }
 
-fn check_numthreads(inout p: Parse, off: int, args: vec<Expr>) {
+fn numthreads_errors(inout args: vec<Expr>) -> vec<Note> {
+    let out: vec<Note> = vec_new();
     if args.len() != 3 {
-        parse_error_at(p, off, "`@numthreads` takes exactly three arguments, got " + int_to_str(args.len()));
-        return;
+        out.push(Note(0 - 1, "`@numthreads` takes exactly three arguments, got " + int_to_str(args.len())));
+        return out;
     }
     let i = 0;
     while i < 3 {
         if args[i].litk != LIT_INT && args[i].litk != LIT_UINT {
-            parse_error_at(p, args[i].start, "`@numthreads` dimensions must be integer literals");
+            out.push(Note(args[i].start, "`@numthreads` dimensions must be integer literals"));
         } else {
-            if args[i].u < 1 {
-                parse_error_at(p, args[i].start, "`@numthreads` dimensions must be positive");
-            }
+            if args[i].u < 1 { out.push(Note(args[i].start, "`@numthreads` dimensions must be positive")); }
         }
+        i = i + 1;
+    }
+    return out;
+}
+
+fn check_numthreads(inout p: Parse, off: int, args: vec<Expr>) {
+    let bad: vec<Note> = numthreads_errors(args);
+    let i: int = 0;
+    while i < bad.len() {
+        let at: int = bad[i].at;
+        if at < 0 { at = off; }
+        parse_error_at(p, at, bad[i].msg);
         i = i + 1;
     }
 }
@@ -1213,7 +1225,7 @@ fn parse_unit_ex(path: string, src: string, inout errs: int, inout warns: int) -
 fn parse_unit_via(path: string, src: string, chain: string, inout errs: int, inout warns: int) -> Unit {
     let lerrs = 0;
     let toks: vec<Tok> = lex_via(src, path, chain, lerrs, warns);
-    let p: Parse = Parse(src, 0, toks, path, lerrs, chain, vec_new(), "", false, 0, 0, 0, 0, false);
+    let p: Parse = Parse(src, 0, toks, path, lerrs, chain, vec_new(), "", false, 0, 0, 0, 0, false, diag_pos());
     let u: Unit = Unit("", vec_new(), vec_new(), false, vec_new(), 0);
     while !ck(p, TK_EOF) {
         parse_flush_notes(p, u);

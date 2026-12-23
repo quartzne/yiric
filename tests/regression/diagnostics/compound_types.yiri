@@ -1,0 +1,35 @@
+struct Cell { gain: float }
+
+resource outf: buffer<float>;
+resource outb: buffer<bool>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let x = outf[id.x];
+    let n = int(id.x);
+    let v = float3(1.0);
+    let on = id.y > 1u;
+    let cell: Cell;
+    x += true;
+    n += (x > 0.0);
+    n -= on;
+    n <<= true;
+    n &= on;
+    v *= on;
+    outf[id.x] += on;
+    v.x /= on;
+    on += 1;
+    on++;
+    --on;
+    on += true;
+    on &= x > 1.0;
+    on |= x > 1.0;
+    on ^= x > 1.0;
+    on *= 0.5;
+    outb[id.x] += 1;
+    cell += cell;
+    for (let i = 0; i < 4; i += on) {
+        x += 1.0;
+    }
+}

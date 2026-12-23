@@ -7,6 +7,7 @@ import tir;
 import tir_verify;
 import tir_build;
 import tir_wave;
+import tir_opt_inline;
 import reach;
 import low_diag;
 
@@ -16,6 +17,8 @@ fn low_kernels(inout u: Unit, inout m: TMod, force_mega: bool, wcfg: TWCfg, inou
     let errs: vec<LowDiag> = tir_from_unit(u, tt, m);
     if errs.len() > 0 { return errs; }
     errs = low_verify(m, u, "");
+    if errs.len() > 0 { return errs; }
+    errs = low_limits(m, u);
     if errs.len() > 0 { return errs; }
     errs = twave_lower_cfg(m, u, force_mega, wcfg, man, ws);
     if errs.len() == 0 && twave_has_wave(u, force_mega) { errs = low_verify(m, u, " after the @wavefront kernels were cut into stages"); }
@@ -46,4 +49,177 @@ fn low_fn_item(inout u: Unit, text: string) -> int {
     let e: int = 3;
     while e < text.len() && is_alnum(text.byte(e)) { e = e + 1; }
     return sema_item_index(u, IT_FN, text.slice(3, e));
+}
+
+const LOW_LABELS_MAX = 16383;
+const LOW_FIELDS_MAX = 16383;
+const LOW_PARAMS_MAX = 255;
+const LOW_NEST_MAX = 1000;
+const LOW_CALLS_MAX = 100000;
+
+fn low_limits(inout m: TMod, inout u: Unit) -> vec<LowDiag> {
+    let out: vec<LowDiag> = vec_new();
+    let i: int = 0;
+    while i < m.tys.len() {
+        if tir_ty_kind(m, i) == TTY_STRUCT && tir_ty_nfields(m, i) > LOW_FIELDS_MAX {
+            let it: int = sema_item_index(u, IT_STRUCT, m.tys[i].name);
+            if it >= 0 { low_put(out, it, 0 - 1, "", "error", "struct `" + m.tys[i].name + "` has " + int_to_str(tir_ty_nfields(m, i)) + " fields, and a struct in a shader has at most " + int_to_str(LOW_FIELDS_MAX) + "; split it"); }
+        }
+        i = i + 1;
+    }
+    let cyc: vec<bool> = vec_new();
+    i = 0;
+    while i < m.fns.len() {
+        cyc.push(false);
+        i = i + 1;
+    }
+    let order: vec<int> = topt_call_order(m, cyc);
+    let calls: vec<int> = tir_ints(m.fns.len(), 0);
+    let nest: vec<int> = tir_ints(m.fns.len(), 0);
+    let wrap: vec<int> = tir_ints(m.fns.len(), 0);
+    i = 0;
+    while i < order.len() {
+        low_measure(m, order[i], calls, nest, wrap);
+        i = i + 1;
+    }
+    let seen: vec<bool> = vec_new();
+    let todo: vec<int> = vec_new();
+    i = 0;
+    while i < m.fns.len() {
+        seen.push(m.fns[i].kernel);
+        if m.fns[i].kernel {
+            todo.push(i);
+            let it: int = sema_item_index(u, IT_FN, m.fns[i].name);
+            if calls[i] > LOW_CALLS_MAX {
+                low_put(out, it, 0 - 1, "", "error", "kernel `" + m.fns[i].name + "` makes more than " + int_to_str(LOW_CALLS_MAX) + " calls, counting the calls inside the functions it calls, and each puts another copy of the function into the shader; use a loop, or call fewer functions");
+            }
+            if nest[i] > LOW_NEST_MAX {
+                low_put(out, it, 0 - 1, "", "error", "the blocks of kernel `" + m.fns[i].name + "` and of the functions it calls nest " + int_to_str(nest[i]) + " levels deep, and a shader takes at most " + int_to_str(LOW_NEST_MAX) + "; use a `switch`, or leave early with `return`");
+            }
+        }
+        i = i + 1;
+    }
+    i = 0;
+    while i < todo.len() {
+        let f: int = todo[i];
+        let it: int = sema_item_index(u, IT_FN, m.fns[f].name);
+        if m.fns[f].np > LOW_PARAMS_MAX {
+            low_put(out, it, 0 - 1, "", "error", "function `" + m.fns[f].name + "` has " + int_to_str(m.fns[f].np) + " parameters, and a function in a shader has at most " + int_to_str(LOW_PARAMS_MAX) + "; pass a struct");
+        }
+        let b: int = m.fns[f].bfirst;
+        while b >= 0 {
+            let x: int = m.blks[b].first;
+            while x >= 0 {
+                if m.insts[x].op == TOP_CALL && !seen[m.insts[x].a] {
+                    seen[m.insts[x].a] = true;
+                    todo.push(m.insts[x].a);
+                }
+                if m.insts[x].op == TOP_SWITCH && tir_switch_n(m, x) > LOW_LABELS_MAX {
+                    low_put(out, it, m.insts[x].src, "", "error", "this `switch` has " + int_to_str(tir_switch_n(m, x)) + " labels, and a shader takes at most " + int_to_str(LOW_LABELS_MAX) + "; test a range with `if`, or read a table");
+                }
+                x = m.insts[x].next;
+            }
+            b = m.blks[b].next;
+        }
+        i = i + 1;
+    }
+    return out;
+}
+
+fn low_measure(inout m: TMod, f: int, inout calls: vec<int>, inout nest: vec<int>, inout wrap: vec<int>) {
+    let c: TCfg = tir_cfg(m, f);
+    let depth: vec<int> = low_depths(m, c);
+    let rets: int = 0;
+    let k: int = 0;
+    while k < c.nb {
+        let last: int = m.blks[c.bl[k]].last;
+        if tir_cfg_reachable(c, k) && last >= 0 && m.insts[last].op == TOP_RET {
+            rets = rets + 1;
+            if rets > 1 || depth[k] > 0 { wrap[f] = 1; }
+        }
+        if depth[k] > nest[f] { nest[f] = depth[k]; }
+        let x: int = m.blks[c.bl[k]].first;
+        while x >= 0 {
+            if m.insts[x].op == TOP_CALL {
+                let g: int = m.insts[x].a;
+                calls[f] = calls[f] + 1 + calls[g];
+                if calls[f] > 1000000000 { calls[f] = 1000000000; }
+                if depth[k] + wrap[g] + nest[g] > nest[f] { nest[f] = depth[k] + wrap[g] + nest[g]; }
+            }
+            x = m.insts[x].next;
+        }
+        k = k + 1;
+    }
+}
+
+fn low_depths(inout m: TMod, inout c: TCfg) -> vec<int> {
+    let out: vec<int> = tir_ints(c.nb, 0);
+    let head: vec<int> = tir_ints(c.nb, 0 - 1);
+    let cont: vec<int> = tir_ints(c.nb, 0 - 1);
+    let k: int = 0;
+    while k < c.nb {
+        let b: int = c.bl[k];
+        if m.blks[b].hdr != THDR_NONE && tir_cfg_reachable(c, k) {
+            let mb: int = m.blks[b].merge;
+            let cb: int = m.blks[b].cont;
+            if mb >= 0 { head[tir_cfg_local(m, c, mb)] = k; }
+            if cb >= 0 { cont[tir_cfg_local(m, c, cb)] = k; }
+        }
+        k = k + 1;
+    }
+    let i: int = 1;
+    while i < c.rpo.len() {
+        k = c.rpo[i];
+        let d: int = c.idom[k];
+        out[k] = out[d];
+        if m.blks[c.bl[d]].hdr != THDR_NONE { out[k] = out[d] + 1; }
+        if head[k] >= 0 { out[k] = out[head[k]]; }
+        if cont[k] >= 0 && cont[k] != k { out[k] = out[cont[k]] + 1; }
+        i = i + 1;
+    }
+    return out;
+}
+
+const LOW_PARTS_MAX = 65532;
+
+fn low_spirv_limits(inout m: TMod, inout u: Unit) -> vec<LowDiag> {
+    let out: vec<LowDiag> = vec_new();
+    let big: bool = false;
+    let i: int = 0;
+    while i < m.insts.len() && !big {
+        big = m.insts[i].on > LOW_PARTS_MAX && (m.insts[i].op == TOP_CONST_COMPOSITE || m.insts[i].op == TOP_CONSTRUCT);
+        i = i + 1;
+    }
+    i = 0;
+    while big && i < u.items.len() {
+        if u.items[i].kind == IT_CONST { low_big_expr(u.items[i].cst, i, out); }
+        if u.items[i].kind == IT_FN { low_big_stmts(u.items[i].func.body, i, out); }
+        i = i + 1;
+    }
+    return out;
+}
+
+fn low_big_expr(inout e: Expr, it: int, inout out: vec<LowDiag>) {
+    if e.kind == EX_ARRAY && e.kids.len() > LOW_PARTS_MAX {
+        low_put(out, it, e.start, "", "error", "this array has " + int_to_str(e.kids.len()) + " elements, and SPIR-V takes at most " + int_to_str(LOW_PARTS_MAX) + " written out in one place; split it into two arrays, or read it from a buffer");
+        return;
+    }
+    let i: int = 0;
+    while i < e.kids.len() {
+        low_big_expr(e.kids[i], it, out);
+        i = i + 1;
+    }
+}
+
+fn low_big_stmts(inout sts: vec<Stmt>, it: int, inout out: vec<LowDiag>) {
+    let i: int = 0;
+    while i < sts.len() {
+        low_big_expr(sts[i].e, it, out);
+        low_big_expr(sts[i].e2, it, out);
+        low_big_stmts(sts[i].init, it, out);
+        low_big_stmts(sts[i].step, it, out);
+        low_big_stmts(sts[i].body, it, out);
+        low_big_stmts(sts[i].else_b, it, out);
+        i = i + 1;
+    }
 }

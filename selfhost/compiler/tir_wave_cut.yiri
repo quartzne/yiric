@@ -875,9 +875,10 @@ fn tw_eval(inout m: TMod, x: int, v: int, cur: int, inout ok: bool) -> int {
         if tw_eval(m, tir_opnd(m, x, 0), v, cur, ok) != 0 { k = 1; }
         return tw_eval(m, tir_opnd(m, x, k), v, cur, ok);
     }
-    if ok && (op == TOP_NOT || op == TOP_NEG) {
+    if ok && (op == TOP_NOT || op == TOP_NEG || op == TOP_BNOT) {
         let n: int = tw_eval(m, tir_opnd(m, x, 0), v, cur, ok);
         if op == TOP_NOT { return 1 - n; }
+        if op == TOP_BNOT { return lo + hi - n; }
         if 0 - n < lo || 0 - n > hi { ok = false; }
         return 0 - n;
     }
@@ -963,7 +964,7 @@ fn tw_start_of(inout m: TMod, inout sl: TWSlice, h: int, v: int, inout inpro: ve
     return tw_eval(m, tir_opnd(m, si, 1), 0 - 1, 0, ok);
 }
 
-fn tw_bound_of(inout m: TMod, inout sl: TWSlice, h: int, inout inpro: vec<bool>) -> int {
+fn tw_bound_of(inout m: TMod, inout sl: TWSlice, h: int, inout inpro: vec<bool>, inout cv: int) -> int {
     let b: int = h;
     let mg: int = m.blks[h].merge;
     let guard: int = 0;
@@ -985,6 +986,7 @@ fn tw_bound_of(inout m: TMod, inout sl: TWSlice, h: int, inout inpro: vec<bool>)
                     if cop == TOP_LT || cop == TOP_LE { cop = cop + 2; } else { if cop == TOP_GT || cop == TOP_GE { cop = cop - 2; } }
                 }
                 if !ok || cop == TOP_EQ { return 0 - 1; }
+                cv = tw_read_var(m, x);
                 if cop == TOP_LT { return n; }
                 if cop == TOP_LE { return n + 1; }
                 if m.insts[x].op != TOP_LOAD { return 0 - 1; }
@@ -1278,7 +1280,6 @@ fn tw_shape(inout m: TMod, inout sl: TWSlice) {
         if kk[i] == TWI_BLOCK { inpro[kb[i]] = true; }
         i = i + 1;
     }
-    let shape_note: string = "write it as a `for` loop whose start, bound and step are constants of one type, as in `for (let i = 0; i < 4; i += 1)`, and ";
     sl.never = tw_never_runs(m, sl, sl.lh, inpro);
     sl.bounces = tw_trip_of(m, sl, sl.lh, inpro);
     if sl.never {
@@ -1286,7 +1287,11 @@ fn tw_shape(inout m: TMod, inout sl: TWSlice) {
         tw_warn(sl, lsrc, "the bounce loop of `" + f + "` never runs: its condition is false from the start; the manifest's `bounces` is 1, the least it can be, and the stages skip the body of the loop as the megakernel does");
     }
     if sl.bounces < 0 {
-        let nlit: int = tw_bound_of(m, sl, sl.lh, inpro);
+        let cv: int = 0 - 1;
+        let nlit: int = tw_bound_of(m, sl, sl.lh, inpro, cv);
+        let iv: string = "i";
+        if tw_is_var(m, sl, cv) && m.insts[cv].name != "" { iv = m.insts[cv].name; }
+        let shape_note: string = "write it as a `for` loop whose start, bound and step are constants of one type, as in `for (let " + iv + " = 0; " + iv + " < 4; " + iv + " += 1)`, and ";
         if nlit < 0 {
             tw_err(sl, lsrc, "the number of rounds of `" + f + "`'s bounce loop must be known when the kernel is compiled; " + shape_note + "leave it early with `break`");
             return;
@@ -1297,7 +1302,7 @@ fn tw_shape(inout m: TMod, inout sl: TWSlice) {
             sl.bounces = 1;
             from = "1, the least it can be";
         }
-        tw_warn(sl, lsrc, "the number of rounds of `" + f + "`'s bounce loop cannot be counted, so the manifest's `bounces` is " + from + ": the stages run that many rounds without testing the condition, which can differ from the megakernel; " + shape_note + "do not change `i` in its body");
+        tw_warn(sl, lsrc, "the number of rounds of `" + f + "`'s bounce loop cannot be counted, so the manifest's `bounces` is " + from + ": the stages run that many rounds without testing the condition, which can differ from the megakernel; " + shape_note + "do not change `" + iv + "` in its body");
     }
     sl.body = tw_body_start(m, sl.lh);
     if sl.body < 0 {

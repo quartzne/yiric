@@ -1,0 +1,16 @@
+struct Camera { frame: uint, eye: float3, view: float4x4 }
+struct Node { basis: float3x3, next: uint }
+struct Tap { at: float, weight: float3 }
+
+resource cam: constant<Camera>;
+resource vels: buffer<float3>;
+resource nodes: buffer<Node>;
+resource taps: buffer<Tap>;
+resource spare: buffer<int3>;
+resource out_f: buffer<float>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn advance(@dispatch_id d: uint3) {
+    out_f[d.x] = vels[d.x].y + cam.eye.x + float(nodes[d.x].next) + taps[d.x].weight.z;
+}

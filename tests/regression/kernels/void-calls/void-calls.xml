@@ -1,0 +1,258 @@
+<yiri version="1.0">
+  <resource name="scene">
+    <type name="accel" />
+  </resource>
+  <resource name="outf">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <resource name="counts">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="mark">
+    <param name="i" inout="false">
+      <type name="uint" />
+    </param>
+    <body>
+      <assign op="add">
+        <target>
+          <index>
+            <ident name="outf" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <lit kind="float" value="1.0" />
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="noted">
+    <param name="i" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="void" />
+    </returns>
+    <body>
+      <if>
+        <cond>
+          <binary op="gt">
+            <ident name="i" />
+            <lit kind="uint" value="3" />
+          </binary>
+        </cond>
+        <then>
+          <return />
+        </then>
+      </if>
+      <exprstmt>
+        <call callee="mark">
+          <arg>
+            <ident name="i" />
+          </arg>
+        </call>
+      </exprstmt>
+    </body>
+  </fn>
+  <fn name="next">
+    <param name="state" inout="true">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <assign op="assign">
+        <target>
+          <ident name="state" />
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="mul">
+              <ident name="state" />
+              <lit kind="uint" value="747796405" />
+            </binary>
+            <lit kind="uint" value="1" />
+          </binary>
+        </value>
+      </assign>
+      <return>
+        <ident name="state" />
+      </return>
+    </body>
+  </fn>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="id" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="v">
+        <call callee="float3">
+          <arg>
+            <index>
+              <ident name="outf" />
+              <member name="x">
+                <ident name="id" />
+              </member>
+            </index>
+          </arg>
+          <arg>
+            <lit kind="float" value="0.0" />
+          </arg>
+          <arg>
+            <lit kind="float" value="1.0" />
+          </arg>
+        </call>
+      </let>
+      <let name="state">
+        <member name="x">
+          <ident name="id" />
+        </member>
+      </let>
+      <exprstmt>
+        <call callee="mark">
+          <arg>
+            <member name="x">
+              <ident name="id" />
+            </member>
+          </arg>
+        </call>
+      </exprstmt>
+      <exprstmt>
+        <call callee="noted">
+          <arg>
+            <member name="y">
+              <ident name="id" />
+            </member>
+          </arg>
+        </call>
+      </exprstmt>
+      <exprstmt>
+        <call callee="next">
+          <arg>
+            <ident name="state" />
+          </arg>
+        </call>
+      </exprstmt>
+      <exprstmt>
+        <call callee="atomic_add">
+          <arg>
+            <index>
+              <ident name="counts" />
+              <lit kind="int" value="0" />
+            </index>
+          </arg>
+          <arg>
+            <lit kind="uint" value="1" />
+          </arg>
+        </call>
+      </exprstmt>
+      <let name="q">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="q" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="ray_make">
+              <arg>
+                <ident name="v" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <ident name="v" />
+              </arg>
+              <arg>
+                <lit kind="float" value="1.0" />
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="q" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+          <if>
+            <cond>
+              <method name="candidate_is_nonopaque_triangle">
+                <recv>
+                  <ident name="q" />
+                </recv>
+              </method>
+            </cond>
+            <then>
+              <exprstmt>
+                <method name="commit_candidate">
+                  <recv>
+                    <ident name="q" />
+                  </recv>
+                </method>
+              </exprstmt>
+            </then>
+          </if>
+        </body>
+      </while>
+      <if>
+        <cond>
+          <method name="committed">
+            <recv>
+              <ident name="q" />
+            </recv>
+          </method>
+        </cond>
+        <then>
+          <exprstmt>
+            <call callee="mark">
+              <arg>
+                <binary op="bitand">
+                  <ident name="state" />
+                  <lit kind="uint" value="7" />
+                </binary>
+              </arg>
+            </call>
+          </exprstmt>
+        </then>
+        <else>
+          <exprstmt>
+            <call callee="noted">
+              <arg>
+                <lit kind="uint" value="1" />
+              </arg>
+            </call>
+          </exprstmt>
+        </else>
+      </if>
+    </body>
+  </fn>
+</yiri>

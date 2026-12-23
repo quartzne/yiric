@@ -7,30 +7,25 @@ struct SemaResult {
     warns: int,
 }
 
-fn line_of(inout src: string, off: int) -> int {
-    let line = 1;
-    let i = 0;
-    while i < off && i < src.len() {
-        if src.byte(i) == 10 {
-            line = line + 1;
-        }
-        i = i + 1;
-    }
-    return line;
+struct DiagPos {
+    off: int,
+    line: int,
+    bol: int,
 }
 
-fn col_of(inout src: string, off: int) -> int {
-    let col = 1;
-    let i = 0;
-    while i < off && i < src.len() {
-        if src.byte(i) == 10 {
-            col = 1;
-        } else {
-            col = col + 1;
+fn diag_pos() -> DiagPos {
+    return DiagPos(0, 1, 0);
+}
+
+fn diag_seek(inout src: string, off: int, inout c: DiagPos) {
+    if off < c.off { c = diag_pos(); }
+    while c.off < off && c.off < src.len() {
+        c.off = c.off + 1;
+        if src.byte(c.off - 1) == 10 {
+            c.line = c.line + 1;
+            c.bol = c.off;
         }
-        i = i + 1;
     }
-    return col;
 }
 
 fn emit_diag(path: string, inout src: string, off: int, sev: string, msg: string) {
@@ -39,8 +34,14 @@ fn emit_diag(path: string, inout src: string, off: int, sev: string, msg: string
 }
 
 fn emit_diag_full(path: string, inout src: string, off: int, end: int, sev: string, msg: string, chain: string, notes: vec<string>) {
-    let line = line_of(src, off);
-    let col = col_of(src, off);
+    let c: DiagPos = diag_pos();
+    emit_diag_at(path, src, off, end, sev, msg, chain, notes, c);
+}
+
+fn emit_diag_at(path: string, inout src: string, off: int, end: int, sev: string, msg: string, chain: string, notes: vec<string>, inout c: DiagPos) {
+    diag_seek(src, off, c);
+    let line = c.line;
+    let col = c.off - c.bol + 1;
     eprint(path + ":" + int_to_str(line) + ":" + int_to_str(col) + ": " + sev + ": " + msg + "\n");
     let k = 0;
     while k < notes.len() {
@@ -52,7 +53,9 @@ fn emit_diag_full(path: string, inout src: string, off: int, end: int, sev: stri
     }
     let j = "{\"file\":" + json_str(path) + ",\"line\":" + int_to_str(line) + ",\"col\":" + int_to_str(col);
     if end > off {
-        str_push(j, ",\"end_line\":" + int_to_str(line_of(src, end)) + ",\"end_col\":" + int_to_str(col_of(src, end)));
+        let e: DiagPos = c;
+        diag_seek(src, end, e);
+        str_push(j, ",\"end_line\":" + int_to_str(e.line) + ",\"end_col\":" + int_to_str(e.off - e.bol + 1));
     }
     str_push(j, ",\"severity\":" + json_str(sev) + ",\"message\":" + json_str(msg));
     if chain != "" {
@@ -188,10 +191,18 @@ struct SrcMap {
     ends: vec<int>,
     chains: vec<string>,
     warns: int,
+    at: DiagPos,
+    at_file: int,
 }
 
 fn srcmap_new() -> SrcMap {
-    return SrcMap(vec_new(), vec_new(), vec_new(), vec_new(), 0);
+    return SrcMap(vec_new(), vec_new(), vec_new(), vec_new(), 0, diag_pos(), 0 - 1);
+}
+
+fn srcmap_turn(inout m: SrcMap, k: int) {
+    if m.at_file == k { return; }
+    m.at_file = k;
+    m.at = diag_pos();
 }
 
 fn srcmap_from(warns: int) -> SrcMap {

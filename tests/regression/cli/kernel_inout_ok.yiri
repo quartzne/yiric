@@ -1,0 +1,11 @@
+resource o: buffer<uint>;
+
+fn bump(inout x: uint, by: uint) { x += by; }
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id d: uint3, @group_index g: uint) {
+    let v = d;
+    bump(v.x, g);
+    o[d.x] = v.x;
+}

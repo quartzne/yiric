@@ -1,0 +1,367 @@
+<yiri version="1.0">
+  <resource name="scene">
+    <type name="accel" />
+  </resource>
+  <resource name="hits">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="nearest">
+    <param name="q" inout="true">
+      <type name="ray_query" />
+    </param>
+    <param name="p" inout="false">
+      <type name="float3" />
+    </param>
+    <param name="d" inout="false">
+      <type name="float3" />
+    </param>
+    <returns>
+      <type name="bool" />
+    </returns>
+    <body>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="q" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="ray_make">
+              <arg>
+                <ident name="p" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.001" />
+              </arg>
+              <arg>
+                <ident name="d" />
+              </arg>
+              <arg>
+                <lit kind="float" value="100.0" />
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="q" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+          <if>
+            <cond>
+              <method name="candidate_is_nonopaque_triangle">
+                <recv>
+                  <ident name="q" />
+                </recv>
+              </method>
+            </cond>
+            <then>
+              <exprstmt>
+                <method name="commit_candidate">
+                  <recv>
+                    <ident name="q" />
+                  </recv>
+                </method>
+              </exprstmt>
+            </then>
+          </if>
+        </body>
+      </while>
+      <return>
+        <method name="committed">
+          <recv>
+            <ident name="q" />
+          </recv>
+        </method>
+      </return>
+    </body>
+  </fn>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="id" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="v">
+        <call callee="float3">
+          <arg>
+            <ident name="id" />
+          </arg>
+        </call>
+      </let>
+      <let name="a">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <let name="b">
+        <type name="ray_query" />
+      </let>
+      <let name="c">
+        <type name="ray_query" />
+        <call callee="ray_query">
+        </call>
+      </let>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="a" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="ray_make">
+              <arg>
+                <ident name="v" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <ident name="v" />
+              </arg>
+              <arg>
+                <lit kind="float" value="1.0" />
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="b" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="1" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="ray_make">
+              <arg>
+                <ident name="v" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <ident name="v" />
+              </arg>
+              <arg>
+                <lit kind="float" value="1.0" />
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="c" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="4" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="ray_make">
+              <arg>
+                <ident name="v" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <ident name="v" />
+              </arg>
+              <arg>
+                <lit kind="float" value="1.0" />
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="a" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+        </body>
+      </while>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="b" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+        </body>
+      </while>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="c" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+        </body>
+      </while>
+      <let name="first">
+        <method name="committed">
+          <recv>
+            <ident name="a" />
+          </recv>
+        </method>
+      </let>
+      <let name="h">
+        <method name="committed_hit">
+          <recv>
+            <ident name="b" />
+          </recv>
+        </method>
+      </let>
+      <if>
+        <cond>
+          <call callee="nearest">
+            <arg>
+              <ident name="a" />
+            </arg>
+            <arg>
+              <ident name="v" />
+            </arg>
+            <arg>
+              <call callee="float3">
+                <arg>
+                  <lit kind="float" value="0.0" />
+                </arg>
+                <arg>
+                  <lit kind="float" value="1.0" />
+                </arg>
+                <arg>
+                  <lit kind="float" value="0.0" />
+                </arg>
+              </call>
+            </arg>
+          </call>
+        </cond>
+        <then>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="hits" />
+                <lit kind="int" value="0" />
+              </index>
+            </target>
+            <value>
+              <member name="primitive">
+                <method name="committed_hit">
+                  <recv>
+                    <ident name="a" />
+                  </recv>
+                </method>
+              </member>
+            </value>
+          </assign>
+        </then>
+      </if>
+      <if>
+        <cond>
+          <binary op="and">
+            <ident name="first" />
+            <method name="committed">
+              <recv>
+                <ident name="b" />
+              </recv>
+            </method>
+          </binary>
+        </cond>
+        <then>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="hits" />
+                <member name="x">
+                  <ident name="id" />
+                </member>
+              </index>
+            </target>
+            <value>
+              <member name="instance">
+                <ident name="h" />
+              </member>
+            </value>
+          </assign>
+        </then>
+      </if>
+      <if>
+        <cond>
+          <method name="committed">
+            <recv>
+              <ident name="c" />
+            </recv>
+          </method>
+        </cond>
+        <then>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="hits" />
+                <member name="y">
+                  <ident name="id" />
+                </member>
+              </index>
+            </target>
+            <value>
+              <lit kind="uint" value="1" />
+            </value>
+          </assign>
+        </then>
+      </if>
+    </body>
+  </fn>
+</yiri>

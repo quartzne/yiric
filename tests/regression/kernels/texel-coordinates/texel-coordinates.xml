@@ -1,0 +1,333 @@
+<yiri version="1.0">
+  <resource name="tex">
+    <type name="texture2d">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="img">
+    <type name="rwtexture2d">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="vol">
+    <type name="texture3d">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="rvol">
+    <type name="rwtexture3d">
+      <type name="float" />
+    </type>
+  </resource>
+  <resource name="smp">
+    <type name="sampler" />
+  </resource>
+  <resource name="outf">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <const name="CORNER">
+    <method name="load">
+      <recv>
+        <ident name="tex" />
+      </recv>
+      <arg>
+        <call callee="int2">
+          <arg>
+            <lit kind="int" value="0" />
+          </arg>
+          <arg>
+            <lit kind="int" value="0" />
+          </arg>
+        </call>
+      </arg>
+    </method>
+  </const>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="id" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="v">
+        <member name="xy">
+          <index>
+            <ident name="outf" />
+            <member name="x">
+              <ident name="id" />
+            </member>
+          </index>
+        </member>
+      </let>
+      <let name="p">
+        <binary op="add">
+          <call callee="int2">
+            <arg>
+              <member name="xy">
+                <ident name="id" />
+              </member>
+            </arg>
+          </call>
+          <lit kind="int" value="1" />
+        </binary>
+      </let>
+      <let name="uv">
+        <binary op="div">
+          <binary op="add">
+            <call callee="float2">
+              <arg>
+                <member name="xy">
+                  <ident name="id" />
+                </member>
+              </arg>
+            </call>
+            <lit kind="float" value="0.5" />
+          </binary>
+          <call callee="float2">
+            <arg>
+              <method name="size">
+                <recv>
+                  <ident name="tex" />
+                </recv>
+              </method>
+            </arg>
+          </call>
+        </binary>
+      </let>
+      <let name="sum">
+        <binary op="add">
+          <binary op="add">
+            <binary op="add">
+              <method name="load">
+                <recv>
+                  <ident name="tex" />
+                </recv>
+                <arg>
+                  <member name="xy">
+                    <ident name="id" />
+                  </member>
+                </arg>
+              </method>
+              <method name="load">
+                <recv>
+                  <ident name="tex" />
+                </recv>
+                <arg>
+                  <ident name="p" />
+                </arg>
+              </method>
+            </binary>
+            <method name="load">
+              <recv>
+                <ident name="tex" />
+              </recv>
+              <arg>
+                <call callee="int2">
+                  <arg>
+                    <ident name="v" />
+                  </arg>
+                </call>
+              </arg>
+            </method>
+          </binary>
+          <ident name="CORNER" />
+        </binary>
+      </let>
+      <assign op="add">
+        <target>
+          <ident name="sum" />
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <method name="sample">
+                <recv>
+                  <ident name="tex" />
+                </recv>
+                <arg>
+                  <ident name="smp" />
+                </arg>
+                <arg>
+                  <ident name="uv" />
+                </arg>
+              </method>
+              <method name="sample">
+                <recv>
+                  <ident name="tex" />
+                </recv>
+                <arg>
+                  <ident name="smp" />
+                </arg>
+                <arg>
+                  <call callee="float2">
+                    <arg>
+                      <lit kind="float" value="0.5" />
+                    </arg>
+                  </call>
+                </arg>
+              </method>
+            </binary>
+            <method name="sample">
+              <recv>
+                <ident name="tex" />
+              </recv>
+              <arg>
+                <ident name="smp" />
+              </arg>
+              <arg>
+                <ident name="v" />
+              </arg>
+            </method>
+          </binary>
+        </value>
+      </assign>
+      <assign op="add">
+        <target>
+          <ident name="sum" />
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <method name="load">
+                <recv>
+                  <ident name="vol" />
+                </recv>
+                <arg>
+                  <ident name="id" />
+                </arg>
+              </method>
+              <method name="load">
+                <recv>
+                  <ident name="vol" />
+                </recv>
+                <arg>
+                  <call callee="int3">
+                    <arg>
+                      <ident name="p" />
+                    </arg>
+                    <arg>
+                      <lit kind="int" value="0" />
+                    </arg>
+                  </call>
+                </arg>
+              </method>
+            </binary>
+            <method name="sample">
+              <recv>
+                <ident name="vol" />
+              </recv>
+              <arg>
+                <ident name="smp" />
+              </arg>
+              <arg>
+                <call callee="float3">
+                  <arg>
+                    <ident name="uv" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="0.5" />
+                  </arg>
+                </call>
+              </arg>
+            </method>
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="img" />
+            <member name="xy">
+              <ident name="id" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <ident name="sum" />
+        </value>
+      </assign>
+      <assign op="add">
+        <target>
+          <index>
+            <ident name="img" />
+            <ident name="p" />
+          </index>
+        </target>
+        <value>
+          <lit kind="float" value="1.0" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <member name="x">
+            <index>
+              <ident name="img" />
+              <call callee="int2">
+                <arg>
+                  <ident name="v" />
+                </arg>
+              </call>
+            </index>
+          </member>
+        </target>
+        <value>
+          <lit kind="float" value="1.0" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="img" />
+            <call callee="uint2">
+              <arg>
+                <lit kind="uint" value="3" />
+              </arg>
+              <arg>
+                <member name="y">
+                  <ident name="id" />
+                </member>
+              </arg>
+            </call>
+          </index>
+        </target>
+        <value>
+          <index>
+            <ident name="img" />
+            <ident name="p" />
+          </index>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="rvol" />
+            <ident name="id" />
+          </index>
+        </target>
+        <value>
+          <binary op="mul">
+            <index>
+              <ident name="rvol" />
+              <call callee="int3">
+                <arg>
+                  <ident name="p" />
+                </arg>
+                <arg>
+                  <lit kind="int" value="1" />
+                </arg>
+              </call>
+            </index>
+            <lit kind="float" value="2.0" />
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

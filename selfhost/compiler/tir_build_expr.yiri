@@ -182,10 +182,6 @@ fn tbld_is_builtin(name: string) -> bool {
     return false;
 }
 
-fn tbld_int_ok(name: string) -> bool {
-    return name == "abs" || name == "sign" || name == "min" || name == "max" || name == "clamp" || name == "wave_active_sum";
-}
-
 fn tbld_want(inout b: TBld, inout m: TMod, inout e: Expr) -> int {
     if e.id < 0 || e.id >= b.tys.len() { return 0 - 1; }
     let s: string = b.tys[e.id];
@@ -724,10 +720,10 @@ fn tbld_bad_swz(inout b: TBld, inout m: TMod, t: int, name: string) -> bool {
     let ok: bool = name.len() >= 1 && name.len() <= 4;
     let i: int = 0;
     while i < name.len() {
-        if tir_swizzle_comp(name.byte(i)) < 0 { ok = false; }
+        let c: int = tir_swizzle_comp(name.byte(i));
+        if c < 0 || c >= tir_ty_len(m, t) { ok = false; }
         i = i + 1;
     }
-    if ok && name.len() == 1 { ok = tir_swizzle_comp(name.byte(0)) < tir_ty_len(m, t); }
     if !ok { tbld_err(b, m.cur_src, "invalid swizzle `" + name + "` on " + tir_ty_a(m, t)); }
     return !ok;
 }
@@ -761,7 +757,7 @@ const TBLD_CONST_CHAIN = 16;
 const TBLD_CONST_WIDE = 4096;
 const TBLD_CONST_NEST = 400;
 const TBLD_CONST_DEEP = 150000;
-const TBLD_CONST_MANY = 16777216;
+const TBLD_CONST_MANY = 100000;
 
 fn tbld_const_look(inout b: TBld, inout e: Expr, n: int) {
     if tbld_sty(b, e) == "" { b.cg.open[n] = true; }
@@ -1422,22 +1418,7 @@ fn tbld_bop_op(bop: int) -> int {
 }
 
 fn tbld_bop_src(bop: int) -> string {
-    if bop == BOP_ADD { return "`+`"; }
-    if bop == BOP_SUB { return "`-`"; }
-    if bop == BOP_MUL { return "`*`"; }
-    if bop == BOP_DIV { return "`/`"; }
-    if bop == BOP_MOD { return "`%`"; }
-    if bop == BOP_EQ { return "`==`"; }
-    if bop == BOP_NE { return "`!=`"; }
-    if bop == BOP_LT { return "`<`"; }
-    if bop == BOP_LE { return "`<=`"; }
-    if bop == BOP_GT { return "`>`"; }
-    if bop == BOP_GE { return "`>=`"; }
-    if bop == BOP_BAND { return "`&`"; }
-    if bop == BOP_BOR { return "`|`"; }
-    if bop == BOP_BXOR { return "`^`"; }
-    if bop == BOP_SHL { return "`<<`"; }
-    return "`>>`";
+    return "`" + sema_bop_sign(bop) + "`";
 }
 
 fn tbld_mix_msg(inout m: TMod, what: string, a: int, c: int) -> string {
@@ -1459,20 +1440,6 @@ fn tbld_cmp_msg(inout m: TMod, bop: int, t: int) -> string {
     let join: string = " && ";
     if bop == BOP_NE { join = " || "; }
     return op + " compares numbers, not a vector (`" + tir_ty_src(m, t) + "`); compare the components, as in `a.x " + o + " b.x" + join + "a.y " + o + " b.y`";
-}
-
-fn tbld_aop_bop(aop: int) -> int {
-    if aop == AOP_ADD { return BOP_ADD; }
-    if aop == AOP_SUB { return BOP_SUB; }
-    if aop == AOP_MUL { return BOP_MUL; }
-    if aop == AOP_DIV { return BOP_DIV; }
-    if aop == AOP_MOD { return BOP_MOD; }
-    if aop == AOP_BAND { return BOP_BAND; }
-    if aop == AOP_BOR { return BOP_BOR; }
-    if aop == AOP_BXOR { return BOP_BXOR; }
-    if aop == AOP_SHL { return BOP_SHL; }
-    if aop == AOP_SHR { return BOP_SHR; }
-    return 0;
 }
 
 fn tbld_binop(inout b: TBld, inout m: TMod, bop: int, x: int, y: int) -> int {
@@ -1617,6 +1584,11 @@ fn tbld_call(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr) -> int 
     let name: string = e.name;
     let fi: int = tbld_call_fn(b, name, e.kids.len());
     if fi >= 0 { return tbld_user_call(b, m, u, e, fi); }
+    if sema_struct_call(u, name, e.kids.len(), false) >= 0 {
+        let sargs: vec<int> = tbld_args(b, m, u, e, 0);
+        if !tbld_all_ok(sargs) { return 0 - 1; }
+        return tbld_struct_ctor(b, m, e, sargs);
+    }
     if name == "ray_query" {
         tbld_err(b, e.start, "`ray_query()` only makes a new query in a `let`; write `let q = ray_query();`");
         return 0 - 1;
@@ -1628,12 +1600,6 @@ fn tbld_call(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr) -> int 
         if is_builtin_ctor(name) { return tbld_ctor(b, m, name, args); }
         if name == "ray_make" { return tbld_ray_make(b, m, e, args); }
         return tbld_builtin(b, m, name, args);
-    }
-    let si: int = tbld_find(b.sname, name);
-    if si >= 0 {
-        let sargs: vec<int> = tbld_args(b, m, u, e, 0);
-        if !tbld_all_ok(sargs) { return 0 - 1; }
-        return tbld_struct_ctor(b, m, e, sargs);
     }
     tbld_err(b, e.start, "undefined name `" + name + "`");
     return 0 - 1;
@@ -1670,8 +1636,10 @@ fn tbld_ctor(inout b: TBld, inout m: TMod, name: string, args: vec<int>) -> int 
     let el: int = tir_ty_scalar(m, to);
     let parts: vec<int> = vec_new();
     let k: int = 0;
+    let total: int = 0;
     while k < args.len() {
         let n: int = tir_ty_ncomp(m, tir_val_ty(m, args[k]));
+        total = total + n;
         if n == 0 {
             tbld_err(b, m.cur_src, "`" + name + "` takes numbers and vectors, not " + tir_ty_a(m, tir_val_ty(m, args[k])));
             return 0 - 1;
@@ -1686,6 +1654,10 @@ fn tbld_ctor(inout b: TBld, inout m: TMod, name: string, args: vec<int>) -> int 
         let pt: int = tir_ty_comps(m, el, n);
         parts.push(tbld_conv(b, m, args[k], pt));
         k = k + 1;
+    }
+    if total != tir_ty_ncomp(m, to) || total < 2 {
+        tbld_err(b, m.cur_src, "`" + name + "` takes one argument or components adding to " + int_to_str(tir_ty_ncomp(m, to)));
+        return 0 - 1;
     }
     return tbld_compose(m, to, parts);
 }
@@ -1780,7 +1752,7 @@ fn tbld_builtin(inout b: TBld, inout m: TMod, name: string, args: vec<int>) -> i
         tbld_err(b, m.cur_src, "`dot` takes two vectors, not `" + tir_ty_src(m, ct) + "`; multiply numbers with `*`");
         return 0 - 1;
     }
-    if !tbld_int_ok(name) || tir_ty_is_bool(m, ct) { ct = tbld_floatify(m, ct); }
+    if !builtin_keeps_int(name) || tir_ty_is_bool(m, ct) { ct = tbld_floatify(m, ct); }
     let conv: vec<int> = vec_new();
     k = 0;
     while k < args.len() {

@@ -89,6 +89,8 @@ struct Tok {
     f: float,
 }
 
+const LEX_NAME_MAX = 65535;
+
 fn kw_of(s: string) -> int {
     if s == "resource" { return KW_RESOURCE; }
     if s == "struct" { return KW_STRUCT; }
@@ -208,22 +210,22 @@ fn lex_cmp_digits(text: string, at: int, b: string) -> int {
     return 0;
 }
 
-fn lex_warn(path: string, src: string, s: int, e: int, msg: string, chain: string, inout warns: int) {
+fn lex_warn(path: string, inout src: string, s: int, e: int, msg: string, chain: string, inout warns: int, inout at: DiagPos) {
     let no_notes: vec<string> = vec_new();
-    emit_diag_full(path, src, s, e, "warning", msg, chain, no_notes);
+    emit_diag_at(path, src, s, e, "warning", msg, chain, no_notes, at);
     warns = warns + 1;
 }
 
-fn lex_warn_escape(path: string, src: string, at: int, e: int, chain: string, inout warns: int) {
+fn lex_warn_escape(path: string, inout src: string, at: int, e: int, chain: string, inout warns: int, inout seen: DiagPos) {
     if e == 10 {
-        lex_warn(path, src, at, at + 2, "a backslash before a line break keeps the line break and continues the string literal on the next line; write `\\n` for a newline", chain, warns);
+        lex_warn(path, src, at, at + 2, "a backslash before a line break keeps the line break and continues the string literal on the next line; write `\\n` for a newline", chain, warns, seen);
         return;
     }
     if e < 32 || e > 126 {
-        lex_warn(path, src, at, at + 2, "unknown escape: a backslash followed by byte " + int_to_str(e) + " in a string literal stands for that byte", chain, warns);
+        lex_warn(path, src, at, at + 2, "unknown escape: a backslash followed by byte " + int_to_str(e) + " in a string literal stands for that byte", chain, warns, seen);
         return;
     }
-    lex_warn(path, src, at, at + 2, "unknown escape `\\" + str_from_byte(e) + "` in a string literal; it stands for `" + str_from_byte(e) + "`", chain, warns);
+    lex_warn(path, src, at, at + 2, "unknown escape `\\" + str_from_byte(e) + "` in a string literal; it stands for `" + str_from_byte(e) + "`", chain, warns, seen);
 }
 
 fn lex_tail_closes(inout toks: vec<Tok>, b: int) -> bool {
@@ -241,9 +243,115 @@ fn lex_tail_closes(inout toks: vec<Tok>, b: int) -> bool {
     return last != TK_SEMI && last != TK_RBRACE;
 }
 
+fn lex_char(inout src: string, at: int, inout cp: int) -> int {
+    let b: int = src.byte(at);
+    let n: int = 0;
+    if b >= 194 && b <= 223 {
+        n = 2;
+        cp = b - 192;
+    }
+    if b >= 224 && b <= 239 {
+        n = 3;
+        cp = b - 224;
+    }
+    if b >= 240 && b <= 244 {
+        n = 4;
+        cp = b - 240;
+    }
+    if n == 0 || at + n > src.len() { return 0; }
+    let k: int = 1;
+    while k < n {
+        let c: int = src.byte(at + k);
+        if c < 128 || c > 191 { return 0; }
+        cp = cp * 64 + c - 128;
+        k = k + 1;
+    }
+    if n == 3 && (cp < 2048 || (cp >= 55296 && cp <= 57343)) { return 0; }
+    if n == 4 && (cp < 65536 || cp > 1114111) { return 0; }
+    return n;
+}
+
+fn lex_name_char(cp: int) -> bool {
+    if cp < 192 { return cp == 170 || cp == 181 || cp == 186; }
+    if cp == 215 || cp == 247 { return false; }
+    if cp >= 8192 && cp <= 12351 { return false; }
+    if cp >= 57344 && cp <= 63743 { return false; }
+    if cp >= 65024 && cp <= 65135 { return false; }
+    if cp >= 65280 && cp <= 65381 { return (cp >= 65296 && cp <= 65305) || (cp >= 65313 && cp <= 65338) || (cp >= 65345 && cp <= 65370); }
+    if cp >= 65520 && cp <= 65535 { return false; }
+    return cp != 65279 && (cp < 126976 || cp > 131071);
+}
+
+fn lex_name_end(inout src: string, at: int, inout bad: bool) -> int {
+    let p: int = at;
+    while p < src.len() {
+        if src.byte(p) < 128 {
+            if !is_alnum(src.byte(p)) { return p; }
+            p = p + 1;
+            continue;
+        }
+        let torn: bool = false;
+        while p < src.len() && src.byte(p) > 127 {
+            let cp: int = 0;
+            let n: int = lex_char(src, p, cp);
+            if n > 0 && !torn && !lex_name_char(cp) { return p; }
+            if n == 0 {
+                torn = true;
+                bad = true;
+                n = 1;
+            }
+            p = p + n;
+        }
+    }
+    return p;
+}
+
+fn lex_bad_char(path: string, inout src: string, at: int, chain: string) -> int {
+    let cp: int = 0;
+    let end: int = at + lex_char(src, at, cp);
+    let digits: string = "0123456789ABCDEF";
+    let hex: string = "";
+    let v: int = cp;
+    while v > 0 || hex.len() < 4 {
+        hex = digits.slice(v % 16, v % 16 + 1) + hex;
+        v = v / 16;
+    }
+    let msg: string = "unexpected character `" + src.slice(at, end) + "` (U+" + hex + ")";
+    if cp <= 160 || (cp >= 8192 && cp <= 8207) || (cp >= 8232 && cp <= 8239) || (cp >= 8287 && cp <= 8303) || cp == 12288 || cp == 65279 {
+        msg = "unexpected invisible character U+" + hex + "; delete it or write a space";
+    }
+    let no_notes: vec<string> = vec_new();
+    emit_diag_full(path, src, at, end, "error", msg, chain, no_notes);
+    return end;
+}
+
+fn lex_mark(path: string, inout src: string, chain: string, inout errs: int) -> int {
+    let n: int = src.len();
+    let at: int = 0;
+    let msg: string = "";
+    if n >= 3 && src.byte(0) == 239 && src.byte(1) == 187 && src.byte(2) == 191 {
+        at = 3;
+        msg = "the file starts with a byte order mark (U+FEFF); save it as UTF-8 without one";
+    }
+    if n >= 2 && ((src.byte(0) == 255 && src.byte(1) == 254) || (src.byte(0) == 254 && src.byte(1) == 255)) {
+        at = n;
+        msg = "the file is UTF-16; save it as UTF-8";
+    }
+    if at > 0 {
+        let no_notes: vec<string> = vec_new();
+        let end: int = at;
+        if at == n { end = 2; }
+        emit_diag_full(path, src, 0, end, "error", msg, chain, no_notes);
+        errs = errs + 1;
+    }
+    return at;
+}
+
 fn lex_via(src: string, path: string, chain: string, inout errs: int, inout warns: int) -> vec<Tok> {
+    let seen: DiagPos = diag_pos();
     let toks: vec<Tok> = vec_new();
-    let pos = 0;
+    let told: vec<string> = vec_new();
+    let pos: int = lex_mark(path, src, chain, errs);
     let n = src.len();
     while pos < n {
         let b = src.byte(pos);
@@ -266,7 +374,7 @@ fn lex_via(src: string, path: string, chain: string, inout errs: int, inout warn
             if pos + 1 < n {
                 pos = pos + 2;
             } else {
-                lex_warn(path, src, cstart, cstart + 2, "unterminated block comment: `/*` has no `*/`, so the rest of the file is a comment", chain, warns);
+                lex_warn(path, src, cstart, cstart + 2, "unterminated block comment: `/*` has no `*/`, so the rest of the file is a comment", chain, warns, seen);
                 if !lex_tail_closes(toks, src.byte(n - 1)) { pos = n; }
             }
             continue;
@@ -289,10 +397,10 @@ fn lex_via(src: string, path: string, chain: string, inout errs: int, inout warn
                 }
                 let v: int = i32_wrap(hi) * 4294967296 + lo;
                 if pos == hstart {
-                    lex_warn(path, src, start, pos, "hex literal `" + src.slice(start, pos) + "` has no digits; it reads as 0", chain, warns);
+                    lex_warn(path, src, start, pos, "hex literal `" + src.slice(start, pos) + "` has no digits; it reads as 0", chain, warns, seen);
                 }
                 if sig > 16 {
-                    lex_warn(path, src, start, pos, "hex literal `" + src.slice(start, pos) + "` has more than 64 bits; its leading digits are cut off", chain, warns);
+                    lex_warn(path, src, start, pos, "hex literal `" + src.slice(start, pos) + "` has more than 64 bits; its leading digits are cut off", chain, warns, seen);
                 }
                 let isu = 0;
                 if pos < n && src.byte(pos) == 117 {
@@ -332,7 +440,7 @@ fn lex_via(src: string, path: string, chain: string, inout errs: int, inout warn
                     pos = pos + 1;
                 }
                 if pos == estart {
-                    lex_warn(path, src, start, pos, "exponent of `" + src.slice(start, pos) + "` has no digits; it reads as `" + src.slice(start, estart - 2) + "`", chain, warns);
+                    lex_warn(path, src, start, pos, "exponent of `" + src.slice(start, pos) + "` has no digits; it reads as `" + src.slice(start, estart - 2) + "`", chain, warns, seen);
                 }
             }
             if pos < n && src.byte(pos) == 102 {
@@ -347,7 +455,7 @@ fn lex_via(src: string, path: string, chain: string, inout errs: int, inout warn
                         t.u = parse_int(text);
                     } else {
                         let no_notes_u: vec<string> = vec_new();
-                        emit_diag_full(path, src, start, pos, "error", "integer literal `" + text + "u` is out of range: it does not fit in 64 bits", chain, no_notes_u);
+                        emit_diag_at(path, src, start, pos, "error", "integer literal `" + text + "u` is out of range: it does not fit in 64 bits", chain, no_notes_u, seen);
                         errs = errs + 1;
                     }
                     toks.push(t);
@@ -362,7 +470,7 @@ fn lex_via(src: string, path: string, chain: string, inout errs: int, inout warn
                 let t = mk_tok(TK_FLOAT, start, pos);
                 if lex_float_out_of_range(text) {
                     let no_notes_f: vec<string> = vec_new();
-                    emit_diag_full(path, src, start, pos, "error", "float literal `" + src.slice(start, pos) + "` is out of range for a 64-bit float", chain, no_notes_f);
+                    emit_diag_at(path, src, start, pos, "error", "float literal `" + src.slice(start, pos) + "` is out of range for a 64-bit float", chain, no_notes_f, seen);
                     errs = errs + 1;
                 } else {
                     t.f = parse_float(text);
@@ -374,7 +482,7 @@ fn lex_via(src: string, path: string, chain: string, inout errs: int, inout warn
                     t.u = parse_int(text);
                 } else {
                     let no_notes_i: vec<string> = vec_new();
-                    emit_diag_full(path, src, start, pos, "error", "integer literal `" + text + "` is out of range: it does not fit in 64 bits", chain, no_notes_i);
+                    emit_diag_at(path, src, start, pos, "error", "integer literal `" + text + "` is out of range: it does not fit in 64 bits", chain, no_notes_i, seen);
                     errs = errs + 1;
                 }
                 toks.push(t);
@@ -395,7 +503,7 @@ fn lex_via(src: string, path: string, chain: string, inout errs: int, inout warn
                         if e == 116 {
                             value = value + str_from_byte(9);
                         } else {
-                            if e != 34 && e != 92 { lex_warn_escape(path, src, pos - 1, e, chain, warns); }
+                            if e != 34 && e != 92 { lex_warn_escape(path, src, pos - 1, e, chain, warns, seen); }
                             value = value + str_from_byte(e);
                         }
                     }
@@ -408,19 +516,48 @@ fn lex_via(src: string, path: string, chain: string, inout errs: int, inout warn
             if pos < n && src.byte(pos) == 34 {
                 pos = pos + 1;
             } else {
-                lex_warn(path, src, start, pos, "unterminated string literal: it ends at the end of the line", chain, warns);
+                lex_warn(path, src, start, pos, "unterminated string literal: it ends at the end of the line", chain, warns, seen);
             }
             let t = mk_tok(TK_STR, start, pos);
             t.text = value;
             toks.push(t);
             continue;
         }
-        if is_alpha(b) {
+        let torn: bool = false;
+        if b > 127 && lex_name_end(src, pos, torn) == pos {
+            pos = lex_bad_char(path, src, pos, chain);
+            errs = errs + 1;
+            continue;
+        }
+        if is_alpha(b) || b > 127 {
             let start = pos;
             while pos < n && is_alnum(src.byte(pos)) {
                 pos = pos + 1;
             }
+            let ascii: int = pos;
+            if pos < n && src.byte(pos) > 127 { pos = lex_name_end(src, pos, torn); }
             let text = src.slice(start, pos);
+            if pos > ascii {
+                let said: bool = false;
+                let j: int = 0;
+                while j < told.len() {
+                    if told[j] == text { said = true; }
+                    j = j + 1;
+                }
+                if !said {
+                    let no_notes_n: vec<string> = vec_new();
+                    let bad_name: string = "`" + text + "` is not a name: write names with the letters a-z and A-Z, digits and `_`";
+                    if torn { bad_name = "unexpected characters `" + text + "`: the file is not UTF-8 here; save it as UTF-8"; }
+                    emit_diag_at(path, src, start, pos, "error", bad_name, chain, no_notes_n, seen);
+                    errs = errs + 1;
+                    told.push(text);
+                }
+            }
+            if text.len() > LEX_NAME_MAX {
+                let no_notes: vec<string> = vec_new();
+                emit_diag_at(path, src, start, pos, "error", "this name is " + int_to_str(text.len()) + " letters long, and a name has at most " + int_to_str(LEX_NAME_MAX), chain, no_notes, seen);
+                errs = errs + 1;
+            }
             let kw = kw_of(text);
             let t = mk_tok(TK_IDENT, start, pos);
             if kw != 0 {
@@ -574,7 +711,7 @@ fn lex_via(src: string, path: string, chain: string, inout errs: int, inout warn
         if b == 33 { k = TK_BANG; }
         if k == 0 {
             let no_notes: vec<string> = vec_new();
-            emit_diag_full(path, src, start, start + 1, "error", "unexpected character `" + str_from_byte(b) + "`", chain, no_notes);
+            emit_diag_at(path, src, start, start + 1, "error", "unexpected character `" + str_from_byte(b) + "`", chain, no_notes, seen);
             errs = errs + 1;
             pos = pos + 1;
             continue;

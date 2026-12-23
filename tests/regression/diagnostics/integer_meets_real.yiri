@@ -1,0 +1,29 @@
+resource outf: buffer<float2>;
+resource outp: buffer<int2>;
+resource small: buffer<half>;
+
+const HALF = int2(5, 7) * 0.5;
+const IDLE = 0.5 * uint3(1u, 2u, 3u);
+
+@kernel
+@numthreads(8, 8, 1)
+fn k(@dispatch_id id: uint3) {
+    let h = small[id.x];
+    let x = outf[id.x].x;
+    let v = outf[id.y];
+    let p = outp[id.x];
+    let n = p.x;
+    let uv = (id.xy + 0.5) / float2(1280.0, 720.0);
+    let a = 0.5 * p;
+    let b = p + v;
+    let c = x * id.xy;
+    let d = (p + 1) / 2.0;
+    let e = n + h;
+    let f = -1 * h;
+    let g = p % h;
+    p *= 0.5;
+    p -= v;
+    n += h;
+    outp[id.y] /= x;
+    outf[0] = float2(HALF);
+}

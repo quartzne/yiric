@@ -1,0 +1,27 @@
+struct Cell { gain: float }
+
+resource outf: buffer<float4>;
+resource outn: buffer<int>;
+
+fn tint(color: float3) -> float4 { return color; }
+fn unit() -> float { return 1; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let n: int = 1.5;
+    let x: float = -1;
+    let cell: Cell;
+    let on = id.x > 1u;
+    outf[id.x] = float2(1.0, 2.0);
+    outf[id.y] = tint(outf[id.x]);
+    n *= 0.5;
+    outn[id.x] = outf[id.x];
+    let sum = x + on;
+    let both = on & on;
+    let twice = cell * 2.0;
+    let flip = -on;
+    let none = !n;
+    let any = n && on;
+    let same = on == n;
+}

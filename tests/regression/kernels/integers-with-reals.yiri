@@ -1,0 +1,46 @@
+resource outf: buffer<float>;
+resource outv: buffer<float2>;
+resource outp: buffer<int2>;
+resource small: buffer<half>;
+
+const HALF = float2(int2(5, 7)) * 0.5;
+
+@kernel
+@numthreads(8, 8, 1)
+fn k(@dispatch_id id: uint3) {
+    let h = small[id.x];
+    let x = outf[id.x];
+    let v = outv[id.y];
+    let p = outp[id.x];
+    let n = p.x;
+
+    outf[0] = 1 + x;
+    outf[1] = x * 2;
+    outf[2] = n * x;
+    outf[3] = x - id.x;
+    outf[4] = h + x;
+    outf[5] = float(h * 2);
+    outf[6] = float(h - n);
+    outf[7] = float(n) + h;
+    outf[8] = 3u / x;
+
+    outv[0] = (float2(id.xy) + 0.5) / float2(1280.0, 720.0);
+    outv[1] = v + p;
+    outv[2] = v * id.xy;
+    outv[3] = v / n;
+    outv[4] = n * v;
+    outv[5] = 2 * v;
+    outv[6] = float2(p) + v;
+    outv[7] = v * h;
+    outv[8] = HALF;
+
+    outp[0] = p * 2;
+    outp[1] = p / int2(id.xy);
+    outp[2] = p + id.xy;
+    outp[3] = n * p;
+    outp[4] = int2(float2(p) * 0.5);
+    outp[5] = p / 2;
+    p = int2(float2(p) * x);
+    n = int(float(n) * x);
+    outp[6] = p + n;
+}

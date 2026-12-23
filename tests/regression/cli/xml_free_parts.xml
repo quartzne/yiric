@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<yiri version="0.3" xmlns:ed="urn:editor" editor="nodes">
+  <ed:view zoom="2"><ed:pan x="1" y="2" /></ed:view>
+  <resource name="o" ed:x="10"><type name="buffer"><type name="uint" /></type></resource>
+  <struct name="Tap"><field name="at" note="a b"><type name="uint" /></field><field name="w"><type name="float[4]" /></field></struct>
+  <fn name="bump">
+    <param name="x"><type name="uint" /></param>
+    <returns><type name="uint" /></returns>
+    <body><return><binary op="add"><ed:pos x="3" /><ident name="x" /><lit kind="uint" value="0x1u" /></binary></return></body>
+  </fn>
+  <fn name="k" color="red">
+    <annotation name="kernel" />
+    <annotation name="numthreads"><arg kind="int" value="8" /><arg kind="uint" value="1" /><arg kind="int" value=" 1 " /></annotation>
+    <param name="d"><annotation name="dispatch_id" /><type name="uint3" /></param>
+    <body>
+      <ed:pos x="3" y="4"><ed:deep /></ed:pos>
+      <let name="i"><member name="x"><ident name="d" /></member></let>
+      <for><init /><cond><binary op="lt"><ident name="i" /><lit kind="uint" value="4" /></binary></cond><step /><body><assign op="add"><target><ident name="i" /></target><value><lit kind="uint" value="4001" /></value></assign></body></for>
+      <for>
+        <init><assign op="add"><target><ident name="i" /></target><value><lit kind="uint" value="1" /></value></assign></init>
+        <cond><binary op="lt"><ident name="i" /><lit kind="uint" value="9" /></binary></cond>
+        <step><if><cond><binary op="gt"><ident name="i" /><lit kind="uint" value="2" /></binary></cond><then><assign op="add"><target><ident name="i" /></target><value><lit kind="uint" value="2" /></value></assign></then><else><assign op="add"><target><ident name="i" /></target><value><lit kind="uint" value="1" /></value></assign></else></if></step>
+        <body />
+      </for>
+      <if><cond><binary op="gt"><ident name="i" /><method name="len"><arg><ident name="o" /></arg></method></binary></cond><then /><else /></if>
+      <exprstmt><call callee="bump"><arg key="x"><ident name="i" /></arg></call></exprstmt>
+      <assign op="assign"><target><index><ident name="o" /><member name="x"><ident name="d" /></member></index></target><value><call callee="bump"><arg><ident name="i" /></arg></call></value></assign>
+    </body>
+  </fn>
+</yiri>

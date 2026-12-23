@@ -1,0 +1,232 @@
+<yiri version="1.0">
+  <struct name="Lens">
+    <field name="radius">
+      <type name="float" />
+    </field>
+    <field name="focus">
+      <type name="float" />
+    </field>
+  </struct>
+  <struct name="Camera">
+    <field name="eye">
+      <type name="float3" />
+    </field>
+    <field name="frame">
+      <type name="uint" />
+    </field>
+    <field name="view">
+      <type name="float4x4" />
+    </field>
+    <field name="dir">
+      <type name="float3" />
+    </field>
+    <field name="near">
+      <type name="float" />
+    </field>
+    <field name="lens">
+      <type name="Lens" />
+    </field>
+  </struct>
+  <struct name="Vel">
+    <field name="v">
+      <type name="float3" />
+    </field>
+  </struct>
+  <struct name="Small">
+    <field name="a">
+      <type name="half" />
+    </field>
+    <field name="b">
+      <type name="float" />
+    </field>
+    <field name="c">
+      <type name="half" />
+    </field>
+  </struct>
+  <resource name="cam">
+    <type name="constant">
+      <type name="Camera" />
+    </type>
+  </resource>
+  <resource name="vels">
+    <type name="buffer">
+      <type name="Vel" />
+    </type>
+  </resource>
+  <resource name="xforms">
+    <type name="buffer">
+      <type name="float4x4" />
+    </type>
+  </resource>
+  <resource name="small">
+    <type name="buffer">
+      <type name="Small" />
+    </type>
+  </resource>
+  <resource name="spare">
+    <type name="buffer">
+      <type name="float3" />
+    </type>
+  </resource>
+  <resource name="out_f">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <fn name="gather">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="d" />
+        </member>
+      </let>
+      <let name="s">
+        <index>
+          <ident name="small" />
+          <ident name="i" />
+        </index>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="xforms" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <index>
+              <ident name="xforms" />
+              <binary op="add">
+                <ident name="i" />
+                <lit kind="uint" value="1" />
+              </binary>
+            </index>
+            <member name="view">
+              <ident name="cam" />
+            </member>
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="small" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <call callee="Small">
+            <arg>
+              <member name="c">
+                <ident name="s" />
+              </member>
+            </arg>
+            <arg>
+              <binary op="mul">
+                <member name="b">
+                  <ident name="s" />
+                </member>
+                <lit kind="float" value="2.0" />
+              </binary>
+            </arg>
+            <arg>
+              <member name="a">
+                <ident name="s" />
+              </member>
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <member name="v">
+            <index>
+              <ident name="vels" />
+              <ident name="i" />
+            </index>
+          </member>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="mul">
+              <member name="v">
+                <index>
+                  <ident name="vels" />
+                  <ident name="i" />
+                </index>
+              </member>
+              <member name="focus">
+                <member name="lens">
+                  <ident name="cam" />
+                </member>
+              </member>
+            </binary>
+            <member name="dir">
+              <ident name="cam" />
+            </member>
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out_f" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <call callee="float4">
+            <arg>
+              <binary op="add">
+                <member name="eye">
+                  <ident name="cam" />
+                </member>
+                <member name="v">
+                  <index>
+                    <ident name="vels" />
+                    <binary op="add">
+                      <ident name="i" />
+                      <lit kind="uint" value="1" />
+                    </binary>
+                  </index>
+                </member>
+              </binary>
+            </arg>
+            <arg>
+              <binary op="add">
+                <binary op="add">
+                  <call callee="float">
+                    <arg>
+                      <member name="frame">
+                        <ident name="cam" />
+                      </member>
+                    </arg>
+                  </call>
+                  <member name="near">
+                    <ident name="cam" />
+                  </member>
+                </binary>
+                <member name="radius">
+                  <member name="lens">
+                    <ident name="cam" />
+                  </member>
+                </member>
+              </binary>
+            </arg>
+          </call>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

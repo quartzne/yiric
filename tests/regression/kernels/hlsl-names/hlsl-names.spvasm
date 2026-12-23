@@ -104,7 +104,7 @@
                OpName %14 "Twice_std430"
                OpMemberName %14 0 "x"
                OpMemberName %14 1 "y"
-               OpMemberName %14 2 "x"
+               OpMemberName %14 2 "z"
                OpName %16 "buffer<Twice>"
                OpName %18 "pairs"
                OpName %21 "buffer<f32x4>"
@@ -117,7 +117,7 @@
                OpName %66 "Twice"
                OpMemberName %66 0 "x"
                OpMemberName %66 1 "y"
-               OpMemberName %66 2 "x"
+               OpMemberName %66 2 "z"
                OpDecorate %2 ArrayStride 4
                OpDecorate %3 Block
                OpMemberDecorate %3 0 Offset 0

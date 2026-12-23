@@ -1,0 +1,17 @@
+resource shades: buffer<sampler>;
+resource queries: buffer<ray_query>;
+resource pages: buffer<texture2d<float4>>;
+resource lists: buffer<buffer<uint>>;
+resource scenes: buffer<accel>;
+resource outf: buffer<float>;
+resource smp: sampler;
+resource albedo: texture2d<float4>;
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    outf[id.x] = albedo.sample(shades[id.x], float2(0.5, 0.5)).x;
+    outf[id.y] = pages[id.x].load(id.xy).x + float(lists[id.x][id.y]);
+    outf[id.z] = float(lists.len());
+    let first = lists[0];
+}

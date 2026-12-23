@@ -51,6 +51,23 @@
     "no_output": true
   },
   {
+    "name": "names_outside_ascii",
+    "args": [
+      "names_outside_ascii.yiri"
+    ],
+    "code": 1,
+    "contains": [
+      "names_outside_ascii\\.yiri:3:8: error: [^\n]* is not a name: write names with the letters a-z and A-Z, digits and `_`",
+      "names_outside_ascii\\.yiri:3:24: error: [^\n]* is not a name: write names with the letters a-z and A-Z, digits and `_`",
+      "names_outside_ascii\\.yiri:5:4: error: [^\n]* is not a name: write names with the letters a-z and A-Z, digits and `_`",
+      "names_outside_ascii\\.yiri:10:9: error: [^\n]* is not a name: write names with the letters a-z and A-Z, digits and `_`",
+      "names_outside_ascii\\.yiri:11:10: error: unexpected character [^\n]*\\(U\\+2082\\)",
+      "names_outside_ascii\\.yiri:12:33: error: unexpected invisible character U\\+3000[;] delete it or write a space",
+      "yiric: 6 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "no_output": true
+  },
+  {
     "name": "unknown_schedule",
     "args": [
       "ok_kernel.yiri",
@@ -178,7 +195,7 @@
     ],
     "code": 1,
     "contains": [
-      "dxil_float3_refused\\.yiri:1:10: error: the elements of `vels` are laid out differently in DXIL than the manifest says, so --target dxil refuses it",
+      "dxil_float3_refused\\.yiri:1:10: error: the elements of `vels` are 12 bytes apart in HLSL and 16 in the manifest, so the shader would not read what the host writes[;] declare a struct with the `float3` in it",
       "yiric: 1 error\\(s\\), 0 warning\\(s\\)"
     ]
   },
@@ -2771,6 +2788,21 @@
     ]
   },
   {
+    "name": "names_not_utf8_json",
+    "args": [
+      "names_not_utf8.yiri",
+      "--check",
+      "--diag-json"
+    ],
+    "code": 1,
+    "contains": [
+      "{\"file\":\"[^\"]*names_not_utf8\\.yiri\",\"line\":7,\"col\":9,\"end_line\":7,\"end_col\":11,\"severity\":\"error\",\"message\":\"unexpected characters `\\\\ufffd\\\\ufffd`: the file is not UTF-8 here[;] save it as UTF-8\"}",
+      "{\"file\":\"[^\"]*names_not_utf8\\.yiri\",\"line\":8,\"col\":23,\"end_line\":8,\"end_col\":28,\"severity\":\"error\",\"message\":\"unexpected characters `max\\\\ufffd\\\\ufffd`: the file is not UTF-8 here[;] save it as UTF-8\"}",
+      "yiric: 2 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "no_output": true
+  },
+  {
     "name": "array_hlsl_static_const",
     "args": [
       "array_lower.yiri",
@@ -3405,9 +3437,8 @@
     ],
     "code": 1,
     "contains": [
-      "{\"file\":\"[^\"]*diag_json_nbsp\\.yiri\",\"line\":6,\"col\":17,\"end_line\":6,\"end_col\":18,\"severity\":\"error\",\"message\":\"unexpected character `\\\\ufffd`\"}",
-      "{\"file\":\"[^\"]*diag_json_nbsp\\.yiri\",\"line\":6,\"col\":18,\"end_line\":6,\"end_col\":19,\"severity\":\"error\",\"message\":\"unexpected character `\\\\ufffd`\"}",
-      "yiric: 2 error"
+      "{\"file\":\"[^\"]*diag_json_nbsp\\.yiri\",\"line\":6,\"col\":17,\"end_line\":6,\"end_col\":19,\"severity\":\"error\",\"message\":\"unexpected invisible character U\\+00A0[;] delete it or write a space\"}",
+      "yiric: 1 error\\(s\\), 0 warning\\(s\\)"
     ],
     "no_output": true
   },
@@ -3732,36 +3763,34 @@
     ]
   },
   {
-    "name": "duplicate_names_warn",
+    "name": "duplicate_names",
     "args": [
       "duplicate_names.yiri",
       "--emit-tir",
       "--opt",
       "1"
     ],
-    "code": 0,
+    "code": 1,
     "contains": [
-      "duplicate_names\\.yiri:1:41: warning: duplicate field `gain` in struct `Cell`: the first one counts",
-      "duplicate_names\\.yiri:8:28: warning: duplicate parameter `x` of `later`: the last one counts",
-      "duplicate_names\\.yiri:13:40: warning: duplicate parameter `id` of `k`: the last one counts",
-      "store %[0-9]+, u32 3 ",
-      "load u32x3 @group_id"
+      "duplicate_names\\.yiri:1:41: error: duplicate field `gain` in struct `Cell`[;] give each field its own name",
+      "duplicate_names\\.yiri:8:28: error: duplicate parameter `x` of `later`[;] give each parameter its own name",
+      "duplicate_names\\.yiri:13:40: error: duplicate parameter `id` of `k`[;] give each parameter its own name",
+      "yiric: 3 error\\(s\\), 0 warning\\(s\\)"
     ],
-    "excludes": [
-      "error",
-      "load u32x3 @dispatch_id"
-    ]
+    "no_output": true
   },
   {
-    "name": "duplicate_names_deny",
+    "name": "duplicate_names_check",
     "args": [
       "duplicate_names.yiri",
-      "--check",
-      "--deny-warnings"
+      "--check"
     ],
     "code": 1,
     "contains": [
-      "yiric: 0 error\\(s\\), 3 warning\\(s\\)"
+      "duplicate_names\\.yiri:1:41: error: duplicate field `gain` in struct `Cell`[;] give each field its own name",
+      "duplicate_names\\.yiri:8:28: error: duplicate parameter `x` of `later`[;] give each parameter its own name",
+      "duplicate_names\\.yiri:13:40: error: duplicate parameter `id` of `k`[;] give each parameter its own name",
+      "yiric: 3 error\\(s\\), 0 warning\\(s\\)"
     ],
     "no_output": true
   },
@@ -3979,6 +4008,18 @@
     ]
   },
   {
+    "name": "unknown_element_library",
+    "args": [
+      "unknown_element_library.yiri",
+      "--check"
+    ],
+    "code": 1,
+    "contains": [
+      "unknown_element_library\\.yiri:1:10: error: resource `lost` is a `buffer<nope>`, and the type `nope` does not exist in kernels[;] declare `struct nope` or correct the name\r?\n[^\n]*unknown_element_library\\.yiri:2:10: error: resource `scale` is a `constant<float>`, but `constant<T>` holds a struct[;] put the `float` in one\r?\n[^\n]*yiric: 2 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "no_output": true
+  },
+  {
     "name": "for_init_typed_warn",
     "args": [
       "for_init_typed_warn.yiri",
@@ -4010,15 +4051,17 @@
     ]
   },
   {
-    "name": "rq_shadow_inner_warn",
+    "name": "rq_shadow_inner",
     "args": [
       "rq_shadow_inner.yiri",
       "--check"
     ],
-    "code": 0,
+    "code": 1,
     "contains": [
-      "rq_shadow_inner\\.yiri:15:8: warning: ray query `q` is used before `trace`: the `trace` was on another `q` in an inner block"
-    ]
+      "rq_shadow_inner\\.yiri:15:8: error: ray query `q` is used before `trace`: the `trace` was on another `q` in an inner block",
+      "yiric: 1 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "no_output": true
   },
   {
     "name": "rq_shadow_outer_ok",
@@ -4058,16 +4101,16 @@
     ]
   },
   {
-    "name": "from_xml_numthreads_warn",
+    "name": "from_xml_numthreads_short",
     "args": [
       "numthreads_short.xml",
-      "--from-xml",
-      "--check"
+      "--from-xml"
     ],
-    "code": 0,
+    "code": 1,
     "contains": [
-      "warning: `@numthreads` of `fill` must be three positive integer literals \\(got 2 argument\\(s\\)\\); the kernel is compiled with \\(8, 4, 1\\)"
-    ]
+      "numthreads_short\\.xml:9:5: error: `@numthreads` takes exactly three arguments, got 2"
+    ],
+    "no_output": true
   },
   {
     "name": "from_xml_unknown_ann",
@@ -4102,21 +4145,6 @@
     "no_output": true
   },
   {
-    "name": "ternary_first_arm_warn",
-    "args": [
-      "ternary_first_arm.yiri",
-      "--check"
-    ],
-    "code": 0,
-    "contains": [
-      "ternary_first_arm\\.yiri:6:13: warning: `\\?:` has the type of its first arm, `int`: when the second arm \\(`float`\\) is chosen its value is converted to `int`"
-    ],
-    "excludes": [
-      "ternary_first_arm\\.yiri:7:",
-      "error"
-    ]
-  },
-  {
     "name": "call_kernel_sv",
     "args": [
       "call_kernel_sv.yiri"
@@ -4141,7 +4169,6 @@
       "lower_positions\\.yiri:24:8: error: the condition of `if` must be a `bool` or a number, not a `float3`",
       "lower_positions\\.yiri:25:16: error: `float3` needs 3 components and a `float2` has 2",
       "lower_positions\\.yiri:26:15: error: `\\+` needs vectors of the same width, not `float2` and `float3`",
-      "lower_positions\\.yiri:27:16: error: `\\?:` has the type of its first arm, `float`, and the second arm is a `float3`",
       "lower_positions\\.yiri:28:16: error: `dot` takes two vectors, not `float`",
       "lower_positions\\.yiri:29:16: error: `pts` is a resource, not a value",
       "lower_positions\\.yiri:30:17: error: `cam` is a `constant<Cam>` resource, which is read one field at a time, as in `cam\\.eye`",
@@ -4154,7 +4181,7 @@
       "lower_positions\\.yiri:38:30: error: the last argument of `\\.trace` must be a `ray`, not a `float3`",
       "lower_positions\\.yiri:39:5: error: `again` cannot have the type `ray_query`: a ray query cannot be copied",
       "lower_positions\\.yiri:40:21: error: const `LIMIT` cannot be used: it is declared as a `float`, but its initializer is a `float3`",
-      "yiric: 17 error\\(s\\), 1 warning\\(s\\)"
+      "yiric: 16 error\\(s\\), 1 warning\\(s\\)"
     ],
     "excludes": [
       "tir:",
@@ -4175,7 +4202,7 @@
     "contains": [
       "{\"file\":\"[^\"]*lower_positions\\.yiri\",\"line\":23,\"col\":8,\"severity\":\"error\",\"message\":\"`==` compares numbers, not a vector \\(`float3`\\)",
       "{\"file\":\"[^\"]*lower_positions\\.yiri\",\"line\":40,\"col\":21,\"severity\":\"error\",\"message\":\"const `LIMIT` cannot be used",
-      "yiric: 17 error\\(s\\), 1 warning\\(s\\)"
+      "yiric: 16 error\\(s\\), 1 warning\\(s\\)"
     ],
     "no_output": true
   },
@@ -4249,7 +4276,7 @@
       "lower_positions\\.yiri:23:8: error: `==` compares numbers, not a vector",
       "lower_positions\\.yiri:25:16: error: `float3` needs 3 components and a `float2` has 2",
       "lower_positions\\.yiri:31:5: error: cannot assign to `cam`: only the host writes a `constant<T>`",
-      "yiric: 17 error\\(s\\), 1 warning\\(s\\)"
+      "yiric: 16 error\\(s\\), 1 warning\\(s\\)"
     ]
   },
   {
@@ -4398,10 +4425,11 @@
       "xml_bogus_op.xml",
       "--from-xml"
     ],
-    "code": 0,
+    "code": 1,
     "contains": [
-      "xml_bogus_op\\.xml:29:23: warning: unknown <binary> op \"bogus\"; read as \"add\""
-    ]
+      "xml_bogus_op\\.xml:29:23: error: unknown <binary> op \"bogus\": write one of add, sub, mul, div, mod, eq, ne, lt, le, gt, ge, and, or, bitand, bitor, bitxor, shl, shr"
+    ],
+    "no_output": true
   },
   {
     "name": "from_xml_mismatched_close",
@@ -4409,10 +4437,12 @@
       "xml_mismatched_close.xml",
       "--from-xml"
     ],
-    "code": 0,
+    "code": 1,
     "contains": [
-      "xml_mismatched_close\\.xml:34:11: warning: </binery> closes <binary>"
-    ]
+      "xml_mismatched_close\\.xml:34:11: error: </binery> closes <binary>: write </binary>, or add the closing tag that is missing before it",
+      "yiric: 1 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "no_output": true
   },
   {
     "name": "from_xml_clean_quiet",
@@ -5204,6 +5234,19 @@
       "br_cond %[0-9]+, \\^[0-9]+, \\^6 ",
       "continue \\^6"
     ]
+  },
+  {
+    "name": "utf8_mark",
+    "args": [
+      "utf8_mark.yiri",
+      "--check"
+    ],
+    "code": 1,
+    "contains": [
+      "utf8_mark\\.yiri:1:1: error: the file starts with a byte order mark \\(U\\+FEFF\\)[;] save it as UTF-8 without one",
+      "yiric: 1 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "no_output": true
   },
   {
     "name": "manifest_for_step_names",
@@ -6326,24 +6369,17 @@
     "name": "from_xml_part_numbers",
     "args": [
       "xml_part_numbers.xml",
-      "--from-xml",
-      "--emit-spvasm"
+      "--from-xml"
     ],
-    "code": 0,
+    "code": 1,
     "contains": [
-      "xml_part_numbers\\.xml:9:140: warning: <lit> value \"3001\\.5\" is not an integer; read as 3001",
-      "xml_part_numbers\\.xml:10:140: warning: <lit> value \"3002abc\" is not an integer; read as 3002",
-      "xml_part_numbers\\.xml:11:142: warning: <lit> value \"3003\\.5 m\" is not a number; read as 3003\\.5",
-      "xml_part_numbers\\.xml:12:140: warning: <lit> value \"0x10000000000000BBC\" does not fit in 64 bits; its low 64 bits are used",
-      "OpConstant %[0-9]+ 3001\r?\n",
-      "OpConstant %[0-9]+ 3002\r?\n",
-      "OpConstant %[0-9]+ 3003\\.5\r?\n",
-      "OpConstant %[0-9]+ 3004\r?\n"
+      "xml_part_numbers\\.xml:9:140: error: <lit> value \"3001\\.5\" is not an integer: write digits, as in 16 or 0x10",
+      "xml_part_numbers\\.xml:10:140: error: <lit> value \"3002abc\" is not an integer: write digits, as in 16 or 0x10",
+      "xml_part_numbers\\.xml:11:142: error: <lit> value \"3003\\.5 m\" is not a number: write it as in 0\\.5 or 1e-3",
+      "xml_part_numbers\\.xml:12:140: warning: <lit> value \"0x10000000000000BBC\" does not fit in 64 bits[;] its low 64 bits are used",
+      "yiric: 3 error\\(s\\), 1 warning\\(s\\)"
     ],
-    "outputs": [
-      ".k.spv",
-      ".yiri.json"
-    ]
+    "no_output": true
   },
   {
     "name": "from_xml_unknown_stmt",
@@ -6394,28 +6430,9 @@
       "xml_missing_parts\\.xml:15:15: error: <label> holds no expression",
       "xml_missing_parts\\.xml:18:7: error: `let a` needs a type annotation or an initializer: add a <type> or an expression element",
       "xml_missing_parts\\.xml:19:7: error: <const> holds no expression",
-      "yiric: 9 error\\(s\\), 0 warning\\(s\\)"
-    ]
-  },
-  {
-    "name": "from_xml_tolerated",
-    "args": [
-      "xml_tolerated.xml",
-      "--from-xml",
-      "--emit-spvasm",
-      "--opt",
-      "0"
-    ],
-    "code": 0,
-    "contains": [
-      "xml_tolerated\\.xml:10:7: warning: <do> has no <cond>",
-      "xml_tolerated\\.xml:18:7: warning: `const z` has no initializer; it is zero",
-      "xml_tolerated\\.xml:19:40: warning: <literal> is not an expression; <let> is read without one",
-      "OpConstant %[0-9]+ 4001\r?\n"
-    ],
-    "outputs": [
-      ".k.spv",
-      ".yiri.json"
+      "xml_missing_parts\\.xml:12:66: error: <type> has no place in <value>, which holds an expression",
+      "xml_missing_parts\\.xml:19:23: error: <literal> has no place in <const>, which holds <type>, an expression",
+      "yiric: 11 error\\(s\\), 0 warning\\(s\\)"
     ]
   },
   {
@@ -6443,6 +6460,21 @@
     "contains": [
       "xml_sema_pos\\.xml:15:13: error: undefined name `missing`\r?\n{\"file\":\"[^\"]*xml_sema_pos\\.xml\",\"line\":15,\"col\":13,\"severity\":\"error\",\"message\":\"undefined name `missing`\"}",
       "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "literal_bits_xml",
+    "args": [
+      "../kernels/case-hex-labels/case-hex-labels.xml",
+      "--from-xml",
+      "--check",
+      "--deny-warnings"
+    ],
+    "code": 0,
+    "contains": [],
+    "excludes": [
+      "warning:",
+      "error:"
     ]
   },
   {
@@ -6605,7 +6637,7 @@
       " = log10_yiri\\(dx\\);",
       "    later\\(\\);\n    InstanceIndex_yiri\\(\\);\n",
       "void InstanceIndex\\(\\)\n{\n    InstanceIndex_yiri\\(\\);\n}\n",
-      "    uint x;\n    uint yiri_pad0;\n    float2 y;\n    float3 x_2;\n",
+      "    uint x;\n    uint yiri_pad0;\n    float2 y;\n    float3 z;\n",
       "RWStructuredBuffer<uint> vertices : register\\(u0\\);"
     ]
   },
@@ -6672,8 +6704,8 @@
     ],
     "code": 1,
     "contains": [
-      "dxil_group_size\\.yiri:8:13: error: `@numthreads\\(1025, 1, 1\\)` of `wide` is a group of 1025 threads, and Direct3D 12 takes at most 1024, so --target dxil refuses it; use a smaller group",
-      "dxil_group_size\\.yiri:11:21: error: `@numthreads\\(1, 1, 65\\)` of `high` has 65 threads in z, and Direct3D 12 takes at most 64, so --target dxil refuses it; use a smaller group",
+      "dxil_group_size\\.yiri:8:13: error: `@numthreads\\(1025, 1, 1\\)` of `wide` is a group of 1025 threads, and Direct3D 12 takes at most 1024; use a smaller group",
+      "dxil_group_size\\.yiri:11:21: error: `@numthreads\\(1, 1, 65\\)` of `high` has 65 threads in z, and Direct3D 12 takes at most 64; use a smaller group",
       "yiric: 2 error\\(s\\), 0 warning\\(s\\)"
     ],
     "excludes": [
@@ -7007,30 +7039,31 @@
     ]
   },
   {
-    "name": "rq_arguments_warn",
+    "name": "rq_arguments",
     "args": [
       "rq_arguments.yiri"
     ],
-    "code": 0,
+    "code": 1,
     "contains": [
-      "rq_arguments\\.yiri:16:21: warning: `\\.proceed\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it",
-      "rq_arguments\\.yiri:17:46: warning: `\\.candidate_is_nonopaque_triangle\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it",
-      "rq_arguments\\.yiri:18:32: warning: `\\.commit_candidate\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it",
-      "rq_arguments\\.yiri:22:20: warning: `\\.committed\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it",
-      "rq_arguments\\.yiri:23:29: warning: `\\.committed_hit\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it"
-    ]
+      "rq_arguments\\.yiri:16:21: error: `\\.proceed\\(\\)` takes no arguments[;] remove what stands in the parentheses",
+      "rq_arguments\\.yiri:17:46: error: `\\.candidate_is_nonopaque_triangle\\(\\)` takes no arguments[;] remove what stands in the parentheses",
+      "rq_arguments\\.yiri:18:32: error: `\\.commit_candidate\\(\\)` takes no arguments[;] remove what stands in the parentheses",
+      "rq_arguments\\.yiri:22:20: error: `\\.committed\\(\\)` takes no arguments[;] remove what stands in the parentheses",
+      "rq_arguments\\.yiri:23:29: error: `\\.committed_hit\\(\\)` takes no arguments[;] remove what stands in the parentheses",
+      "yiric: 5 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "no_output": true
   },
   {
     "name": "rq_arguments_check",
     "args": [
       "rq_arguments.yiri",
-      "--check",
-      "--deny-warnings"
+      "--check"
     ],
     "code": 1,
     "contains": [
-      "rq_arguments\\.yiri:16:21: warning: `\\.proceed\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it",
-      "yiric: 0 error\\(s\\), 5 warning\\(s\\)"
+      "rq_arguments\\.yiri:16:21: error: `\\.proceed\\(\\)` takes no arguments[;] remove what stands in the parentheses",
+      "yiric: 5 error\\(s\\), 0 warning\\(s\\)"
     ],
     "no_output": true
   },
@@ -7041,14 +7074,16 @@
       "--from-xml",
       "--check"
     ],
-    "code": 0,
+    "code": 1,
     "contains": [
-      "rq_arguments\\.xml:119:15: warning: `\\.proceed\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it",
-      "rq_arguments\\.xml:131:19: warning: `\\.candidate_is_nonopaque_triangle\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it",
-      "rq_arguments\\.xml:145:21: warning: `\\.commit_candidate\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it",
-      "rq_arguments\\.xml:169:15: warning: `\\.committed\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it",
-      "rq_arguments\\.xml:185:21: warning: `\\.committed_hit\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it"
-    ]
+      "rq_arguments\\.xml:119:15: error: `\\.proceed\\(\\)` takes no arguments[;] remove what stands in the parentheses",
+      "rq_arguments\\.xml:131:19: error: `\\.candidate_is_nonopaque_triangle\\(\\)` takes no arguments[;] remove what stands in the parentheses",
+      "rq_arguments\\.xml:145:21: error: `\\.commit_candidate\\(\\)` takes no arguments[;] remove what stands in the parentheses",
+      "rq_arguments\\.xml:169:15: error: `\\.committed\\(\\)` takes no arguments[;] remove what stands in the parentheses",
+      "rq_arguments\\.xml:185:21: error: `\\.committed_hit\\(\\)` takes no arguments[;] remove what stands in the parentheses",
+      "yiric: 5 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "no_output": true
   },
   {
     "name": "from_xml_step_leaves",
@@ -7108,17 +7143,17 @@
     ]
   },
   {
-    "name": "from_xml_step_never",
+    "name": "from_xml_step_two",
     "args": [
       "xml_step_never.xml",
       "--from-xml"
     ],
-    "code": 0,
+    "code": 1,
     "contains": [
-      "xml_step_never\\.xml:15:19: warning: <return> cannot stand in the <step> of a <for>, which always goes on to the <cond>[;] leave the loop in the <body> or with the <cond>",
-      "xml_step_never\\.xml:17:11: warning: <step> holds one statement[;] from this <assign> on its elements are ignored",
-      "wrote .*\\.k\\.spv"
-    ]
+      "xml_step_never\\.xml:15:19: error: <return> cannot stand in the <step> of a <for>, which always goes on to the <cond>[;] leave the loop in the <body> or with the <cond>",
+      "xml_step_never\\.xml:17:11: error: <step> holds one statement[;] this one is too many"
+    ],
+    "no_output": true
   },
   {
     "name": "from_xml_array_len",
@@ -7560,6 +7595,752 @@
     ],
     "excludes": [
       "lives across"
+    ]
+  },
+  {
+    "name": "kernel_names_case_ok",
+    "args": [
+      "kernel_names_case_ok.yiri",
+      "--deny-warnings"
+    ],
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "outputs": [
+      ".blur.spv",
+      ".blur_row.spv",
+      ".yiri.json"
+    ]
+  },
+  {
+    "name": "stage_name_case",
+    "args": [
+      "../schedule/stage_name_case.yiri",
+      "--diag-json"
+    ],
+    "code": 1,
+    "contains": [
+      "stage_name_case\\.yiri:11:4: error: `@wavefront` generates a stage `trace_init` for kernel `trace`, but there is a kernel `Trace_init`, which differs only in the case of its letters, and Windows and macOS write both to one file: rename one of the two kernels",
+      "stage_name_case\\.yiri:25:4: error: kernel `trace_Bounce` differs only in the case of its letters from `trace_bounce`, a stage that `@wavefront` generates for kernel `trace`, and Windows and macOS write both to one file: rename one of the two kernels",
+      "\"line\":25,\"col\":4,",
+      "yiric: 2 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "stage_name_case_mega",
+    "args": [
+      "../schedule/stage_name_case.yiri",
+      "--schedule",
+      "megakernel"
+    ],
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "outputs": [
+      ".Trace_init.spv",
+      ".trace.spv",
+      ".trace_Bounce.spv"
+    ]
+  },
+  {
+    "name": "hlsl_layout_refused",
+    "args": [
+      "hlsl_layout_refused.yiri",
+      "--target",
+      "hlsl"
+    ],
+    "code": 1,
+    "contains": [
+      "hlsl_layout_refused\\.yiri:5:10: error: `cam\\.eye` is at byte 4 in HLSL and at byte 16 in the layout of the manifest, so the shader would not read what the host writes[;] fill the gap before it with fields of your own, or put the wider fields first",
+      "hlsl_layout_refused\\.yiri:6:10: error: the elements of `vels` are 12 bytes apart in HLSL and 16 in the manifest, so the shader would not read what the host writes[;] declare a struct with the `float3` in it, or use a vector of 4 components",
+      "hlsl_layout_refused\\.yiri:7:10: error: the columns of the matrix `nodes\\[i\\]\\.basis` are 12 bytes apart in HLSL and 16 in the layout of the manifest, so the shader would not read what the host writes[;] keep the columns in three `float3` fields",
+      "yiric: 3 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "dxil_layout_refused",
+    "args": [
+      "hlsl_layout_refused.yiri",
+      "--target",
+      "dxil"
+    ],
+    "code": 1,
+    "contains": [
+      "hlsl_layout_refused\\.yiri:5:10: error: `cam\\.eye` is at byte 4 in HLSL and at byte 16 in the layout of the manifest, so the shader would not read what the host writes[;] fill the gap before it with fields of your own, or put the wider fields first",
+      "hlsl_layout_refused\\.yiri:6:10: error: the elements of `vels` are 12 bytes apart in HLSL and 16 in the manifest, so the shader would not read what the host writes[;] declare a struct with the `float3` in it, or use a vector of 4 components",
+      "hlsl_layout_refused\\.yiri:7:10: error: the columns of the matrix `nodes\\[i\\]\\.basis` are 12 bytes apart in HLSL and 16 in the layout of the manifest, so the shader would not read what the host writes[;] keep the columns in three `float3` fields",
+      "yiric: 3 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "check_hlsl_layout_refused",
+    "args": [
+      "hlsl_layout_refused.yiri",
+      "--target",
+      "hlsl",
+      "--check",
+      "--diag-json"
+    ],
+    "code": 1,
+    "contains": [
+      "hlsl_layout_refused\\.yiri:5:10: error: `cam\\.eye` is at byte 4 in HLSL and at byte 16 in the layout of the manifest, so the shader would not read what the host writes[;] fill the gap before it with fields of your own, or put the wider fields first",
+      "hlsl_layout_refused\\.yiri:6:10: error: the elements of `vels` are 12 bytes apart in HLSL and 16 in the manifest, so the shader would not read what the host writes[;] declare a struct with the `float3` in it, or use a vector of 4 components",
+      "hlsl_layout_refused\\.yiri:7:10: error: the columns of the matrix `nodes\\[i\\]\\.basis` are 12 bytes apart in HLSL and 16 in the layout of the manifest, so the shader would not read what the host writes[;] keep the columns in three `float3` fields",
+      "yiric: 3 error\\(s\\), 0 warning\\(s\\)",
+      "\"line\":6,\"col\":10,\"severity\":\"error\""
+    ],
+    "no_output": true
+  },
+  {
+    "name": "check_dxil_layout_refused",
+    "args": [
+      "hlsl_layout_refused.yiri",
+      "--target",
+      "dxil",
+      "--check"
+    ],
+    "code": 1,
+    "contains": [
+      "hlsl_layout_refused\\.yiri:5:10: error: `cam\\.eye` is at byte 4 in HLSL and at byte 16 in the layout of the manifest, so the shader would not read what the host writes[;] fill the gap before it with fields of your own, or put the wider fields first",
+      "hlsl_layout_refused\\.yiri:6:10: error: the elements of `vels` are 12 bytes apart in HLSL and 16 in the manifest, so the shader would not read what the host writes[;] declare a struct with the `float3` in it, or use a vector of 4 components",
+      "hlsl_layout_refused\\.yiri:7:10: error: the columns of the matrix `nodes\\[i\\]\\.basis` are 12 bytes apart in HLSL and 16 in the layout of the manifest, so the shader would not read what the host writes[;] keep the columns in three `float3` fields",
+      "yiric: 3 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "hlsl_layout_spirv_ok",
+    "args": [
+      "hlsl_layout_refused.yiri",
+      "--deny-warnings"
+    ],
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "outputs": [
+      ".advance.spv"
+    ]
+  },
+  {
+    "name": "hlsl_layout_ok",
+    "args": [
+      "../kernels/layout-agrees.yiri",
+      "--target",
+      "hlsl",
+      "--deny-warnings"
+    ],
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "outputs": [
+      ".hlsl",
+      ".yiri.json"
+    ]
+  },
+  {
+    "name": "dxil_layout_ok",
+    "args": [
+      "../kernels/layout-agrees.yiri",
+      "--target",
+      "dxil"
+    ],
+    "code": 1,
+    "env": {
+      "YIRI_DXC": "no/such/dxc.exe"
+    },
+    "contains": [
+      "yiric: dxc `no/such/dxc\\.exe` does not exist \\(YIRI_DXC\\)"
+    ],
+    "excludes": [
+      "error: "
+    ]
+  },
+  {
+    "name": "hlsl_refused",
+    "args": [
+      "hlsl_refused.yiri",
+      "--target",
+      "hlsl"
+    ],
+    "code": 1,
+    "contains": [
+      "hlsl_refused_lib\\.yiri:2:12: error: `\\.sample` filters texels, and Direct3D 12 does not filter `uint` texels[;] read them with `\\.load`, which takes the position of a pixel",
+      "hlsl_refused\\.yiri:7:10: error: one element of `pages` takes 2052 bytes, and Direct3D 12 takes at most 2048[;] split `Page` over several buffers",
+      "hlsl_refused\\.yiri:11:13: error: `@numthreads\\(2048, 1, 1\\)` of `mark` is a group of 2048 threads, and Direct3D 12 takes at most 1024[;] use a smaller group",
+      "hlsl_refused\\.yiri:14:11: error: this loop never ends: its condition is always true and nothing in it leaves it, which Direct3D 12 does not take[;] add a `break` or a `return`",
+      "hlsl_refused\\.yiri:23:33: error: this loop never ends",
+      "yiric: 5 error\\(s\\), 1 warning\\(s\\)"
+    ],
+    "excludes": [
+      "hlsl_refused_lib\\.yiri:6:[0-9]+: error",
+      "dxc"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "dxil_refused",
+    "args": [
+      "hlsl_refused.yiri",
+      "--target",
+      "dxil"
+    ],
+    "code": 1,
+    "contains": [
+      "hlsl_refused_lib\\.yiri:2:12: error: `\\.sample` filters texels, and Direct3D 12 does not filter `uint` texels[;] read them with `\\.load`, which takes the position of a pixel",
+      "hlsl_refused\\.yiri:7:10: error: one element of `pages` takes 2052 bytes, and Direct3D 12 takes at most 2048[;] split `Page` over several buffers",
+      "hlsl_refused\\.yiri:11:13: error: `@numthreads\\(2048, 1, 1\\)` of `mark` is a group of 2048 threads, and Direct3D 12 takes at most 1024[;] use a smaller group",
+      "hlsl_refused\\.yiri:14:11: error: this loop never ends: its condition is always true and nothing in it leaves it, which Direct3D 12 does not take[;] add a `break` or a `return`",
+      "hlsl_refused\\.yiri:23:33: error: this loop never ends",
+      "yiric: 5 error\\(s\\), 1 warning\\(s\\)"
+    ],
+    "excludes": [
+      "hlsl_refused_lib\\.yiri:6:[0-9]+: error",
+      "dxc"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "check_hlsl_refused",
+    "args": [
+      "hlsl_refused.yiri",
+      "--target",
+      "hlsl",
+      "--check",
+      "--diag-json"
+    ],
+    "code": 1,
+    "contains": [
+      "hlsl_refused_lib\\.yiri:2:12: error: `\\.sample` filters texels, and Direct3D 12 does not filter `uint` texels[;] read them with `\\.load`, which takes the position of a pixel",
+      "hlsl_refused\\.yiri:7:10: error: one element of `pages` takes 2052 bytes, and Direct3D 12 takes at most 2048[;] split `Page` over several buffers",
+      "hlsl_refused\\.yiri:11:13: error: `@numthreads\\(2048, 1, 1\\)` of `mark` is a group of 2048 threads, and Direct3D 12 takes at most 1024[;] use a smaller group",
+      "hlsl_refused\\.yiri:14:11: error: this loop never ends: its condition is always true and nothing in it leaves it, which Direct3D 12 does not take[;] add a `break` or a `return`",
+      "hlsl_refused\\.yiri:23:33: error: this loop never ends",
+      "yiric: 5 error\\(s\\), 1 warning\\(s\\)",
+      "\"file\":\"[^\"]*hlsl_refused_lib\\.yiri\",\"line\":2,\"col\":12,\"severity\":\"error\""
+    ],
+    "excludes": [
+      "hlsl_refused_lib\\.yiri:6:[0-9]+: error",
+      "dxc"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "check_dxil_refused",
+    "args": [
+      "hlsl_refused.yiri",
+      "--target",
+      "dxil",
+      "--check"
+    ],
+    "code": 1,
+    "contains": [
+      "hlsl_refused_lib\\.yiri:2:12: error: `\\.sample` filters texels, and Direct3D 12 does not filter `uint` texels[;] read them with `\\.load`, which takes the position of a pixel",
+      "hlsl_refused\\.yiri:7:10: error: one element of `pages` takes 2052 bytes, and Direct3D 12 takes at most 2048[;] split `Page` over several buffers",
+      "hlsl_refused\\.yiri:11:13: error: `@numthreads\\(2048, 1, 1\\)` of `mark` is a group of 2048 threads, and Direct3D 12 takes at most 1024[;] use a smaller group",
+      "hlsl_refused\\.yiri:14:11: error: this loop never ends: its condition is always true and nothing in it leaves it, which Direct3D 12 does not take[;] add a `break` or a `return`",
+      "hlsl_refused\\.yiri:23:33: error: this loop never ends",
+      "yiric: 5 error\\(s\\), 1 warning\\(s\\)"
+    ],
+    "excludes": [
+      "hlsl_refused_lib\\.yiri:6:[0-9]+: error",
+      "dxc"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "hlsl_refused_spirv_ok",
+    "args": [
+      "hlsl_refused.yiri"
+    ],
+    "code": 0,
+    "excludes": [
+      "error"
+    ],
+    "outputs": [
+      ".mark.spv",
+      ".wait.spv"
+    ]
+  },
+  {
+    "name": "hlsl_deep_blocks",
+    "args": [
+      "hlsl_deep_blocks.yiri",
+      "--target",
+      "hlsl"
+    ],
+    "code": 1,
+    "contains": [
+      "hlsl_deep_blocks\\.yiri:5:4: error: the blocks of `pick` and of the functions it calls are nested 257 deep in HLSL, and dxc takes at most 256[;] use a `switch`, or leave early with `return`",
+      "yiric: 1 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "dxil_deep_blocks",
+    "args": [
+      "hlsl_deep_blocks.yiri",
+      "--target",
+      "dxil",
+      "--check"
+    ],
+    "code": 1,
+    "contains": [
+      "hlsl_deep_blocks\\.yiri:5:4: error: the blocks of `pick` and of the functions it calls are nested 257 deep in HLSL, and dxc takes at most 256[;] use a `switch`, or leave early with `return`",
+      "yiric: 1 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "excludes": [
+      "dxc failed"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "spirv_deep_blocks_ok",
+    "args": [
+      "hlsl_deep_blocks.yiri",
+      "--deny-warnings"
+    ],
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "outputs": [
+      ".pick.spv"
+    ]
+  },
+  {
+    "name": "check_hlsl_reserved_kernel",
+    "args": [
+      "hlsl_reserved_kernel.yiri",
+      "--target",
+      "hlsl",
+      "--check"
+    ],
+    "code": 1,
+    "contains": [
+      "is an HLSL reserved word, and the name of a kernel is the name of its HLSL entry[;] rename the kernel"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "hlsl_limits_ok",
+    "args": [
+      "../kernels/hlsl-limits.yiri",
+      "--target",
+      "hlsl"
+    ],
+    "code": 0,
+    "excludes": [
+      "error"
+    ],
+    "outputs": [
+      ".hlsl",
+      ".yiri.json"
+    ]
+  },
+  {
+    "name": "dxc_refuses_second_hlsl_ok",
+    "args": [
+      "dxc_refuses_second.yiri",
+      "--target",
+      "hlsl",
+      "--deny-warnings"
+    ],
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "outputs": [
+      ".hlsl"
+    ]
+  },
+  {
+    "name": "emit_hlsl_usage_keeps_manifest",
+    "args": [
+      "ok_kernel.yiri",
+      "--emit-hlsl",
+      "-o",
+      "@OUT@/emit_hlsl_usage_keeps_manifest"
+    ],
+    "plant_output": ".yiri.json",
+    "code": 2,
+    "contains": [
+      "yiric: --emit-hlsl needs --target dxil\\|hlsl"
+    ],
+    "excludes": [
+      "wrote "
+    ],
+    "outputs": [
+      ".yiri.json"
+    ],
+    "outputs_absent": [
+      ".k.spv",
+      ".hlsl"
+    ]
+  },
+  {
+    "name": "emit_spvasm_usage_keeps_manifest",
+    "args": [
+      "ok_kernel.yiri",
+      "--emit-spvasm",
+      "--target",
+      "hlsl",
+      "-o",
+      "@OUT@/emit_spvasm_usage_keeps_manifest"
+    ],
+    "plant_output": ".yiri.json",
+    "code": 2,
+    "contains": [
+      "yiric: --emit-spvasm needs --target spirv"
+    ],
+    "excludes": [
+      "wrote "
+    ],
+    "outputs": [
+      ".yiri.json"
+    ],
+    "outputs_absent": [
+      ".k.spv",
+      ".hlsl"
+    ]
+  },
+  {
+    "name": "deny_warnings_slicer_no_xml",
+    "args": [
+      "../schedule/bounce_while.yiri",
+      "--deny-warnings",
+      "--emit-xml",
+      "@OUT@/deny_warnings_slicer_no_xml.xml",
+      "-o",
+      "@OUT@/deny_warnings_slicer_no_xml"
+    ],
+    "plant_output": ".yiri.json",
+    "code": 1,
+    "contains": [
+      "warning: the number of rounds of `path_trace`'s bounce loop cannot be counted",
+      "yiric: 0 error\\(s\\), 1 warning\\(s\\)"
+    ],
+    "excludes": [
+      "wrote "
+    ],
+    "outputs_absent": [
+      ".xml",
+      ".yiri.json"
+    ]
+  },
+  {
+    "name": "slicer_warning_with_xml",
+    "args": [
+      "../schedule/bounce_while.yiri",
+      "--emit-xml",
+      "@OUT@/slicer_warning_with_xml.xml",
+      "-o",
+      "@OUT@/slicer_warning_with_xml"
+    ],
+    "code": 0,
+    "contains": [
+      "yiric: wrote [^\n]*slicer_warning_with_xml\\.xml"
+    ],
+    "outputs": [
+      ".xml",
+      ".yiri.json"
+    ]
+  },
+  {
+    "name": "second_shader_not_writable",
+    "args": [
+      "two_kernels.yiri",
+      "-o",
+      "@OUT@/second_shader_not_writable"
+    ],
+    "plant_dir": ".b.spv",
+    "plant_output": ".yiri.json",
+    "code": 1,
+    "contains": [
+      "yiric: cannot write [^\n]*second_shader_not_writable\\.b\\.spv"
+    ],
+    "excludes": [
+      "wrote "
+    ],
+    "outputs_absent": [
+      ".a.spv",
+      ".yiri.json"
+    ]
+  },
+  {
+    "name": "output_names_folder",
+    "args": [
+      "ok_kernel.yiri",
+      "-o",
+      "@OUT@/"
+    ],
+    "out_subdir": "folder/prefix",
+    "code": 0,
+    "contains": [
+      "yiric: warning: -o `[^\n]*/folder/prefix/` names a folder, so the files are `[^\n]*/folder/prefix/\\.yiri\\.json` and the like[;] add the beginning of their names, as in `-o [^\n]*/folder/prefix/k`"
+    ]
+  },
+  {
+    "name": "output_in_folder_silent",
+    "args": [
+      "ok_kernel.yiri",
+      "--deny-warnings",
+      "-o",
+      "@OUT@/output_in_folder_silent"
+    ],
+    "code": 0,
+    "excludes": [
+      "warning"
+    ],
+    "outputs": [
+      ".yiri.json",
+      ".k.spv"
+    ]
+  },
+  {
+    "name": "library_xml",
+    "args": [
+      "plain_lib.yiri",
+      "--emit-xml",
+      "@OUT@/library_xml.xml",
+      "-o",
+      "@OUT@/library_xml"
+    ],
+    "code": 0,
+    "contains": [
+      "yiric: wrote [^\n]*library_xml\\.xml[;] [^\n]*plain_lib\\.yiri has no @kernel entry point, so there is no shader to write"
+    ],
+    "outputs": [
+      ".xml"
+    ],
+    "outputs_absent": [
+      ".yiri.json"
+    ]
+  },
+  {
+    "name": "library_no_entry_names_file",
+    "args": [
+      "plain_lib.yiri",
+      "-o",
+      "@OUT@/library_no_entry_names_file"
+    ],
+    "code": 1,
+    "contains": [
+      "yiric: no @kernel entry point to compile in [^\n]*plain_lib\\.yiri"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "from_xml_not_in_table",
+    "args": [
+      "xml_not_in_table.xml",
+      "--from-xml"
+    ],
+    "code": 1,
+    "contains": [
+      "xml_not_in_table\\.xml:3:3: error: <comment> has no place in <yiri>, which holds <resource>, <const>, <struct>, <fn>",
+      "xml_not_in_table\\.xml:10:7: error: <do> has no <cond>: add one with an expression in it",
+      "xml_not_in_table\\.xml:18:7: error: <const> holds no expression: put one expression element in it",
+      "xml_not_in_table\\.xml:19:40: error: <literal> has no place in <let>, which holds <annotation>, <type>, an expression",
+      "xml_not_in_table\\.xml:20:7: error: <exprstmt> holds no expression: put one expression element in it",
+      "yiric: 5 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "from_xml_numthreads_zero",
+    "args": [
+      "xml_numthreads_zero.xml",
+      "--from-xml"
+    ],
+    "code": 1,
+    "contains": [
+      "xml_numthreads_zero\\.xml:5:35: error: `@numthreads` dimensions must be positive",
+      "xml_numthreads_zero\\.xml:11:63: error: `@numthreads` dimensions must be integer literals",
+      "yiric: 2 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "from_xml_numthreads_zero_check",
+    "args": [
+      "xml_numthreads_zero.xml",
+      "--from-xml",
+      "--check",
+      "--diag-json"
+    ],
+    "code": 1,
+    "contains": [
+      "xml_numthreads_zero\\.xml:5:35: error: `@numthreads` dimensions must be positive",
+      "xml_numthreads_zero\\.xml:11:63: error: `@numthreads` dimensions must be integer literals",
+      "yiric: 2 error\\(s\\), 0 warning\\(s\\)",
+      "\"line\":5,\"col\":35,\"end_line\":5,\"end_col\":63,\"severity\":\"error\""
+    ]
+  },
+  {
+    "name": "from_xml_every_element",
+    "args": [
+      "xml_every_element.xml",
+      "--from-xml"
+    ],
+    "code": 1,
+    "contains": [
+      "xml_every_element\\.xml:26:41: error: text between the elements means nothing here: write a value as an element, as in <lit kind=\"int\" value=\"1\" />",
+      "xml_every_element\\.xml:2:3: error: <resource> has no name: write name=\"\\.\\.\\.\"",
+      "xml_every_element\\.xml:3:19: error: \"a b\" is not a name: write letters, digits and `_`, beginning with a letter or `_`",
+      "xml_every_element\\.xml:4:37: error: \"buffer<uint>\" is not the name of a type: write what stands between `<` and `>` as <type> elements inside this one",
+      "xml_every_element\\.xml:5:3: error: <resource> has no <type>: add one, as in <type name=\"float\" />",
+      "xml_every_element\\.xml:6:3: error: <const> holds no expression: put one expression element in it",
+      "xml_every_element\\.xml:7:17: error: `while` is a word of the language and cannot be a name",
+      "xml_every_element\\.xml:7:24: error: <field> has no <type>: add one, as in <type name=\"float\" />",
+      "xml_every_element\\.xml:8:3: error: <fn> has no name: write name=\"\\.\\.\\.\"",
+      "xml_every_element\\.xml:9:13: error: \"out/k\" is not a name: write letters, digits and `_`, beginning with a letter or `_`",
+      "xml_every_element\\.xml:9:20: error: <annotatoin> has no place in <fn>, which holds <annotation>, <param>, <returns>, <body>",
+      "xml_every_element\\.xml:10:3: error: <fn> has no <body>: add one, empty if nothing stands there",
+      "xml_every_element\\.xml:10:21: error: <returns> has no <type>: add one, as in <type name=\"float\" />",
+      "xml_every_element\\.xml:12:28: error: inout \"yes\" is neither true nor false: write one of the two",
+      "xml_every_element\\.xml:14:48: error: <arg> has no place in <annotation>, which holds no elements",
+      "xml_every_element\\.xml:15:7: error: <for> has no <step>: add one, empty if nothing stands there",
+      "xml_every_element\\.xml:16:7: error: <for> has no <body>: add one, empty if nothing stands there",
+      "xml_every_element\\.xml:17:7: error: <for> has no <init>: add one, empty if nothing stands there",
+      "xml_every_element\\.xml:18:56: error: <if> holds one <cond>[;] this one is too many",
+      "xml_every_element\\.xml:18:7: error: <if> has no <then>: add one, empty if nothing stands there",
+      "xml_every_element\\.xml:19:7: error: <while> has no <body>: add one, empty if nothing stands there",
+      "xml_every_element\\.xml:19:53: error: <cond> holds one expression[;] this one is too many",
+      "xml_every_element\\.xml:20:54: error: <case> has no <label> and no <default />: add one of them",
+      "xml_every_element\\.xml:21:7: error: <assign> has no op: write op=\"\\.\\.\\.\" with one of assign, add, sub, mul, div, mod, band, bor, bxor, shl, shr",
+      "xml_every_element\\.xml:21:23: error: <ident> has no name: write name=\"\\.\\.\\.\"",
+      "xml_every_element\\.xml:21:59: error: unknown literal kind \"long\": write one of int, uint, float, bool, str",
+      "xml_every_element\\.xml:22:19: error: unknown <assign> op \"pow\": write one of assign, add, sub, mul, div, mod, band, bor, bxor, shl, shr",
+      "xml_every_element\\.xml:22:66: error: <lit> has no kind: write kind=\"\\.\\.\\.\" with one of int, uint, float, bool, str",
+      "xml_every_element\\.xml:23:17: error: <call> has no callee: write callee=\"\\.\\.\\.\"",
+      "xml_every_element\\.xml:23:23: error: <arg> holds no expression: put one expression element in it",
+      "xml_every_element\\.xml:24:74: error: <binary> holds two expressions[;] this one is too many",
+      "xml_every_element\\.xml:25:34: error: <array> type \"float\" has no length: write it as in float\\[3\\]",
+      "xml_every_element\\.xml:27:15: error: <break> has no place in <return>, which holds an expression",
+      "xml_every_element\\.xml:15:50: error: <lit> value \"1\" is neither true nor false: write one of the two",
+      "yiric: 34 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "from_xml_free_parts",
+    "args": [
+      "xml_free_parts.xml",
+      "--from-xml",
+      "--emit-spvasm",
+      "--opt",
+      "0"
+    ],
+    "code": 0,
+    "contains": [
+      "OpConstant %[0-9]+ 4001\r?\n"
+    ],
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "outputs": [
+      ".k.spv",
+      ".yiri.json"
+    ]
+  },
+  {
+    "name": "from_xml_attributes_bad",
+    "args": [
+      "xml_attributes_bad.xml",
+      "--from-xml"
+    ],
+    "code": 1,
+    "contains": [
+      "xml_attributes_bad\\.xml:2:13: error: the value of attribute `name` is not in quotes: write name=\"\\.\\.\\.\"",
+      "xml_attributes_bad\\.xml:3:22: error: attribute `name` is written twice in <resource>: keep one of them",
+      "xml_attributes_bad\\.xml:4:13: error: attribute `name` has no value: write name=\"\\.\\.\\.\""
+    ],
+    "no_output": true
+  },
+  {
+    "name": "from_xml_not_closed",
+    "args": [
+      "xml_not_closed.xml",
+      "--from-xml"
+    ],
+    "code": 1,
+    "contains": [
+      "xml_not_closed\\.xml:1:1: error: not closed at the end of the input: <yiri>, <fn>, <body>",
+      "yiric: 1 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "from_xml_two_roots",
+    "args": [
+      "xml_two_roots.xml",
+      "--from-xml",
+      "--check"
+    ],
+    "code": 1,
+    "contains": [
+      "xml_two_roots\\.xml:4:1: error: <yiri> stands beside <yiri>: a document has one root element"
+    ]
+  },
+  {
+    "name": "kernel_inout_ok",
+    "args": [
+      "kernel_inout_ok.yiri",
+      "--deny-warnings"
+    ],
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "outputs": [
+      ".k.spv"
+    ]
+  },
+  {
+    "name": "from_xml_kernel_inout",
+    "args": [
+      "xml_kernel_inout.xml",
+      "--from-xml"
+    ],
+    "code": 1,
+    "contains": [
+      "xml_kernel_inout\\.xml:6:5: error: `inout` gives a value back to the caller, and a kernel has none: remove it from `d`"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "from_xml_nan_literal",
+    "args": [
+      "xml_nan_literal.xml",
+      "--from-xml"
+    ],
+    "code": 0,
+    "contains": [
+      "xml_nan_literal\\.xml:8:113: warning: float literal `nan` is not a number, and neither is what a shader computes with it",
+      "xml_nan_literal\\.xml:9:113: warning: float literal `-inf` is infinite",
+      "xml_nan_literal\\.xml:10:113: warning: float literal `1e\\+39` is too large for `float` and becomes infinite"
+    ],
+    "excludes": [
+      "nan` is too large",
+      "inf` is too large"
+    ],
+    "outputs": [
+      ".k.spv"
     ]
   }
 ]

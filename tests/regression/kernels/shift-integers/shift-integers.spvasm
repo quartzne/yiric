@@ -1,0 +1,145 @@
+; entry k
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 94
+; Schema: 0
+               OpCapability Shader
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %20 "k" %5 %6 %11 %16 %19
+               OpExecutionMode %20 LocalSize 1 1 1
+               OpName %3 "buffer<i32>"
+               OpName %5 "src"
+               OpName %6 "outn"
+               OpName %9 "buffer<u32>"
+               OpName %11 "outu"
+               OpName %14 "buffer<i32x2>"
+               OpName %16 "outp"
+               OpName %19 "dispatch_id"
+               OpName %20 "k"
+               OpDecorate %2 ArrayStride 4
+               OpDecorate %3 Block
+               OpMemberDecorate %3 0 Offset 0
+               OpDecorate %5 Binding 0
+               OpDecorate %5 DescriptorSet 0
+               OpDecorate %6 Binding 1
+               OpDecorate %6 DescriptorSet 0
+               OpDecorate %8 ArrayStride 4
+               OpDecorate %9 Block
+               OpMemberDecorate %9 0 Offset 0
+               OpDecorate %11 Binding 2
+               OpDecorate %11 DescriptorSet 0
+               OpDecorate %13 ArrayStride 8
+               OpDecorate %14 Block
+               OpMemberDecorate %14 0 Offset 0
+               OpDecorate %16 Binding 3
+               OpDecorate %16 DescriptorSet 0
+               OpDecorate %19 BuiltIn GlobalInvocationId
+          %1 = OpTypeInt 32 1
+          %2 = OpTypeRuntimeArray %1
+          %3 = OpTypeStruct %2
+          %4 = OpTypePointer StorageBuffer %3
+          %5 = OpVariable %4 StorageBuffer
+          %6 = OpVariable %4 StorageBuffer
+          %7 = OpTypeInt 32 0
+          %8 = OpTypeRuntimeArray %7
+          %9 = OpTypeStruct %8
+         %10 = OpTypePointer StorageBuffer %9
+         %11 = OpVariable %10 StorageBuffer
+         %12 = OpTypeVector %1 2
+         %13 = OpTypeRuntimeArray %12
+         %14 = OpTypeStruct %13
+         %15 = OpTypePointer StorageBuffer %14
+         %16 = OpVariable %15 StorageBuffer
+         %17 = OpTypeVector %7 3
+         %18 = OpTypePointer Input %17
+         %19 = OpVariable %18 Input
+         %22 = OpTypeVoid
+         %23 = OpTypeFunction %22
+         %26 = OpTypePointer StorageBuffer %1
+         %27 = OpConstant %1 0
+         %31 = OpTypeFloat 32
+         %33 = OpConstant %31 0.5
+         %38 = OpConstant %1 1
+         %41 = OpConstant %7 2
+         %44 = OpConstant %7 31
+         %47 = OpConstant %1 2
+         %50 = OpConstant %1 3
+         %53 = OpConstant %1 31
+         %56 = OpConstant %1 4
+         %58 = OpConstant %1 16
+         %61 = OpConstant %1 5
+         %65 = OpTypePointer StorageBuffer %7
+         %69 = OpConstantComposite %12 %38 %38
+         %70 = OpConstantComposite %12 %53 %53
+         %73 = OpTypePointer StorageBuffer %12
+         %75 = OpTypeVector %7 2
+         %77 = OpConstantComposite %75 %44 %44
+         %86 = OpConstantComposite %75 %41 %41
+         %91 = OpConstant %1 6
+         %20 = OpFunction %22 None %23
+         %21 = OpLabel
+         %24 = OpLoad %17 %19
+         %25 = OpCompositeExtract %7 %24 0
+         %28 = OpAccessChain %26 %5 %27 %25
+         %29 = OpLoad %1 %28
+         %30 = OpCompositeExtract %7 %24 1
+         %32 = OpConvertSToF %31 %29
+         %34 = OpFMul %31 %32 %33
+         %35 = OpAccessChain %26 %5 %27 %30
+         %36 = OpLoad %1 %35
+         %37 = OpCompositeConstruct %12 %29 %36
+         %39 = OpShiftLeftLogical %1 %29 %38
+         %40 = OpAccessChain %26 %6 %27 %27
+               OpStore %40 %39
+         %42 = OpShiftRightArithmetic %1 %29 %41
+         %43 = OpAccessChain %26 %6 %27 %38
+               OpStore %43 %42
+         %45 = OpBitwiseAnd %7 %30 %44
+         %46 = OpShiftLeftLogical %1 %29 %45
+         %48 = OpAccessChain %26 %6 %27 %47
+               OpStore %48 %46
+         %49 = OpShiftLeftLogical %1 %29 %38
+         %51 = OpAccessChain %26 %6 %27 %50
+               OpStore %51 %49
+         %52 = OpConvertFToS %1 %34
+         %54 = OpBitwiseAnd %1 %52 %53
+         %55 = OpShiftLeftLogical %1 %29 %54
+         %57 = OpAccessChain %26 %6 %27 %56
+               OpStore %57 %55
+         %59 = OpBitwiseAnd %1 %29 %53
+         %60 = OpShiftRightArithmetic %1 %58 %59
+         %62 = OpAccessChain %26 %6 %27 %61
+               OpStore %62 %60
+         %63 = OpBitwiseAnd %1 %29 %53
+         %64 = OpShiftRightLogical %7 %30 %63
+         %66 = OpAccessChain %65 %11 %27 %27
+               OpStore %66 %64
+         %67 = OpShiftLeftLogical %7 %30 %58
+         %68 = OpAccessChain %65 %11 %27 %38
+               OpStore %68 %67
+         %71 = OpBitwiseAnd %12 %69 %70
+         %72 = OpShiftLeftLogical %12 %37 %71
+         %74 = OpAccessChain %73 %16 %27 %27
+               OpStore %74 %72
+         %76 = OpVectorShuffle %75 %24 %24 0 1
+         %78 = OpBitwiseAnd %75 %76 %77
+         %79 = OpShiftRightArithmetic %12 %37 %78
+         %80 = OpAccessChain %73 %16 %27 %38
+               OpStore %80 %79
+         %81 = OpCompositeConstruct %12 %29 %29
+         %82 = OpBitwiseAnd %12 %37 %70
+         %83 = OpShiftLeftLogical %12 %81 %82
+         %84 = OpAccessChain %73 %16 %27 %47
+               OpStore %84 %83
+         %85 = OpShiftRightArithmetic %1 %46 %50
+         %87 = OpBitwiseAnd %75 %86 %77
+         %88 = OpShiftLeftLogical %12 %37 %87
+         %89 = OpBitwiseAnd %12 %88 %70
+         %90 = OpShiftRightArithmetic %12 %88 %89
+         %92 = OpAccessChain %26 %6 %27 %91
+               OpStore %92 %85
+         %93 = OpAccessChain %73 %16 %27 %50
+               OpStore %93 %90
+               OpReturn
+               OpFunctionEnd

@@ -1,0 +1,8 @@
+resource lost: buffer<nope>;
+resource scale: constant<float>;
+resource kept: buffer<float>;
+
+fn read(i: uint) -> float {
+    let v: float = lost[i];
+    return v * scale.x + kept[i];
+}

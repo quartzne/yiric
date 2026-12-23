@@ -59,7 +59,7 @@ fn tbld_unit(inout b: TBld, inout m: TMod, inout u: Unit) {
         if u.items[i].kind == IT_RES {
             let rs: string = type_str(u.items[i].ty);
             let rt: int = tir_ty_from_sema(m, rs);
-            if rt < 0 { low_put(b.errs, i, 0 - 1, "", "error", "resource `" + u.items[i].name + "` " + tbld_no_ty_msg(m, u.items[i].ty)); }
+            if rt < 0 { low_put(b.errs, i, 0 - 1, "", "error", "resource `" + u.items[i].name + "` " + sema_res_msg(u, u.items[i].ty)); }
             if tir_ty_img_dims(m, rt) > 0 && tir_ty_ncomp(m, tir_ty_elem(m, rt)) < 1 {
                 low_put(b.errs, i, 0 - 1, "", "error", "resource `" + u.items[i].name + "` is a `" + rs + "`, but a texel is one number or a vector, not " + tir_ty_a(m, tir_ty_elem(m, rt)) + "; use a `buffer` for other types");
             }
@@ -95,20 +95,13 @@ fn tbld_unit(inout b: TBld, inout m: TMod, inout u: Unit) {
 
 fn tbld_no_ty_msg(inout m: TMod, t: TypeN) -> string {
     let whole: string = type_str(t);
-    if t.args.len() == 0 || !is_res_ty(whole) { return "has the type `" + whole + "`, which does not exist in kernels" + tbld_ty_fix(t); }
+    if t.args.len() == 0 || !is_res_ty(whole) { return "has the type `" + whole + "`, which does not exist in kernels" + sema_ty_fix(t); }
     let el: string = type_str(t.args[0]);
-    if tir_ty_from_sema(m, el) < 0 { return "is a `" + whole + "`, and the type `" + el + "` does not exist in kernels" + tbld_ty_fix(t.args[0]); }
+    if tir_ty_from_sema(m, el) < 0 { return "is a `" + whole + "`, and the type `" + el + "` does not exist in kernels" + sema_ty_fix(t.args[0]); }
     if t.name == "constant" && t.args.len() == 1 {
         return "is a `" + whole + "`, but `constant<T>` holds a struct; put the `" + el + "` in one";
     }
     return "is a `" + whole + "`, but `" + t.name + "` takes one type, as in `" + t.name + "<" + el + ">`";
-}
-
-fn tbld_ty_fix(t: TypeN) -> string {
-    if t.name == "string" { return "; use a number, such as an index"; }
-    if is_host_container(type_str(t)) { return "; use an array, as in `float[4]`, or a `buffer`"; }
-    if t.args.len() > 0 { return "; correct the name"; }
-    return "; declare `struct " + t.name + "` or correct the name";
 }
 
 fn tbld_declare_fn(inout b: TBld, inout m: TMod, inout u: Unit, item: int) {
@@ -124,6 +117,9 @@ fn tbld_declare_fn(inout b: TBld, inout m: TMod, inout u: Unit, item: int) {
             if ret < 0 {
                 low_put(b.errs, item, u.items[item].func.ret.start, "", "error", "the result of `" + name + "` " + tbld_no_ty_msg(m, u.items[item].func.ret));
                 ret = tv;
+            }
+            if tir_ty_kind(m, ret) == TTY_RAY_QUERY {
+                low_put(b.errs, item, u.items[item].func.ret.start, "", "error", "the result of `" + name + "` cannot be a `ray_query`: " + sema_rq_copy());
             }
         }
         let p: int = 0;
@@ -169,7 +165,7 @@ fn tbld_declare_fn(inout b: TBld, inout m: TMod, inout u: Unit, item: int) {
 fn tbld_no_copy_msg(inout m: TMod, t: int) -> string {
     let k: int = tir_ty_kind(m, t);
     if k == TTY_VOID { return "it holds no value"; }
-    if k == TTY_RAY_QUERY { return "a ray query cannot be copied; trace it where it is declared and pass on its result, as in `let h = q.committed_hit();`"; }
+    if k == TTY_RAY_QUERY { return sema_rq_copy(); }
     if tir_ty_opaque(m, t) { return "a resource cannot be copied; use it by the name it was declared with"; }
     return "";
 }
@@ -388,8 +384,8 @@ fn tbld_let(inout b: TBld, inout m: TMod, inout u: Unit, inout st: Stmt) {
     let named: bool = st.e.kind != 0 && tbld_res_global(b, st.e) >= 0;
     let why: string = "";
     if ty < 0 {
-        why = "that type does not exist in kernels" + tbld_ty_fix(ty0(sty));
-        if st.has_ty { why = "that type does not exist in kernels" + tbld_ty_fix(st.ty); }
+        why = "that type does not exist in kernels" + sema_ty_fix(ty0(sty));
+        if st.has_ty { why = "that type does not exist in kernels" + sema_ty_fix(st.ty); }
         if is_res_ty(sty) { why = "that type does not exist in kernels; use a resource by the name it was declared with"; }
     } else {
         why = tbld_no_copy_msg(m, ty);
@@ -443,7 +439,7 @@ fn tbld_assign(inout b: TBld, inout m: TMod, inout u: Unit, inout st: Stmt) {
     let nv: int = rhs;
     if st.aop != AOP_ASSIGN && st.aop != 0 {
         let old: int = tbld_place_read(b, m, p);
-        nv = tbld_binop(b, m, tbld_aop_bop(st.aop), old, rhs);
+        nv = tbld_binop(b, m, sema_aop_bop(st.aop), old, rhs);
     }
     let v: int = tbld_conv(b, m, nv, p.ty);
     if v < 0 { return; }
@@ -639,7 +635,7 @@ fn tbld_switch(inout b: TBld, inout m: TMod, inout u: Unit, inout st: Stmt) {
             let ok: bool = true;
             let v: int = sema_case_value(u, st.body[k].init[j].e, ok);
             if !ok { tbld_err(b, st.body[k].init[j].e.start, "a `case` label is not an integer constant"); }
-            lits.push(v);
+            if sty == tir_ty_u32(m) { lits.push(u32_wrap(v)); } else { lits.push(i32_wrap(v)); }
             tgts.push(bk);
             j = j + 1;
         }

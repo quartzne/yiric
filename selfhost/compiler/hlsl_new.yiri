@@ -7,8 +7,11 @@ import tir;
 import tir_verify;
 import tir_build;
 import tir_hlsl;
+import tir_hlsl_lay;
 import tir_opt;
 import tir_wave;
+import tir_wave_cut;
+import tir_wave_man;
 import low_diag;
 import lower;
 
@@ -63,12 +66,410 @@ fn hlsl_dxc_exe() -> string {
     return "";
 }
 
-fn hlsl_new_backend_w(inout x: LowCtx, inout u: Unit, ents: vec<string>, dir: string, stem: string, dxil: bool, show: bool, ocfg: TOptCfg, force_mega: bool, wcfg: TWCfg) -> int {
+fn hlsl_errors(inout m: TMod, inout u: Unit, inout errs: vec<LowDiag>, inout samples: vec<LowDiag>) {
+    hlsl_layout_errors(m, u, errs);
+    hlsl_group_errors(u, errs);
+    let ends: vec<int> = tir_ints(m.fns.len(), 0);
+    let seen: vec<bool> = thl_bools(m.blks.len());
+    let f: int = 0;
+    while f < m.fns.len() {
+        let it: int = sema_item_index(u, IT_FN, m.fns[f].name);
+        let b: int = m.fns[f].bfirst;
+        while b >= 0 {
+            let x: int = m.blks[b].first;
+            while x >= 0 {
+                if hlsl_int_sample(m, x) {
+                    low_put(samples, it, m.insts[x].src, "", "error", "`.sample` filters texels, and Direct3D 12 does not filter `" + tir_ty_src(m, m.insts[x].ty) + "` texels; read them with `.load`, which takes the position of a pixel");
+                }
+                x = m.insts[x].next;
+            }
+            b = m.blks[b].next;
+        }
+        if m.fns[f].kernel && !hlsl_ends(m, f, ends, seen) { hlsl_walk_kernel(m, u, f, false, errs); }
+        f = f + 1;
+    }
+}
+
+fn hlsl_int_sample(inout m: TMod, x: int) -> bool {
+    return m.insts[x].op == TOP_IMG_SAMPLE && hlsl_int_ty(m, m.insts[x].ty);
+}
+
+fn hlsl_int_ty(inout m: TMod, t: int) -> bool {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_VEC { k = tir_ty_kind(m, tir_ty_elem(m, t)); }
+    return k == TTY_INT;
+}
+
+fn hlsl_samples_left(inout m: TMod, dxil: bool, inout samples: vec<LowDiag>, inout errs: vec<LowDiag>) {
+    if samples.len() == 0 { return; }
+    let uses: ThlUse = thl_uses(m);
+    let out: vec<bool> = thl_bools(m.fns.len());
+    let f: int = 0;
+    while f < m.fns.len() {
+        if !dxil || m.fns[f].kernel { thl_reach(uses, f, out); }
+        f = f + 1;
+    }
+    f = 0;
+    while f < m.fns.len() {
+        let b: int = 0 - 1;
+        if out[f] { b = m.fns[f].bfirst; }
+        while b >= 0 {
+            let x: int = m.blks[b].first;
+            while x >= 0 {
+                let i: int = 0;
+                while hlsl_int_sample(m, x) && i < samples.len() {
+                    if samples[i].at == m.insts[x].src { low_put(errs, samples[i].item, samples[i].at, "", "error", samples[i].msg); }
+                    i = i + 1;
+                }
+                x = m.insts[x].next;
+            }
+            b = m.blks[b].next;
+        }
+        f = f + 1;
+    }
+}
+
+fn hlsl_walk_kernel(inout m: TMod, inout u: Unit, k: int, hint: bool, inout out: vec<LowDiag>) {
+    let live: vec<bool> = thl_bools(m.blks.len());
+    let seen: vec<bool> = thl_bools(m.fns.len());
+    let todo: vec<int> = tir_v1(k);
+    seen[k] = true;
+    let i: int = 0;
+    while i < todo.len() {
+        let f: int = todo[i];
+        let it: int = sema_item_index(u, IT_FN, m.fns[f].name);
+        hlsl_walk(m, m.fns[f].bfirst, 0 - 1, live);
+        let b: int = m.fns[f].bfirst;
+        while b >= 0 {
+            let x: int = 0 - 1;
+            if live[b] {
+                x = m.blks[b].first;
+                if m.blks[b].hdr == THDR_LOOP {
+                    let at: int = m.insts[m.blks[b].last].src;
+                    let region: vec<bool> = thl_bools(m.blks.len());
+                    if !hlsl_walk(m, b, m.blks[b].merge, region) {
+                        if hint {
+                            low_put(out, it, at, "", "warning", "nothing leaves this loop, and dxc refuses a kernel that can come to it; add a `break` or a `return`");
+                        } else {
+                            low_put(out, it, at, "", "error", "this loop never ends: its condition is always true and nothing in it leaves it, which Direct3D 12 does not take; add a `break` or a `return`");
+                        }
+                    } else {
+                        if hint && hlsl_cond_stays(m, b, region) {
+                            low_put(out, it, at, "", "warning", "the condition that ends this loop does not change in it, and dxc refuses a loop that does not end; change a variable of the condition in the body");
+                        }
+                    }
+                }
+            }
+            while x >= 0 {
+                let op: int = m.insts[x].op;
+                if op == TOP_CALL && !seen[m.insts[x].a] {
+                    seen[m.insts[x].a] = true;
+                    todo.push(m.insts[x].a);
+                }
+                if hint && (op == TOP_DIV || op == TOP_REM) && hlsl_int_ty(m, m.insts[x].ty) && hlsl_zero(m, tir_opnd(m, x, 1)) {
+                    low_put(out, it, m.insts[x].src, "", "warning", "this divides an integer by 0, which has no result, and dxc refuses a kernel that stores it");
+                }
+                x = m.insts[x].next;
+            }
+            b = m.blks[b].next;
+        }
+        i = i + 1;
+    }
+}
+
+fn hlsl_hints(inout u: Unit, en: string, force_mega: bool, wcfg: TWCfg) -> vec<LowDiag> {
+    let out: vec<LowDiag> = vec_new();
     let m: TMod = tir_new();
-    let wman: string = "";
+    let man: string = "";
     let ws: vec<LowDiag> = vec_new();
-    let errs: vec<LowDiag> = low_kernels(u, m, force_mega, wcfg, wman, ws);
+    low_kernels(u, m, force_mega, wcfg, man, ws);
+    let f: int = tir_fn_find(m, en);
+    if f >= 0 { hlsl_walk_kernel(m, u, f, true, out); }
+    return out;
+}
+
+fn hlsl_cond_stays(inout m: TMod, h: int, inout region: vec<bool>) -> bool {
+    let b: int = m.fns[m.blks[h].func].bfirst;
+    while b >= 0 {
+        if region[b] {
+            let ss: vec<int> = hlsl_next(m, b);
+            let out: bool = ss.len() == 0;
+            let i: int = 0;
+            while i < ss.len() {
+                if ss[i] == m.blks[h].merge { out = true; }
+                i = i + 1;
+            }
+            if out {
+                let c: int = hlsl_guard(m, b, h, region);
+                if c < 0 || hlsl_moves(m, c, region) { return false; }
+            }
+        }
+        b = m.blks[b].next;
+    }
+    return true;
+}
+
+fn hlsl_guard(inout m: TMod, b: int, h: int, inout region: vec<bool>) -> int {
+    let at: int = b;
+    let left: int = 8;
+    while left > 0 {
+        let x: int = m.blks[at].last;
+        if m.insts[x].op == TOP_BR_COND || m.insts[x].op == TOP_SWITCH {
+            let c: int = tir_opnd(m, x, 0);
+            if m.insts[c].op != TOP_CONST { return c; }
+        }
+        let from: int = 0 - 1;
+        let n: int = 0;
+        let p: int = m.fns[m.blks[h].func].bfirst;
+        while p >= 0 && at != h {
+            if region[p] {
+                let ss: vec<int> = hlsl_next(m, p);
+                let i: int = 0;
+                while i < ss.len() {
+                    if ss[i] == at {
+                        from = p;
+                        n = n + 1;
+                    }
+                    i = i + 1;
+                }
+            }
+            p = m.blks[p].next;
+        }
+        if n != 1 { return 0 - 1; }
+        at = from;
+        left = left - 1;
+    }
+    return 0 - 1;
+}
+
+fn hlsl_moves(inout m: TMod, v: int, inout region: vec<bool>) -> bool {
+    let op: int = m.insts[v].op;
+    if op <= TOP_PARAM || !region[m.insts[v].blk] { return false; }
+    if op == TOP_LOAD { return hlsl_mem_moves(m, tir_opnd(m, v, 0), region); }
+    let i: int = 0;
+    if op == TOP_PHI {
+        while i < tir_phi_count(m, v) {
+            let t: int = m.blks[tir_phi_from(m, v, i)].last;
+            if hlsl_moves(m, tir_phi_val(m, v, i), region) { return true; }
+            if m.insts[t].op == TOP_BR_COND && hlsl_moves(m, tir_opnd(m, t, 0), region) { return true; }
+            i = i + 1;
+        }
+        return false;
+    }
+    if op < TOP_ADD || op > TOP_SHUFFLE { return true; }
+    while i < m.insts[v].on {
+        if hlsl_moves(m, tir_opnd(m, v, i), region) { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn hlsl_mem_moves(inout m: TMod, p: int, inout region: vec<bool>) -> bool {
+    let root: int = p;
+    while m.insts[root].op == TOP_ACCESS {
+        let i: int = 1;
+        while i < m.insts[root].on {
+            if hlsl_moves(m, tir_opnd(m, root, i), region) { return true; }
+            i = i + 1;
+        }
+        root = tir_opnd(m, root, 0);
+    }
+    let op: int = m.insts[root].op;
+    let sc: int = tir_ty_sc(m, m.insts[root].ty);
+    if op == TOP_RES_ELEM { return sc != TSC_UNIFORM && sc != TSC_PUSH_CONSTANT; }
+    if op == TOP_GLOBAL { return sc != TSC_INPUT; }
+    if op != TOP_VAR { return true; }
+    let b: int = m.fns[m.insts[root].func].bfirst;
+    while b >= 0 {
+        let x: int = 0 - 1;
+        if region[b] { x = m.blks[b].first; }
+        while x >= 0 {
+            if m.insts[x].op == TOP_STORE && hlsl_root(m, tir_opnd(m, x, 0)) == root { return true; }
+            let i: int = 0;
+            while m.insts[x].op == TOP_CALL && i < m.insts[x].on {
+                if hlsl_root(m, tir_opnd(m, x, i)) == root { return true; }
+                i = i + 1;
+            }
+            x = m.insts[x].next;
+        }
+        b = m.blks[b].next;
+    }
+    return false;
+}
+
+fn hlsl_root(inout m: TMod, p: int) -> int {
+    let r: int = p;
+    while m.insts[r].op == TOP_ACCESS { r = tir_opnd(m, r, 0); }
+    return r;
+}
+
+fn hlsl_zero(inout m: TMod, v: int) -> bool {
+    let op: int = m.insts[v].op;
+    if op == TOP_CONST_NULL { return true; }
+    if op == TOP_CONST { return m.insts[v].lit == 0; }
+    let i: int = 0;
+    while op == TOP_CONST_COMPOSITE && i < m.insts[v].on {
+        if hlsl_zero(m, tir_opnd(m, v, i)) { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn hlsl_ends(inout m: TMod, f: int, inout ends: vec<int>, inout seen: vec<bool>) -> bool {
+    if ends[f] != 0 { return ends[f] == 1; }
+    ends[f] = 1;
+    let todo: vec<int> = tir_v1(m.fns[f].bfirst);
+    seen[m.fns[f].bfirst] = true;
+    let i: int = 0;
+    while i < todo.len() {
+        let stuck: bool = false;
+        let x: int = m.blks[todo[i]].first;
+        while x >= 0 && !stuck {
+            if m.insts[x].op == TOP_CALL { stuck = !hlsl_ends(m, m.insts[x].a, ends, seen); }
+            x = m.insts[x].next;
+        }
+        if !stuck {
+            let ss: vec<int> = hlsl_next(m, todo[i]);
+            if ss.len() == 0 { return true; }
+            let k: int = 0;
+            while k < ss.len() {
+                if !seen[ss[k]] {
+                    seen[ss[k]] = true;
+                    todo.push(ss[k]);
+                }
+                k = k + 1;
+            }
+        }
+        i = i + 1;
+    }
+    ends[f] = 2;
+    return false;
+}
+
+fn hlsl_group_errors(inout u: Unit, inout errs: vec<LowDiag>) {
+    let i: int = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_FN && is_kernel_fn(u.items[i].func) {
+            let nx: int = nt_dim_sema(u.items[i].func, 0);
+            let ny: int = nt_dim_sema(u.items[i].func, 1);
+            let nz: int = nt_dim_sema(u.items[i].func, 2);
+            let why: string = "";
+            if nz > 64 { why = "has " + int_to_str(nz) + " threads in z, and Direct3D 12 takes at most 64"; }
+            if nx * ny * nz > 1024 { why = "is a group of " + int_to_str(nx * ny * nz) + " threads, and Direct3D 12 takes at most 1024"; }
+            if why != "" {
+                let at: int = u.items[i].at;
+                let a: int = 0;
+                while a < u.items[i].func.anns.len() {
+                    if u.items[i].func.anns[a].name == "numthreads" && u.items[i].func.anns[a].args.len() > 0 { at = u.items[i].func.anns[a].args[0].start; }
+                    a = a + 1;
+                }
+                low_put(errs, i, at, "", "error", "`@numthreads(" + int_to_str(nx) + ", " + int_to_str(ny) + ", " + int_to_str(nz) + ")` of `" + u.items[i].func.name + "` " + why + "; use a smaller group");
+            }
+        }
+        i = i + 1;
+    }
+}
+
+fn hlsl_walk(inout m: TMod, from: int, end: int, inout seen: vec<bool>) -> bool {
+    let out: bool = false;
+    let todo: vec<int> = tir_v1(from);
+    seen[from] = true;
+    let i: int = 0;
+    while i < todo.len() {
+        let ss: vec<int> = hlsl_next(m, todo[i]);
+        if ss.len() == 0 { out = true; }
+        let k: int = 0;
+        while k < ss.len() {
+            if ss[k] == end { out = true; }
+            if ss[k] != end && !seen[ss[k]] {
+                seen[ss[k]] = true;
+                todo.push(ss[k]);
+            }
+            k = k + 1;
+        }
+        i = i + 1;
+    }
+    return out;
+}
+
+fn hlsl_next(inout m: TMod, b: int) -> vec<int> {
+    let x: int = m.blks[b].last;
+    if x >= 0 && m.insts[x].op == TOP_BR_COND {
+        let c: int = tir_opnd(m, x, 0);
+        if m.insts[c].op == TOP_CONST {
+            if m.insts[c].lit != 0 { return tir_v1(m.insts[x].a); }
+            return tir_v1(m.insts[x].b);
+        }
+    }
+    return tir_succs(m, b);
+}
+
+const HLSL_MAX_DEPTH: int = 256;
+
+fn hlsl_depth(text: string) -> int {
+    let d: int = 0;
+    let most: int = 0;
+    let i: int = 0;
+    while i < text.len() {
+        let c: int = text.byte(i);
+        if c == 123 {
+            d = d + 1;
+            if d > most { most = d; }
+        }
+        if c == 125 { d = d - 1; }
+        i = i + 1;
+    }
+    return most;
+}
+
+fn hlsl_entry_item(inout u: Unit, en: string) -> int {
+    let it: int = sema_item_index(u, IT_FN, en);
+    let i: int = 0;
+    while it < 0 && i < u.items.len() {
+        if u.items[i].kind == IT_FN && is_kernel_fn(u.items[i].func) && starts_with(en, u.items[i].name + "_") { it = i; }
+        i = i + 1;
+    }
+    return it;
+}
+
+fn hlsl_depth_error(inout u: Unit, en: string, text: string, inout errs: vec<LowDiag>) {
+    let d: int = hlsl_depth(text);
+    if d <= HLSL_MAX_DEPTH { return; }
+    low_put(errs, hlsl_entry_item(u, en), 0 - 1, "", "error", "the blocks of `" + en + "` and of the functions it calls are nested " + int_to_str(d) + " deep in HLSL, and dxc takes at most " + int_to_str(HLSL_MAX_DEPTH) + "; use a `switch`, or leave early with `return`");
+}
+
+fn hlsl_layout_errors(inout m: TMod, inout u: Unit, inout errs: vec<LowDiag>) {
+    let seen: vec<bool> = tw_bools(m.insts.len());
+    let f: int = 0;
+    while f < m.fns.len() {
+        if m.fns[f].kernel {
+            let used: vec<bool> = twm_used(m, f);
+            let i: int = 0;
+            while i < m.globals.len() {
+                let g: int = m.globals[i];
+                let it: int = 0 - 1;
+                if used[g] && !seen[g] { it = sema_item_index(u, IT_RES, m.insts[g].name); }
+                if it >= 0 {
+                    seen[g] = true;
+                    let why: string = thy_differs(m, tir_ty_elem(m, m.insts[g].ty), m.insts[g].name);
+                    if why == "" { why = thy_too_big(m, tir_ty_elem(m, m.insts[g].ty), m.insts[g].name); }
+                    if why != "" { low_put(errs, it, u.items[it].at, "", "error", why); }
+                }
+                i = i + 1;
+            }
+        }
+        f = f + 1;
+    }
+}
+
+fn hlsl_new_backend_w(inout x: LowCtx, inout u: Unit, ents: vec<string>, dir: string, stem: string, dxil: bool, show: bool, ocfg: TOptCfg, force_mega: bool, wcfg: TWCfg, check: bool, inout made: vec<string>, inout man: string) -> int {
+    let m: TMod = tir_new();
+    let ws: vec<LowDiag> = vec_new();
+    let errs: vec<LowDiag> = low_kernels(u, m, force_mega, wcfg, man, ws);
     if low_stop(x, u, errs, ws) { return 1; }
+    let bad: vec<LowDiag> = vec_new();
+    let samples: vec<LowDiag> = vec_new();
+    hlsl_errors(m, u, bad, samples);
     let hcfg: TOptCfg = ocfg;
     if hcfg.level > 0 || hcfg.contract_off {
         tir_opt_run(m, hcfg);
@@ -76,9 +477,10 @@ fn hlsl_new_backend_w(inout x: LowCtx, inout u: Unit, ents: vec<string>, dir: st
         ws.clear();
         if low_stop(x, u, errs, ws) { return 1; }
     }
+    hlsl_samples_left(m, dxil, samples, bad);
+    ws.clear();
     if !dxil {
         let text: string = hlsl_from_tir(m);
-        let bad: vec<LowDiag> = vec_new();
         let bi: int = 0;
         while bi < ents.len() {
             let en: string = ents[bi];
@@ -91,52 +493,77 @@ fn hlsl_new_backend_w(inout x: LowCtx, inout u: Unit, ents: vec<string>, dir: st
                 low_put(bad, it, u.items[it].at, "", "error", "kernel `" + en + "` has the name of an HLSL builtin that its own HLSL uses, and the name of a kernel is the name of its HLSL entry; rename the kernel");
             }
         }
-        ws.clear();
+        if hlsl_depth(text) > HLSL_MAX_DEPTH {
+            bi = 0;
+            while bi < ents.len() {
+                let en2: string = "";
+                hlsl_depth_error(u, ents[bi], hlsl_from_tir_entry(m, ents[bi], en2), bad);
+                bi = bi + 1;
+            }
+        }
         if low_stop(x, u, bad, ws) { return 1; }
+        if check { return 0; }
         if show { print(text); }
         let path: string = dir + "/" + stem + ".hlsl";
-        if !write_output(dir + "/" + stem + ".yiri.json", wman) { return 1; }
+        if !out_begin(dir + "/" + stem + ".yiri.json") { return 1; }
         if !write_output(path, text) { return 1; }
-        eprint("yiric: wrote " + path + "\n");
+        made.push(path);
         return 0;
     }
-    let dxc: string = hlsl_dxc_exe();
-    if dxc == "" {
-        eprint("yiric: --target dxil needs dxc: set YIRI_DXC, put dxc on PATH, or set VULKAN_SDK\n");
-        return 1;
-    }
-    if (hlsl_has(dxc, "/") || hlsl_has(dxc, "\\")) && !file_exists(dxc) {
-        eprint("yiric: dxc `" + dxc + "` does not exist (YIRI_DXC)\n");
-        return 1;
-    }
-    if !write_output(dir + "/" + stem + ".yiri.json", wman) { return 1; }
+    let texts: vec<string> = vec_new();
+    let enames: vec<string> = vec_new();
     let ei: int = 0;
     while ei < ents.len() {
         let ename: string = "";
-        let etext: string = hlsl_from_tir_entry(m, ents[ei], ename);
-        if show { print(etext); }
+        texts.push(hlsl_from_tir_entry(m, ents[ei], ename));
+        enames.push(ename);
+        hlsl_depth_error(u, ents[ei], texts[ei], bad);
+        ei = ei + 1;
+    }
+    if low_stop(x, u, bad, ws) { return 1; }
+    if check { return 0; }
+    let dxc: string = hlsl_dxc_exe();
+    if dxc == "" {
+        eprint("yiric: --target dxil needs dxc: set YIRI_DXC, put dxc on PATH, or set VULKAN_SDK; " + x.path + " is not compiled\n");
+        return 1;
+    }
+    if (hlsl_has(dxc, "/") || hlsl_has(dxc, "\\")) && !file_exists(dxc) {
+        eprint("yiric: dxc `" + dxc + "` does not exist (YIRI_DXC); " + x.path + " is not compiled\n");
+        return 1;
+    }
+    if !out_begin(dir + "/" + stem + ".yiri.json") { return 1; }
+    ei = 0;
+    while ei < ents.len() {
+        if show { print(texts[ei]); }
         let src: string = dir + "/" + stem + "." + ents[ei] + ".hlsl";
+        while file_exists(src) { src = src.slice(0, src.len() - 5) + "_.hlsl"; }
         let bin: string = dir + "/" + stem + "." + ents[ei] + ".dxil";
-        if !write_output(src, etext) { return 1; }
+        if !write_output(src, texts[ei]) { return 1; }
         let av: vec<string> = vec_new();
         av.push(src);
         av.push("-T");
         av.push("cs_6_5");
         av.push("-E");
-        av.push(ename);
+        av.push(enames[ei]);
         av.push("-HV");
         av.push("2021");
-        if hlsl_has(etext, "float16_t") { av.push("-enable-16bit-types"); }
+        if hlsl_has(texts[ei], "float16_t") { av.push("-enable-16bit-types"); }
         av.push("-Fo");
         av.push(bin);
+        remove_file(bin);
+        made.push(bin);
         let rc: int = run_argv(dxc, av);
         remove_file(src);
-        if rc != 0 {
-            eprint("yiric: dxc failed for entry `" + ents[ei] + "` (" + dxc + ")\n");
-            remove_file(bin);
+        if rc == 0 && !file_exists(bin) {
+            eprint("yiric: " + dxc + " ended with 0 but wrote no DXIL for entry `" + ents[ei] + "` of " + x.path + "; is it dxc?\n");
             return 1;
         }
-        eprint("yiric: wrote " + bin + "\n");
+        if rc != 0 {
+            let hints: vec<LowDiag> = hlsl_hints(u, ents[ei], force_mega, wcfg);
+            low_report(x.path, x.src, x.sm, u, hints, x.warns);
+            eprint("yiric: dxc failed for entry `" + ents[ei] + "` of " + x.path + " (" + dxc + "); the lines above are lines of the HLSL, which --emit-hlsl prints\n");
+            return 1;
+        }
         ei = ei + 1;
     }
     return 0;

@@ -53,7 +53,14 @@ struct Sema {
     quiet: bool,
     demote: bool,
     queue_mat: bool,
+    cst: int,
+    used: vec<bool>,
+    lost: bool,
 }
+
+const CST_NONE = 0;
+const CST_USED = 1;
+const CST_IDLE = 2;
 
 fn is_host_container(t: string) -> bool {
     return starts_with(t, "vec<") || starts_with(t, "map<");
@@ -156,6 +163,28 @@ fn sema_err_always(inout s: Sema, off: int, msg: string) {
     s.demote = d0;
 }
 
+fn sema_err_live(inout s: Sema, off: int, msg: string) {
+    if s.cst == CST_USED {
+        sema_err_always(s, off, msg);
+        return;
+    }
+    if s.cst == CST_IDLE {
+        sema_warn(s, off, msg);
+        return;
+    }
+    sema_err(s, off, msg);
+}
+
+fn sema_cst_enter(inout s: Sema, i: int) {
+    s.cst = CST_IDLE;
+    if i < s.used.len() && s.used[i] { s.cst = CST_USED; }
+}
+
+fn sema_ty_after(inout s: Sema, was: string) -> string {
+    if s.cst != CST_NONE || s.quiet || s.typing { return was; }
+    return "<error>";
+}
+
 fn sema_warn(inout s: Sema, off: int, msg: string) {
     if !s.typing && !s.quiet { sema_emit(s, off, "warning", msg); }
     s.warns = s.warns + 1;
@@ -184,7 +213,8 @@ fn sema_emit(inout s: Sema, off: int, sev: string, msg: string) {
         chain = s.sm.chains[s.cur_file];
     }
     let no_notes: vec<string> = vec_new();
-    emit_diag_full(s.path, s.src, off, 0 - 1, sev, msg, chain, no_notes);
+    srcmap_turn(s.sm, s.cur_file);
+    emit_diag_at(s.path, s.src, off, 0 - 1, sev, msg, chain, no_notes, s.sm.at);
 }
 
 fn sema_at_file(inout s: Sema, k: int) {
@@ -340,6 +370,303 @@ fn table_put_widened(inout s: Sema, target: string, inout e: Expr) {
     if lit_widens(target, e) { table_put_ty(s, e.id, target); }
 }
 
+fn sema_a(t: string) -> string {
+    let c: int = 0;
+    if t.len() > 0 { c = t.byte(0); }
+    let an: bool = c == 97 || c == 101 || c == 105 || c == 111 || c == 65 || c == 69 || c == 73 || c == 79;
+    if an { return "an `" + t + "`"; }
+    return "a `" + t + "`";
+}
+
+fn sema_text(inout s: Sema, inout e: Expr, other: string) -> string {
+    if e.end <= e.start || e.end > s.src.len() { return other; }
+    if s.src.byte(e.start) == 60 {
+        let plain: string = sema_plain_text(e);
+        if plain == "" { return other; }
+        return plain;
+    }
+    if e.end - e.start > 40 { return other; }
+    let depth: int = 0;
+    let i: int = e.start;
+    while i < e.end {
+        let c: int = s.src.byte(i);
+        if c == 40 || c == 91 { depth = depth + 1; }
+        if c == 41 || c == 93 { depth = depth - 1; }
+        if c == 10 || c == 13 || depth < 0 { return other; }
+        i = i + 1;
+    }
+    if depth != 0 { return other; }
+    return s.src.slice(e.start, e.end);
+}
+
+fn sema_plain_text(inout e: Expr) -> string {
+    if e.kind == EX_IDENT { return e.name; }
+    if e.kind == EX_LIT && e.litk == LIT_INT { return int_to_str(e.u); }
+    if e.kind == EX_LIT && e.litk == LIT_UINT { return int_to_str(e.u) + "u"; }
+    if e.kind != EX_MEMBER || e.kids.len() == 0 { return ""; }
+    let base: string = sema_plain_text(e.kids[0]);
+    if base == "" { return ""; }
+    return base + "." + e.name;
+}
+
+fn sema_path_text(inout s: Sema, inout e: Expr) -> string {
+    if e.kind == EX_IDENT || e.kind == EX_MEMBER || e.kind == EX_INDEX || e.kind == EX_CALL || e.kind == EX_METHOD { return sema_text(s, e, "v"); }
+    return "v";
+}
+
+fn sema_int_lit(inout e: Expr) -> bool {
+    return e.kind == EX_LIT && (e.litk == LIT_INT || e.litk == LIT_UINT);
+}
+
+fn sema_is_int(t: string) -> bool {
+    if is_vec_ty(t) { return vec_elem(t) != "float"; }
+    return t == "int" || t == "uint";
+}
+
+fn sema_is_real(t: string) -> bool {
+    if is_vec_ty(t) { return vec_elem(t) == "float"; }
+    return t == "float" || t == "half";
+}
+
+fn sema_conv_text(inout s: Sema, to: string, inout e: Expr) -> string {
+    if to == "float" {
+        if sema_int_lit(e) { return int_to_str(e.u) + ".0"; }
+        if e.kind == EX_UN && e.uop == UOP_NEG {
+            if sema_int_lit(e.kids[0]) { return "-" + int_to_str(e.kids[0].u) + ".0"; }
+        }
+    }
+    return to + "(" + sema_text(s, e, "...") + ")";
+}
+
+fn sema_fix(inout s: Sema, to: string, from: string, inout e: Expr) -> string {
+    let wt: int = vec_width(to);
+    let wf: int = vec_width(from);
+    let one_to: bool = to == "bool" || is_scalar_num(to);
+    let one_from: bool = from == "bool" || is_scalar_num(from);
+    if s.host || (wt == 0 && !one_to) || (wf == 0 && !one_from) { return ""; }
+    if to == "half" {
+        if e.kind != EX_LIT || !one_from { return ""; }
+        return "; a `half` can be written as a constant, as in `const H: half = " + sema_text(s, e, "0.5") + ";`";
+    }
+    if wt == wf || (wt > 0 && wf == 0) { return "; write `" + sema_conv_text(s, to, e) + "`"; }
+    if wt > wf { return "; give all " + int_to_str(wt) + " components, as in `" + to + "(" + sema_text(s, e, "v") + sema_zeros(vec_elem(to), wt - wf) + ")`"; }
+    let part: string = sema_path_text(s, e) + "." + sema_first(wt);
+    if vec_elem(from) != vec_elem(to) { part = to + "(" + part + ")"; }
+    if wt == 0 { return "; pick a component, as in `" + part + "`"; }
+    return "; pick the components, as in `" + part + "`";
+}
+
+fn sema_zeros(el: string, n: int) -> string {
+    let zero: string = ", 0";
+    if el == "float" { zero = ", 0.0"; }
+    if el == "uint" { zero = ", 0u"; }
+    let o: string = "";
+    let i: int = 0;
+    while i < n {
+        o = o + zero;
+        i = i + 1;
+    }
+    return o;
+}
+
+fn sema_first(n: int) -> string {
+    if n == 0 { return "x"; }
+    return str_slice("xyzw", 0, n);
+}
+
+fn sema_let_err(inout s: Sema, inout st: Stmt, want: string, got: string) {
+    sema_err(s, st.start, "type mismatch: `" + st.name + "` is " + sema_a(want) + ", and its value is " + sema_a(got) + sema_fix(s, want, got, st.e));
+}
+
+fn sema_assign_err(inout s: Sema, inout st: Stmt, want: string, got: string) {
+    let to: string = sema_text(s, st.e, "the left side");
+    if to != "the left side" { to = "`" + to + "`"; }
+    if st.aop == AOP_ASSIGN || st.aop == 0 {
+        sema_err(s, st.start, "type mismatch: " + to + " is " + sema_a(want) + ", and the value is " + sema_a(got) + sema_fix(s, want, got, st.e2));
+        return;
+    }
+    let fix: string = "";
+    if !s.host && want != "half" && (vec_width(want) > 0 || is_scalar_num(want)) && vec_width(want) == vec_width(got) {
+        let x: string = sema_text(s, st.e, "x");
+        fix = "; write `" + x + " = " + want + "(" + x + " " + sema_bop_sign(sema_aop_bop(st.aop)) + " " + sema_text(s, st.e2, "...") + ")`";
+    }
+    sema_err(s, st.start, "type mismatch: `" + sema_bop_sign(sema_aop_bop(st.aop)) + "=` gives " + sema_a(got) + ", and " + to + " is " + sema_a(want) + fix);
+}
+
+fn sema_arg_err(inout s: Sema, inout f: Func, k: int, got: string, inout e: Expr) {
+    let want: string = type_str_sema(f.params[k].ty);
+    sema_err(s, e.start, "argument type mismatch: `" + f.params[k].name + "` of `" + f.name + "` is " + sema_a(want) + ", not " + sema_a(got) + sema_fix(s, want, got, e));
+}
+
+fn sema_arg_cut(inout s: Sema, inout f: Func, k: int, got: string, inout e: Expr) {
+    let want: string = type_str_sema(f.params[k].ty);
+    if !is_scalar_num(want) || !is_scalar_num(got) || sema_is_int(want) == sema_is_int(got) { return; }
+    let head: string = "argument type mismatch: `" + f.params[k].name + "` of `" + f.name + "` is ";
+    if !f.params[k].is_inout {
+        if sema_is_int(want) { sema_err_live(s, e.start, head + sema_a(want) + ", and " + sema_a(got) + " would be cut; write `" + sema_conv_text(s, want, e) + "`"); }
+        return;
+    }
+    let what: string = "the value that comes back would be cut to " + sema_a(got);
+    if sema_is_int(want) { what = sema_a(got) + " would be cut"; }
+    sema_err_live(s, e.start, head + "an `inout " + want + "`, and " + what + "; pass " + sema_a(want) + " variable");
+}
+
+fn sema_field_cuts(inout s: Sema, inout u: Unit, inout e: Expr, inout argv: vec<TVal>) {
+    let si: int = sema_struct_index(u, e.name);
+    if si < 0 || u.items[si].fields.len() != argv.len() { return; }
+    let k: int = 0;
+    while k < argv.len() {
+        let want: string = type_str_sema(u.items[si].fields[k].ty);
+        let got: string = argv[k].ty;
+        let fits: bool = vec_width(got) == 0 || vec_width(got) == vec_width(want);
+        if fits && sema_is_int(want) && sema_is_real(got) {
+            sema_err_live(s, e.kids[k].start, "field `" + u.items[si].fields[k].name + "` of `" + e.name + "` is " + sema_a(want) + ", and " + sema_a(got) + " would be cut; write `" + sema_conv_text(s, want, e.kids[k]) + "`");
+        }
+        k = k + 1;
+    }
+}
+
+fn sema_return_err(inout s: Sema, inout st: Stmt, want: string, got: string) {
+    sema_err(s, st.start, "return type mismatch: `" + s.cur_fn + "` returns " + sema_a(want) + ", not " + sema_a(got) + sema_fix(s, want, got, st.e));
+}
+
+fn sema_arith_ty(inout s: Sema, at: int, bop: int, eq: string, a: string, inout x: Expr, b: string, inout y: Expr) -> string {
+    if !is_num_ty(a) || !is_num_ty(b) {
+        sema_arith_err(s, at, bop, eq, a, x, b, y);
+        return "<error>";
+    }
+    if !s.host && (bop == BOP_SHL || bop == BOP_SHR) && (!sema_is_int(a) || !sema_is_int(b)) {
+        sema_shift_err(s, at, bop, eq, a, x, b, y);
+        return sema_ty_after(s, broadcast_ty(a, b));
+    }
+    let r: string = broadcast_ty(a, b);
+    if s.host || (vec_width(a) > 0 && vec_width(b) > 0 && vec_width(a) != vec_width(b)) { return r; }
+    if sema_int_lit(x) && b == "half" { r = b; }
+    if sema_is_int(r) && (sema_is_real(a) || sema_is_real(b)) {
+        sema_cut_err(s, at, bop, eq, a, x, b, y, r);
+        return sema_ty_after(s, r);
+    }
+    return r;
+}
+
+fn sema_cut_err(inout s: Sema, at: int, bop: int, eq: string, a: string, inout x: Expr, b: string, inout y: Expr, r: string) {
+    let sign: string = "`" + sema_bop_sign(bop) + eq + "`";
+    if bop == BOP_BAND || bop == BOP_BOR || bop == BOP_BXOR {
+        sema_err_live(s, at, sign + " needs `int` or `uint` operands, not " + sema_a(a) + " and " + sema_a(b));
+        return;
+    }
+    let to: string = "float";
+    let fix: string = "";
+    if sema_is_int(a) {
+        if is_vec_ty(a) { to = to + int_to_str(vec_width(a)); }
+        fix = sema_conv_text(s, to, x);
+        if eq != "" { fix = sema_text(s, x, "x") + " = " + a + "(" + fix + " " + sema_bop_sign(bop) + " " + sema_text(s, y, "...") + ")"; }
+    } else {
+        if is_vec_ty(b) { to = to + int_to_str(vec_width(b)); }
+        fix = sema_conv_text(s, to, y);
+    }
+    sema_err_live(s, at, sign + " of " + sema_a(a) + " and " + sema_a(b) + " gives " + sema_a(r) + ", which would cut the fraction; write `" + fix + "`");
+}
+
+fn sema_shift_err(inout s: Sema, at: int, bop: int, eq: string, a: string, inout x: Expr, b: string, inout y: Expr) {
+    let to: string = "int";
+    let text: string = "";
+    if sema_is_int(a) {
+        if is_vec_ty(b) { to = "int" + int_to_str(vec_width(b)); }
+        text = sema_conv_text(s, to, y);
+    } else {
+        if is_vec_ty(a) { to = "int" + int_to_str(vec_width(a)); }
+        text = sema_conv_text(s, to, x);
+    }
+    sema_err_live(s, at, "`" + sema_bop_sign(bop) + eq + "` shifts an integer by an integer, not " + sema_a(a) + " by " + sema_a(b) + "; write `" + text + "`");
+}
+
+fn sema_compound_ty(inout s: Sema, inout st: Stmt, a: string, b: string) -> string {
+    if s.host || a == "" || b == "" || a == "<error>" || b == "<error>" || is_arr_ty(a) { return broadcast_ty(a, b); }
+    return sema_arith_ty(s, st.start, sema_aop_bop(st.aop), "=", a, st.e, b, st.e2);
+}
+
+fn sema_arith_err(inout s: Sema, at: int, bop: int, eq: string, a: string, inout x: Expr, b: string, inout y: Expr) {
+    let fix: string = "";
+    if !s.host && (a == "bool" || b == "bool") {
+        let num: string = a;
+        let text: string = sema_text(s, y, "...");
+        if a == "bool" {
+            num = b;
+            text = sema_text(s, x, "...");
+        }
+        if a == b {
+            if bop == BOP_BAND { fix = "&&"; }
+            if bop == BOP_BOR { fix = "||"; }
+            if bop == BOP_BXOR { fix = "!="; }
+            if fix != "" && eq != "" { fix = sema_text(s, x, "b") + " = " + sema_text(s, x, "b") + " " + fix + " ..."; }
+            if fix != "" { fix = "; write `" + fix + "`"; }
+        }
+        if fix == "" && eq != "" && a == "bool" { fix = "; a `bool` is no number"; }
+        if fix == "" {
+            if num == "bool" || !is_num_ty(num) || num == "half" { num = "int"; }
+            if is_vec_ty(num) { num = vec_elem(num); }
+            fix = "; a `bool` is no number, write `" + num + "(" + text + ")`";
+        }
+    }
+    sema_err(s, at, "cannot apply arithmetic to these types: " + sema_a(a) + " " + sema_bop_sign(bop) + eq + " " + sema_a(b) + fix);
+}
+
+fn sema_unary_err(inout s: Sema, inout e: Expr, t: string) {
+    let fix: string = "";
+    let op: string = "-";
+    let x: string = sema_text(s, e.kids[0], "...");
+    if e.uop == UOP_NOT {
+        op = "!";
+        let zero: string = "0.0";
+        if t == "int" { zero = "0"; }
+        if t == "uint" { zero = "0u"; }
+        if e.kids[0].kind == EX_BIN { x = "(" + x + ")"; }
+        if !s.host && is_scalar_num(t) { fix = "; write `" + x + " == " + zero + "`"; }
+    }
+    if e.uop == UOP_BNOT { op = "~"; }
+    if !s.host && t == "bool" && e.uop != UOP_NOT {
+        fix = "; write `!" + x + "`";
+        if e.kids[0].kind == EX_BIN || e.kids[0].kind == EX_TERN { fix = "; write `!(" + x + ")`"; }
+    }
+    sema_err(s, e.start, "cannot apply arithmetic to these types: `" + op + "` on " + sema_a(t) + fix);
+}
+
+fn sema_aop_bop(aop: int) -> int {
+    if aop == AOP_ADD { return BOP_ADD; }
+    if aop == AOP_SUB { return BOP_SUB; }
+    if aop == AOP_MUL { return BOP_MUL; }
+    if aop == AOP_DIV { return BOP_DIV; }
+    if aop == AOP_MOD { return BOP_MOD; }
+    if aop == AOP_BAND { return BOP_BAND; }
+    if aop == AOP_BOR { return BOP_BOR; }
+    if aop == AOP_BXOR { return BOP_BXOR; }
+    if aop == AOP_SHL { return BOP_SHL; }
+    if aop == AOP_SHR { return BOP_SHR; }
+    return 0;
+}
+
+fn sema_bop_sign(bop: int) -> string {
+    if bop == BOP_ADD { return "+"; }
+    if bop == BOP_SUB { return "-"; }
+    if bop == BOP_MUL { return "*"; }
+    if bop == BOP_DIV { return "/"; }
+    if bop == BOP_MOD { return "%"; }
+    if bop == BOP_EQ { return "=="; }
+    if bop == BOP_NE { return "!="; }
+    if bop == BOP_LT { return "<"; }
+    if bop == BOP_LE { return "<="; }
+    if bop == BOP_GT { return ">"; }
+    if bop == BOP_GE { return ">="; }
+    if bop == BOP_AND { return "&&"; }
+    if bop == BOP_OR { return "||"; }
+    if bop == BOP_BAND { return "&"; }
+    if bop == BOP_BOR { return "|"; }
+    if bop == BOP_BXOR { return "^"; }
+    if bop == BOP_SHL { return "<<"; }
+    return ">>";
+}
+
 fn is_builtin_type(t: string) -> bool {
     if t == "bool" || t == "int" || t == "uint" || t == "float" || t == "half" || t == "void" || t == "string" { return true; }
     if is_host_container(t) { return true; }
@@ -471,6 +798,59 @@ fn sema_res_elem_unknown(inout u: Unit, t: string) -> string {
     return el;
 }
 
+fn sema_res_lost(inout u: Unit, t: string) -> bool {
+    if !is_res_ty(t) || t == "accel" || t == "sampler" { return false; }
+    if sema_res_elem_unknown(u, t) != "" { return true; }
+    let el: string = elem_of_res(t);
+    if starts_with(t, "constant<") { el = t.slice(9, t.len() - 1); }
+    if starts_with(t, "push<") { el = t.slice(5, t.len() - 1); }
+    if is_tex3d_res(t) { el = elem_of_tex3d(t); }
+    if starts_with(t, "constant<") || starts_with(t, "push<") { return find_item(u, IT_STRUCT, el) < 0 && el != "ray" && el != "hit"; }
+    return el == "string" || el == "ray_query" || is_host_container(el) || is_res_ty(el);
+}
+
+fn sema_res_msg(inout u: Unit, t: TypeN) -> string {
+    let whole: string = type_str(t);
+    let el: string = type_str(t.args[0]);
+    if !type_exists(u, el) || el == "string" || is_host_container(el) { return "is a `" + whole + "`, and the type `" + el + "` does not exist in kernels" + sema_ty_fix(t.args[0]); }
+    if t.name == "constant" && t.args.len() == 1 { return "is a `" + whole + "`, but `constant<T>` holds a struct; put the `" + el + "` in one"; }
+    return "is a `" + whole + "`, but `" + t.name + "` takes one type, as in `" + t.name + "<" + el + ">`";
+}
+
+fn sema_ty_fix(t: TypeN) -> string {
+    if t.name == "string" { return "; use a number, such as an index"; }
+    if is_host_container(type_str(t)) { return "; use an array, as in `float[4]`, or a `buffer`"; }
+    if t.args.len() > 0 { return "; correct the name"; }
+    let n: string = t.name;
+    let k: int = n.len() - 1;
+    if k == 7 && starts_with(n, "float") && n.byte(6) == 120 { return "; the matrices are `float3x3` and `float4x4`, and a struct can hold other rows"; }
+    if n == "half2" || n == "half3" || n == "half4" || n == "bool2" || n == "bool3" || n == "bool4" { return "; the vectors are those of `float`, `int` and `uint`, as in `float" + n.slice(k, k + 1) + "`"; }
+    return "; declare `struct " + n + "` or correct the name";
+}
+
+fn sema_lost_errors(inout s: Sema, inout u: Unit) {
+    let kernel: bool = false;
+    let i: int = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_FN { kernel = kernel || has_ann(u.items[i].func, "kernel"); }
+        i = i + 1;
+    }
+    if s.errs == 0 && kernel { return; }
+    i = 0;
+    while i < u.items.len() {
+        let mine: bool = u.items[i].kind == IT_RES && (u.items[i].ty.name == "buffer" || u.items[i].ty.name == "constant") && u.items[i].ty.args.len() > 0;
+        if mine {
+            let el: string = type_str(u.items[i].ty.args[0]);
+            mine = !is_arr_ty(el) && el != "ray_query" && (u.items[i].ty.name == "constant" || !is_res_ty(el)) && sema_res_lost(u, type_str_sema(u.items[i].ty));
+        }
+        if mine {
+            sema_at_item(s, i);
+            sema_err(s, u.items[i].at, "resource `" + u.items[i].name + "` " + sema_res_msg(u, u.items[i].ty));
+        }
+        i = i + 1;
+    }
+}
+
 fn rq_get(inout s: Sema, name: string) -> int {
     let i = 0;
     while i < s.rq_names.len() {
@@ -506,6 +886,7 @@ fn stmts_have_trace(inout sts: vec<Stmt>) -> bool;
 fn expr_calls(inout u: Unit, inout e: Expr, name: string) -> bool;
 fn stmts_call(inout u: Unit, inout sts: vec<Stmt>, name: string) -> bool;
 fn check_expr(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal;
+fn sema_expr_any(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal;
 fn check_stmts(inout s: Sema, inout u: Unit, inout sts: vec<Stmt>);
 
 fn stmts_have_trace(inout sts: vec<Stmt>) -> bool {
@@ -632,6 +1013,12 @@ fn sema_fn_wins(name: string, np: int, n: int, host: bool, kernel: bool) -> bool
     return np == n || !builtin_arity_ok(name, n);
 }
 
+fn sema_struct_call(inout u: Unit, name: string, n: int, host: bool) -> int {
+    let i: int = find_item(u, IT_STRUCT, name);
+    if i < 0 || !sema_fn_wins(name, u.items[i].fields.len(), n, host, false) { return 0 - 1; }
+    return i;
+}
+
 fn sema_user_call(inout u: Unit, inout e: Expr) -> bool {
     if e.kind != EX_CALL { return false; }
     let i: int = sema_item_index(u, IT_FN, e.name);
@@ -651,6 +1038,14 @@ fn builtin_params(name: string) -> string {
     if name == "length" || name == "normalize" { return "v"; }
     if name == "ray_query" || name == "wave_lane" || is_vec_ty(name) { return ""; }
     return "x";
+}
+
+fn builtin_keeps_int(name: string) -> bool {
+    return name == "abs" || name == "sign" || name == "min" || name == "max" || name == "clamp" || name == "wave_active_sum";
+}
+
+fn builtin_int_exact(name: string) -> bool {
+    return name == "floor" || name == "ceil" || name == "frac" || name == "saturate" || name == "lerp" || name == "cross" || name == "reflect";
 }
 
 fn nt_dim_sema(inout f: Func, idx: int) -> int {
@@ -770,13 +1165,31 @@ fn sema_wave_stage_names(inout s: Sema, inout u: Unit, k: string, ki: int) {
         while j < st.len() {
             let n: string = st[j];
             j = j + 1;
-            if u.items[i].kind != IT_FN || u.items[i].name != n { continue; }
+            if u.items[i].kind != IT_FN || ascii_lower(u.items[i].name) != ascii_lower(n) { continue; }
             if !has_ann(u.items[i].func, "kernel") || has_ann(u.items[i].func, "wavefront") { continue; }
+            let other: string = u.items[i].name;
             if i > ki {
-                sema_err_in(s, i, u.items[i].at, "kernel `" + n + "` has the name of a stage that `@wavefront` generates for kernel `" + k + "`, and both would be written to one file: rename one of the two kernels");
+                let how: string = "has the name of a stage that `@wavefront` generates for kernel `" + k + "`, and both would be written to one file";
+                if other != n { how = "differs only in the case of its letters from `" + n + "`, a stage that `@wavefront` generates for kernel `" + k + "`, and Windows and macOS write both to one file"; }
+                sema_err_in(s, i, u.items[i].at, "kernel `" + other + "` " + how + ": rename one of the two kernels");
             } else {
-                sema_err_in(s, ki, u.items[ki].at, "`@wavefront` generates a stage `" + n + "` for kernel `" + k + "`, but there is a kernel of that name, and both would be written to one file: rename one of the two kernels");
+                let how: string = "but there is a kernel of that name, and both would be written to one file";
+                if other != n { how = "but there is a kernel `" + other + "`, which differs only in the case of its letters, and Windows and macOS write both to one file"; }
+                sema_err_in(s, ki, u.items[ki].at, "`@wavefront` generates a stage `" + n + "` for kernel `" + k + "`, " + how + ": rename one of the two kernels");
             }
+        }
+        i = i + 1;
+    }
+}
+
+fn sema_kernel_case(inout s: Sema, inout u: Unit, ki: int) {
+    let name: string = u.items[ki].name;
+    let i: int = 0;
+    while i < ki {
+        let other: string = u.items[i].name;
+        if u.items[i].kind == IT_FN && other != name && has_ann(u.items[i].func, "kernel") && ascii_lower(other) == ascii_lower(name) {
+            sema_err_in(s, ki, u.items[ki].at, "kernel `" + name + "` differs from kernel `" + other + "` only in the case of its letters, and Windows and macOS write the shaders of both to one file: rename one of the two kernels");
+            return;
         }
         i = i + 1;
     }
@@ -848,8 +1261,12 @@ fn sema_v11_method(inout s: Sema, inout u: Unit, inout e: Expr, recv: TVal) -> T
             return tv("<error>", true);
         }
         let ok: bool = argv.len() == 1;
-        if ok { ok = argv[0].ty == "int3" || argv[0].ty == "uint3" || argv[0].ty == "<error>"; }
-        if !ok { sema_err(s, e.start, "texture3d.load requires one int3 or uint3 coordinate"); }
+        let why: string = "";
+        if ok {
+            ok = argv[0].ty == "int3" || argv[0].ty == "uint3" || argv[0].ty == "<error>";
+            why = ", not `" + argv[0].ty + "`" + sema_texel_fix(s, 3, argv[0].ty, e.kids[1]);
+        }
+        if !ok { sema_err_live(s, e.start, "texture3d.load requires one int3 or uint3 coordinate" + why); }
         return tv(el, true);
     }
     if e.name == "sample" {
@@ -861,7 +1278,7 @@ fn sema_v11_method(inout s: Sema, inout u: Unit, inout e: Expr, recv: TVal) -> T
         if ok2 { ok2 = e.kids[1].kind == EX_IDENT && (argv[0].ty == "sampler" || argv[0].ty == "<error>"); }
         if ok2 { ok2 = argv[1].ty == "float3" || argv[1].ty == "<error>"; }
         if !ok2 {
-            sema_err(s, e.start, "texture3d.sample requires a sampler resource and one float3 coordinate");
+            sema_err_live(s, e.start, "texture3d.sample requires a sampler resource and one float3 coordinate");
             return tv(el, true);
         }
         if !starts_with(el, "float") {
@@ -879,9 +1296,34 @@ fn sema_tex3d_index(inout s: Sema, inout e: Expr, recv: TVal, idx: TVal) -> TVal
         return tv("<error>", true);
     }
     if idx.ty != "uint3" && idx.ty != "int3" && idx.ty != "<error>" {
-        sema_err(s, e.start, "rwtexture3d is indexed with one uint3 or int3 coordinate, not `" + idx.ty + "`");
+        sema_err_live(s, e.start, "rwtexture3d is indexed with one uint3 or int3 coordinate, not `" + idx.ty + "`" + sema_texel_fix(s, 3, idx.ty, e.kids[1]));
     }
     return tv(elem_of_tex3d(recv.ty), true);
+}
+
+fn sema_texel_fix(inout s: Sema, d: int, t: string, inout at: Expr) -> string {
+    let to: string = "int" + int_to_str(d);
+    if vec_width(t) == 0 {
+        if d == 3 { return "; give all three, as in `int3(x, y, z)`"; }
+        return "; give both, as in `int2(x, y)`";
+    }
+    if vec_width(t) < d { return "; give all three, as in `int3(v, 0)`"; }
+    let text: string = sema_text(s, at, "...");
+    if vec_width(t) > d { text = sema_path_text(s, at) + "." + sema_first(d); }
+    if sema_is_real(t) { return "; write `" + to + "(" + text + ")`"; }
+    return "; write `" + text + "`";
+}
+
+fn sema_texel_2d(inout s: Sema, inout at: Expr, t: string) {
+    if t == "int2" || t == "uint2" || t == "<error>" || (sema_is_int(t) && vec_width(t) > 2) { return; }
+    sema_err_live(s, at.start, "a 2D texture is addressed with an `int2` or `uint2`, not " + sema_a(t) + sema_texel_fix(s, 2, t, at));
+}
+
+fn sema_sample_2d(inout s: Sema, inout e: Expr, t: string) {
+    if t == "float2" || t == "<error>" || vec_width(t) > 2 { return; }
+    let fix: string = "; give both coordinates, as in `float2(x, y)`";
+    if vec_width(t) == 2 { fix = ": coordinates go from 0 to 1; to read a texel by its number write `.load(" + sema_text(s, e.kids[2], "p") + ")`"; }
+    sema_err_live(s, e.kids[2].start, "`.sample` on a `texture2d` takes a `float2` coordinate, not " + sema_a(t) + fix);
 }
 
 fn sema_tex3d_decl(inout s: Sema, inout it: Item, t: string) {
@@ -907,6 +1349,19 @@ fn sema_tex3d_decl(inout s: Sema, inout it: Item, t: string) {
 }
 
 fn check_expr(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
+    let r: TVal = sema_expr_any(s, u, e);
+    if r.ty == "void" && !s.host && (e.kind == EX_CALL || e.kind == EX_METHOD) { r.ty = sema_void_value(s, e); }
+    return r;
+}
+
+fn sema_void_value(inout s: Sema, inout e: Expr) -> string {
+    let name: string = e.name;
+    if e.kind == EX_METHOD { name = "." + name; }
+    sema_err_live(s, e.start, "`" + name + "` returns nothing, so its call has no value; write the call as a statement of its own");
+    return sema_ty_after(s, "void");
+}
+
+fn sema_expr_any(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
     if s.lenient.len() > 0 && sema_lenient_here(s) && sema_unbound_base(s, e) {
         let lr: TVal = sema_unbound_chain(s, u, e);
         if s.typing { table_put_ty(s, e.id, lr.ty); }
@@ -972,15 +1427,17 @@ struct SemaLib {
 }
 
 fn check_unit_lib(path: string, src: string, sm: SrcMap, inout u: Unit, force_mega: bool, lenient: vec<string>) -> SemaLib {
-    let s: Sema = Sema(path, src, 0, 0, empty_env(), vec_new(), vec_new(), 0, false, false, "", false, "", false, force_mega, false, false, vec_new(), lenient, vec_new(), sm, 0 - 1, false, false, false);
+    let s: Sema = Sema(path, src, 0, 0, empty_env(), vec_new(), vec_new(), 0, false, false, "", false, "", false, force_mega, false, false, vec_new(), lenient, vec_new(), sm, 0 - 1, false, false, false, CST_NONE, vec_new(), false);
     sema_unit(s, u);
     return SemaLib(s.errs, s.warns, s.dangling);
 }
 
+fn sema_lit_spelled(inout s: Sema, inout e: Expr) -> bool {
+    return e.end > e.start && e.end <= s.src.len() && is_digit(s.src.byte(e.start));
+}
+
 fn sema_lit_text(inout s: Sema, inout e: Expr) -> string {
-    if e.end > e.start && e.end <= s.src.len() {
-        if is_digit(s.src.byte(e.start)) { return s.src.slice(e.start, e.end); }
-    }
+    if sema_lit_spelled(s, e) { return s.src.slice(e.start, e.end); }
     if e.litk == LIT_FLOAT { return float_to_str(e.f); }
     return int_to_str(e.u);
 }
@@ -1003,6 +1460,15 @@ fn sema_lit_warn(inout s: Sema, inout e: Expr, ty: string) {
         if e.litk != LIT_FLOAT { v = parse_float(int_to_str(e.u)); }
         let what: string = "float";
         if e.litk != LIT_FLOAT { what = "integer"; }
+        let lit: string = sema_lit_text(s, e);
+        if starts_with(lit, "nan") || starts_with(lit, "-nan") {
+            sema_warn(s, e.start, "float literal `" + lit + "` is not a number, and neither is what a shader computes with it");
+            return;
+        }
+        if starts_with(lit, "inf") || starts_with(lit, "-inf") {
+            sema_warn(s, e.start, "float literal `" + lit + "` is infinite");
+            return;
+        }
         if ty == "half" && v >= 65520.0 {
             sema_warn(s, e.start, what + " literal `" + sema_lit_text(s, e) + "` is too large for `half` and becomes infinite: the largest `half` is 65504");
             return;
@@ -1020,7 +1486,7 @@ fn sema_lit_warn(inout s: Sema, inout e: Expr, ty: string) {
     if ty == "int" && text.byte(0) == 45 && e.u >= 0 - 2147483648 { return; }
     let hex: int = sema_lit_hex(text);
     let bits32: bool = e.u >= 0 && e.u <= 4294967295;
-    if hex > 16 || (bits32 && (hex >= 0 || e.end <= e.start)) { return; }
+    if hex > 16 || (bits32 && (hex >= 0 || !sema_lit_spelled(s, e))) { return; }
     let v2: int = i32_wrap(e.u);
     if ty == "uint" { v2 = u32_wrap(e.u); }
     let fix: string = "`" + ty + "` has 32 bits";
@@ -1041,7 +1507,7 @@ fn sema_bin(inout s: Sema, inout u: Unit, inout e: Expr, inout a: TVal) -> TVal 
     let bad = a.ty == "<error>" || b.ty == "<error>";
     if e.bop == BOP_AND || e.bop == BOP_OR {
         if !bad && (a.ty != "bool" || b.ty != "bool") {
-            sema_err(s, e.start, "`&&` and `||` need bool operands");
+            sema_err(s, e.start, "`&&` and `||` need bool operands, not " + sema_a(a.ty) + " and " + sema_a(b.ty));
         }
         return tv("bool", v);
     }
@@ -1049,24 +1515,24 @@ fn sema_bin(inout s: Sema, inout u: Unit, inout e: Expr, inout a: TVal) -> TVal 
         let both_bool = a.ty == "bool" && b.ty == "bool";
         let both_str = a.ty == "string" && b.ty == "string";
         if !bad && !both_bool && !both_str && (!is_num_ty(a.ty) || !is_num_ty(b.ty)) {
-            sema_err(s, e.start, "cannot compare these types");
+            sema_err(s, e.start, "cannot compare these types: " + sema_a(a.ty) + " and " + sema_a(b.ty));
         }
         return tv("bool", v);
     }
     if s.host && e.bop == BOP_ADD && !bad && (a.ty == "string" || b.ty == "string") {
         return tv("string", v);
     }
-    if !bad && (!is_num_ty(a.ty) || !is_num_ty(b.ty)) {
-        sema_err(s, e.start, "cannot apply arithmetic to these types");
-        return tv("<error>", v);
-    }
     if is_cmp(e.bop) {
+        if !bad && (!is_num_ty(a.ty) || !is_num_ty(b.ty)) {
+            sema_arith_err(s, e.start, e.bop, "", a.ty, e.kids[0], b.ty, e.kids[1]);
+            return tv("<error>", v);
+        }
         return tv("bool", v);
     }
     if bad {
         return tv("<error>", v);
     }
-    return tv(broadcast_ty(a.ty, b.ty), v);
+    return tv(sema_arith_ty(s, e.start, e.bop, "", a.ty, e.kids[0], b.ty, e.kids[1]), v);
 }
 
 fn sema_chain(inout s: Sema, inout u: Unit, inout e: Expr, inout a: TVal) {
@@ -1110,24 +1576,17 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
             x = check_expr(s, u, e.kids[0]);
         }
         if e.uop == UOP_NOT {
-            if x.ty != "bool" && x.ty != "<error>" {
-                sema_err(s, e.start, "cannot apply arithmetic to these types");
-            }
+            if x.ty != "bool" && x.ty != "<error>" { sema_unary_err(s, e, x.ty); }
             return tv("bool", x.varying);
         }
-        if !is_num_ty(x.ty) && x.ty != "<error>" {
-            sema_err(s, e.start, "cannot apply arithmetic to these types");
-        }
+        if !is_num_ty(x.ty) && x.ty != "<error>" { sema_unary_err(s, e, x.ty); }
         return x;
     }
     if e.kind == EX_TERN {
         let c = check_expr(s, u, e.kids[0]);
         let a = check_expr(s, u, e.kids[1]);
         let b = check_expr(s, u, e.kids[2]);
-        if !s.host && (a.ty == "int" || a.ty == "uint") && (b.ty == "float" || b.ty == "half") {
-            sema_warn(s, e.start, "`?:` has the type of its first arm, `" + a.ty + "`: when the second arm (`" + b.ty + "`) is chosen its value is converted to `" + a.ty + "`");
-        }
-        return tv(a.ty, c.varying || a.varying || b.varying);
+        return tv(sema_ternary_ty(s, e, a.ty, b.ty), c.varying || a.varying || b.varying);
     }
     if e.kind == EX_CALL {
         let argv: vec<TVal> = vec_new();
@@ -1147,13 +1606,13 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
                 if !s.host { sema_err(s, e.start, sema_rec_text("`" + s.cur_fn + "`", e.name, s.cur_fn, rway) + sema_rec_fix()); }
             }
         }
-        if !own && is_builtin_fn(e.name) {
+        if !own && is_builtin_fn(e.name) && sema_struct_call(u, e.name, e.kids.len(), s.host) < 0 {
             if is_builtin_ctor(e.name) {
                 if !ctor_args_ok(e.name, argv) {
                     if vec_width(e.name) == 0 {
-                        sema_err(s, e.start, "function `" + e.name + "` takes 1 arguments");
+                        sema_err_live(s, e.start, "function `" + e.name + "` takes 1 arguments");
                     } else {
-                        sema_err(s, e.start, "`" + e.name + "` takes one argument or components adding to " + int_to_str(vec_width(e.name)));
+                        sema_err_live(s, e.start, "`" + e.name + "` takes one argument or components adding to " + int_to_str(vec_width(e.name)));
                     }
                 }
             } else {
@@ -1167,7 +1626,8 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
             if (e.name == "isnan" || e.name == "isinf") && a0 != "float" && a0 != "half" && a0 != "<error>" {
                 sema_err(s, e.start, "isnan/isinf require a scalar float or half");
             }
-            if e.name == "cross" && !s.host { sema_cross_args(s, e, argv); }
+            let told: bool = s.host || !builtin_arity_ok(e.name, e.kids.len());
+            if e.name == "cross" && !s.host { told = sema_cross_args(s, e, argv) || told; }
             if e.name == "atomic_min" || e.name == "atomic_add" {
                 if s.host { sema_err(s, e.start, "atomics exist only in kernels"); }
                 let a1 = "";
@@ -1184,6 +1644,7 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
                 k = k + 1;
             }
             let ret: string = builtin_ret_ty(e.name, argtys);
+            if !told { ret = sema_builtin_ty(s, e, argtys, ret); }
             let v = false;
             if e.name == "wave_lane" || e.name == "wave_active_sum" { v = true; }
             k = 0;
@@ -1200,13 +1661,13 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
             if e.kids.len() != u.items[fi].func.params.len() {
                 sema_err(s, e.start, "function `" + e.name + "` takes " + int_to_str(u.items[fi].func.params.len()) + " arguments");
             } else {
-                if sema_has_names(e.kids) { sema_arg_names(s, e.kids, 0, "`" + e.name + "`", sema_param_names(u.items[fi].func)); }
+                let misnamed: bool = false;
+                if sema_has_names(e.kids) { misnamed = sema_arg_names(s, e.kids, 0, "`" + e.name + "`", sema_param_names(u.items[fi].func)); }
                 k = 0;
                 while k < u.items[fi].func.params.len() {
                     let pt = type_str_sema(u.items[fi].func.params[k].ty);
-                    if !types_compat(pt, argv[k].ty) {
-                        sema_err(s, e.kids[k].start, "argument type mismatch");
-                    }
+                    if !misnamed && !types_compat(pt, argv[k].ty) { sema_arg_err(s, u.items[fi].func, k, argv[k].ty, e.kids[k]); }
+                    if !misnamed && !s.host { sema_arg_cut(s, u.items[fi].func, k, argv[k].ty, e.kids[k]); }
                     if u.items[fi].func.params[k].is_inout && e.kids[k].kind == EX_IDENT {
                         let ai = env_get(s.env, e.kids[k].name);
                         if ai >= 0 && !s.env.assignable[ai] {
@@ -1237,7 +1698,9 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
             return tv(ret, v);
         }
         if find_item(u, IT_STRUCT, e.name) >= 0 {
-            if sema_has_names(e.kids) { sema_arg_names(s, e.kids, 0, "`" + e.name + "`", sema_field_names(u, e.name)); }
+            let misnamed: bool = false;
+            if sema_has_names(e.kids) { misnamed = sema_arg_names(s, e.kids, 0, "`" + e.name + "`", sema_field_names(u, e.name)); }
+            if !misnamed && !s.host { sema_field_cuts(s, u, e, argv); }
             return tv(e.name, false);
         }
         if s.host && host_builtin_ret(e.name) != "" {
@@ -1249,7 +1712,7 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
     if e.kind == EX_MEMBER {
         let em0: int = sema_err_count(s);
         let recv = check_expr(s, u, e.kids[0]);
-        if recv.ty == "<error>" && sema_err_count(s) > em0 { return tv("<error>", recv.varying); }
+        if recv.ty == "<error>" && (s.lost || sema_err_count(s) > em0) { return tv("<error>", recv.varying); }
         if is_vec_ty(recv.ty) {
             if !swizzle_ok(recv.ty, e.name) {
                 sema_err(s, e.start, "invalid swizzle `" + e.name + "`");
@@ -1281,7 +1744,7 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
     if e.kind == EX_INDEX {
         let ei0: int = sema_err_count(s);
         let recv = check_expr(s, u, e.kids[0]);
-        let recv_told: bool = recv.ty == "<error>" && sema_err_count(s) > ei0;
+        let recv_told: bool = recv.ty == "<error>" && (s.lost || sema_err_count(s) > ei0);
         let idx = check_expr(s, u, e.kids[1]);
         if recv_told { return tv("<error>", true); }
         if is_tex3d_res(recv.ty) { return sema_tex3d_index(s, e, recv, idx); }
@@ -1295,6 +1758,7 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
             return tv(elem_of_res(recv.ty), true);
         }
         if starts_with(recv.ty, "rwtexture2d<") {
+            if !s.host { sema_texel_2d(s, e.kids[1], idx.ty); }
             return tv(elem_of_res(recv.ty), true);
         }
         if s.host {
@@ -1307,7 +1771,7 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
     if e.kind == EX_METHOD {
         let mm0: int = sema_err_count(s);
         let recv = check_expr(s, u, e.kids[0]);
-        let recv_told: bool = recv.ty == "<error>" && sema_err_count(s) > mm0;
+        let recv_told: bool = recv.ty == "<error>" && (s.lost || sema_err_count(s) > mm0);
         if !s.host && sema_has_names(e.kids) { sema_method_names(s, e, recv.ty); }
         if sema_v11_method_here(s, e, recv) { return sema_v11_method(s, u, e, recv); }
         let argv: vec<TVal> = vec_new();
@@ -1328,7 +1792,7 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
             }
             let coord: TVal = argv[0];
             if coord.ty != "int2" && coord.ty != "uint2" && coord.ty != "<error>" {
-                sema_err(s, e.start, "texture2d.load requires one int2 or uint2 coordinate");
+                sema_err_live(s, e.start, "texture2d.load requires one int2 or uint2 coordinate, not `" + coord.ty + "`" + sema_texel_fix(s, 2, coord.ty, e.kids[1]));
             }
             return tv(elem_of_res(recv.ty), true);
         }
@@ -1343,6 +1807,7 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
                         if argv[0].ty != "<error>" && (e.kids[1].kind != EX_IDENT || argv[0].ty != "sampler") {
                             sema_warn(s, e.kids[1].start, "the first argument of texture2d.sample must be a sampler resource, not a value of type `" + argv[0].ty + "`: write `tex.sample(smp, uv)`");
                         }
+                        sema_sample_2d(s, e, argv[1].ty);
                     }
                     let texel: string = elem_of_res(recv.ty);
                     if starts_with(texel, "int") || starts_with(texel, "uint") {
@@ -1363,6 +1828,7 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
             if e.name == "trace" {
                 if qn != "" { rq_set(s, qn, true); }
                 if qslot >= 0 { s.env.rq[qe] = 1; }
+                if !s.host && e.kids.len() == 5 { sema_trace_args(s, e, argv); }
                 return tv("void", true);
             }
             let traced = false;
@@ -1371,14 +1837,14 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
                 traced = true;
             } else {
                 if qslot == 0 && traced {
-                    sema_warn(s, e.start, "ray query `" + qn + "` is used before `trace`: the `trace` was on another `" + qn + "` in an inner block");
+                    sema_err(s, e.start, "ray query `" + qn + "` is used before `trace`: the `trace` was on another `" + qn + "` in an inner block");
                 }
             }
             if !traced {
                 sema_err(s, e.start, "ray query used before `trace`");
             }
             if e.kids.len() > 1 && sema_rq_bare(e.name) && !sema_has_names(e.kids) {
-                sema_warn(s, e.kids[1].start, "`." + e.name + "()` takes no arguments: what stands in the parentheses is ignored, not even computed; remove it");
+                sema_err(s, e.kids[1].start, "`." + e.name + "()` takes no arguments; remove what stands in the parentheses");
             }
             if e.name == "proceed" || e.name == "candidate_is_nonopaque_triangle" || e.name == "committed" {
                 return tv("bool", true);
@@ -1408,11 +1874,60 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
     return tv("<error>", false);
 }
 
+fn sema_ternary_ty(inout s: Sema, inout e: Expr, a: string, b: string) -> string {
+    if s.host || a == b || a == "" || b == "" || a == "<error>" || b == "<error>" { return a; }
+    let nums: bool = (is_scalar_num(a) || is_vec_ty(a)) && (is_scalar_num(b) || is_vec_ty(b));
+    if !nums || (vec_width(b) > 0 && vec_width(a) != vec_width(b)) {
+        sema_err_live(s, e.start, "`?:` has the type of its first arm, `" + a + "`, and the second arm is " + sema_a(b) + "; give both arms the same type");
+        return sema_ty_after(s, a);
+    }
+    if !sema_is_int(a) || !sema_is_real(b) { return a; }
+    if sema_int_lit(e.kids[1]) { return b; }
+    let to: string = "float";
+    if is_vec_ty(a) { to = to + int_to_str(vec_width(a)); }
+    sema_err_live(s, e.start, "`?:` has the type of its first arm, `" + a + "`, so the second, " + sema_a(b) + ", would be cut; write `" + sema_conv_text(s, to, e.kids[1]) + "`");
+    return sema_ty_after(s, a);
+}
+
+fn sema_trace_args(inout s: Sema, inout e: Expr, inout argv: vec<TVal>) {
+    let k: int = 1;
+    while k < 3 {
+        let t: string = argv[k].ty;
+        if t != "int" && t != "uint" && t != "<error>" {
+            let what: string = "flags";
+            let fix: string = "";
+            if k == 2 { what = "mask"; }
+            if t == "bool" || is_scalar_num(t) { fix = "; write `" + sema_conv_text(s, "uint", e.kids[k + 1]) + "`"; }
+            sema_err(s, e.kids[k + 1].start, "the " + what + " of `.trace` must be an `int` or a `uint`, not " + sema_a(t) + fix);
+        }
+        k = k + 1;
+    }
+}
+
+fn sema_rq_copy() -> string {
+    return "a ray query cannot be copied; trace it where it is declared and pass on its result, as in `let h = q.committed_hit();`";
+}
+
+fn sema_rq_let(inout s: Sema, inout st: Stmt, ty: string, got: string) {
+    if s.host || ty != "ray_query" || got != "ray_query" { return; }
+    if st.e.kind == EX_CALL && st.e.name == "ray_query" { return; }
+    sema_err(s, st.start, "`" + st.name + "` cannot be made from another query: " + sema_rq_copy());
+}
+
+fn sema_rq_assign(inout s: Sema, inout st: Stmt) {
+    let name: string = sema_text(s, st.e, "q");
+    if st.e2.kind == EX_CALL && st.e2.name == "ray_query" {
+        sema_err(s, st.start, "`" + name + "` cannot be assigned: `ray_query()` only makes a new query in a `let`; `" + name + ".trace(...)` starts it again");
+        return;
+    }
+    sema_err(s, st.start, "`" + name + "` cannot be assigned: " + sema_rq_copy());
+}
+
 fn sema_rq_bare(name: string) -> bool {
     return name == "proceed" || name == "commit_candidate" || name == "candidate_is_nonopaque_triangle" || name == "committed" || name == "committed_hit";
 }
 
-fn sema_cross_args(inout s: Sema, inout e: Expr, argv: vec<TVal>) {
+fn sema_cross_args(inout s: Sema, inout e: Expr, argv: vec<TVal>) -> bool {
     let k: int = 0;
     while k < argv.len() && k < 2 {
         let t: string = argv[k].ty;
@@ -1425,10 +1940,49 @@ fn sema_cross_args(inout s: Sema, inout e: Expr, argv: vec<TVal>) {
                 if vec_width(argv[1].ty) == 2 { fix = "; the cross product of two 2-component vectors is `a.x * b.y - a.y * b.x`"; }
             }
             sema_err_always(s, e.kids[k].start, "`cross` takes two 3-component vectors, not `" + t + "`" + fix);
-            return;
+            return true;
         }
         k = k + 1;
     }
+    return false;
+}
+
+fn sema_builtin_ty(inout s: Sema, inout e: Expr, inout tys: vec<string>, was: string) -> string {
+    if is_builtin_ctor(e.name) || e.name == "atomic_min" || e.name == "atomic_add" || e.name == "isnan" || e.name == "isinf" { return was; }
+    let half: bool = false;
+    let whole: bool = false;
+    let k: int = 0;
+    while k < tys.len() {
+        if tys[k] == "<error>" || tys[k] == "" { return was; }
+        if tys[k] == "half" { half = true; }
+        if tys[k] != "half" && sema_is_real(tys[k]) { whole = true; }
+        k = k + 1;
+    }
+    let keeps: bool = builtin_keeps_int(e.name);
+    k = 0;
+    while k < tys.len() {
+        if tys[k] == "void" {
+            sema_err_live(s, e.kids[k].start, "argument " + int_to_str(k + 1) + " of `" + e.name + "` is a `void`, which holds no value");
+            return sema_ty_after(s, was);
+        }
+        if tys[k] == "bool" {
+            let num: string = "float";
+            if keeps && !half && !whole { num = "int"; }
+            sema_err_live(s, e.kids[k].start, "argument " + int_to_str(k + 1) + " of `" + e.name + "` is a `bool`, which is no number; write `" + sema_conv_text(s, num, e.kids[k]) + "`");
+            return sema_ty_after(s, was);
+        }
+        k = k + 1;
+    }
+    if e.name == "ray_make" || e.name == "dot" || e.name == "length" || tys.len() == 0 { return was; }
+    if !sema_is_int(tys[0]) || (!half && !whole && (keeps || builtin_int_exact(e.name))) { return was; }
+    if sema_int_lit(e.kids[0]) {
+        if half && !whole { return "half"; }
+        return "float";
+    }
+    let to: string = "float";
+    if is_vec_ty(tys[0]) { to = to + int_to_str(vec_width(tys[0])); }
+    sema_err_live(s, e.kids[0].start, "`" + e.name + "` gives the type of its first argument, so the result would be cut to " + sema_a(tys[0]) + "; write `" + sema_conv_text(s, to, e.kids[0]) + "`");
+    return sema_ty_after(s, was);
 }
 
 fn bind_for_init(inout s: Sema, inout u: Unit, inout sts: vec<Stmt>) {
@@ -1453,6 +2007,7 @@ fn bind_for_init(inout s: Sema, inout u: Unit, inout sts: vec<Stmt>) {
                         sema_warn(s, sts[i].start, "type mismatch: `let " + sts[i].name + ": " + ty + "` in a `for` initializer is initialized with `" + rhs.ty + "`" + how);
                     }
                 }
+                sema_rq_let(s, sts[i], ty, rhs.ty);
                 table_put_widened(s, ty, sts[i].e);
             }
             env_put(s.env, sts[i].name, ty, true, rhs.varying);
@@ -1515,8 +2070,9 @@ fn check_stmts(inout s: Sema, inout u: Unit, inout sts: vec<Stmt>) {
                 }
                 if sts[i].e.kind != 0 && !types_assign(ty, rhs.ty) && rhs.ty != ""
                     && !lit_widens(ty, sts[i].e) {
-                    sema_err(s, sts[i].start, "type mismatch");
+                    sema_let_err(s, sts[i], ty, rhs.ty);
                 }
+                sema_rq_let(s, sts[i], ty, rhs.ty);
                 table_put_widened(s, ty, sts[i].e);
             }
             if stmt_has_ann(sts[i], "sort_key") && ty != "uint" && ty != "<error>" {
@@ -1565,11 +2121,12 @@ fn check_stmts(inout s: Sema, inout u: Unit, inout sts: vec<Stmt>) {
                     if !s.host { sema_array_assign(s, u, sts[i], lhs); }
                     let stored: string = rhs.ty;
                     if sts[i].aop != AOP_ASSIGN && sts[i].aop != 0 {
-                        stored = broadcast_ty(lhs.ty, rhs.ty);
+                        stored = sema_compound_ty(s, sts[i], lhs.ty, rhs.ty);
                     }
+                    if lhs.ty == "ray_query" && rhs.ty == "ray_query" { sema_rq_assign(s, sts[i]); }
                     if lhs.ty != "" && stored != "" && !types_assign(lhs.ty, stored)
                         && !lit_widens(lhs.ty, sts[i].e2) {
-                        sema_err(s, sts[i].start, "type mismatch");
+                        sema_assign_err(s, sts[i], lhs.ty, stored);
                     }
                     table_put_widened(s, lhs.ty, sts[i].e2);
                     s.last_hit = false;
@@ -1600,8 +2157,13 @@ fn check_stmts(inout s: Sema, inout u: Unit, inout sts: vec<Stmt>) {
                             } else {
                                 if sts[i].kind == ST_RETURN {
                                     if sts[i].e.kind != 0 {
-                                        let r = check_expr(s, u, sts[i].e);
                                         let fi = find_item(u, IT_FN, s.cur_fn);
+                                        let r: TVal = tv("", false);
+                                        if fi >= 0 && !u.items[fi].func.has_ret {
+                                            r = sema_expr_any(s, u, sts[i].e);
+                                        } else {
+                                            r = check_expr(s, u, sts[i].e);
+                                        }
                                         if fi >= 0 {
                                             if !u.items[fi].func.has_ret {
                                                 sema_err(s, sts[i].start, "return value in a void function");
@@ -1609,7 +2171,7 @@ fn check_stmts(inout s: Sema, inout u: Unit, inout sts: vec<Stmt>) {
                                                 let rt: string = type_str_sema(u.items[fi].func.ret);
                                                 if !types_assign(rt, r.ty) {
                                                     if type_exists(u, rt) {
-                                                        sema_err(s, sts[i].start, "return type mismatch");
+                                                        sema_return_err(s, sts[i], rt, r.ty);
                                                     } else {
                                                         sema_err(s, u.items[fi].func.ret.start, "unknown type `" + rt + "`");
                                                     }
@@ -1632,7 +2194,7 @@ fn check_stmts(inout s: Sema, inout u: Unit, inout sts: vec<Stmt>) {
                                             s.last_hit = false;
                                         } else {
                                             if sts[i].e.kind != 0 {
-                                                check_expr(s, u, sts[i].e);
+                                                sema_expr_any(s, u, sts[i].e);
                                             }
                                             s.last_hit = expr_is_method(sts[i].e, "committed_hit");
                                         }
@@ -1683,21 +2245,10 @@ fn sv_ty(ann: string) -> string {
     return "";
 }
 
-fn sema_numthreads_warn(inout s: Sema, inout f: Func) {
+fn sema_numthreads(inout s: Sema, inout f: Func) {
     let i = 0;
     while i < f.anns.len() {
         if f.anns[i].name == "numthreads" {
-            let ok: bool = f.anns[i].args.len() == 3;
-            let k: int = 0;
-            while ok && k < 3 {
-                let lk: int = f.anns[i].args[k].litk;
-                if (lk != LIT_INT && lk != LIT_UINT) || f.anns[i].args[k].u < 1 { ok = false; }
-                k = k + 1;
-            }
-            if !ok {
-                let used: string = int_to_str(nt_dim_sema(f, 0)) + ", " + int_to_str(nt_dim_sema(f, 1)) + ", " + int_to_str(nt_dim_sema(f, 2));
-                sema_warn(s, f.anns[i].at, "`@numthreads` of `" + f.name + "` must be three positive integer literals (got " + int_to_str(f.anns[i].args.len()) + " argument(s)); the kernel is compiled with (" + used + ")");
-            }
             sema_numthreads_size(s, f, i);
             return;
         }
@@ -1793,8 +2344,9 @@ fn check_fn(inout s: Sema, inout u: Unit, inout f: Func, at: int) {
         sema_err(s, at, "@kernel function `" + f.name + "` requires @numthreads");
     }
     if kernel {
-        sema_numthreads_warn(s, f);
+        sema_numthreads(s, f);
         sema_numthreads_names(s, f);
+        if !s.host { sema_kernel_case(s, u, sema_item_index(u, IT_FN, f.name)); }
     }
     if kernel && f.has_ret {
         sema_err(s, at, "@kernel function `" + f.name + "` must not declare a return type");
@@ -1821,6 +2373,9 @@ fn check_fn(inout s: Sema, inout u: Unit, inout f: Func, at: int) {
                 sema_err(s, f.params[i].at, "kernel parameter `" + f.params[i].name + "` needs a system-value annotation: `@dispatch_id`, `@group_id`, `@group_thread_id` or `@group_index`");
             } else {
                 let want = sv_ty(f.params[i].ann);
+                if f.params[i].is_inout {
+                    sema_err(s, f.params[i].at, "`inout` gives a value back to the caller, and a kernel has none: remove it from `" + f.params[i].name + "`");
+                }
                 if want == "" && is_known_ann(f.params[i].ann) {
                     sema_err(s, f.params[i].ann_at, "unknown system-value annotation `@" + f.params[i].ann + "`: a kernel parameter takes `@dispatch_id`, `@group_id`, `@group_thread_id` or `@group_index`");
                 } else {
@@ -1831,7 +2386,7 @@ fn check_fn(inout s: Sema, inout u: Unit, inout f: Func, at: int) {
             }
         }
         if env_has_here(s.env, f.params[i].name, mark) {
-            sema_warn(s, f.params[i].at, "duplicate parameter `" + f.params[i].name + "` of `" + f.name + "`: the last one counts");
+            sema_err(s, f.params[i].at, "duplicate parameter `" + f.params[i].name + "` of `" + f.name + "`; give each parameter its own name");
         }
         env_put(s.env, f.params[i].name, pt, true, kernel);
         i = i + 1;
@@ -2034,8 +2589,10 @@ fn sema_const_checks(inout s: Sema, inout u: Unit) {
             if u.items[i].ty.name != "" { want = type_str_sema(u.items[i].ty); }
             let d0: bool = s.demote;
             s.demote = true;
+            sema_cst_enter(s, i);
             let r: TVal = sema_init_expr(s, u, want, u.items[i].cst);
             s.demote = d0;
+            s.cst = CST_NONE;
             if u.items[i].ty.name != "" {
                 let decl: string = type_str_sema(u.items[i].ty);
                 if !type_exists(u, decl) {
@@ -2051,6 +2608,110 @@ fn sema_const_checks(inout s: Sema, inout u: Unit) {
         }
         i = i + 1;
     }
+}
+
+struct SemaLive {
+    consts: map<int>,
+    fns: map<int>,
+    live: vec<bool>,
+    work: vec<int>,
+    names: vec<string>,
+    n: int,
+}
+
+fn sema_live_items(inout u: Unit) -> vec<bool> {
+    let l: SemaLive = SemaLive(map_new(), map_new(), vec_new(), vec_new(), vec_new(), 0);
+    let any: bool = false;
+    let i: int = 0;
+    while i < u.items.len() {
+        l.live.push(false);
+        if u.items[i].kind == IT_CONST && u.items[i].has_cst {
+            l.consts.set(u.items[i].name, i);
+            any = true;
+        }
+        if u.items[i].kind == IT_FN { l.fns.set(u.items[i].name, i); }
+        i = i + 1;
+    }
+    if !any { return l.live; }
+    i = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_FN && has_ann(u.items[i].func, "kernel") { sema_live_add(l, i); }
+        i = i + 1;
+    }
+    let w: int = 0;
+    while w < l.work.len() {
+        i = l.work[w];
+        l.n = 0;
+        if u.items[i].kind == IT_CONST {
+            sema_live_expr(l, u, u.items[i].cst);
+        } else {
+            let p: int = 0;
+            while p < u.items[i].func.params.len() {
+                sema_live_bind(l, u.items[i].func.params[p].name);
+                p = p + 1;
+            }
+            sema_live_stmts(l, u, u.items[i].func.body);
+        }
+        w = w + 1;
+    }
+    return l.live;
+}
+
+fn sema_live_add(inout l: SemaLive, i: int) {
+    if l.live[i] { return; }
+    l.live[i] = true;
+    l.work.push(i);
+}
+
+fn sema_live_bind(inout l: SemaLive, name: string) {
+    if l.n < l.names.len() { l.names[l.n] = name; } else { l.names.push(name); }
+    l.n = l.n + 1;
+}
+
+fn sema_live_name(inout l: SemaLive, inout u: Unit, inout e: Expr) {
+    if e.kind == EX_IDENT && l.consts.has(e.name) {
+        let i: int = l.n - 1;
+        while i >= 0 && l.names[i] != e.name { i = i - 1; }
+        if i < 0 { sema_live_add(l, l.consts.get(e.name)); }
+    }
+    if e.kind == EX_CALL && l.fns.has(e.name) {
+        let f: int = l.fns.get(e.name);
+        if sema_fn_wins(e.name, u.items[f].func.params.len(), e.kids.len(), false, has_ann(u.items[f].func, "kernel")) { sema_live_add(l, f); }
+    }
+}
+
+fn sema_live_expr(inout l: SemaLive, inout u: Unit, inout e: Expr) {
+    if e.kind == EX_IDENT || e.kind == EX_CALL { sema_live_name(l, u, e); }
+    let i: int = 0;
+    while i < e.kids.len() {
+        sema_live_expr(l, u, e.kids[i]);
+        i = i + 1;
+    }
+}
+
+fn sema_live_stmts(inout l: SemaLive, inout u: Unit, inout sts: vec<Stmt>) {
+    let mark: int = l.n;
+    let i: int = 0;
+    while i < sts.len() {
+        let here: int = l.n;
+        if sts[i].kind == ST_FOR && sts[i].init.len() > 0 {
+            sema_live_expr(l, u, sts[i].init[0].e);
+            sema_live_bind(l, sts[i].init[0].name);
+        }
+        sema_live_expr(l, u, sts[i].e);
+        sema_live_expr(l, u, sts[i].e2);
+        if sts[i].kind == ST_LET || sts[i].kind == ST_CONST {
+            sema_live_bind(l, sts[i].name);
+        } else {
+            if sts[i].kind == ST_CASE { sema_live_stmts(l, u, sts[i].init); }
+            sema_live_stmts(l, u, sts[i].body);
+            sema_live_stmts(l, u, sts[i].else_b);
+            sema_live_stmts(l, u, sts[i].step);
+            l.n = here;
+        }
+        i = i + 1;
+    }
+    l.n = mark;
 }
 
 fn sema_rec_text(who: string, callee: string, back: string, way: string) -> string {
@@ -2282,11 +2943,6 @@ fn sema_value_struct(t: string, host: bool) -> string {
     if n == "ray" || n == "hit" { return n; }
     if n == "string" && !host { return n; }
     if is_builtin_type(n) { return ""; }
-    if starts_with(n, "float") && n.len() == 8 && n.byte(6) == 120 {
-        let r: int = n.byte(5) - 48;
-        let c: int = n.byte(7) - 48;
-        if r >= 2 && r <= 4 && c >= 2 && c <= 4 { return ""; }
-    }
     return n;
 }
 
@@ -2413,6 +3069,10 @@ fn sema_unit(inout s: Sema, inout u: Unit) {
             if env_get(s.env, u.items[i].name) >= 0 {
                 sema_err(s, u.items[i].at, "duplicate name `" + u.items[i].name + "`");
             }
+            if !s.host && sema_res_lost(u, t) {
+                t = "<error>";
+                s.lost = true;
+            }
             env_put_module(s.env, u.items[i].name, t, true);
         }
         if u.items[i].kind == IT_STRUCT {
@@ -2421,7 +3081,7 @@ fn sema_unit(inout s: Sema, inout u: Unit) {
                 sema_struct_field_ty(s, u.items[i], j);
                 let fj: int = 0;
                 while fj < j && u.items[i].fields[fj].name != u.items[i].fields[j].name { fj = fj + 1; }
-                if fj < j { sema_warn(s, u.items[i].fields[j].at, "duplicate field `" + u.items[i].fields[j].name + "` in struct `" + u.items[i].name + "`: the first one counts"); }
+                if fj < j { sema_err(s, u.items[i].fields[j].at, "duplicate field `" + u.items[i].fields[j].name + "` in struct `" + u.items[i].name + "`; give each field its own name"); }
                 j = j + 1;
             }
             if env_get(s.env, u.items[i].name) >= 0 {
@@ -2458,6 +3118,7 @@ fn sema_unit(inout s: Sema, inout u: Unit) {
         i = i + 1;
     }
     if !s.host { sema_const_resolve(s, u, citems, cslots); }
+    if !s.typing && !s.host { s.used = sema_live_items(u); }
     let endless: bool = sema_struct_loops(s, u);
     sema_arrays_unit(s, u, endless);
     if !s.typing && !s.host { sema_const_checks(s, u); }
@@ -2482,11 +3143,12 @@ fn sema_unit(inout s: Sema, inout u: Unit) {
         }
         i = i + 1;
     }
+    if s.lost { sema_lost_errors(s, u); }
     sema_at_main(s);
 }
 
 fn check_unit(path: string, src: string, sm: SrcMap, inout u: Unit, force_mega: bool, host: bool) -> SemaResult {
-    let s: Sema = Sema(path, src, 0, 0, empty_env(), vec_new(), vec_new(), 0, false, false, "", false, "", false, force_mega, host, false, vec_new(), vec_new(), vec_new(), sm, 0 - 1, false, false, false);
+    let s: Sema = Sema(path, src, 0, 0, empty_env(), vec_new(), vec_new(), 0, false, false, "", false, "", false, force_mega, host, false, vec_new(), vec_new(), vec_new(), sm, 0 - 1, false, false, false, CST_NONE, vec_new(), false);
     sema_unit(s, u);
     return SemaResult(s.errs, s.warns);
 }
@@ -2499,7 +3161,7 @@ fn type_unit(inout u: Unit) -> TypeTable {
         tys.push("");
         i = i + 1;
     }
-    let s: Sema = Sema("", "", 0, 0, empty_env(), vec_new(), vec_new(), 0, false, false, "", false, "", false, false, unit_is_host(u), true, tys, vec_new(), vec_new(), srcmap_new(), 0 - 1, false, false, false);
+    let s: Sema = Sema("", "", 0, 0, empty_env(), vec_new(), vec_new(), 0, false, false, "", false, "", false, false, unit_is_host(u), true, tys, vec_new(), vec_new(), srcmap_new(), 0 - 1, false, false, false, CST_NONE, vec_new(), false);
     sema_unit(s, u);
     return TypeTable(s.tys, n);
 }
@@ -2598,32 +3260,53 @@ fn sema_array_ctor(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
     return tv(ty, v);
 }
 
-fn sema_const_index(inout s: Sema, inout u: Unit, inout e: Expr, depth: int, inout ok: bool) -> int {
-    ok = false;
-    if depth > 8 { return 0; }
-    if e.kind == EX_LIT && (e.litk == LIT_INT || e.litk == LIT_UINT) {
-        ok = true;
-        return e.u;
-    }
-    if e.kind == EX_UN && e.uop == UOP_NEG && e.kids.len() == 1 {
-        let inner: int = sema_const_index(s, u, e.kids[0], depth + 1, ok);
-        return 0 - inner;
-    }
-    if e.kind == EX_IDENT {
-        let i = env_get(s.env, e.name);
-        if i < 0 { return 0; }
-        let j = 0;
-        while j < i && s.env.names[j] != e.name { j = j + 1; }
-        if j != i || s.env.assignable[i] { return 0; }
-        let k = 0;
-        while k < u.items.len() {
-            if u.items[k].kind == IT_CONST && u.items[k].name == e.name && u.items[k].has_cst {
-                return sema_const_index(s, u, u.items[k].cst, depth + 1, ok);
-            }
-            k = k + 1;
+fn sema_const_index(inout s: Sema, inout u: Unit, inout e: Expr, inout ok: bool) -> int {
+    let neg: bool = false;
+    let name: string = "";
+    ok = true;
+    let v: int = sema_const_look(e, neg, name, ok);
+    let n: int = 0;
+    while ok && name != "" {
+        let k: int = sema_const_named(s, u, name);
+        n = n + 1;
+        if k < 0 || n > u.items.len() {
+            ok = false;
+        } else {
+            v = sema_const_look(u.items[k].cst, neg, name, ok);
         }
     }
+    if !ok { return 0; }
+    if neg { return 0 - v; }
+    return v;
+}
+
+fn sema_const_look(inout e: Expr, inout neg: bool, inout name: string, inout ok: bool) -> int {
+    name = "";
+    if e.kind == EX_LIT && (e.litk == LIT_INT || e.litk == LIT_UINT) { return e.u; }
+    if e.kind == EX_IDENT {
+        name = e.name;
+        return 0;
+    }
+    if e.kind == EX_UN && e.uop == UOP_NEG && e.kids.len() == 1 {
+        neg = !neg;
+        return sema_const_look(e.kids[0], neg, name, ok);
+    }
+    ok = false;
     return 0;
+}
+
+fn sema_const_named(inout s: Sema, inout u: Unit, name: string) -> int {
+    let i: int = env_get(s.env, name);
+    if i < 0 { return 0 - 1; }
+    let j: int = 0;
+    while j < i && s.env.names[j] != name { j = j + 1; }
+    if j != i || s.env.assignable[i] { return 0 - 1; }
+    let k: int = 0;
+    while k < u.items.len() {
+        if u.items[k].kind == IT_CONST && u.items[k].name == name && u.items[k].has_cst { return k; }
+        k = k + 1;
+    }
+    return 0 - 1;
 }
 
 fn sema_value_index(inout s: Sema, inout u: Unit, inout e: Expr, recv: TVal, idx: TVal) -> TVal {
@@ -2635,25 +3318,35 @@ fn sema_value_index(inout s: Sema, inout u: Unit, inout e: Expr, recv: TVal, idx
     }
     let v: bool = recv.varying || idx.varying;
     if idx.ty != "<error>" && idx.ty != "" && idx.ty != "int" && idx.ty != "uint" {
-        sema_err(s, e.kids[1].start, "an index into `" + recv.ty + "` must be an int or uint scalar, not `" + idx.ty + "`");
+        sema_index_err(s, e, recv.ty, idx.ty);
         return tv(el, v);
     }
     let ok: bool = false;
-    let c: int = sema_const_index(s, u, e.kids[1], 0, ok);
+    let c: int = sema_const_index(s, u, e.kids[1], ok);
     if ok && (c < 0 || c >= n) {
-        sema_err(s, e.kids[1].start, "index " + int_to_str(c) + " is out of range for `" + recv.ty + "`: valid indices are 0 to " + int_to_str(n - 1));
+        sema_err_live(s, e.kids[1].start, "index " + int_to_str(c) + " is out of range for `" + recv.ty + "`: valid indices are 0 to " + int_to_str(n - 1));
     }
     return tv(el, v);
 }
 
+fn sema_index_err(inout s: Sema, inout e: Expr, what: string, t: string) {
+    let fix: string = "";
+    if t == "bool" || is_scalar_num(t) { fix = "; write `" + sema_conv_text(s, "uint", e.kids[1]) + "`"; }
+    sema_err_live(s, e.kids[1].start, "an index into `" + what + "` must be an int or uint scalar, not `" + t + "`" + fix);
+}
+
 fn sema_buffer_index(inout s: Sema, inout u: Unit, inout e: Expr, idx: TVal) {
+    if idx.ty == "float" || idx.ty == "half" || idx.ty == "bool" {
+        sema_index_err(s, e, sema_path_text(s, e.kids[0]), idx.ty);
+        return;
+    }
     if idx.ty != "int" { return; }
     let ok: bool = false;
-    let c: int = i32_wrap(sema_const_index(s, u, e.kids[1], 0, ok));
+    let c: int = i32_wrap(sema_const_index(s, u, e.kids[1], ok));
     if !ok || c >= 0 { return; }
     let what: string = "";
     if e.kids[0].kind == EX_IDENT { what = " into `" + e.kids[0].name + "`"; }
-    sema_err(s, e.kids[1].start, "index " + int_to_str(c) + what + " is negative: the elements of a buffer start at index 0");
+    sema_err_live(s, e.kids[1].start, "index " + int_to_str(c) + what + " is negative: the elements of a buffer start at index 0");
 }
 
 fn sema_path_has_index(inout e: Expr) -> bool {
@@ -2672,13 +3365,13 @@ fn sema_const_member_root(inout s: Sema, inout e: Expr) -> string {
     let root: Expr = sema_path_root(e);
     if root.kind != EX_IDENT { return ""; }
     let i: int = env_get(s.env, root.name);
-    if i < 0 || s.env.assignable[i] || is_res_ty(s.env.tys[i]) { return ""; }
+    if i < 0 || s.env.assignable[i] || is_res_ty(s.env.tys[i]) || (s.lost && s.env.tys[i] == "<error>") { return ""; }
     return root.name;
 }
 
 fn sema_array_assign(inout s: Sema, inout u: Unit, inout st: Stmt, lhs: TVal) {
     if st.aop != AOP_ASSIGN && st.aop != 0 && is_arr_ty(lhs.ty) {
-        sema_err(s, st.e.start, "cannot apply arithmetic to these types");
+        sema_err(s, st.e.start, "cannot apply arithmetic to these types: `" + sema_bop_sign(sema_aop_bop(st.aop)) + "=` on " + sema_a(lhs.ty) + "; write one assignment for each element");
         return;
     }
     if !sema_path_has_index(st.e) { return; }
@@ -2688,7 +3381,7 @@ fn sema_array_assign(inout s: Sema, inout u: Unit, inout st: Stmt, lhs: TVal) {
         return;
     }
     let i = env_get(s.env, root.name);
-    if i < 0 || s.env.assignable[i] || is_res_ty(s.env.tys[i]) { return; }
+    if i < 0 || s.env.assignable[i] || is_res_ty(s.env.tys[i]) || (s.lost && s.env.tys[i] == "<error>") { return; }
     sema_err(s, st.e.start, "`" + root.name + "` is not assignable");
 }
 
@@ -2796,7 +3489,9 @@ fn sema_arr_const(inout s: Sema, inout u: Unit, i: int) {
         }
     }
     if s.typing || !u.items[i].has_cst { return; }
+    sema_cst_enter(s, i);
     let r: TVal = check_expr(s, u, u.items[i].cst);
+    s.cst = CST_NONE;
     if decl != "" && r.ty != "<error>" && r.ty != "" && !types_assign(decl, r.ty) && !lit_widens(decl, u.items[i].cst) {
         sema_err(s, u.items[i].cst.start, "const `" + name + "`: type mismatch: `" + decl + "` is initialized with `" + r.ty + "`");
     }
@@ -2883,7 +3578,7 @@ fn sema_array_inout_arg(inout s: Sema, inout e: Expr) {
         return;
     }
     let i = env_get(s.env, root.name);
-    if i < 0 || s.env.assignable[i] || is_res_ty(s.env.tys[i]) { return; }
+    if i < 0 || s.env.assignable[i] || is_res_ty(s.env.tys[i]) || (s.lost && s.env.tys[i] == "<error>") { return; }
     sema_err(s, e.start, "`" + root.name + "` is not assignable, so it cannot be passed to an `inout` parameter");
 }
 
@@ -2959,6 +3654,7 @@ fn sema_v11_label(inout s: Sema, inout u: Unit, inout le: Expr, sty: string, int
         sema_err(s, le.start, "`case` label must be an integer, not `" + lt.ty + "`");
         return;
     }
+    if int_sel { v = sema_case_bits(s, le, sty, lt.ty, v); }
     if int_sel && !sema_v11_fits(s, sty, v) {
         sema_err(s, le.start, "`case` label " + int_to_str(v) + " does not fit the selector type `" + sty + "`");
         return;
@@ -3005,6 +3701,21 @@ fn sema_case_look(inout e: Expr, inout neg: bool, inout name: string, inout ok: 
     }
     ok = false;
     return 0;
+}
+
+fn sema_case_bits(inout s: Sema, inout le: Expr, sty: string, t: string, v: int) -> int {
+    if s.host || sema_v11_fits(s, sty, v) { return v; }
+    let bits: bool = le.kind == EX_IDENT;
+    if le.kind == EX_LIT { bits = sema_lit_bits(s, le); }
+    if le.kind == EX_UN { bits = le.kids[0].kind != EX_LIT || sema_lit_bits(s, le.kids[0]); }
+    if !bits { return v; }
+    if t == "uint" { return u32_wrap(v); }
+    return i32_wrap(v);
+}
+
+fn sema_lit_bits(inout s: Sema, inout e: Expr) -> bool {
+    if e.u < 0 || e.u > 4294967295 { return false; }
+    return !sema_lit_spelled(s, e) || sema_lit_hex(sema_lit_text(s, e)) >= 0;
 }
 
 fn sema_v11_shadowed(inout s: Sema, inout e: Expr) -> bool {
@@ -3069,7 +3780,7 @@ fn sema_has_names(inout args: vec<Expr>) -> bool {
     return false;
 }
 
-fn sema_arg_names(inout s: Sema, inout args: vec<Expr>, k0: int, what: string, names: string) {
+fn sema_arg_names(inout s: Sema, inout args: vec<Expr>, k0: int, what: string, names: string) -> bool {
     let ns: vec<string> = vec_new();
     let from: int = 0;
     let i: int = 0;
@@ -3108,10 +3819,11 @@ fn sema_arg_names(inout s: Sema, inout args: vec<Expr>, k0: int, what: string, n
             s.demote = false;
             sema_err(s, sema_key_at(s.src, args[k].start, key), msg);
             s.demote = d0;
-            return;
+            return true;
         }
         k = k + 1;
     }
+    return false;
 }
 
 fn sema_key_at(inout src: string, start: int, key: string) -> int {
@@ -3223,7 +3935,7 @@ fn sema_host_names_consts(inout s: Sema, inout u: Unit) {
 }
 
 fn check_host_names(path: string, src: string, sm: SrcMap, inout u: Unit) -> int {
-    let s: Sema = Sema(path, src, 0, 0, empty_env(), vec_new(), vec_new(), 0, false, false, "", false, "", false, false, true, false, vec_new(), vec_new(), vec_new(), sm, 0 - 1, false, false, false);
+    let s: Sema = Sema(path, src, 0, 0, empty_env(), vec_new(), vec_new(), 0, false, false, "", false, "", false, false, true, false, vec_new(), vec_new(), vec_new(), sm, 0 - 1, false, false, false, CST_NONE, vec_new(), false);
     if srcmap_items(s.sm) != u.items.len() { s.sm = srcmap_new(); }
     sema_host_names_consts(s, u);
     let i: int = 0;

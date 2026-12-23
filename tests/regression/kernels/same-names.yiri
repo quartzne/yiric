@@ -1,0 +1,34 @@
+struct Cell { gain: float, pad0: uint, count: uint, pad1: uint }
+struct Other { gain: uint, count: float, pad0: uint, pad1: uint }
+
+resource cells: buffer<Cell>;
+resource others: buffer<Other>;
+resource gain: buffer<float>;
+
+fn scale(gain: float, count: uint) -> float {
+    return gain * float(count);
+}
+
+fn bias(gain: uint, count: float) -> float {
+    let gain = float(gain) + count;
+    return gain;
+}
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3, @group_id gid: uint3) {
+    let sum = 0.0;
+    for (let i = 0u; i < 4u; i += 1u) {
+        let c = cells[id.x + i];
+        for (let i = 0u; i < 2u; i += 1u) {
+            let c = others[id.y + i];
+            sum += bias(c.gain, c.count);
+        }
+        sum += scale(c.gain, c.count);
+    }
+    if sum > 1.0 {
+        let sum = float(gid.x);
+        gain[id.y] = sum;
+    }
+    gain[id.x] = sum;
+}

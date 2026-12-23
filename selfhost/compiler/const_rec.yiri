@@ -408,12 +408,12 @@ fn crec_mark(inout m: TMod, v: int, inout tys: vec<bool>, inout globals: vec<int
     }
 }
 
-fn crec_odd_errors(path: string, src: string, inout sm: SrcMap, inout u: Unit, inout m: TMod, inout cs: CRecCalls, hlsl: bool) -> int {
+fn crec_odd_errors(path: string, src: string, inout sm: SrcMap, inout u: Unit, inout m: TMod, inout cs: CRecCalls, hlsl: bool, built: bool) -> int {
     if !crec_odd(u) { return 0; }
     let tys: vec<bool> = crec_falses(m.tys.len());
     let globals: vec<int> = vec_new();
     let f: int = 0;
-    while f < m.fns.len() {
+    while built && f < m.fns.len() {
         let c: TCfg = tir_cfg(m, f);
         let x: int = m.fns[f].bfirst;
         let p: int = 0;
@@ -441,7 +441,8 @@ fn crec_odd_errors(path: string, src: string, inout sm: SrcMap, inout u: Unit, i
     let it: int = 0;
     while it < u.items.len() {
         if u.items[it].kind == IT_STRUCT {
-            let t: int = tir_ty_struct_find(m, u.items[it].name);
+            let t: int = 0 - 1;
+            if built { t = tir_ty_struct_find(m, u.items[it].name); }
             let j: int = 0;
             while t >= 0 && tys[t] && j < u.items[it].fields.len() {
                 if u.items[it].fields[j].ty.name == "void" {
@@ -452,14 +453,15 @@ fn crec_odd_errors(path: string, src: string, inout sm: SrcMap, inout u: Unit, i
             }
         }
         if u.items[it].kind == IT_RES && crec_odd_elem(u.items[it].ty) {
+            let bad: bool = u.items[it].ty.args[0].name != "void";
             let g: int = 0;
-            while g < globals.len() {
-                if m.insts[globals[g]].name == u.items[it].name {
-                    crec_say(path, src, sm, u, it, u.items[it].at, "error", "resource `" + u.items[it].name + "` is a `" + type_str(u.items[it].ty) + "`, but a buffer holds numbers, vectors, matrices or structs of them; declare it with the type of its data");
-                    n = n + 1;
-                    g = globals.len();
-                }
+            while !bad && g < globals.len() {
+                bad = m.insts[globals[g]].name == u.items[it].name;
                 g = g + 1;
+            }
+            if bad {
+                crec_say(path, src, sm, u, it, u.items[it].at, "error", "resource `" + u.items[it].name + "` is a `" + type_str(u.items[it].ty) + "`, but a buffer holds numbers, vectors, matrices or structs of them; declare it with the type of its data");
+                n = n + 1;
             }
         }
         it = it + 1;
@@ -511,8 +513,11 @@ fn crec_check(path: string, src: string, inout sm: SrcMap, inout u: Unit, lenien
         }
         i = i + 1;
     }
-    if !built { return; }
-    r.errs = crec_fn_errors(path, src, sm, u, m, cs) + crec_const_errors(path, src, sm, u, b, m, cs) + crec_odd_errors(path, src, sm, u, m, cs, cfg.hlsl);
+    if !built {
+        r.errs = r.errs + crec_odd_errors(path, src, sm, u, m, cs, cfg.hlsl, false);
+        return;
+    }
+    r.errs = crec_fn_errors(path, src, sm, u, m, cs) + crec_const_errors(path, src, sm, u, b, m, cs) + crec_odd_errors(path, src, sm, u, m, cs, cfg.hlsl, true);
 }
 
 fn crec_const_errors(path: string, src: string, inout sm: SrcMap, inout u: Unit, inout b: TBld, inout m: TMod, inout cs: CRecCalls) -> int {

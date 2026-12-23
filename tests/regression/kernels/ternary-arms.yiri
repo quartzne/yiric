@@ -1,0 +1,43 @@
+struct Cell { gain: float, on: bool }
+
+resource outf: buffer<float>;
+resource outv: buffer<float4>;
+resource outn: buffer<int>;
+resource outu: buffer<uint2>;
+resource small: buffer<half>;
+
+const STEP = 3 > 2 ? 1 : 0.5;
+
+@kernel
+@numthreads(8, 8, 1)
+fn k(@dispatch_id id: uint3) {
+    let v = outv[id.x];
+    let x = v.x;
+    let h = small[id.x];
+    let n = outn[id.x];
+    let on = x > 0.5;
+
+    outf[0] = on ? 1 : 2.5;
+    outf[1] = on ? 1 : x;
+    outf[2] = on ? x : 1;
+    outf[3] = on ? x : n;
+    outf[4] = on ? 2u : v.y > 1.0 ? 3 : 0.25;
+    outf[5] = STEP;
+    outf[6] = float(on ? 1 : h);
+    outf[7] = float(on ? h : 0.5);
+
+    outv[0] = on ? v : 0.0;
+    outv[1] = on ? v : 0;
+    outv[2] = float4(on ? v.xy : id.xy, 0.0, 0.0);
+    outv[3] = float4(id.xy ? v.xy : v.zw, on ? v.xy : float2(n));
+
+    outn[0] = on ? n : 0;
+    outn[1] = on ? 0 : id.x;
+    outn[2] = on ? n : id.x;
+    outu[0] = on ? id.xy : 1;
+    outu[1] = on ? id.xy : uint2(v.xy);
+
+    let cell = on ? Cell(1.0, true) : Cell(x, on);
+    let pair = on ? float[2](1.0, 2.0) : float[2](x, x);
+    outf[8] = cell.gain + pair[id.y];
+}

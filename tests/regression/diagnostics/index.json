@@ -31,6 +31,33 @@
     ]
   },
   {
+    "name": "void_value",
+    "code": 1,
+    "contains": [
+      "void_value.yiri:12:20: error: `mark` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:13:14: warning: `mark` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:8:29: error: `mark` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:10:30: error: `mark` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:20:21: error: `mark` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:21:10: error: `mark` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:22:15: error: `mark` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:23:16: error: `mark` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:24:26: error: `mark` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:25:24: error: `mark` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:26:21: error: `mark` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:26:36: error: `mark` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:27:9: error: `mark` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:28:8: error: `mark` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:29:11: error: `noted` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:30:21: error: `mark` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:31:33: error: `mark` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:32:13: error: `mark` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:35:8: error: `.trace` returns nothing, so its call has no value; write the call as a statement of its own",
+      "void_value.yiri:36:21: error: `.commit_candidate` returns nothing, so its call has no value; write the call as a statement of its own",
+      "yiric: 19 error(s), 1 warning(s)"
+    ]
+  },
+  {
     "name": "texture2d_index_renamed",
     "code": 1,
     "contains": [
@@ -56,9 +83,9 @@
     "name": "duplicate_field",
     "code": 1,
     "contains": [
-      "duplicate_field.yiri:1:41: warning: duplicate field `gain` in struct `Cell`: the first one counts",
-      "duplicate_field.yiri:10:5: error: type mismatch",
-      "yiric: 1 error"
+      "duplicate_field.yiri:1:41: error: duplicate field `gain` in struct `Cell`; give each field its own name",
+      "duplicate_field.yiri:10:5: error: type mismatch: `second` is a `uint`, and its value is a `float`; write `uint(cells[0].gain)`",
+      "yiric: 2 error(s), 0 warning(s)"
     ]
   },
   {
@@ -66,6 +93,27 @@
     "code": 1,
     "contains": [
       "return"
+    ]
+  },
+  {
+    "name": "converted_arguments",
+    "code": 1,
+    "contains": [
+      "converted_arguments.yiri:12:19: error: argument type mismatch: `n` of `step` is an `int`, and a `float` would be cut; write `int(2.5)`",
+      "converted_arguments.yiri:13:19: warning: argument type mismatch: `n` of `step` is an `int`, and a `float` would be cut; write `int(0.5)`",
+      "converted_arguments.yiri:20:20: error: argument type mismatch: `n` of `step` is an `int`, and a `float` would be cut; write `int(2.7)`",
+      "converted_arguments.yiri:21:20: error: argument type mismatch: `n` of `step` is an `int`, and a `float` would be cut; write `int(2.0)`",
+      "converted_arguments.yiri:22:23: error: argument type mismatch: `n` of `step` is an `int`, and a `float` would be cut; write `int(x * 0.5)`",
+      "converted_arguments.yiri:23:24: error: argument type mismatch: `bits` of `mask` is a `uint`, and a `half` would be cut; write `uint(small[id.x])`",
+      "converted_arguments.yiri:25:10: error: argument type mismatch: `n` of `bump` is an `inout int`, and a `float` would be cut; pass an `int` variable",
+      "converted_arguments.yiri:26:10: error: argument type mismatch: `n` of `bump` is an `inout int`, and a `float` would be cut; pass an `int` variable",
+      "converted_arguments.yiri:27:10: error: argument type mismatch: `x` of `grow` is an `inout float`, and the value that comes back would be cut to an `int`; pass a `float` variable",
+      "converted_arguments.yiri:28:10: error: argument type mismatch: `x` of `grow` is an `inout float`, and the value that comes back would be cut to an `int`; pass a `float` variable",
+      "converted_arguments.yiri:29:18: error: field `n` of `Cell` is an `int`, and a `float` would be cut; write `int(1.5)`",
+      "converted_arguments.yiri:30:21: error: field `u` of `Cell` is a `uint`, and a `float` would be cut; write `uint(x)`",
+      "converted_arguments.yiri:30:24: error: field `at` of `Cell` is an `int3`, and a `float` would be cut; write `int3(x)`",
+      "converted_arguments.yiri:31:35: error: field `at` of `Cell` is an `int3`, and a `float3` would be cut; write `int3(float3(x))`",
+      "yiric: 13 error(s), 1 warning(s)"
     ]
   },
   {
@@ -123,6 +171,28 @@
     ]
   },
   {
+    "name": "type_names",
+    "code": 1,
+    "contains": [
+      "type_names.yiri:6:36: error: return type mismatch: `tint` returns a `float4`, not a `float3`; give all 4 components, as in `float4(color, 0.0)`",
+      "type_names.yiri:7:22: error: return type mismatch: `unit` returns a `float`, not an `int`; write `1.0`",
+      "type_names.yiri:12:5: error: type mismatch: `n` is an `int`, and its value is a `float`; write `int(1.5)`",
+      "type_names.yiri:13:5: error: type mismatch: `x` is a `float`, and its value is an `int`; write `-1.0`",
+      "type_names.yiri:16:5: error: type mismatch: `outf[id.x]` is a `float4`, and the value is a `float2`; give all 4 components, as in `float4(float2(1.0, 2.0), 0.0, 0.0)`",
+      "type_names.yiri:17:23: error: argument type mismatch: `color` of `tint` is a `float3`, not a `float4`; pick the components, as in `outf[id.x].xyz`",
+      "type_names.yiri:18:5: error: type mismatch: `*=` gives a `float`, and `n` is an `int`; write `n = int(n * 0.5)`",
+      "type_names.yiri:19:5: error: type mismatch: `outn[id.x]` is an `int`, and the value is a `float4`; pick a component, as in `int(outf[id.x].x)`",
+      "type_names.yiri:20:15: error: cannot apply arithmetic to these types: a `float` + a `bool`; a `bool` is no number, write `float(on)`",
+      "type_names.yiri:21:16: error: cannot apply arithmetic to these types: a `bool` & a `bool`; write `&&`",
+      "type_names.yiri:22:17: error: cannot apply arithmetic to these types: a `Cell` * a `float`",
+      "type_names.yiri:23:16: error: cannot apply arithmetic to these types: `-` on a `bool`; write `!on`",
+      "type_names.yiri:24:16: error: cannot apply arithmetic to these types: `!` on an `int`; write `n == 0`",
+      "type_names.yiri:25:15: error: `&&` and `||` need bool operands, not an `int` and a `bool`",
+      "type_names.yiri:26:16: error: cannot compare these types: a `bool` and an `int`",
+      "yiric: 15 error(s), 0 warning(s)"
+    ]
+  },
+  {
     "name": "sort_key_not_after_hit",
     "code": 1,
     "contains": [
@@ -155,6 +225,28 @@
     "code": 1,
     "contains": [
       "annotation"
+    ]
+  },
+  {
+    "name": "texel_coordinates",
+    "code": 1,
+    "contains": [
+      "texel_coordinates.yiri:7:14: error: texture2d.load requires one int2 or uint2 coordinate, not `float2`; write `int2(float2(1.0, 2.0))`",
+      "texel_coordinates.yiri:8:30: warning: `.sample` on a `texture2d` takes a `float2` coordinate, not a `float`; give both coordinates, as in `float2(x, y)`",
+      "texel_coordinates.yiri:15:9: error: a 2D texture is addressed with an `int2` or `uint2`, not a `float2`; write `int2(v)`",
+      "texel_coordinates.yiri:16:9: error: a 2D texture is addressed with an `int2` or `uint2`, not an `int`; give both, as in `int2(x, y)`",
+      "texel_coordinates.yiri:17:9: error: a 2D texture is addressed with an `int2` or `uint2`, not an `int`; give both, as in `int2(x, y)`",
+      "texel_coordinates.yiri:18:9: error: a 2D texture is addressed with an `int2` or `uint2`, not a `float`; give both, as in `int2(x, y)`",
+      "texel_coordinates.yiri:19:9: error: a 2D texture is addressed with an `int2` or `uint2`, not a `float4`; write `int2(outf[id.y].xy)`",
+      "texel_coordinates.yiri:20:19: error: a 2D texture is addressed with an `int2` or `uint2`, not a `float2`; write `int2(v * 8.0)`",
+      "texel_coordinates.yiri:21:15: error: texture2d.load requires one int2 or uint2 coordinate, not `float2`; write `int2(v)`",
+      "texel_coordinates.yiri:22:15: error: texture2d.load requires one int2 or uint2 coordinate, not `uint3`; write `id.xy`",
+      "texel_coordinates.yiri:23:31: error: `.sample` on a `texture2d` takes a `float2` coordinate, not a `uint2`: coordinates go from 0 to 1; to read a texel by its number write `.load(id.xy)`",
+      "texel_coordinates.yiri:24:31: error: `.sample` on a `texture2d` takes a `float2` coordinate, not an `int2`: coordinates go from 0 to 1; to read a texel by its number write `.load(int2(id.xy))`",
+      "texel_coordinates.yiri:25:31: error: `.sample` on a `texture2d` takes a `float2` coordinate, not a `float`; give both coordinates, as in `float2(x, y)`",
+      "texel_coordinates.yiri:26:31: error: `.sample` on a `texture2d` takes a `float2` coordinate, not an `int`; give both coordinates, as in `float2(x, y)`",
+      "texel_coordinates.yiri:27:15: error: texture3d.load requires one int3 or uint3 coordinate, not `float3`; write `int3(float3(1.0))`",
+      "yiric: 14 error(s), 1 warning(s)"
     ]
   },
   {
@@ -208,6 +300,41 @@
     "code": 1,
     "contains": [
       "system-value"
+    ]
+  },
+  {
+    "name": "builtin_arguments",
+    "code": 1,
+    "contains": [
+      "builtin_arguments.yiri:7:17: error: `min` gives the type of its first argument, so the result would be cut to an `int`; write `float(N)`",
+      "builtin_arguments.yiri:8:19: warning: `sqrt` gives the type of its first argument, so the result would be cut to an `int`; write `float(N)`",
+      "builtin_arguments.yiri:20:17: error: argument 1 of `abs` is a `bool`, which is no number; write `int(true)`",
+      "builtin_arguments.yiri:21:17: error: argument 1 of `min` is a `bool`, which is no number; write `int(on)`",
+      "builtin_arguments.yiri:22:22: error: argument 2 of `max` is a `bool`, which is no number; write `float(on)`",
+      "builtin_arguments.yiri:23:18: error: argument 1 of `sqrt` is a `bool`, which is no number; write `float(on)`",
+      "builtin_arguments.yiri:24:29: error: argument 1 of `wave_active_sum` is a `bool`, which is no number; write `int(x > 0.0)`",
+      "builtin_arguments.yiri:25:24: error: argument 3 of `lerp` is a `bool`, which is no number; write `float(on)`",
+      "builtin_arguments.yiri:26:22: error: argument 2 of `clamp` is a `bool`, which is no number; write `int(on)`",
+      "builtin_arguments.yiri:27:20: error: argument 2 of `dot` is a `bool`, which is no number; write `float(on)`",
+      "builtin_arguments.yiri:28:20: error: argument 1 of `length` is a `bool`, which is no number; write `float(on)`",
+      "builtin_arguments.yiri:29:22: error: argument 2 of `cross` is a `bool`, which is no number; write `float(on)`",
+      "builtin_arguments.yiri:30:27: error: argument 2 of `ray_make` is a `bool`, which is no number; write `float(on)`",
+      "builtin_arguments.yiri:32:18: error: `sqrt` gives the type of its first argument, so the result would be cut to an `int`; write `float(n)`",
+      "builtin_arguments.yiri:33:17: error: `min` gives the type of its first argument, so the result would be cut to an `int`; write `float(n)`",
+      "builtin_arguments.yiri:34:17: error: `max` gives the type of its first argument, so the result would be cut to an `int`; write `-1.0`",
+      "builtin_arguments.yiri:35:19: error: `clamp` gives the type of its first argument, so the result would be cut to a `uint`; write `float(id.x)`",
+      "builtin_arguments.yiri:36:17: error: `max` gives the type of its first argument, so the result would be cut to an `int3`; write `float3(p)`",
+      "builtin_arguments.yiri:37:17: error: `min` gives the type of its first argument, so the result would be cut to an `int3`; write `float3(p)`",
+      "builtin_arguments.yiri:38:17: error: `pow` gives the type of its first argument, so the result would be cut to an `int`; write `float(n)`",
+      "builtin_arguments.yiri:39:18: error: `exp2` gives the type of its first argument, so the result would be cut to a `uint`; write `float(id.x / 2u)`",
+      "builtin_arguments.yiri:40:23: error: `normalize` gives the type of its first argument, so the result would be cut to an `int3`; write `float3(p)`",
+      "builtin_arguments.yiri:41:19: error: `cross` gives the type of its first argument, so the result would be cut to an `int3`; write `float3(p)`",
+      "builtin_arguments.yiri:42:18: error: `max` gives the type of its first argument, so the result would be cut to an `int`; write `float(n)`",
+      "builtin_arguments.yiri:45:24: error: the flags of `.trace` must be an `int` or a `uint`, not a `float`; write `uint(0.5)`",
+      "builtin_arguments.yiri:45:29: error: the mask of `.trace` must be an `int` or a `uint`, not a `float`; write `uint(1.5)`",
+      "builtin_arguments.yiri:46:24: error: the flags of `.trace` must be an `int` or a `uint`, not a `bool`; write `uint(on)`",
+      "builtin_arguments.yiri:46:28: error: the mask of `.trace` must be an `int` or a `uint`, not a `half`; write `uint(h)`",
+      "yiric: 27 error(s), 1 warning(s)"
     ]
   },
   {
@@ -290,6 +417,28 @@
     ]
   },
   {
+    "name": "ternary_arms",
+    "code": 1,
+    "contains": [
+      "ternary_arms.yiri:9:13: error: `?:` has the type of its first arm, `int`, so the second, a `float`, would be cut; write `float(N)`",
+      "ternary_arms.yiri:19:13: error: `?:` has the type of its first arm, `uint2`, so the second, a `float2`, would be cut; write `float2(id.xy)`",
+      "ternary_arms.yiri:20:13: error: `?:` has the type of its first arm, `int2`, so the second, a `float`, would be cut; write `float2(int2(n, 1))`",
+      "ternary_arms.yiri:21:13: error: `?:` has the type of its first arm, `int`, so the second, a `float`, would be cut; write `float(n)`",
+      "ternary_arms.yiri:22:13: error: `?:` has the type of its first arm, `int`, so the second, a `float`, would be cut; write `-1.0`",
+      "ternary_arms.yiri:23:13: error: `?:` has the type of its first arm, `int`, so the second, a `float`, would be cut; write `float(N)`",
+      "ternary_arms.yiri:24:13: error: `?:` has the type of its first arm, `int`, so the second, a `half`, would be cut; write `float(n)`",
+      "ternary_arms.yiri:25:13: error: `?:` has the type of its first arm, `int`, so the second, a `float`, would be cut; write `float(v.y > 1.0 ? 1 : 2)`",
+      "ternary_arms.yiri:26:13: error: `?:` has the type of its first arm, `float`, and the second arm is a `bool`; give both arms the same type",
+      "ternary_arms.yiri:27:13: error: `?:` has the type of its first arm, `bool`, and the second arm is an `int`; give both arms the same type",
+      "ternary_arms.yiri:28:13: error: `?:` has the type of its first arm, `float`, and the second arm is a `float2`; give both arms the same type",
+      "ternary_arms.yiri:29:13: error: `?:` has the type of its first arm, `float2`, and the second arm is a `float3`; give both arms the same type",
+      "ternary_arms.yiri:30:13: error: `?:` has the type of its first arm, `Cell`, and the second arm is an `Other`; give both arms the same type",
+      "ternary_arms.yiri:31:13: error: `?:` has the type of its first arm, `Cell`, and the second arm is a `float`; give both arms the same type",
+      "ternary_arms.yiri:33:5: error: type mismatch: `outn[1]` is an `int`, and the value is a `float`; write `int(on ? 1 : 2.5)`",
+      "yiric: 15 error(s), 0 warning(s)"
+    ]
+  },
+  {
     "name": "named_args_import",
     "code": 1,
     "contains": [
@@ -329,6 +478,23 @@
     "code": 1,
     "contains": [
       "expected a literal in annotation arguments"
+    ]
+  },
+  {
+    "name": "const_index_out_of_range",
+    "code": 1,
+    "contains": [
+      "const_index_out_of_range.yiri:17:26: warning: index 2 is out of range for `float[2]`: valid indices are 0 to 1",
+      "const_index_out_of_range.yiri:18:24: error: index -1 is out of range for `float3`: valid indices are 0 to 2",
+      "const_index_out_of_range.yiri:8:16: error: index 5 is out of range for `float[2]`: valid indices are 0 to 1",
+      "const_index_out_of_range.yiri:9:20: error: index -1 into `src` is negative: the elements of a buffer start at index 0",
+      "const_index_out_of_range.yiri:10:19: error: index 7 is out of range for `float3`: valid indices are 0 to 2",
+      "const_index_out_of_range.yiri:12:19: error: index 2 is out of range for `float[2]`: valid indices are 0 to 1",
+      "const_index_out_of_range.yiri:13:17: error: index -1 is out of range for `float[2]`: valid indices are 0 to 1",
+      "const_index_out_of_range.yiri:14:16: warning: index 3 is out of range for `float[2]`: valid indices are 0 to 1",
+      "const_index_out_of_range.yiri:15:15: warning: index 4 is out of range for `float3`: valid indices are 0 to 2",
+      "const_index_out_of_range.yiri:16:18: warning: index 3 is out of range for `float3`: valid indices are 0 to 2",
+      "yiric: 6 error(s), 4 warning(s)"
     ]
   },
   {
@@ -376,6 +542,17 @@
     ]
   },
   {
+    "name": "const_ctor_count",
+    "code": 1,
+    "contains": [
+      "const_ctor_count.yiri:1:12: error: `float3` takes one argument or components adding to 3",
+      "const_ctor_count.yiri:2:15: error: function `float` takes 1 arguments",
+      "const_ctor_count.yiri:3:14: error: `int2` takes one argument or components adding to 2",
+      "const_ctor_count.yiri:4:14: warning: `float4` takes one argument or components adding to 4",
+      "yiric: 3 error(s), 1 warning(s)"
+    ]
+  },
+  {
     "name": "let_no_init_host",
     "code": 1,
     "contains": [
@@ -413,6 +590,15 @@
     ]
   },
   {
+    "name": "const_ctor_uncalled",
+    "code": 1,
+    "contains": [
+      "const_ctor_uncalled.yiri:1:12: warning: `float3` takes one argument or components adding to 3",
+      "const_ctor_uncalled.yiri:1:12: error: `float3` takes one argument or components adding to 3",
+      "yiric: 1 error(s), 1 warning(s)"
+    ]
+  },
+  {
     "name": "arith_struct_scalar",
     "code": 1,
     "contains": [
@@ -446,6 +632,18 @@
     "code": 1,
     "contains": [
       "@wavefront dispatch is 1-D"
+    ]
+  },
+  {
+    "name": "const_swizzle_beyond",
+    "code": 1,
+    "contains": [
+      "const_swizzle_beyond.yiri:2:22: warning: invalid swizzle `xz`",
+      "const_swizzle_beyond.yiri:3:22: warning: invalid swizzle `xyz`",
+      "const_swizzle_beyond.yiri:4:22: warning: invalid swizzle `yw`",
+      "const_swizzle_beyond.yiri:2:22: error: invalid swizzle `xz` on a `float2`",
+      "const_swizzle_beyond.yiri:3:22: error: invalid swizzle `xyz` on a `float2`",
+      "yiric: 2 error(s), 3 warning(s)"
     ]
   },
   {
@@ -489,6 +687,15 @@
     ]
   },
   {
+    "name": "const_index_chain",
+    "code": 1,
+    "contains": [
+      "const_index_chain.yiri:29:24: error: index 7 is out of range for `float[4]`: valid indices are 0 to 3",
+      "const_index_chain.yiri:29:36: error: index -7 into `inf` is negative: the elements of a buffer start at index 0",
+      "yiric: 2 error(s), 0 warning(s)"
+    ]
+  },
+  {
     "name": "wavefront_guard_tail",
     "code": 1,
     "contains": [
@@ -525,6 +732,24 @@
     "code": 1,
     "contains": [
       "unknown texture storage format"
+    ]
+  },
+  {
+    "name": "index_types",
+    "code": 1,
+    "contains": [
+      "index_types.yiri:6:18: error: an index into `src` must be an int or uint scalar, not `float`; write `uint(1.9)`",
+      "index_types.yiri:7:15: error: an index into `float[2]` must be an int or uint scalar, not `float`; write `uint(0.5)`",
+      "index_types.yiri:8:18: warning: an index into `src` must be an int or uint scalar, not `float`; write `uint(0.5)`",
+      "index_types.yiri:15:19: error: an index into `src` must be an int or uint scalar, not `float`; write `uint(1.9)`",
+      "index_types.yiri:16:19: error: an index into `src` must be an int or uint scalar, not `float`; write `uint(x * 4.0)`",
+      "index_types.yiri:17:19: error: an index into `src` must be an int or uint scalar, not `half`; write `uint(small[id.x])`",
+      "index_types.yiri:18:19: error: an index into `src` must be an int or uint scalar, not `bool`; write `uint(on)`",
+      "index_types.yiri:19:10: error: an index into `outf` must be an int or uint scalar, not `float`; write `uint(x)`",
+      "index_types.yiri:20:10: error: an index into `outf` must be an int or uint scalar, not `bool`; write `uint(on)`",
+      "index_types.yiri:21:17: error: an index into `float[2]` must be an int or uint scalar, not `float`; write `uint(x)`",
+      "index_types.yiri:22:27: error: an index into `float3` must be an int or uint scalar, not `float`; write `uint(x)`",
+      "yiric: 10 error(s), 1 warning(s)"
     ]
   },
   {
@@ -582,6 +807,21 @@
     ]
   },
   {
+    "name": "ray_query_copy",
+    "code": 1,
+    "contains": [
+      "ray_query_copy.yiri:17:5: error: `b` cannot be made from another query: a ray query cannot be copied; trace it where it is declared and pass on its result, as in `let h = q.committed_hit();`",
+      "ray_query_copy.yiri:19:5: error: `c` cannot be assigned: a ray query cannot be copied; trace it where it is declared and pass on its result, as in `let h = q.committed_hit();`",
+      "ray_query_copy.yiri:20:5: error: `c` cannot be assigned: `ray_query()` only makes a new query in a `let`; `c.trace(...)` starts it again",
+      "ray_query_copy.yiri:21:10: error: `d` cannot be made from another query: a ray query cannot be copied; trace it where it is declared and pass on its result, as in `let h = q.committed_hit();`",
+      "ray_query_copy.yiri:24:5: error: type mismatch: `e` is a `ray_query`, and its value is a `bool`",
+      "ray_query_copy.yiri:25:21: error: `.proceed()` takes no arguments; remove what stands in the parentheses",
+      "ray_query_copy.yiri:26:20: error: `.committed()` takes no arguments; remove what stands in the parentheses",
+      "ray_query_copy.yiri:26:57: error: `.committed_hit()` takes no arguments; remove what stands in the parentheses",
+      "yiric: 8 error(s), 0 warning(s)"
+    ]
+  },
+  {
     "name": "cross_width",
     "code": 1,
     "contains": [
@@ -623,6 +863,14 @@
     "contains": [
       "yiri has no `@hlsl_include`: yiric does not include HLSL files",
       "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "ray_query_result",
+    "code": 1,
+    "contains": [
+      "ray_query_result.yiri:4:24: error: the result of `start` cannot be a `ray_query`: a ray query cannot be copied; trace it where it is declared and pass on its result, as in `let h = q.committed_hit();`",
+      "yiric: 1 error(s), 0 warning(s)"
     ]
   },
   {
@@ -669,6 +917,18 @@
     ]
   },
   {
+    "name": "buffer_of_resources",
+    "code": 1,
+    "contains": [
+      "buffer_of_resources.yiri:1:10: error: resource `shades` is a `buffer<sampler>`, but a buffer holds numbers, vectors, matrices or structs of them; declare it with the type of its data",
+      "buffer_of_resources.yiri:2:10: error: resource `queries` is a `buffer<ray_query>`, but a buffer holds numbers, vectors, matrices or structs of them; declare it with the type of its data",
+      "buffer_of_resources.yiri:3:10: error: resource `pages` is a `buffer<texture2d<float4>>`, but a buffer holds numbers, vectors, matrices or structs of them; declare it with the type of its data",
+      "buffer_of_resources.yiri:4:10: error: resource `lists` is a `buffer<buffer<uint>>`, but a buffer holds numbers, vectors, matrices or structs of them; declare it with the type of its data",
+      "buffer_of_resources.yiri:5:10: error: resource `scenes` is a `buffer<accel>`, but a buffer holds numbers, vectors, matrices or structs of them; declare it with the type of its data",
+      "yiric: 5 error(s), 0 warning(s)"
+    ]
+  },
+  {
     "name": "tex3d_load_rw",
     "code": 1,
     "contains": [
@@ -706,6 +966,20 @@
     "contains": [
       "rwtexture3d is indexed with one uint3 or int3 coordinate, not `uint2`",
       "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "unknown_elements",
+    "code": 1,
+    "contains": [
+      "unknown_elements.yiri:1:10: error: resource `lost` is a `buffer<nope>`, and the type `nope` does not exist in kernels; declare `struct nope` or correct the name",
+      "unknown_elements.yiri:2:10: error: resource `pairs` is a `buffer<float2x2>`, and the type `float2x2` does not exist in kernels; the matrices are `float3x3` and `float4x4`, and a struct can hold other rows",
+      "unknown_elements.yiri:3:10: error: resource `names` is a `buffer<string>`, and the type `string` does not exist in kernels; use a number, such as an index",
+      "unknown_elements.yiri:4:10: error: resource `tints` is a `buffer<half3>`, and the type `half3` does not exist in kernels; the vectors are those of `float`, `int` and `uint`, as in `float3`",
+      "unknown_elements.yiri:5:10: error: resource `cam` is a `constant<Camera>`, and the type `Camera` does not exist in kernels; declare `struct Camera` or correct the name",
+      "unknown_elements.yiri:6:10: error: resource `scale` is a `constant<float>`, but `constant<T>` holds a struct; put the `float` in one",
+      "unknown_elements.yiri:10:5: error: field `rows` of struct `Inst` has the type `float3x4`, which does not exist in kernels; the matrices are `float3x3` and `float4x4`, and a struct can hold other rows",
+      "yiric: 7 error(s), 0 warning(s)"
     ]
   },
   {
@@ -748,6 +1022,15 @@
       "index 4 is out of range for",
       "valid indices are 0 to 3",
       "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "unknown_element_mixed",
+    "code": 1,
+    "contains": [
+      "unknown_element_mixed.yiri:7:5: error: type mismatch: `n` is an `int`, and its value is a `float`; write `int(1.5)`",
+      "unknown_element_mixed.yiri:1:10: error: resource `lost` is a `buffer<nope>`, and the type `nope` does not exist in kernels; declare `struct nope` or correct the name",
+      "yiric: 2 error(s), 0 warning(s)"
     ]
   },
   {
@@ -797,6 +1080,16 @@
     ]
   },
   {
+    "name": "unknown_texels",
+    "code": 1,
+    "contains": [
+      "unknown_texels.yiri:1:10: error: `push<nope>` needs a struct type: `nope` is not a struct",
+      "unknown_texels.yiri:2:27: error: `texture2d` texels must be a 32-bit float, int or uint scalar or vector, not `nope` (resource `color`)",
+      "unknown_texels.yiri:3:29: error: `rwtexture3d` texels must be a 32-bit float, int or uint scalar or vector, not `float2x2` (resource `store`)",
+      "yiric: 3 error(s), 0 warning(s)"
+    ]
+  },
+  {
     "name": "array_length_not_literal",
     "code": 1,
     "contains": [
@@ -841,6 +1134,15 @@
     ]
   },
   {
+    "name": "unknown_matrices",
+    "code": 1,
+    "contains": [
+      "unknown_matrices.yiri:3:13: error: parameter `m` of `trace_of` has the type `float2x2`, which does not exist in kernels; the matrices are `float3x3` and `float4x4`, and a struct can hold other rows",
+      "unknown_matrices.yiri:7:18: error: parameter `m` of `rows_of` has the type `float4x3`, which does not exist in kernels; the matrices are `float3x3` and `float4x4`, and a struct can hold other rows",
+      "yiric: 2 error(s), 0 warning(s)"
+    ]
+  },
+  {
     "name": "array_return_type",
     "code": 1,
     "contains": [
@@ -880,6 +1182,16 @@
       "takes 3 element",
       "got 2",
       "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "struct_over_builtin",
+    "code": 1,
+    "contains": [
+      "struct_over_builtin.yiri:9:5: error: type mismatch: `outf[id.x]` is a `float`, and the value is a `min`",
+      "struct_over_builtin.yiri:10:33: error: field `c` of `reflect` is an `int`, and a `float` would be cut; write `int(3.5)`",
+      "struct_over_builtin.yiri:11:29: error: argument 2 of `min` is named `b`, not `c`: write `b:` or no name",
+      "yiric: 3 error(s), 0 warning(s)"
     ]
   },
   {
@@ -927,6 +1239,15 @@
     ]
   },
   {
+    "name": "struct_over_builtin_count",
+    "code": 1,
+    "contains": [
+      "struct_over_builtin_count.yiri:8:13: error: `reflect` has 3 field(s), but the call gives 4; give one value for every field, in the order they are declared",
+      "struct_over_builtin_count.yiri:9:13: error: `reflect` has 3 field(s), but the call gives 1; give one value for every field, in the order they are declared",
+      "yiric: 2 error(s), 0 warning(s)"
+    ]
+  },
+  {
     "name": "array_const_table_write",
     "code": 1,
     "contains": [
@@ -968,6 +1289,21 @@
     ]
   },
   {
+    "name": "case_label_range",
+    "code": 1,
+    "contains": [
+      "case_label_range.yiri:12:14: error: `case` label 4294967295 does not fit the selector type `int`",
+      "case_label_range.yiri:13:14: error: `case` label 4294967295 does not fit the selector type `int`",
+      "case_label_range.yiri:14:14: error: `case` label 4294967295 does not fit the selector type `int`",
+      "case_label_range.yiri:15:14: error: `case` label 8589934591 does not fit the selector type `int`",
+      "case_label_range.yiri:17:14: error: duplicate `case` label -1",
+      "case_label_range.yiri:18:14: error: duplicate `case` label -1",
+      "case_label_range.yiri:21:14: error: `case` label -1 does not fit the selector type `uint`",
+      "case_label_range.yiri:22:14: error: `case` label -1 does not fit the selector type `uint`",
+      "yiric: 8 error(s), 0 warning(s)"
+    ]
+  },
+  {
     "name": "struct_holds_itself_through",
     "code": 1,
     "contains": [
@@ -998,7 +1334,6 @@
       "yiric: 11 error"
     ]
   },
-
   {
     "name": "array_const_mismatch",
     "code": 1,
@@ -1022,6 +1357,32 @@
     "contains": [
       "second push constant block `second`",
       "at most one `push<T>`"
+    ]
+  },
+  {
+    "name": "compound_types",
+    "code": 1,
+    "contains": [
+      "compound_types.yiri:14:5: error: cannot apply arithmetic to these types: a `float` += a `bool`; a `bool` is no number, write `float(true)`",
+      "compound_types.yiri:15:5: error: cannot apply arithmetic to these types: an `int` += a `bool`; a `bool` is no number, write `int(x > 0.0)`",
+      "compound_types.yiri:16:5: error: cannot apply arithmetic to these types: an `int` -= a `bool`; a `bool` is no number, write `int(on)`",
+      "compound_types.yiri:17:5: error: cannot apply arithmetic to these types: an `int` <<= a `bool`; a `bool` is no number, write `int(true)`",
+      "compound_types.yiri:18:5: error: cannot apply arithmetic to these types: an `int` &= a `bool`; a `bool` is no number, write `int(on)`",
+      "compound_types.yiri:19:5: error: cannot apply arithmetic to these types: a `float3` *= a `bool`; a `bool` is no number, write `float(on)`",
+      "compound_types.yiri:20:5: error: cannot apply arithmetic to these types: a `float` += a `bool`; a `bool` is no number, write `float(on)`",
+      "compound_types.yiri:21:5: error: cannot apply arithmetic to these types: a `float` /= a `bool`; a `bool` is no number, write `float(on)`",
+      "compound_types.yiri:22:5: error: cannot apply arithmetic to these types: a `bool` += an `int`; a `bool` is no number",
+      "compound_types.yiri:23:5: error: cannot apply arithmetic to these types: a `bool` += an `int`; a `bool` is no number",
+      "compound_types.yiri:24:5: error: cannot apply arithmetic to these types: a `bool` -= an `int`; a `bool` is no number",
+      "compound_types.yiri:25:5: error: cannot apply arithmetic to these types: a `bool` += a `bool`; a `bool` is no number",
+      "compound_types.yiri:26:5: error: cannot apply arithmetic to these types: a `bool` &= a `bool`; write `on = on && ...`",
+      "compound_types.yiri:27:5: error: cannot apply arithmetic to these types: a `bool` |= a `bool`; write `on = on || ...`",
+      "compound_types.yiri:28:5: error: cannot apply arithmetic to these types: a `bool` ^= a `bool`; write `on = on != ...`",
+      "compound_types.yiri:29:5: error: cannot apply arithmetic to these types: a `bool` *= a `float`; a `bool` is no number",
+      "compound_types.yiri:30:5: error: cannot apply arithmetic to these types: a `bool` += an `int`; a `bool` is no number",
+      "compound_types.yiri:31:5: error: cannot apply arithmetic to these types: a `Cell` += a `Cell`",
+      "compound_types.yiri:32:28: error: cannot apply arithmetic to these types: an `int` += a `bool`; a `bool` is no number, write `int(on)`",
+      "yiric: 19 error(s), 0 warning(s)"
     ]
   },
   {
@@ -1063,6 +1424,27 @@
     ]
   },
   {
+    "name": "integer_meets_real",
+    "code": 1,
+    "contains": [
+      "integer_meets_real.yiri:5:14: error: `*` of an `int2` and a `float` gives an `int2`, which would cut the fraction; write `float2(int2(5, 7))`",
+      "integer_meets_real.yiri:6:14: warning: `*` of a `float` and a `uint3` gives a `uint3`, which would cut the fraction; write `float3(uint3(1u, 2u, 3u))`",
+      "integer_meets_real.yiri:16:15: error: `+` of a `uint2` and a `float` gives a `uint2`, which would cut the fraction; write `float2(id.xy)`",
+      "integer_meets_real.yiri:17:13: error: `*` of a `float` and an `int2` gives an `int2`, which would cut the fraction; write `float2(p)`",
+      "integer_meets_real.yiri:18:13: error: `+` of an `int2` and a `float2` gives an `int2`, which would cut the fraction; write `float2(p)`",
+      "integer_meets_real.yiri:19:13: error: `*` of a `float` and a `uint2` gives a `uint2`, which would cut the fraction; write `float2(id.xy)`",
+      "integer_meets_real.yiri:20:14: error: `/` of an `int2` and a `float` gives an `int2`, which would cut the fraction; write `float2(p + 1)`",
+      "integer_meets_real.yiri:21:13: error: `+` of an `int` and a `half` gives an `int`, which would cut the fraction; write `float(n)`",
+      "integer_meets_real.yiri:22:13: error: `*` of an `int` and a `half` gives an `int`, which would cut the fraction; write `-1.0`",
+      "integer_meets_real.yiri:23:13: error: `%` of an `int2` and a `half` gives an `int2`, which would cut the fraction; write `float2(p)`",
+      "integer_meets_real.yiri:24:5: error: `*=` of an `int2` and a `float` gives an `int2`, which would cut the fraction; write `p = int2(float2(p) * 0.5)`",
+      "integer_meets_real.yiri:25:5: error: `-=` of an `int2` and a `float2` gives an `int2`, which would cut the fraction; write `p = int2(float2(p) - v)`",
+      "integer_meets_real.yiri:26:5: error: `+=` of an `int` and a `half` gives an `int`, which would cut the fraction; write `n = int(float(n) + h)`",
+      "integer_meets_real.yiri:27:5: error: `/=` of an `int2` and a `float` gives an `int2`, which would cut the fraction; write `outp[id.y] = int2(float2(outp[id.y]) / x)`",
+      "yiric: 13 error(s), 1 warning(s)"
+    ]
+  },
+  {
     "name": "push_in_library",
     "code": 1,
     "contains": [
@@ -1100,6 +1482,24 @@
     "contains": [
       "duplicate `default` in `switch`",
       "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "shift_by_real",
+    "code": 1,
+    "contains": [
+      "shift_by_real.yiri:6:14: error: `<<` shifts an integer by an integer, not an `int` by a `float`; write `int(2.5)`",
+      "shift_by_real.yiri:7:14: warning: `>>` shifts an integer by an integer, not a `uint` by a `float`; write `int(0.5)`",
+      "shift_by_real.yiri:15:15: error: `<<` shifts an integer by an integer, not an `int` by a `float`; write `int(1.9)`",
+      "shift_by_real.yiri:16:15: error: `>>` shifts an integer by an integer, not an `int` by a `float`; write `int(x)`",
+      "shift_by_real.yiri:17:15: error: `<<` shifts an integer by an integer, not an `int` by a `half`; write `int(small[id.x])`",
+      "shift_by_real.yiri:18:15: error: `<<` shifts an integer by an integer, not an `int2` by a `float2`; write `int2(float2(1.0, 2.0))`",
+      "shift_by_real.yiri:19:15: error: `>>` shifts an integer by an integer, not an `int2` by a `float`; write `int(0.5)`",
+      "shift_by_real.yiri:20:5: error: `<<=` shifts an integer by an integer, not an `int` by a `float`; write `int(1.0)`",
+      "shift_by_real.yiri:21:5: error: `>>=` shifts an integer by an integer, not an `int2` by a `float`; write `int(x)`",
+      "shift_by_real.yiri:22:5: error: `<<=` shifts an integer by an integer, not a `float` by an `int`; write `int(x)`",
+      "shift_by_real.yiri:23:15: error: `>>` shifts an integer by an integer, not a `float` by a `uint`; write `int(x)`",
+      "yiric: 10 error(s), 1 warning(s)"
     ]
   },
   {
@@ -1321,6 +1721,22 @@
     "contains": [
       ":3:11: error: recursion is not allowed in kernels: const `J` calls `g`, which leads back to `J`",
       "`J` -> `g` -> `J`"
+    ]
+  },
+  {
+    "name": "kernel_names_case",
+    "code": 1,
+    "contains": [
+      "kernel_names_case.yiri:17:4: error: kernel `Blur` differs from kernel `blur` only in the case of its letters, and Windows and macOS write the shaders of both to one file: rename one of the two kernels",
+      "yiric: 1 error(s), 0 warning(s)"
+    ]
+  },
+  {
+    "name": "kernel_inout_param",
+    "code": 1,
+    "contains": [
+      "kernel_inout_param.yiri:7:25: error: `inout` gives a value back to the caller, and a kernel has none: remove it from `d`",
+      "kernel_inout_param.yiri:7:54: error: `inout` gives a value back to the caller, and a kernel has none: remove it from `g`"
     ]
   }
 ]

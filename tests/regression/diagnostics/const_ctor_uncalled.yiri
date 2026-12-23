@@ -1,0 +1,11 @@
+const UP = float3(0.0, 1.0);
+
+resource outf: buffer<float>;
+
+fn up_of(v: float3) -> float { return dot(v, UP); }
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    outf[id.x] = 1.0;
+}

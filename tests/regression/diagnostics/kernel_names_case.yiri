@@ -1,0 +1,17 @@
+resource o: buffer<uint>;
+
+struct BLUR { radius: uint }
+
+fn Blur_row(x: uint) -> uint { return x + BLUR(2u).radius; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn blur(@dispatch_id d: uint3) { o[d.x] = Blur_row(d.x); }
+
+@kernel
+@numthreads(1, 1, 1)
+fn blur_row(@dispatch_id d: uint3) { o[d.x] = 1u; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn Blur(@dispatch_id d: uint3) { o[d.x] = 2u; }

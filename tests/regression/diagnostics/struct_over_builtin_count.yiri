@@ -1,0 +1,11 @@
+struct reflect { a: float, b: float, c: float }
+
+resource outf: buffer<float>;
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let r = reflect(1.0, 2.0, 3.0, 4.0);
+    let s = reflect(1.0);
+    outf[id.x] = 1.0;
+}

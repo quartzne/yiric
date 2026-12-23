@@ -1,6 +1,6 @@
 // gate: --opt 0
 struct vertices { position: float3, weight: float }
-struct Twice { x: uint, y: float2, x: float3 }
+struct Twice { x: uint, y: float2, z: float3 }
 
 resource indices: buffer<uint>;
 resource points: buffer<vertices>;

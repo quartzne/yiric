@@ -1,0 +1,30 @@
+const TABLE = float[4](1.0, 2.0, 3.0, 4.0);
+const A0 = 7;
+const A1 = A0;
+const A2 = A1;
+const A3 = A2;
+const A4 = A3;
+const A5 = -A4;
+const A6 = A5;
+const A7 = A6;
+const A8 = A7;
+const BEFORE = A8;
+const PAST = -BEFORE;
+const LAST = B8;
+const B8 = B7;
+const B7 = B6;
+const B6 = B5;
+const B5 = B4;
+const B4 = B3;
+const B3 = B2;
+const B2 = B1;
+const B1 = 3;
+
+resource inf: buffer<float>;
+resource outf: buffer<float>;
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    outf[id.x] = TABLE[PAST] + inf[BEFORE] + TABLE[LAST];
+}

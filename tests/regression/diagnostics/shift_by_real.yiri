@@ -1,0 +1,25 @@
+resource src: buffer<int>;
+resource small: buffer<half>;
+resource outf: buffer<float>;
+resource outp: buffer<int2>;
+
+const STEP = 1 << 2.5;
+const IDLE = 1u >> 0.5;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let n = src[id.x];
+    let x = outf[id.x];
+    let p = int2(1, 2);
+    outf[0] = src[0] << 1.9;
+    outf[1] = n >> x;
+    outf[2] = n << small[id.x];
+    outp[0] = p << float2(1.0, 2.0);
+    outp[1] = p >> 0.5;
+    n <<= 1.0;
+    p >>= x;
+    x <<= 1;
+    outf[3] = x >> 1u;
+    outf[4] = float(STEP);
+}

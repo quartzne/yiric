@@ -14,7 +14,7 @@
     <field name="y">
       <type name="float2" />
     </field>
-    <field name="x">
+    <field name="z">
       <type name="float3" />
     </field>
   </struct>

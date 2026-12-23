@@ -222,139 +222,6 @@ fn merge_kernel_units(inout files: vec<Unit>, inout main: Unit, inout sm: SrcMap
     return all;
 }
 
-fn is_matrix_ty(n: string) -> bool {
-    return n == "float2x2" || n == "float3x3" || n == "float4x4" ||
-           n == "float2x3" || n == "float3x2" || n == "float2x4" ||
-           n == "float4x2" || n == "float3x4" || n == "float4x3";
-}
-
-fn dxil_layout_agrees(tys: vec<string>) -> bool {
-    let d = 0;
-    let s = 0;
-    let worst = 4;
-    let i = 0;
-    while i < tys.len() {
-        let sz = pack_size(tys[i]);
-        if sz == 0 { return false; }
-        if is_matrix_ty(tys[i]) || tys[i] == "hit" { return false; }
-        let a = pack_align(tys[i]);
-        if a > worst { worst = a; }
-        s = (s + a - 1) / a * a;
-        d = (d + 3) / 4 * 4;
-        if d != s { return false; }
-        s = s + sz;
-        d = d + sz;
-        i = i + 1;
-    }
-    return (s + worst - 1) / worst * worst == d;
-}
-
-fn dxil_unsafe_elem(inout u: Unit, n: string) -> bool {
-    if !struct_named(u, n) {
-        if pack_size(n) == 0 { return false; }
-        if is_matrix_ty(n) || n == "hit" { return true; }
-        return scalar_elem_stride(n) != pack_size(n);
-    }
-    let i = 0;
-    while i < u.items.len() {
-        if u.items[i].kind == IT_STRUCT && u.items[i].name == n {
-            let tys: vec<string> = vec_new();
-            let j = 0;
-            while j < u.items[i].fields.len() {
-                tys.push(u.items[i].fields[j].ty.name);
-                j = j + 1;
-            }
-            return !dxil_layout_agrees(tys);
-        }
-        i = i + 1;
-    }
-    return false;
-}
-
-fn struct_named(inout u: Unit, n: string) -> bool {
-    let i = 0;
-    while i < u.items.len() {
-        if u.items[i].kind == IT_STRUCT && u.items[i].name == n { return true; }
-        i = i + 1;
-    }
-    return false;
-}
-
-fn dxil_reject(inout u: Unit) -> string {
-    let i = 0;
-    while i < u.items.len() {
-        if u.items[i].kind == IT_RES {
-            let t: TypeN = u.items[i].ty;
-            if t.args.len() > 0 {
-                if t.name == "buffer" && dxil_buffer_unsafe(u, t.args[0].name) { return u.items[i].name; }
-                if t.name == "constant" && dxil_unsafe_elem(u, t.args[0].name) { return u.items[i].name; }
-            }
-        }
-        i = i + 1;
-    }
-    return "";
-}
-
-fn dxil_group_errors(inout x: LowCtx, inout u: Unit) -> int {
-    let n: int = 0;
-    let i: int = 0;
-    while i < u.items.len() {
-        if u.items[i].kind == IT_FN && is_kernel_fn(u.items[i].func) {
-            let nx: int = nt_dim_sema(u.items[i].func, 0);
-            let ny: int = nt_dim_sema(u.items[i].func, 1);
-            let nz: int = nt_dim_sema(u.items[i].func, 2);
-            let why: string = "";
-            if nz > 64 { why = "has " + int_to_str(nz) + " threads in z, and Direct3D 12 takes at most 64"; }
-            if nx * ny * nz > 1024 { why = "is a group of " + int_to_str(nx * ny * nz) + " threads, and Direct3D 12 takes at most 1024"; }
-            if why != "" {
-                let at: int = u.items[i].at;
-                let a: int = 0;
-                while a < u.items[i].func.anns.len() {
-                    if u.items[i].func.anns[a].name == "numthreads" && u.items[i].func.anns[a].args.len() > 0 { at = u.items[i].func.anns[a].args[0].start; }
-                    a = a + 1;
-                }
-                emit_error(x.path, x.src, at, "`@numthreads(" + int_to_str(nx) + ", " + int_to_str(ny) + ", " + int_to_str(nz) + ")` of `" + u.items[i].func.name + "` " + why + ", so --target dxil refuses it; use a smaller group");
-                n = n + 1;
-            }
-        }
-        i = i + 1;
-    }
-    return n;
-}
-
-fn dxil_buffer_unsafe(inout u: Unit, n: string) -> bool {
-    if struct_named(u, n) { return !dxil_pad_fixes(u, n, 0); }
-    if pack_size(n) == 0 { return false; }
-    if is_matrix_ty(n) { return true; }
-    if n == "hit" { return false; }
-    return scalar_elem_stride(n) != pack_size(n);
-}
-
-fn dxil_pad_fixes(inout u: Unit, n: string, depth: int) -> bool {
-    if depth > 8 { return false; }
-    if is_arr_ty(n) {
-        let e: string = arr_elem(n);
-        if !arr_buffer_elem_ok(e) { return false; }
-        return dxil_pad_fixes(u, e, depth + 1);
-    }
-    if is_matrix_ty(n) { return false; }
-    let i = 0;
-    while i < u.items.len() {
-        if u.items[i].kind == IT_STRUCT && u.items[i].name == n {
-            let j = 0;
-            while j < u.items[i].fields.len() {
-                let ft: TypeN = u.items[i].fields[j].ty;
-                if ft.args.len() > 0 { return false; }
-                if !dxil_pad_fixes(u, ft.name, depth + 1) { return false; }
-                j = j + 1;
-            }
-            return true;
-        }
-        i = i + 1;
-    }
-    return pack_size(n) > 0;
-}
-
 fn host_push_reject(path: string, src: string, inout u: Unit) -> bool {
     let i = 0;
     while i < u.items.len() {
@@ -452,7 +319,7 @@ fn need_val(argv: vec<string>, i: int, flag: string) -> bool {
         eprint("yiric: missing value for " + flag + "\n");
         return false;
     }
-    if starts_with(argv[i + 1], "-") {
+    if argv[i + 1] == "" || starts_with(argv[i + 1], "-") {
         eprint("yiric: missing value for " + flag + "\n");
         return false;
     }
@@ -683,12 +550,24 @@ fn main() -> int {
         eprint("yiric: missing input\n");
         return 2;
     }
+    let writes: bool = !check_only && !dump_types && !emit_tir && !emit_tir_wave;
+    if writes && target != "cpp" {
+        if emit_hlsl && target != "dxil" && target != "hlsl" {
+            eprint("yiric: --emit-hlsl needs --target dxil|hlsl\n");
+            return 2;
+        }
+        if emit_spvasm && target != "spirv" {
+            eprint("yiric: --emit-spvasm needs --target spirv\n");
+            return 2;
+        }
+    }
+    if writes && (stream_path(output, "-o") || stream_path(emit_xml_path, "--emit-xml")) { return 2; }
     if !file_exists(input) {
         eprint("yiric: cannot read " + input + "\n");
         return 1;
     }
     let nman: string = "";
-    if !check_only && !dump_types && !emit_tir && !emit_tir_wave && target != "cpp" {
+    if writes && target != "cpp" {
         nman = out_dir_of(input, output) + "/" + out_stem_of(input, output) + ".yiri.json";
     }
     let mwarn: int = 0;
@@ -793,13 +672,20 @@ fn main() -> int {
             eprint("yiric: 0 error(s), " + int_to_str(sr.warns) + " warning(s)\n");
             return 1;
         }
-        if kernel_entries(merged, force_mega).len() > 0 {
+        let kents: vec<string> = kernel_entries(merged, force_mega);
+        if kents.len() > 0 {
             let kx: LowCtx = LowCtx(input, src, ksm, sr.warns, deny_warnings);
             low_drop_dangling(kx, merged, clen, sr.dangling);
+            if rcfg.hlsl {
+                let kmade: vec<string> = vec_new();
+                let kmt: string = "";
+                return hlsl_run(kx, merged, kents, "", "", target == "dxil", false, rocfg, force_mega, rwcfg, true, kmade, kmt);
+            }
             let km: TMod = tir_new();
             let kman: string = "";
             let kws: vec<LowDiag> = vec_new();
             let kerrs: vec<LowDiag> = low_kernels(merged, km, force_mega, rwcfg, kman, kws);
+            if kerrs.len() == 0 { kerrs = low_spirv_limits(km, merged); }
             if low_stop(kx, merged, kerrs, kws) { return 1; }
         }
         return 0;
@@ -847,6 +733,9 @@ fn main() -> int {
                 dest = dest + ".cpp";
             }
         }
+        let hout: vec<string> = vec_new();
+        hout.push(dest);
+        if out_clash(input, esm.paths, hout, "") { return 2; }
         if !write_output(dest, cpp) { return 1; }
         eprint("yiric: wrote " + dest + "\n");
         return 0;
@@ -881,59 +770,92 @@ fn main() -> int {
     }
     let cx: LowCtx = LowCtx(input, src, csm, sr.warns, deny_warnings);
     low_drop_dangling(cx, unit, ulen, sr.dangling);
-    if emit_hlsl && target != "dxil" && target != "hlsl" {
-        eprint("yiric: --emit-hlsl needs --target dxil|hlsl\n");
-        return drop_manifest(nman, 2);
-    }
-    if emit_spvasm && target != "spirv" {
-        eprint("yiric: --emit-spvasm needs --target spirv\n");
-        return drop_manifest(nman, 2);
-    }
-    if emit_xml_path != "" {
-        if !write_output(emit_xml_path, to_xml(unit)) { return drop_manifest(nman, 1); }
-        eprint("yiric: wrote " + emit_xml_path + "\n");
-    }
-    if target == "hlsl" || target == "dxil" {
-        let rn: string = "";
-        if target == "hlsl" { rn = hlsl_reserved_entry(unit, force_mega); }
-        if rn != "" {
-            decl_error(cx, unit, IT_FN, rn, "`" + rn + "` is an HLSL reserved word, and the name of a kernel is the name of its HLSL entry; rename the kernel");
-            return drop_manifest(nman, 1);
-        }
-        cx.warns = cx.warns + warn_hlsl_reserved_decls(unit);
-    }
     let dir = out_dir_of(input, output);
     let stem = out_stem_of(input, output);
     cx.warns = cx.warns + warn_output_suffix(output);
-    if target == "dxil" {
-        let nbad = dxil_reject(unit);
-        if nbad != "" {
-            decl_error(cx, unit, IT_RES, nbad, "the elements of `" + nbad + "` are laid out differently in DXIL than the manifest says, so --target dxil refuses it; use fields that need no padding (4-component vectors, or a `float3` followed by one number), and no `half` and no matrix");
-            return drop_manifest(nman, 1);
-        }
-        let ngrp: int = dxil_group_errors(cx, unit);
-        if ngrp > 0 {
-            eprint("yiric: " + int_to_str(ngrp) + " error(s), " + int_to_str(cx.warns) + " warning(s)\n");
-            return drop_manifest(nman, 1);
-        }
-    }
+    let xml: string = "";
+    if emit_xml_path != "" { xml = to_xml(unit); }
     let nents: vec<string> = kernel_entries(unit, force_mega);
     if nents.len() == 0 {
-        eprint("yiric: no @kernel entry point to compile\n");
+        if emit_xml_path != "" {
+            let none: vec<string> = vec_new();
+            if !(from_xml_mode && path_key(emit_xml_path) == path_key(input)) && out_clash(input, csm.paths, none, emit_xml_path) { return 2; }
+            if deny_warnings && cx.warns > 0 {
+                eprint("yiric: 0 error(s), " + int_to_str(cx.warns) + " warning(s)\n");
+                return drop_manifest(nman, 1);
+            }
+            if !write_output(emit_xml_path, xml) { return drop_manifest(nman, 1); }
+            eprint("yiric: wrote " + emit_xml_path + "; " + input + " has no @kernel entry point, so there is no shader to write\n");
+            return drop_manifest(nman, 0);
+        }
+        eprint("yiric: no @kernel entry point to compile in " + input + "\n");
         return drop_manifest(nman, 1);
     }
+    let outs: vec<string> = vec_new();
+    outs.push(nman);
+    if target == "hlsl" { outs.push(dir + "/" + stem + ".hlsl"); }
+    let oi: int = 0;
+    while target != "hlsl" && oi < nents.len() {
+        if target == "dxil" { outs.push(dir + "/" + stem + "." + nents[oi] + ".dxil"); } else { outs.push(dir + "/" + stem + "." + nents[oi] + ".spv"); }
+        oi = oi + 1;
+    }
+    let own_xml: string = emit_xml_path;
+    if from_xml_mode && path_key(emit_xml_path) == path_key(input) { own_xml = ""; }
+    if out_clash(input, csm.paths, outs, own_xml) { return 2; }
     let ncfg: TOptCfg = new_backend_opt_cfg(opt_level, fp_contract_set, fp_off, verify_each, true);
     let nqcfg: TWCfg = new_backend_wave_cfg(wave_queue, wave_state, true);
+    let made: vec<string> = vec_new();
+    let man: string = "";
     let nrc: int = 0;
     if target == "dxil" || target == "hlsl" {
-        nrc = hlsl_new_backend_w(cx, unit, nents, dir, stem, target == "dxil", emit_hlsl, ncfg, force_mega, nqcfg);
+        nrc = hlsl_run(cx, unit, nents, dir, stem, target == "dxil", emit_hlsl, ncfg, force_mega, nqcfg, false, made, man);
     } else {
-        nrc = spv_new_backend(cx, unit, nents, dir, stem, spirv_entry_main, ncfg, force_mega, nqcfg, emit_spvasm);
+        nrc = spv_new_backend(cx, unit, nents, dir, stem, spirv_entry_main, ncfg, force_mega, nqcfg, emit_spvasm, made, man);
     }
+    let shaders: int = made.len();
+    if nrc == 0 && !write_output(nman, man) { nrc = 1; }
+    if nrc == 0 { made.push(nman); }
+    if nrc == 0 && emit_xml_path != "" && !write_output(emit_xml_path, xml) { nrc = 1; }
     if nrc != 0 {
+        out_undo(made);
         return drop_manifest(nman, nrc);
     }
-    return nrc;
+    if emit_xml_path != "" { eprint("yiric: wrote " + emit_xml_path + "\n"); }
+    let wi: int = 0;
+    while wi < shaders {
+        eprint("yiric: wrote " + made[wi] + "\n");
+        wi = wi + 1;
+    }
+    return 0;
+}
+
+fn out_clash(input: string, inout libs: vec<string>, inout outs: vec<string>, xml: string) -> bool {
+    let all: vec<string> = vec_new();
+    let i: int = 0;
+    while i < outs.len() {
+        if xml != "" && path_key(xml) == path_key(outs[i]) {
+            eprint("yiric: --emit-xml `" + xml + "`: this compile also writes `" + outs[i] + "`; give the XML another name\n");
+            return true;
+        }
+        all.push(outs[i]);
+        i = i + 1;
+    }
+    if xml != "" { all.push(xml); }
+    i = 0;
+    while i < all.len() {
+        let k: int = 0 - 1;
+        while k < libs.len() {
+            let src: string = input;
+            if k >= 0 { src = libs[k]; }
+            if path_key(src) == path_key(all[i]) {
+                eprint("yiric: the output `" + all[i] + "` would replace the source " + src + "; give the output another name\n");
+                return true;
+            }
+            k = k + 1;
+        }
+        i = i + 1;
+    }
+    return false;
 }
 
 fn drop_manifest(nman: string, rc: int) -> int {
@@ -942,29 +864,60 @@ fn drop_manifest(nman: string, rc: int) -> int {
 }
 
 fn out_dir_of(input: string, output: string) -> string {
-    if output != "" { return parent_dir(output); }
-    return parent_dir(input);
+    let p: string = input;
+    if output != "" { p = output; }
+    if out_on_drive(p) { return p.slice(0, 2) + "."; }
+    return parent_dir(p);
 }
 
 fn out_stem_of(input: string, output: string) -> string {
-    if output != "" { return stem_of(output); }
-    return stem_of(input);
+    let p: string = input;
+    if output != "" { p = output; }
+    if out_on_drive(p) { return stem_of(p.slice(2, p.len())); }
+    return stem_of(p);
+}
+
+fn out_on_drive(p: string) -> bool {
+    if p.len() < 2 || p.byte(1) != 58 || !is_alpha(p.byte(0)) || env_get("OS") != "Windows_NT" { return false; }
+    let i: int = 2;
+    while i < p.len() {
+        if p.byte(i) == 47 || p.byte(i) == 92 { return false; }
+        i = i + 1;
+    }
+    return true;
 }
 
 fn warn_output_suffix(output: string) -> int {
     if output == "" { return 0; }
-    let stem: string = stem_of(output);
-    let dir: string = parent_dir(output);
+    let stem: string = out_stem_of("", output);
+    let dir: string = out_dir_of("", output);
     let pre: string = stem;
     if dir != "." { pre = dir + "/" + stem; }
     let last: int = output.len() - 1;
     while last >= 0 && output.byte(last) != 47 && output.byte(last) != 92 { last = last - 1; }
+    if out_on_drive(output) { last = 1; }
     let comp: string = output.slice(last + 1, output.len());
+    if comp == "" || comp == "." || comp == ".." {
+        eprint("yiric: warning: -o `" + output + "` names a folder, so the files are `" + pre + ".yiri.json` and the like; add the beginning of their names, as in `-o " + dir + "/k`\n");
+        return 1;
+    }
     if comp.len() <= stem.len() { return 0; }
     let suf: string = comp.slice(stem.len() + 1, comp.len());
     if suf == "spv" || suf == "dxil" || suf == "hlsl" || suf == "json" || suf == "yiri" || suf == "xml" { return 0; }
     eprint("yiric: warning: -o `" + output + "`: the output prefix is `" + pre + "` (the last `." + suf + "` is cut off)\n");
     return 1;
+}
+
+fn stream_path(path: string, flag: string) -> bool {
+    let i: int = 2;
+    while i < path.len() && env_get("OS") == "Windows_NT" {
+        if path.byte(i) == 58 && !(i == 5 && starts_with(path, "\\\\?\\")) {
+            eprint("yiric: " + flag + " `" + path + "`: the name of a file cannot hold a `:`\n");
+            return true;
+        }
+        i = i + 1;
+    }
+    return false;
 }
 
 fn host_target_error(path: string, src: string, inout u: Unit, target: string) {
@@ -1034,6 +987,17 @@ fn warn_host_import_push(inout libs: vec<Unit>, inout sm: SrcMap) -> int {
         i = i + 1;
     }
     return n;
+}
+
+fn hlsl_run(inout cx: LowCtx, inout unit: Unit, ents: vec<string>, dir: string, stem: string, dxil: bool, show: bool, ocfg: TOptCfg, force_mega: bool, wcfg: TWCfg, check: bool, inout made: vec<string>, inout man: string) -> int {
+    let rn: string = "";
+    if !dxil { rn = hlsl_reserved_entry(unit, force_mega); }
+    if rn != "" {
+        decl_error(cx, unit, IT_FN, rn, "`" + rn + "` is an HLSL reserved word, and the name of a kernel is the name of its HLSL entry; rename the kernel");
+        return 1;
+    }
+    cx.warns = cx.warns + warn_hlsl_reserved_decls(unit);
+    return hlsl_new_backend_w(cx, unit, ents, dir, stem, dxil, show, ocfg, force_mega, wcfg, check, made, man);
 }
 
 fn hlsl_reserved_entry(inout u: Unit, force_mega: bool) -> string {
@@ -1170,11 +1134,11 @@ fn emit_tir_run(input: string, src: string, inout unit: Unit, host: bool, ocfg: 
     return 0;
 }
 
-fn spv_new_backend(inout x: LowCtx, inout u: Unit, ents: vec<string>, dir: string, stem: string, entry_main: bool, ocfg: TOptCfg, force_mega: bool, wcfg: TWCfg, show_asm: bool) -> int {
+fn spv_new_backend(inout x: LowCtx, inout u: Unit, ents: vec<string>, dir: string, stem: string, entry_main: bool, ocfg: TOptCfg, force_mega: bool, wcfg: TWCfg, show_asm: bool, inout made: vec<string>, inout man: string) -> int {
     let m: TMod = tir_new();
-    let wman: string = "";
     let ws: vec<LowDiag> = vec_new();
-    let errs: vec<LowDiag> = low_kernels(u, m, force_mega, wcfg, wman, ws);
+    let errs: vec<LowDiag> = low_kernels(u, m, force_mega, wcfg, man, ws);
+    if errs.len() == 0 { errs = low_spirv_limits(m, u); }
     if low_stop(x, u, errs, ws) { return 1; }
     if ocfg.level > 0 || ocfg.contract_off {
         tir_opt_run(m, ocfg);
@@ -1183,20 +1147,30 @@ fn spv_new_backend(inout x: LowCtx, inout u: Unit, ents: vec<string>, dir: strin
         if low_stop(x, u, errs, ws) { return 1; }
     }
     let opts: SpvOpts = SpvOpts(entry_main);
-    if !write_output(dir + "/" + stem + ".yiri.json", wman) { return 1; }
     let asm_names: vec<string> = vec_new();
     let asm_texts: vec<string> = vec_new();
+    let bins: vec<string> = vec_new();
     let ei = 0;
     while ei < ents.len() {
         let sm: SpvMod = spv_from_tir_entry(m, opts, ents[ei]);
-        let bin: string = spv_encode(sm);
-        let path: string = dir + "/" + stem + "." + ents[ei] + ".spv";
-        if !write_output(path, bin) { return 1; }
-        eprint("yiric: wrote " + path + "\n");
+        if sm.bound > 4194303 {
+            low_put(errs, hlsl_entry_item(u, ents[ei]), 0 - 1, "", "error", "the SPIR-V of `" + ents[ei] + "` needs " + int_to_str(sm.bound) + " ids, and a module has at most 4194303; split the kernel");
+        }
+        bins.push(spv_encode(sm));
         if show_asm {
             asm_names.push(ents[ei]);
             asm_texts.push(spv_asm(sm));
         }
+        ei = ei + 1;
+    }
+    ws.clear();
+    if low_stop(x, u, errs, ws) { return 1; }
+    if !out_begin(dir + "/" + stem + ".yiri.json") { return 1; }
+    ei = 0;
+    while ei < ents.len() {
+        let path: string = dir + "/" + stem + "." + ents[ei] + ".spv";
+        if !write_output(path, bins[ei]) { return 1; }
+        made.push(path);
         ei = ei + 1;
     }
     if show_asm {

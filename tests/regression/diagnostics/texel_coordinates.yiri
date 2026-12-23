@@ -1,0 +1,29 @@
+resource tex: texture2d<float4>;
+resource img: rwtexture2d<float4>;
+resource vol: texture3d<float4>;
+resource smp: sampler;
+resource outf: buffer<float4>;
+
+const PICK = tex.load(float2(1.0, 2.0));
+const IDLE = tex.sample(smp, 0.5);
+
+@kernel
+@numthreads(8, 8, 1)
+fn k(@dispatch_id id: uint3) {
+    let v = outf[id.x].xy;
+    let n = int(id.x);
+    img[v] = float4(1.0);
+    img[n] = float4(1.0);
+    img[0] += 1.0;
+    img[v.x].x = 1.0;
+    img[outf[id.y]] = float4(1.0);
+    outf[0] = img[v * 8.0];
+    outf[1] = tex.load(v);
+    outf[2] = tex.load(id);
+    outf[3] = tex.sample(smp, id.xy);
+    outf[4] = tex.sample(smp, int2(id.xy));
+    outf[5] = tex.sample(smp, v.x);
+    outf[6] = tex.sample(smp, 0);
+    outf[7] = vol.load(float3(1.0));
+    outf[8] = PICK;
+}

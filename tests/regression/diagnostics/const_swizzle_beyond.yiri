@@ -1,0 +1,13 @@
+const BASE = float2(1.0, 2.0);
+const EDGE: float2 = BASE.xz;
+const FULL: float3 = float2(3.0, 4.0).xyz;
+const IDLE: float2 = BASE.yw;
+const FINE: float3 = float4(1.0, 2.0, 3.0, 4.0).wzy;
+
+resource outf: buffer<float4>;
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    outf[id.x] = float4(EDGE, 0.0, 0.0) + float4(FULL, 1.0) + float4(FINE, 1.0);
+}

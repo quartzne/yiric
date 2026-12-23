@@ -1,0 +1,36 @@
+const NONE = 0xFFFFFFFF;
+const FIRST = 0x80000000;
+const EVERY: uint = -1;
+const LINK: int = EVERY;
+
+resource keys: buffer<int>;
+resource bits: buffer<uint>;
+resource out_u: buffer<uint>;
+
+fn name_of(k: int) -> uint {
+    switch k {
+        case 0xFFFFFFFE: return 1u;
+        case NONE: return 2u;
+        case FIRST: case 0x7FFFFFFF: return 3u;
+        case -2147483647: return 4u;
+        case -0xFFFFFFFD: return 5u;
+        default: return 0u;
+    }
+}
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let r = name_of(keys[id.x]) * 16u;
+    switch bits[id.x] {
+        case EVERY: r += 1u; break;
+        case 0x80000000: case 0xFFFFFFFEu: r += 2u; break;
+        case 3: r += 3u; break;
+    }
+    switch keys[id.y] {
+        case LINK: r += 256u; break;
+        case 0x10: r += 512u; break;
+        default: break;
+    }
+    out_u[id.x] = r;
+}

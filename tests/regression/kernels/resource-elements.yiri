@@ -1,0 +1,24 @@
+struct float2x2 { a: float2, b: float2 }
+struct Leaf { at: float3, w: float }
+struct Tree { leaf: Leaf, m: float2x2, tags: uint[4] }
+
+resource outf: buffer<float>;
+resource outb: buffer<bool>;
+resource ints: buffer<int2>;
+resource tints: buffer<float4>;
+resource pairs: buffer<float2x2>;
+resource trees: buffer<Tree>;
+resource rays: buffer<ray>;
+resource idle: buffer<uint4>;
+
+fn det(m: float2x2) -> float { return m.a.x * m.b.y - m.a.y * m.b.x; }
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let t = trees[id.x];
+    pairs[id.y] = float2x2(t.m.b, t.m.a);
+    outf[id.x] = det(pairs[id.x]) + det(t.m) + t.leaf.w + float(t.tags[id.x]);
+    outb[id.x] = ints[id.x].y > 2 && outb[id.y];
+    tints[id.x] = float4(rays[id.x].dir, rays[id.y].tmax);
+}

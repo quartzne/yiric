@@ -321,6 +321,22 @@ static void planner_rejects_under_capacity() {
   CHECK(err.find("capacity") != std::string::npos);
 }
 
+static void planner_ignores_capacity_without_a_queue() {
+  auto text = load_kernel_json("bench", "path_trace_nosort", NOSORT_JSON);
+  yiri::Manifest m;
+  std::string err;
+  CHECK(yiri::Manifest::from_json(text, m, err));
+  yiri::HostRequest req;
+  req.ray_count = 2048;
+  yiri::HostPlan without;
+  CHECK(yiri::plan_kernel(m.kernels[0], req, without, err));
+  m.kernels[0].capacity = 16;
+  yiri::HostPlan with;
+  CHECK(yiri::plan_kernel(m.kernels[0], req, with, err));
+  CHECK(with.buffers.size() == without.buffers.size());
+  for (size_t i = 0; i < with.buffers.size(); i++) CHECK(with.buffers[i].bytes == without.buffers[i].bytes);
+}
+
 static void planner_matches_frame_order() {
   auto text = load_kernel_json("bench", "path_trace_nosort", NOSORT_JSON);
   yiri::Manifest m;
@@ -760,6 +776,7 @@ int main() {
   missing_numthreads_is_rejected();
   zero_numthreads_is_rejected();
   planner_rejects_under_capacity();
+  planner_ignores_capacity_without_a_queue();
   planner_matches_frame_order();
   if (g_fail) {
     std::cerr << g_fail << " check(s) failed\n";

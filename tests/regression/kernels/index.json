@@ -16,6 +16,10 @@
     "code": 0
   },
   {
+    "name": "void-calls",
+    "code": 0
+  },
+  {
     "name": "sibling-scope",
     "code": 0
   },
@@ -33,6 +37,10 @@
   },
   {
     "name": "vector-ctor-mixed",
+    "code": 0
+  },
+  {
+    "name": "compound-types",
     "code": 0
   },
   {
@@ -56,6 +64,10 @@
     "code": 0
   },
   {
+    "name": "shift-integers",
+    "code": 0
+  },
+  {
     "name": "empty-store",
     "code": 0
   },
@@ -73,6 +85,10 @@
   },
   {
     "name": "assign-ray-field",
+    "code": 0
+  },
+  {
+    "name": "integers-with-reals",
     "code": 0
   },
   {
@@ -96,6 +112,10 @@
     "code": 0
   },
   {
+    "name": "builtin-arguments",
+    "code": 0
+  },
+  {
     "name": "loop-local-state",
     "code": 0
   },
@@ -113,6 +133,10 @@
   },
   {
     "name": "texture-load",
+    "code": 0
+  },
+  {
+    "name": "ternary-arms",
     "code": 0
   },
   {
@@ -136,6 +160,10 @@
     "code": 0
   },
   {
+    "name": "converted-arguments",
+    "code": 0
+  },
+  {
     "name": "texture3d-trilinear",
     "code": 0
   },
@@ -153,6 +181,10 @@
   },
   {
     "name": "array-local",
+    "code": 0
+  },
+  {
+    "name": "index-types",
     "code": 0
   },
   {
@@ -176,6 +208,10 @@
     "code": 0
   },
   {
+    "name": "texel-coordinates",
+    "code": 0
+  },
+  {
     "name": "array-vx-children",
     "code": 0
   },
@@ -193,6 +229,10 @@
   },
   {
     "name": "push-pingpong",
+    "code": 0
+  },
+  {
+    "name": "ray-query-own",
     "code": 0
   },
   {
@@ -216,6 +256,10 @@
     "code": 0
   },
   {
+    "name": "resource-elements",
+    "code": 0
+  },
+  {
     "name": "switch-const",
     "code": 0
   },
@@ -233,6 +277,10 @@
   },
   {
     "name": "wave-return-prologue",
+    "code": 0
+  },
+  {
+    "name": "same-names",
     "code": 0
   },
   {
@@ -256,6 +304,10 @@
     "code": 0
   },
   {
+    "name": "struct-over-builtin",
+    "code": 0
+  },
+  {
     "name": "switch-return-nested",
     "code": 0
   },
@@ -273,6 +325,10 @@
   },
   {
     "name": "switch-return-outer",
+    "code": 0
+  },
+  {
+    "name": "case-hex-labels",
     "code": 0
   },
   {
@@ -341,6 +397,14 @@
   },
   {
     "name": "void-field-idle",
+    "code": 0
+  },
+  {
+    "name": "layout-agrees",
+    "code": 0
+  },
+  {
+    "name": "hlsl-limits",
     "code": 0
   }
 ]

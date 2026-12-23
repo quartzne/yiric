@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "k",
+      "schedule": "megakernel",
+      "numthreads": [8, 1, 1],
+      "stages": [
+        { "entry": "k", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "keys", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 1, "name": "bits", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 2, "name": "out_u", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

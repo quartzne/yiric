@@ -1,0 +1,24 @@
+resource lost: buffer<nope>;
+resource pairs: buffer<float2x2>;
+resource names: buffer<string>;
+resource tints: buffer<half3>;
+resource cam: constant<Camera>;
+resource scale: constant<float>;
+resource outf: buffer<float>;
+
+struct Inst {
+    rows: float3x4,
+    id: uint,
+}
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    lost[id.x] = 1.0;
+    lost[id.y].weight += 2.0;
+    let a: float = lost[id.x];
+    let b = (lost[id.x] * 2.0).x;
+    pairs[id.x] = pairs[id.y];
+    outf[id.x] = names[id.x] + tints[id.x].y + cam.eye.x + scale.x + min(lost[id.x], 1.0);
+    if lost.len() > 4u && lost[id.x].alive { outf[id.y] = float4(lost[id.x], 1.0).x; }
+}

@@ -211,7 +211,7 @@ VulkanとD3D12のリファレンスランタイム(`yiri::runtime_vk`、`yiri::r
 ## 現在の状況
 
 - **バージョン**: パッケージは1.0.0、言語はv1、マニフェストはschema 1、XML交換フォーマットは1.0です。1.xの間は、コンパイルできていたソースを引き続き同じ意味でコンパイルでき、コマンドライン、マニフェスト、XML、インストールされるヘッダー、CMakeパッケージの互換性も損ないません。詳しくは[バージョンと互換性](docs/ja/compatibility.md)を参照してください。
-- **OS**: Windowsで開発しています。Linuxについては、CIで、UbuntuのGCCとClangを使ってビルドし、テストしています。このCIにはVulkan SDKがないので、LinuxでのVulkanランタイムの動作は確認していません。macOSでは、何も確認していません。D3D12ランタイムとビューアーは、Windowsでのみビルドします。
+- **OS**: Windowsで開発しています。CIでは、WindowsのMSVC、UbuntuのGCCとClang、macOSのClangを使ってビルドし、テストしています。CIのマシンにはGPUがありません。そのため、LinuxではVulkanランタイムをビルドしただけで、カーネルを実行したことはありません。macOSでは、このランタイムをビルドしていません。D3D12ランタイムとビューアーは、Windowsでのみビルドします。
 - **GPU**: レイを飛ばすカーネルには、Vulkanの`VK_KHR_ray_query`か、D3D12のレイトレーシングティア1.1が必要です。出力するSPIR-Vは1.6なので、Vulkanは1.3以降が必要です。このコンパイラの出力を測定し、テストしたGPUは、AMD Radeon RX 9070 XTだけです。
 - **Godot**: Godot 4.8でwavefrontカーネルを実行するには、`--generate-spirv-debug-info`を付けてGodotを起動する必要があります。既定の設定では、GodotがSPIR-Vを最適化し直すときにステージのループを壊し、デバイスロストを起こします。カーネルは`--spirv-entry-main`を付けてコンパイルします。
 - **対象範囲**: コンピュートシェーダーのray queryだけを扱います。レイトレーシングパイプライン(raygen、closest hitシェーダー)、ウィンドウ、カメラ、シーン管理の機能はありません。D3D12のリファレンスランタイムを、ほかのエンジンのフレームの中で実行したことはありません。

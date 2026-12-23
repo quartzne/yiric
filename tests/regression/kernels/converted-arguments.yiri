@@ -1,0 +1,47 @@
+struct Cell { n: int, u: uint, at: int2, v: float2, gain: float, on: bool, w: float4 }
+
+resource outf: buffer<float>;
+resource outn: buffer<int>;
+resource outu: buffer<uint>;
+resource small: buffer<half>;
+
+fn twice(x: float) -> float { return x * 2.0; }
+fn step(n: int) -> int { return n + 1; }
+fn mask(bits: uint) -> uint { return bits & 7u; }
+fn tiny(h: half) -> half { return h * h; }
+fn bump(inout n: int) { n += 1; }
+fn grow(inout x: float) { x = x + 0.5; }
+
+const PICK = step(2);
+
+@kernel
+@numthreads(4, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let x = outf[id.x];
+    let n = outn[id.x];
+    let u = id.y;
+    let h = small[id.x];
+
+    outf[0] = twice(n);
+    outf[1] = twice(3);
+    outf[2] = twice(u) + twice(h);
+    outf[3] = float(tiny(0.5) + tiny(x) + tiny(n));
+    outn[0] = step(u) + step(1u) + PICK;
+    outn[1] = step(int(x));
+    outu[0] = mask(n) + mask(5);
+
+    bump(n);
+    bump(u);
+    bump(outu[id.x]);
+    grow(x);
+    grow(h);
+    outn[2] = n;
+    outu[1] = u;
+    outf[4] = x + h;
+
+    let a = Cell(u, n, id.xy, float2(1.0, x), n, true, 1);
+    let b = Cell(1u, 2, 3, id.xy, 4, n, x);
+    outf[5] = a.gain + b.v.y + a.v.y + b.w.z + a.w.x;
+    outn[3] = a.n + b.at.y + a.at.x + int(a.u + b.u);
+    if a.on && b.on { outn[4] = b.n; }
+}

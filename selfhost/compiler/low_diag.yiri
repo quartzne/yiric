@@ -62,10 +62,11 @@ fn low_report(path: string, src: string, inout sm: SrcMap, inout u: Unit, inout 
     while n < ord.len() {
         let d: int = ord[n];
         let f: int = fi[d];
+        srcmap_turn(sm, f);
         if f >= 0 {
-            emit_diag_full(sm.paths[f], sm.srcs[f], ats[d], 0 - 1, ds[d].sev, ds[d].msg, sm.chains[f], no_notes);
+            emit_diag_at(sm.paths[f], sm.srcs[f], ats[d], 0 - 1, ds[d].sev, ds[d].msg, sm.chains[f], no_notes, sm.at);
         } else {
-            emit_diag_full(path, src, ats[d], 0 - 1, ds[d].sev, ds[d].msg, "", no_notes);
+            emit_diag_at(path, src, ats[d], 0 - 1, ds[d].sev, ds[d].msg, "", no_notes, sm.at);
         }
         if ds[d].sev == "error" { errs = errs + 1; } else { warns = warns + 1; }
         n = n + 1;

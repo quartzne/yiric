@@ -1,0 +1,26 @@
+struct reflect { gain: float, tint: float3, on: bool }
+struct lerp { from: float, to: float }
+struct atomic_add { slot: uint, by: uint, times: uint }
+struct sign { v: int }
+struct float3 { v: int }
+
+const START = lerp(0.5, 1.5);
+
+resource outf: buffer<float4>;
+resource counts: buffer<uint>;
+
+fn blend(l: lerp, t: float) -> float { return lerp(l.from, l.to, t); }
+
+fn flip(s: sign) -> sign { return sign(-s.v); }
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let v = float3(id);
+    let r = reflect(2.0, reflect(v, float3(0.0, 1.0, 0.0)), id.x > 1u);
+    let named = lerp(from: v.x, to: v.y);
+    let add = atomic_add(id.x, 3u, 2u);
+    atomic_add(counts[add.slot], add.by * add.times);
+    let s = flip(sign(int(id.y)));
+    if r.on { outf[id.x] = float4(r.tint * r.gain, blend(named, 0.25) + blend(START, 0.5) + float(s.v)); }
+}

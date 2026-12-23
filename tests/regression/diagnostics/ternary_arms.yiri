@@ -1,0 +1,34 @@
+struct Cell { gain: float }
+struct Other { gain: float }
+
+resource outf: buffer<float2>;
+resource small: buffer<half>;
+resource outn: buffer<int>;
+
+const N = 3;
+const CUT = N > 2 ? N : 2.5;
+
+@kernel
+@numthreads(8, 8, 1)
+fn k(@dispatch_id id: uint3) {
+    let v = outf[id.x];
+    let h = small[id.x];
+    let on = v.x > 0.5;
+    let n = outn[id.x];
+
+    let a = on ? id.xy : v;
+    let b = on ? int2(n, 1) : 0.5;
+    let c = on ? n : 2.5;
+    let d = on ? -1 : v.x;
+    let e = on ? N : v.y;
+    let f = on ? n : h;
+    let g = on ? (v.y > 1.0 ? 1 : 2) : 2.5;
+    let i = on ? 1.0 : on;
+    let j = on ? on : 1;
+    let l = on ? 0.0 : v;
+    let m = on ? v : float3(1.0);
+    let o = on ? Cell(1.0) : Other(1.0);
+    let q = on ? Cell(1.0) : 1.0;
+    outn[0] = CUT;
+    outn[1] = on ? 1 : 2.5;
+}

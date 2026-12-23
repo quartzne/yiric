@@ -724,14 +724,8 @@ fn tir_ty_parse_sema(inout m: TMod, s: string) -> int {
         let n: int = tir_small_digit(rest.byte(0));
         if n > 0 { return tir_ty_vec(m, base, n); }
     }
-    if base >= 0 && rest.len() == 3 && rest.byte(1) == 120 && starts_with(s, "float") {
-        let r: int = tir_small_digit(rest.byte(0));
-        let c: int = tir_small_digit(rest.byte(2));
-        if r > 0 && c > 0 {
-            let col: int = tir_ty_vec(m, base, r);
-            return tir_ty_mat(m, col, c);
-        }
-    }
+    if s == "float3x3" { return tir_ty_mat(m, tir_ty_vec(m, base, 3), 3); }
+    if s == "float4x4" { return tir_ty_mat(m, tir_ty_vec(m, base, 4), 4); }
     let lt: int = 0 - 1;
     let i: int = 0;
     while i < s.len() && lt < 0 {

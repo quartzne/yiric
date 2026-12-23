@@ -1,0 +1,48 @@
+resource scene: accel;
+resource outf: buffer<float3>;
+resource outn: buffer<int>;
+resource small: buffer<half>;
+
+const N = 3;
+const CUT = min(N, 2.5);
+const IDLE = sqrt(N);
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let v = outf[id.x];
+    let x = v.x;
+    let n = outn[id.x];
+    let h = small[id.x];
+    let p = int3(id);
+    let on = x > 0.5;
+
+    let a = abs(true);
+    let b = min(on, true);
+    let c = max(1.0, on);
+    let d = sqrt(on);
+    let e = wave_active_sum(x > 0.0);
+    let f = lerp(v, v, on);
+    let g = clamp(n, on, 3);
+    let i = dot(v, on);
+    let j = length(on);
+    let l = cross(v, on);
+    let ray = ray_make(v, on, v, 1.0);
+
+    let m = sqrt(n);
+    let o = min(n, x);
+    let q = max(-1, x);
+    let r = clamp(id.x, 0.5, 2.5);
+    let s = max(p, 0.5);
+    let t = min(p, v);
+    let u = pow(n, 2);
+    let w = exp2(id.x / 2u);
+    let y = normalize(p);
+    let z = cross(p, v);
+    let aa = max(n, h);
+
+    let query = ray_query();
+    query.trace(scene, 0.5, 1.5, ray_make(v, 0.0, v, 1.0));
+    query.trace(scene, on, h, ray_make(v, 0.0, v, 1.0));
+    outn[0] = CUT;
+}

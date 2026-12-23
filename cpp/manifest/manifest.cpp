@@ -388,8 +388,12 @@ bool KernelManifest::validate(std::string& err) const {
 bool plan_kernel(const KernelManifest& k, const HostRequest& req, HostPlan& out, std::string& err) {
   if (!k.validate(err)) return false;
   const uint64_t cap = k.capacity.value_or(req.ray_count);
-  if (k.capacity && *k.capacity < req.ray_count) {
-    err = "capacity is less than ray_count";
+  const bool queued = std::any_of(k.bindings.begin(), k.bindings.end(), [](const BindingInfo& b) {
+    return b.generated && b.domain && *b.domain == "queue";
+  });
+  if (queued && k.capacity && *k.capacity < req.ray_count) {
+    err = "kernel `" + k.name + "`: capacity is less than ray_count: its queue has room for " +
+          std::to_string(*k.capacity) + " rays, and there are " + std::to_string(req.ray_count);
     return false;
   }
   bool needs_extent = false;

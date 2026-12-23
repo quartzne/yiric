@@ -1,0 +1,32 @@
+struct Cell { n: int, u: uint, at: int3, gain: float }
+
+resource outf: buffer<float>;
+resource outn: buffer<int>;
+resource small: buffer<half>;
+
+fn step(n: int) -> int { return n + 1; }
+fn mask(bits: uint) -> uint { return bits & 7u; }
+fn bump(inout n: int) { n += 1; }
+fn grow(inout x: float) { x = x + 0.5; }
+
+const PICK = step(2.5);
+const IDLE = step(0.5);
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let x = outf[id.x];
+    let n = outn[id.x];
+    outn[0] = step(2.7);
+    outn[1] = step(2.0);
+    outn[2] = step(n: x * 0.5);
+    outn[3] = int(mask(small[id.x]));
+    outn[4] = PICK;
+    bump(x);
+    bump(outf[id.y]);
+    grow(n);
+    grow(outn[id.y]);
+    let a = Cell(1.5, 2u, int3(1), 1.0);
+    let b = Cell(1, x, x, n);
+    let c = Cell(n: 1, u: 2u, at: float3(x), gain: 1.0);
+}

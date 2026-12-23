@@ -1,0 +1,12 @@
+struct min { a: float, b: float }
+struct reflect { a: float, b: float, c: int }
+
+resource outf: buffer<float>;
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    outf[id.x] = min(outf[id.y], 1.0);
+    let cut = reflect(1.0, 2.0, 3.5);
+    let named = min(a: 1.0, c: 2.0);
+}

@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "k",
+      "schedule": "megakernel",
+      "numthreads": [8, 1, 1],
+      "stages": [
+        { "entry": "k", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "src", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "outf", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 3, "name": "outv", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 4, "name": "outn", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 5, "name": "small", "kind": "buffer", "generated": false }
+      ]
+    }
+  ]
+}

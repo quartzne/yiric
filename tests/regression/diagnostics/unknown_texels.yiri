@@ -1,0 +1,12 @@
+resource pass: push<nope>;
+resource color: texture2d<nope>;
+resource store: rwtexture3d<float2x2>;
+resource outf: buffer<float4>;
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    outf[id.x] = color.load(id.xy) + store[id] * pass.gain;
+    outf[pass.first.x] = float4(0.0);
+    store[id] = color.load(id.yx).zyx;
+}

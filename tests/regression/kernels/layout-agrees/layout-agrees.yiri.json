@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "gather",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "gather", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "cam", "kind": "constant", "stride": 112, "generated": false },
+        { "slot": 1, "name": "vels", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "xforms", "kind": "buffer", "stride": 64, "generated": false },
+        { "slot": 3, "name": "small", "kind": "buffer", "generated": false },
+        { "slot": 5, "name": "out_f", "kind": "buffer", "stride": 16, "generated": false }
+      ]
+    }
+  ]
+}

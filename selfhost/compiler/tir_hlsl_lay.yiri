@@ -263,3 +263,136 @@ fn thy_field_named(inout m: TMod, t: int, name: string) -> bool {
     }
     return false;
 }
+
+struct ThyLeaf {
+    name: string,
+    at: int,
+}
+
+fn thy_std140_leaves(inout m: TMod, t: int, at: int, name: string, inout out: vec<ThyLeaf>) {
+    let k: int = tir_ty_kind(m, t);
+    let i: int = 0;
+    if k == TTY_STRUCT {
+        let off: int = 0;
+        while i < tir_ty_nfields(m, t) {
+            let ft: int = tir_ty_field(m, t, i);
+            off = thy_round(off, tsp_align(m, ft, TSL_STD140));
+            thy_std140_leaves(m, ft, at + off, name + "." + tir_ty_field_name(m, t, i), out);
+            off = off + tsp_size(m, ft, TSL_STD140);
+            i = i + 1;
+        }
+        return;
+    }
+    if k == TTY_MAT {
+        while i < tir_ty_len(m, t) {
+            out.push(ThyLeaf(name, at + i * tsp_stride(m, tir_ty_elem(m, t), TSL_STD140)));
+            i = i + 1;
+        }
+        return;
+    }
+    out.push(ThyLeaf(name, at));
+}
+
+fn thy_cbuf_at(at: int, size: int, al: int) -> int {
+    if at % 16 + size > 16 { return thy_round(at, 16); }
+    return thy_round(at, al);
+}
+
+fn thy_cbuf_pads(at: int, from: int, bytes: int) -> int {
+    let end: int = at;
+    let pos: int = from;
+    let left: int = bytes;
+    while left > 0 {
+        let n: int = 4;
+        if pos % 4 != 0 || left < 4 { n = 2; }
+        end = thy_cbuf_at(end, n, n) + n;
+        pos = pos + n;
+        left = left - n;
+    }
+    return end;
+}
+
+fn thy_cbuf_leaves(inout m: TMod, t: int, at: int, name: string, inout marks: vec<bool>, inout out: vec<ThyLeaf>) -> int {
+    let k: int = tir_ty_kind(m, t);
+    let i: int = 0;
+    if k == TTY_STRUCT {
+        let end: int = thy_round(at, 16);
+        let plan: vec<int> = thy_pad_plan(m, t, marks);
+        while i < tir_ty_nfields(m, t) {
+            end = thy_cbuf_pads(end, plan[2 * i + 1], plan[2 * i]);
+            end = thy_cbuf_leaves(m, tir_ty_field(m, t, i), end, name + "." + tir_ty_field_name(m, t, i), marks, out);
+            i = i + 1;
+        }
+        return thy_cbuf_pads(end, plan[2 * i + 1], plan[2 * i]);
+    }
+    if k == TTY_MAT {
+        let col: int = tir_ty_elem(m, t);
+        let from: int = thy_round(at, 16);
+        while i < tir_ty_len(m, t) {
+            out.push(ThyLeaf(name, from + i * 16));
+            i = i + 1;
+        }
+        return from + (i - 1) * 16 + thy_scalar_bytes(m, tir_ty_elem(m, col)) * tir_ty_len(m, col);
+    }
+    let sb: int = thy_dxc_align(m, t);
+    let size: int = sb;
+    if k == TTY_VEC { size = sb * tir_ty_len(m, t); }
+    let pos: int = thy_cbuf_at(at, size, sb);
+    out.push(ThyLeaf(name, pos));
+    return pos + size;
+}
+
+fn thy_odd_matrix(inout m: TMod, t: int, name: string) -> string {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_ARRAY { return thy_odd_matrix(m, tir_ty_elem(m, t), name + "[0]"); }
+    if k == TTY_MAT {
+        let col: int = tir_ty_elem(m, t);
+        if thy_scalar_bytes(m, tir_ty_elem(m, col)) * tir_ty_len(m, col) == tsp_stride(m, col, TSL_STD430) { return ""; }
+        return name;
+    }
+    let i: int = 0;
+    while k == TTY_STRUCT && i < tir_ty_nfields(m, t) {
+        let r: string = thy_odd_matrix(m, tir_ty_field(m, t, i), name + "." + tir_ty_field_name(m, t, i));
+        if r != "" { return r; }
+        i = i + 1;
+    }
+    return "";
+}
+
+fn thy_differs(inout m: TMod, res: int, name: string) -> string {
+    let k: int = tir_ty_kind(m, res);
+    let marks: vec<bool> = thy_storage(m);
+    let bad: string = "so the shader would not read what the host writes; ";
+    if k == TTY_BUFFER {
+        let el: int = tir_ty_elem(m, res);
+        let odd: string = thy_odd_matrix(m, el, name + "[i]");
+        if odd != "" {
+            return "the columns of the matrix `" + odd + "` are 12 bytes apart in HLSL and 16 in the layout of the manifest, " + bad + "keep the columns in three `float3` fields";
+        }
+        let got: int = thy_round(thy_dxc_size(m, el, marks), thy_dxc_align(m, el));
+        let want: int = tsp_stride(m, el, TSL_STD430);
+        if got == want { return ""; }
+        return "the elements of `" + name + "` are " + int_to_str(got) + " bytes apart in HLSL and " + int_to_str(want) + " in the manifest, " + bad + "declare a struct with the `" + tir_ty_src(m, el) + "` in it, or use a vector of 4 components";
+    }
+    if k != TTY_CONSTANT { return ""; }
+    let a: vec<ThyLeaf> = vec_new();
+    let b: vec<ThyLeaf> = vec_new();
+    let st: int = tir_ty_elem(m, res);
+    thy_std140_leaves(m, st, 0, name, a);
+    thy_cbuf_leaves(m, st, 0, name, marks, b);
+    let i: int = 0;
+    while i < a.len() {
+        if a[i].at != b[i].at {
+            return "`" + a[i].name + "` is at byte " + int_to_str(b[i].at) + " in HLSL and at byte " + int_to_str(a[i].at) + " in the layout of the manifest, " + bad + "fill the gap before it with fields of your own, or put the wider fields first";
+        }
+        i = i + 1;
+    }
+    return "";
+}
+
+fn thy_too_big(inout m: TMod, res: int, name: string) -> string {
+    if tir_ty_kind(m, res) != TTY_BUFFER { return ""; }
+    let n: int = tsp_stride(m, tir_ty_elem(m, res), TSL_STD430);
+    if n <= 2048 { return ""; }
+    return "one element of `" + name + "` takes " + int_to_str(n) + " bytes, and Direct3D 12 takes at most 2048; split `" + tir_ty_src(m, tir_ty_elem(m, res)) + "` over several buffers";
+}

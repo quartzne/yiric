@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "mark",
+      "schedule": "megakernel",
+      "numthreads": [16, 1, 64],
+      "stages": [
+        { "entry": "mark", "dispatch": "extent", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "ids", "kind": "texture2d", "generated": false },
+        { "slot": 1, "name": "img", "kind": "texture2d", "generated": false },
+        { "slot": 2, "name": "smp", "kind": "sampler", "generated": false },
+        { "slot": 3, "name": "pages", "kind": "buffer", "stride": 2048, "generated": false },
+        { "slot": 4, "name": "o", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "pick",
+      "schedule": "megakernel",
+      "numthreads": [1024, 1, 1],
+      "stages": [
+        { "entry": "pick", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 4, "name": "o", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

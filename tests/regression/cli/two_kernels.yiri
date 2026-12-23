@@ -1,0 +1,9 @@
+resource o: buffer<uint>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn a(@dispatch_id d: uint3) { o[d.x] = 1u; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn b(@dispatch_id d: uint3) { o[d.x] = 2u; }

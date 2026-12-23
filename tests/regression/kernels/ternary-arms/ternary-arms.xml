@@ -1,0 +1,468 @@
+<yiri version="1.0">
+  <struct name="Cell">
+    <field name="gain">
+      <type name="float" />
+    </field>
+    <field name="on">
+      <type name="bool" />
+    </field>
+  </struct>
+  <resource name="outf">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <resource name="outv">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="outn">
+    <type name="buffer">
+      <type name="int" />
+    </type>
+  </resource>
+  <resource name="outu">
+    <type name="buffer">
+      <type name="uint2" />
+    </type>
+  </resource>
+  <resource name="small">
+    <type name="buffer">
+      <type name="half" />
+    </type>
+  </resource>
+  <const name="STEP">
+    <ternary>
+      <binary op="gt">
+        <lit kind="int" value="3" />
+        <lit kind="int" value="2" />
+      </binary>
+      <lit kind="int" value="1" />
+      <lit kind="float" value="0.5" />
+    </ternary>
+  </const>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="id" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="v">
+        <index>
+          <ident name="outv" />
+          <member name="x">
+            <ident name="id" />
+          </member>
+        </index>
+      </let>
+      <let name="x">
+        <member name="x">
+          <ident name="v" />
+        </member>
+      </let>
+      <let name="h">
+        <index>
+          <ident name="small" />
+          <member name="x">
+            <ident name="id" />
+          </member>
+        </index>
+      </let>
+      <let name="n">
+        <index>
+          <ident name="outn" />
+          <member name="x">
+            <ident name="id" />
+          </member>
+        </index>
+      </let>
+      <let name="on">
+        <binary op="gt">
+          <ident name="x" />
+          <lit kind="float" value="0.5" />
+        </binary>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <ident name="on" />
+            <lit kind="int" value="1" />
+            <lit kind="float" value="2.5" />
+          </ternary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <ident name="on" />
+            <lit kind="int" value="1" />
+            <ident name="x" />
+          </ternary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="2" />
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <ident name="on" />
+            <ident name="x" />
+            <lit kind="int" value="1" />
+          </ternary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="3" />
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <ident name="on" />
+            <ident name="x" />
+            <ident name="n" />
+          </ternary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="4" />
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <ident name="on" />
+            <lit kind="uint" value="2" />
+            <ternary>
+              <binary op="gt">
+                <member name="y">
+                  <ident name="v" />
+                </member>
+                <lit kind="float" value="1.0" />
+              </binary>
+              <lit kind="int" value="3" />
+              <lit kind="float" value="0.25" />
+            </ternary>
+          </ternary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="5" />
+          </index>
+        </target>
+        <value>
+          <ident name="STEP" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="6" />
+          </index>
+        </target>
+        <value>
+          <call callee="float">
+            <arg>
+              <ternary>
+                <ident name="on" />
+                <lit kind="int" value="1" />
+                <ident name="h" />
+              </ternary>
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="7" />
+          </index>
+        </target>
+        <value>
+          <call callee="float">
+            <arg>
+              <ternary>
+                <ident name="on" />
+                <ident name="h" />
+                <lit kind="float" value="0.5" />
+              </ternary>
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outv" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <ident name="on" />
+            <ident name="v" />
+            <lit kind="float" value="0.0" />
+          </ternary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outv" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <ident name="on" />
+            <ident name="v" />
+            <lit kind="int" value="0" />
+          </ternary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outv" />
+            <lit kind="int" value="2" />
+          </index>
+        </target>
+        <value>
+          <call callee="float4">
+            <arg>
+              <ternary>
+                <ident name="on" />
+                <member name="xy">
+                  <ident name="v" />
+                </member>
+                <member name="xy">
+                  <ident name="id" />
+                </member>
+              </ternary>
+            </arg>
+            <arg>
+              <lit kind="float" value="0.0" />
+            </arg>
+            <arg>
+              <lit kind="float" value="0.0" />
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outv" />
+            <lit kind="int" value="3" />
+          </index>
+        </target>
+        <value>
+          <call callee="float4">
+            <arg>
+              <ternary>
+                <member name="xy">
+                  <ident name="id" />
+                </member>
+                <member name="xy">
+                  <ident name="v" />
+                </member>
+                <member name="zw">
+                  <ident name="v" />
+                </member>
+              </ternary>
+            </arg>
+            <arg>
+              <ternary>
+                <ident name="on" />
+                <member name="xy">
+                  <ident name="v" />
+                </member>
+                <call callee="float2">
+                  <arg>
+                    <ident name="n" />
+                  </arg>
+                </call>
+              </ternary>
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outn" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <ident name="on" />
+            <ident name="n" />
+            <lit kind="int" value="0" />
+          </ternary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outn" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <ident name="on" />
+            <lit kind="int" value="0" />
+            <member name="x">
+              <ident name="id" />
+            </member>
+          </ternary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outn" />
+            <lit kind="int" value="2" />
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <ident name="on" />
+            <ident name="n" />
+            <member name="x">
+              <ident name="id" />
+            </member>
+          </ternary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outu" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <ident name="on" />
+            <member name="xy">
+              <ident name="id" />
+            </member>
+            <lit kind="int" value="1" />
+          </ternary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outu" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <ident name="on" />
+            <member name="xy">
+              <ident name="id" />
+            </member>
+            <call callee="uint2">
+              <arg>
+                <member name="xy">
+                  <ident name="v" />
+                </member>
+              </arg>
+            </call>
+          </ternary>
+        </value>
+      </assign>
+      <let name="cell">
+        <ternary>
+          <ident name="on" />
+          <call callee="Cell">
+            <arg>
+              <lit kind="float" value="1.0" />
+            </arg>
+            <arg>
+              <lit kind="bool" value="true" />
+            </arg>
+          </call>
+          <call callee="Cell">
+            <arg>
+              <ident name="x" />
+            </arg>
+            <arg>
+              <ident name="on" />
+            </arg>
+          </call>
+        </ternary>
+      </let>
+      <let name="pair">
+        <ternary>
+          <ident name="on" />
+          <array type="float[2]">
+            <lit kind="float" value="1.0" />
+            <lit kind="float" value="2.0" />
+          </array>
+          <array type="float[2]">
+            <ident name="x" />
+            <ident name="x" />
+          </array>
+        </ternary>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="8" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <member name="gain">
+              <ident name="cell" />
+            </member>
+            <index>
+              <ident name="pair" />
+              <member name="y">
+                <ident name="id" />
+              </member>
+            </index>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

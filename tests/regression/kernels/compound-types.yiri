@@ -1,0 +1,71 @@
+struct Cell { on: bool, n: int, u: uint, x: float, v: float3, p: int2, s: uint2 }
+
+resource cells: buffer<Cell>;
+resource small: buffer<half>;
+
+@kernel
+@numthreads(4, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let c = cells[id.x];
+    let h = small[id.x];
+    let on = c.x > 0.5;
+
+    c.n += 1;
+    c.n -= c.u;
+    c.n *= c.n;
+    c.n /= 3;
+    c.n %= 7u;
+    c.n &= 0xFF;
+    c.n |= c.u;
+    c.n ^= 5;
+    c.n <<= 2u;
+    c.n >>= c.n;
+    c.n++;
+    c.n += int(on);
+    c.u += 1;
+    c.u -= c.n;
+    c.u >>= 3;
+    --c.u;
+
+    c.x += 1;
+    c.x += c.n;
+    c.x -= c.u;
+    c.x *= h;
+    c.x /= 2u;
+    c.x %= 1.5;
+    c.x += float(on);
+    c.x--;
+    h += 1;
+    h *= h;
+    h -= c.n;
+
+    c.v += c.x;
+    c.v *= 2;
+    c.v -= c.n;
+    c.v /= float3(c.u);
+    c.v += int3(1, 2, 3);
+    c.v.y += 1;
+    c.v.xz *= c.p;
+    c.v++;
+    c.p += 1;
+    c.p += c.u;
+    c.p -= c.s;
+    c.p <<= c.p;
+    c.p >>= 1u;
+    c.s *= c.p;
+    c.s &= 3;
+
+    c.on = c.on && on;
+    c.on = c.on || c.n > 3;
+    c.on = c.on != on;
+    if on { c.on = !c.on; }
+
+    cells[id.x] = c;
+    cells[id.y].n += 1;
+    small[id.y] += h;
+
+    let turn: float3x3;
+    let back: float3x3;
+    turn += back;
+    turn *= back;
+}
