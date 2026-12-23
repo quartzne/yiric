@@ -72,7 +72,7 @@ yiric kernel.yiri --emit-spvasm -o out/k            # SPIR-Vアセンブリを�
 | `--tir-verify-each` | 最適化パスごとにTIRを検証します。誤りがあれば、そのパスの名前を示して停止します |
 | `--spv-selftest <file>`、`--tir-selftest`、`--tir-spv-selftest <dir>`、`--tir-hlsl-selftest <dir>` | コンパイラの自己テストです。入力ファイルなしで実行します |
 
-このほか、`-h`と`--help`はヘルプを、`-V`と`--version`は`yiric 1.0.0 (language v1)`という形のバージョンを表示して終了します。
+このほか、`-h`と`--help`はヘルプを、`-V`と`--version`は`yiric v1 (language v1)`という形のバージョンを表示して終了します。
 
 `--target`と`--schedule`は、2回指定するとエラーになります。ほかのオプションでは、最後に指定した値が使われます。
 

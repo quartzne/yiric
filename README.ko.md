@@ -132,14 +132,15 @@ cmake --build build --config Release --target yiric yiri_bench
 
 ## 빌드와 설치
 
-yiri를 직접 빌드하지 않아도 됩니다. [릴리스 페이지](https://github.com/quartzne/yiric/releases)에서 다음 파일을 받을 수 있습니다.
+yiri를 직접 빌드하지 않아도 됩니다. [릴리스 페이지](https://github.com/quartzne/yiric/releases)에서 다음 파일을 받을 수 있습니다. `<N>`은 버전
+번호입니다.
 
 | 파일 | 용도 |
 |---|---|
-| `yiri-cli-<version>-windows-x64-setup.exe` | Windows에서 명령줄로 쓸 때. 설치 프로그램이 `yiric`과 `yiri`를 사용자 폴더에 복사하고 `PATH`에 추가합니다. 관리자 권한은 필요 없습니다 |
-| `yiri-cli-<version>-linux-x64.tar.gz` | Linux에서 명령줄로 쓸 때. 압축을 풀고 그 폴더에서 `./yiri install`을 실행합니다 |
-| `yiri-lib-<version>-windows-x64.zip` | Windows에서 엔진에 넣을 때. 헤더, Release와 Debug용 정적 라이브러리, CMake 패키지, 문서, 샘플이 들어 있습니다 |
-| `yiri-lib-<version>-linux-x64.tar.gz` | Linux에서 엔진에 넣을 때. 들어 있는 것은 Windows용과 같습니다 |
+| `yiri-cli-v<N>-windows-x64-setup.exe` | Windows에서 명령줄로 쓸 때. 설치 프로그램이 `yiric`과 `yiri`를 사용자 폴더에 복사하고 `PATH`에 추가합니다. 관리자 권한은 필요 없습니다 |
+| `yiri-cli-v<N>-linux-x64.tar.gz` | Linux에서 명령줄로 쓸 때. 압축을 풀고 그 폴더에서 `./yiri install`을 실행합니다 |
+| `yiri-lib-v<N>-windows-x64.zip` | Windows에서 엔진에 넣을 때. 헤더, Release와 Debug용 정적 라이브러리, CMake 패키지, 문서, 샘플이 들어 있습니다 |
+| `yiri-lib-v<N>-linux-x64.tar.gz` | Linux에서 엔진에 넣을 때. 들어 있는 것은 Windows용과 같습니다 |
 
 설치 프로그램에는 서명이 없어서 처음 실행할 때 Windows가 경고를 표시하며, 파일의 체크섬은 같은 페이지의 `SHA256SUMS`에 있습니다. 라이브러리 패키지를 쓰는
 방법은 [호스트 계약](docs/ko/host-contract.md#cmake-패키지)에서 설명합니다. macOS에서는 소스에서 빌드하세요.
@@ -241,7 +242,7 @@ for (const yiri::PlannedDispatch& d : plan.sequence) {
 ```
 
 ```cmake
-find_package(yiri 1.0 CONFIG REQUIRED)
+find_package(yiri 1 CONFIG REQUIRED)
 target_link_libraries(engine PRIVATE yiri::manifest)
 ```
 
@@ -263,8 +264,9 @@ Vulkan과 D3D12의 참조 런타임(`yiri::runtime_vk`, `yiri::runtime_dx12`)은
 
 ## 상태
 
-- **버전.** 패키지 1.0.0, 언어 v1, 매니페스트 schema 1, XML 교환 형식 1.0입니다. 1.x에서는 컴파일되던 소스가 같은 뜻으로 계속 컴파일되고, 명령줄,
-  매니페스트, XML, 설치되는 헤더와 CMake 패키지의 호환을 깨지 않습니다. 자세한 내용은 [버전과 호환](docs/ko/compatibility.md)에 있습니다.
+- **버전.** 패키지 v1, 언어 v1, 매니페스트 schema 1, XML 교환 형식 1입니다. 릴리스는 차례로 세며, 무엇을 바꾸든 번호가 1씩 오릅니다. 지금 컴파일되는
+  소스는 이후의 모든 버전에서 같은 뜻으로 계속 컴파일되고, 명령줄, 매니페스트, XML, 설치되는 헤더와 CMake 패키지의 호환도 깨지 않습니다. 자세한 내용은
+  [버전과 호환](docs/ko/compatibility.md)에 있습니다.
 - **운영체제.** Windows에서 개발합니다. CI는 Windows의 MSVC, Ubuntu의 GCC와 Clang, macOS의 Clang으로 빌드하고 테스트합니다. CI의 컴퓨터에는 GPU가
   없습니다. 그래서 Linux에서는 Vulkan 런타임을 빌드만 했고 커널을 실행해 본 적은 없습니다. macOS에서는 이 런타임을 빌드하지 않습니다. D3D12 런타임과
   뷰어는 Windows에서만 빌드합니다.

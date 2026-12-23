@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
 $Source = Split-Path $PSScriptRoot
-$Version = (Get-Content (Join-Path $Source 'VERSION') -TotalCount 1).Trim()
+$Version = 'v' + (Get-Content (Join-Path $Source 'VERSION') -TotalCount 1).Trim()
 $Packages = (Resolve-Path $Packages).Path
 if (Test-Path $Work) { throw "$Work exists already; name a new folder" }
 $Work = (New-Item -ItemType Directory $Work).FullName
@@ -108,7 +108,7 @@ New-Item -ItemType Directory "$Work\dx12" | Out-Null
 Set-Content "$Work\dx12\CMakeLists.txt" @'
 cmake_minimum_required(VERSION 3.20)
 project(link_dx12 LANGUAGES CXX)
-find_package(yiri 1.0 CONFIG REQUIRED COMPONENTS manifest runtime_vk runtime_dx12)
+find_package(yiri 1 CONFIG REQUIRED COMPONENTS manifest runtime_vk runtime_dx12)
 add_executable(link_dx12 main.cpp)
 target_link_libraries(link_dx12 PRIVATE yiri::runtime_dx12)
 target_compile_features(link_dx12 PRIVATE cxx_std_20)

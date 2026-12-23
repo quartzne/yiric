@@ -7,7 +7,7 @@ if [ $# -ne 2 ]; then
 fi
 source=$(cd "$(dirname "$0")/.." && pwd)
 packages=$(cd "$1" && pwd)
-version=$(head -n 1 "$source/VERSION")
+version=v$(head -n 1 "$source/VERSION")
 mkdir "$2"
 work=$(cd "$2" && pwd)
 yiri_home=${YIRI_HOME:-$HOME/.yiri}
@@ -55,7 +55,7 @@ mkdir "$work/shared"
 cat > "$work/shared/CMakeLists.txt" <<'END'
 cmake_minimum_required(VERSION 3.20)
 project(shared_library LANGUAGES CXX)
-find_package(yiri 1.0 CONFIG REQUIRED COMPONENTS manifest runtime_vk)
+find_package(yiri 1 CONFIG REQUIRED COMPONENTS manifest runtime_vk)
 add_library(engine_plugin SHARED plugin.cpp)
 target_compile_features(engine_plugin PRIVATE cxx_std_20)
 target_link_libraries(engine_plugin PRIVATE yiri::runtime_vk)

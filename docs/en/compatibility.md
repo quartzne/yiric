@@ -5,20 +5,23 @@ This document says what stays the same and what can change when you move to a ne
 
 ## The four versions
 
-There are four versions, and they go up independently. When one goes up, the others can stay the same.
+There are four versions, each with a number of its own. The version of the package goes up with every release. The others go up only when the thing
+they refer to changes.
 
 | Version | Now | Where it is written | What it refers to |
 |---|---|---|---|
-| Package | 1.0.0 | `yiric --version`, `VERSION`, the CMake package | The release as a whole: programs, libraries and headers |
+| Package | v1 | `yiric --version`, `VERSION`, the CMake package | The release as a whole: programs, libraries and headers |
 | Language | v1 | In parentheses in the output of `yiric --version` | The syntax and the meaning of `.yiri` files. [Language reference](language.md) |
 | Manifest | schema 1 | `schema` in `*.yiri.json` | The fields of the manifest and their meaning. [Host contract](host-contract.md) |
-| XML | 1.0 | `version` of the `<yiri>` element | The format of `--emit-xml` and `--from-xml`. [XML interchange format](xml-interchange.md) |
+| XML | 1 | `version` of the `<yiri>` element | The format of `--emit-xml` and `--from-xml`. [XML interchange format](xml-interchange.md) |
 
-The language version goes up by one when syntax or a feature is added. Source code for earlier versions still compiles after that.
+The versions of the package are simply counted: v1, v2, v3 and so on. Whatever a release changes, the number goes up by one, so the number does not
+tell you how much has changed. The language version goes up by one when syntax or a feature is added. Source code for earlier versions still compiles
+after that.
 
-## What is promised within 1.x
+## What is promised
 
-From 1.0.0 on, the following holds as long as the major version of the package is 1. New features only add to what is there.
+The following holds for every later version. What works with v1 keeps working with v2, v3 and so on. New features only add to what is there.
 
 **Language.** Source code that compiles now also compiles with later versions, and it keeps its meaning. If a later version adds a built-in function
 or a built-in type, a function or a struct of yours with the same name keeps its meaning. For example, in a program with `struct half2 { … }`, `half2`
@@ -39,21 +42,21 @@ environment variables:
 **Manifest.** The meaning of the fields and values of schema 1 does not change. The changes that would break compatibility are listed
 [below](#manifest-schema-1).
 
-**XML.** Documents that can be read now can still be read by later versions.
+**XML.** Documents that can be read now can still be read by every later version.
 
 **Headers and CMake package.** Code that uses `yiri/manifest.hpp`, `yiri/runtime.hpp`, `yiri/runtime_vk.hpp` and `yiri/runtime_dx12.hpp` still
 compiles, and the names of the CMake package and its targets stay the same. The libraries are static, so rebuild your engine when you change the
 package.
 
-If something has to be removed or changed, there is a warning on standard error for at least one version before that. The removal itself happens only
-in a new major version of the package (2.0.0).
+If a break should ever be unavoidable, there is a warning on standard error for at least one version before it. The [CHANGELOG](../../CHANGELOG.md) of
+the version with the break says so at its very beginning, together with what you have to change.
 
 ## What is not promised
 
-The following can change without a warning and without a new version number:
+The following can change in any version, without a warning:
 
 - The wording of diagnostics. In a program that reads them, rely on the position and the `severity` of `--diag-json`.
-- New warnings. A later 1.x version may add some, so a build that uses `--deny-warnings` can stop when you update `yiric`.
+- New warnings. Any later version may add some, so a build that uses `--deny-warnings` can stop when you update `yiric`.
 - The text that `--emit-spvasm`, `--emit-hlsl`, `--emit-tir`, `--emit-tir-wave` and `--dump-types` print.
 - Environment variables for developing the compiler: `YIRI_TIR_VERIFY_*`, `YIRI_WAVE_SORT_*`.
 - Environment variables for finding where the GPU hangs: `YIRI_GPU_TRACE`, `YIRI_GPU_TIMEOUT_MS`.
@@ -64,8 +67,8 @@ The following can change without a warning and without a new version number:
 
 ## Manifest schema 1
 
-If any of the following changed, hosts that already exist would misread the manifest. Such a change is possible only if `schema` goes up to 2, and it
-is not made within 1.x.
+If any of the following changed, hosts that already exist would misread the manifest. The promise above therefore rules such a change out.
+If it should ever be unavoidable, `schema` goes up to 2.
 
 - Required fields: adding, removing or renaming one
 - The meaning of values that `schedule`, `sort`, `dispatch`, `domain` and `kind` already have
@@ -97,10 +100,10 @@ What `cmake --install` installs is the public part of the package. The rest of t
 | The JSON schema of the manifest | `share/yiri/schema/` |
 | Documents, examples and license | `share/doc/yiri/` |
 
-The CMake target is `yiri::manifest`. If runtimes were built, there are also `yiri::runtime_vk` and `yiri::runtime_dx12`. State the version you want
-in `find_package`. An installed version is accepted if it has the same major version and is at least the version you stated.
+The CMake target is `yiri::manifest`. If runtimes were built, there are also `yiri::runtime_vk` and `yiri::runtime_dx12`. State the version you need
+in `find_package`. CMake accepts that version and every later one.
 
 ```cmake
-find_package(yiri 1.0 CONFIG REQUIRED)
+find_package(yiri 1 CONFIG REQUIRED)
 target_link_libraries(engine PRIVATE yiri::manifest)
 ```

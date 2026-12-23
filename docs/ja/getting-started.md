@@ -6,13 +6,13 @@ yiriのインストールから始めて、カーネルを1つコンパイルし
 
 インストールするのは、コンパイラ`yiric`とツール`yiri`の2つのプログラムです。SPIR-Vは`yiric`が直接書き出すので、ほかのシェーダーコンパイラは必要ありません。
 
-**Windows**: [リリースページ](https://github.com/quartzne/yiric/releases)から`yiri-cli-<version>-windows-x64-setup.exe`をダウンロードし、起動します。インストーラーには署名がないので、初めて起動するときにWindowsが警告を表示します。「詳細情報」、「実行」の順に選んでください。インストールが終わったら、新しいターミナルを開きます。
+**Windows**: [リリースページ](https://github.com/quartzne/yiric/releases)から`yiri-cli-v1-windows-x64-setup.exe`をダウンロードし、起動します。インストーラーには署名がないので、初めて起動するときにWindowsが警告を表示します。「詳細情報」、「実行」の順に選んでください。インストールが終わったら、新しいターミナルを開きます。
 
-**Linux**: 同じページから`yiri-cli-<version>-linux-x64.tar.gz`をダウンロードして展開し、そのフォルダーでインストールします。Ubuntu 22.04と、glibcのバージョンがそれ以上(2.35以降)のディストリビューションで実行できます。
+**Linux**: 同じページから`yiri-cli-v1-linux-x64.tar.gz`をダウンロードして展開し、そのフォルダーでインストールします。Ubuntu 22.04と、glibcのバージョンがそれ以上(2.35以降)のディストリビューションで実行できます。
 
 ```bash
-tar -xzf yiri-cli-1.0.0-linux-x64.tar.gz
-cd yiri-cli-1.0.0-linux-x64
+tar -xzf yiri-cli-v1-linux-x64.tar.gz
+cd yiri-cli-v1-linux-x64
 ./yiri install
 ```
 
@@ -34,7 +34,7 @@ Windowsでは、PowerShellで実行してください。`--target yiri`は、`yi
 
 ```text
 $ yiric --version
-yiric 1.0.0 (language v1)
+yiric v1 (language v1)
 ```
 
 ## 2. 最初のカーネル

@@ -7,15 +7,16 @@ It is written for people who have used ray queries in HLSL or GLSL. You only com
 
 You install two programs: the compiler `yiric` and the tool `yiri`. `yiric` writes SPIR-V itself, so you don't need another shader compiler.
 
-**Windows.** Download `yiri-cli-<version>-windows-x64-setup.exe` from the [releases page](https://github.com/quartzne/yiric/releases) and start it. The installer is not signed, so Windows
-shows a warning at the first start. Choose "More info" and then "Run anyway". When the installer has finished, open a new terminal.
+**Windows.** Download `yiri-cli-v1-windows-x64-setup.exe` from the [releases page](https://github.com/quartzne/yiric/releases) and start it. The
+installer is not signed, so Windows shows a warning at the first start. Choose "More info" and then "Run anyway". When the installer has finished, open
+a new terminal.
 
-**Linux.** Download `yiri-cli-<version>-linux-x64.tar.gz` from the same page, unpack it and install from its folder. The programs run on Ubuntu 22.04
+**Linux.** Download `yiri-cli-v1-linux-x64.tar.gz` from the same page, unpack it and install from its folder. The programs run on Ubuntu 22.04
 and on distributions with the same or a newer glibc (2.35).
 
 ```bash
-tar -xzf yiri-cli-1.0.0-linux-x64.tar.gz
-cd yiri-cli-1.0.0-linux-x64
+tar -xzf yiri-cli-v1-linux-x64.tar.gz
+cd yiri-cli-v1-linux-x64
 ./yiri install
 ```
 
@@ -40,7 +41,7 @@ Check that it works:
 
 ```text
 $ yiric --version
-yiric 1.0.0 (language v1)
+yiric v1 (language v1)
 ```
 
 ## 2. The first kernel

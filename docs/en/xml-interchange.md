@@ -2,7 +2,7 @@
 
 This format is for programs that create and change kernels without working on the source text, such as node graph editors and DCC tools. It is the
 syntax tree (AST) of a kernel written as XML, so each expression and each statement is one element. `yiric` treats source code and XML as equivalent
-input. This document describes version 1.0 of the format. The parts of the language that the elements stand for are described in
+input. This document describes version 1 of the format. The parts of the language that the elements stand for are described in
 [Language reference](language.md).
 
 ## Usage
@@ -46,7 +46,7 @@ cmp out/a.yiri.json out/b.yiri.json
 This is `fill.xml`:
 
 ```xml
-<yiri version="1.0">
+<yiri version="1">
   <resource name="dst">
     <type name="buffer">
       <type name="uint" />
@@ -120,7 +120,7 @@ There is no way to turn XML back into `.yiri` source.
 ## Rules for the document
 
 - The encoding is UTF-8. `<?xml … ?>` at the start is optional. `yiric` does not write it.
-- The root is `<yiri>`, and its `version` is `1.0`. The `version` is not checked when the document is read.
+- The root is `<yiri>`, and its `version` is `1`. The `version` is not checked when the document is read.
 - Attribute values are enclosed in double or single quotes. There can be spaces on both sides of the `=`.
 - In attribute values, `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;` and character references such as `&#10;` and `&#x0A;` are decoded. Other
   references, such as names defined in a DOCTYPE, are kept as they are written.
@@ -331,7 +331,7 @@ The messages in the table are given without the position in front.
 | A statement in `<step>` leaves the loop | `<return> cannot stand in the <step> of a <for>, which always goes on to the <cond>; leave the loop in the <body> or with the <cond>` |
 | The nesting is deeper than 500 levels. A `<binary>` whose first operand is another `<binary>` does not count as a level | `this expression nests more than 500 levels deep, …`, `this statement stands more than 500 levels deep, …` |
 | A closing tag has a different name or is missing | `</else> closes <then>: write </then>, …`, `not closed at the end of the input: <yiri>` |
-| The `<yiri>` root is missing | `missing <yiri> root element: put the items between <yiri version="1.0"> and </yiri>` |
+| The `<yiri>` root is missing | `missing <yiri> root element: put the items between <yiri version="1"> and </yiri>` |
 
 While the document is read, only three things cause a warning instead: a hexadecimal number with more than 64 bits, `inf` and `nan`, and an annotation
 that does nothing.
@@ -364,6 +364,6 @@ In `out/wf32.yiri.json`, `sort_buckets` changes from 8 to 32, and the `stride` o
 
 ## Version
 
-The version of the format goes up independently of the versions of the language and the package. Within 1.x of the package, documents that can be read
-now can still be read, and the meaning of elements and attributes does not change. [Versions and compatibility](compatibility.md) describes the extent
-of this promise.
+The version of the format goes up independently of the versions of the language and the package. In every later version of yiri, documents that can be
+read now can still be read, and the meaning of elements and attributes does not change. [Versions and compatibility](compatibility.md) describes the
+extent of this promise.

@@ -7,15 +7,15 @@ GLSL에서 ray query를 써 본 사람을 위한 문서입니다. 컴파일만 �
 
 설치할 프로그램은 컴파일러 `yiric`과 도구 `yiri`입니다. SPIR-V는 `yiric`이 직접 출력하므로 다른 셰이더 컴파일러가 필요 없습니다.
 
-**Windows.** [릴리스 페이지](https://github.com/quartzne/yiric/releases)에서 `yiri-cli-<version>-windows-x64-setup.exe`를 받아 실행하세요. 설치 프로그램에 서명이 없어서 처음 실행할 때
-Windows가 경고를 표시합니다. "추가 정보"를 누른 다음 "실행"을 누르면 됩니다. 설치가 끝나면 새 터미널을 여세요.
+**Windows.** [릴리스 페이지](https://github.com/quartzne/yiric/releases)에서 `yiri-cli-v1-windows-x64-setup.exe`를 받아 실행하세요. 설치
+프로그램에 서명이 없어서 처음 실행할 때 Windows가 경고를 표시합니다. "추가 정보"를 누른 다음 "실행"을 누르면 됩니다. 설치가 끝나면 새 터미널을 여세요.
 
-**Linux.** 같은 페이지에서 `yiri-cli-<version>-linux-x64.tar.gz`를 받아 압축을 풀고, 그 폴더에서 설치하세요. Ubuntu 22.04와, glibc 버전이 그와 같거나 더
+**Linux.** 같은 페이지에서 `yiri-cli-v1-linux-x64.tar.gz`를 받아 압축을 풀고, 그 폴더에서 설치하세요. Ubuntu 22.04와, glibc 버전이 그와 같거나 더
 높은(2.35 이상) 배포판에서 실행됩니다.
 
 ```bash
-tar -xzf yiri-cli-1.0.0-linux-x64.tar.gz
-cd yiri-cli-1.0.0-linux-x64
+tar -xzf yiri-cli-v1-linux-x64.tar.gz
+cd yiri-cli-v1-linux-x64
 ./yiri install
 ```
 
@@ -39,7 +39,7 @@ Windows에서는 `PATH`에도 추가하므로 새 터미널을 열기만 하면 
 
 ```text
 $ yiric --version
-yiric 1.0.0 (language v1)
+yiric v1 (language v1)
 ```
 
 ## 2. 첫 커널

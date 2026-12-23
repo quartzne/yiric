@@ -5,13 +5,15 @@
 [Setup]
 AppId={{0EEF7057-8D1E-4F2E-8BC2-4029533AB9D9}
 AppName=yiri
-AppVersion={#Version}
-AppVerName=yiri {#Version}
+AppVersion=v{#Version}
+AppVerName=yiri v{#Version}
 AppPublisher=quartzne
 AppPublisherURL=https://github.com/quartzne/yiric
 AppSupportURL=https://github.com/quartzne/yiric/issues
 AppUpdatesURL=https://github.com/quartzne/yiric/releases
-VersionInfoVersion={#Version}
+VersionInfoVersion={#Version}.0.0.0
+VersionInfoTextVersion=v{#Version}
+VersionInfoProductTextVersion=v{#Version}
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible

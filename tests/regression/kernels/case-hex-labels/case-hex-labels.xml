@@ -1,4 +1,4 @@
-<yiri version="1.0">
+<yiri version="0.3">
   <const name="NONE">
     <lit kind="int" value="4294967295" />
   </const>

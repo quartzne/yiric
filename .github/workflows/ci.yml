@@ -118,7 +118,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Package
         run: |
-          V=$(cat VERSION)
+          V=v$(cat VERSION)
           git archive --format=tar.gz --prefix="yiri-$V-Source/" -o "yiri-$V-Source.tar.gz" HEAD
       - name: Build and test the unpacked archive
         run: |
@@ -203,9 +203,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="$GITHUB_REF_NAME"
-          V=$(cat VERSION)
-          test "$TAG" = "v$V"
-          awk '/^## /{n++} n==1' CHANGELOG.md | sed -E "1d; s#\]\((docs|examples|tools)/#](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/\1/#g" > notes.md
+          V=v$(cat VERSION)
+          test "$TAG" = "$V"
+          awk -v h="## $TAG" '/^## /{on = $0 == h} on' CHANGELOG.md | sed -E "1d; s#\]\((docs|examples|tools)/#](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/\1/#g" > notes.md
           test -s notes.md
           cd out
           FILES="yiri-cli-$V-windows-x64-setup.exe yiri-cli-$V-linux-x64.tar.gz yiri-lib-$V-windows-x64.zip yiri-lib-$V-linux-x64.tar.gz"

@@ -74,7 +74,7 @@ These options are for work on the compiler itself. With `--dump-types`, `--emit-
 | `--tir-verify-each` | Verifies the TIR after every optimization pass. If something is wrong, it names the pass and stops |
 | `--spv-selftest <file>`, `--tir-selftest`, `--tir-spv-selftest <dir>`, `--tir-hlsl-selftest <dir>` | Self-tests of the compiler. They run without an input file |
 
-In addition, `-h` and `--help` print the help and exit, and `-V` and `--version` print the version in the form `yiric 1.0.0 (language v1)` and exit.
+In addition, `-h` and `--help` print the help and exit, and `-V` and `--version` print the version in the form `yiric v1 (language v1)` and exit.
 
 It is an error to give `--target` or `--schedule` twice. For the other options, the last value wins.
 

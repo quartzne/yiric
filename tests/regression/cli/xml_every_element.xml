@@ -1,4 +1,4 @@
-<yiri version="1.0">
+<yiri version="0.3">
   <resource><type name="buffer"><type name="uint" /></type></resource>
   <resource name="a b"><type name="buffer"><type name="uint" /></type></resource>
   <resource name="flat"><type name="buffer&lt;uint&gt;" /></resource>

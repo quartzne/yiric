@@ -1,4 +1,4 @@
-<yiri version="1.0">
+<yiri version="0.3">
   <const name="ONE">
     <type name="float" />
     <lit kind="int" value="1" />

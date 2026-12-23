@@ -1,7 +1,7 @@
 # XML 교환 형식
 
 노드 그래프 편집기나 DCC 도구처럼 소스 텍스트를 직접 다루지 않는 프로그램이 커널을 만들고 고칠 때 쓰는 형식입니다. 커널의 구문 트리(AST)를 XML로
-나타낸 것이라 식 하나, 문장 하나가 요소 하나입니다. `yiric`은 소스와 XML을 같은 입력으로 다룹니다. 이 문서는 형식의 버전 1.0을 설명합니다. 각 요소가
+나타낸 것이라 식 하나, 문장 하나가 요소 하나입니다. `yiric`은 소스와 XML을 같은 입력으로 다룹니다. 이 문서는 형식의 버전 1을 설명합니다. 각 요소가
 뜻하는 문법은 [언어 명세](language.md)에 있습니다.
 
 ## 쓰는 법
@@ -44,7 +44,7 @@ cmp out/a.yiri.json out/b.yiri.json
 `fill.xml`은 이렇습니다.
 
 ```xml
-<yiri version="1.0">
+<yiri version="1">
   <resource name="dst">
     <type name="buffer">
       <type name="uint" />
@@ -117,7 +117,7 @@ XML을 `.yiri` 소스로 되돌리는 기능은 없습니다.
 ## 문서의 규칙
 
 - 인코딩은 UTF-8입니다. 맨 앞의 `<?xml … ?>`는 있어도 되고 없어도 됩니다. `yiric`은 쓰지 않습니다.
-- 루트는 `<yiri>`이고 `version`은 `1.0`입니다. 읽을 때는 `version`을 검사하지 않습니다.
+- 루트는 `<yiri>`이고 `version`은 `1`입니다. 읽을 때는 `version`을 검사하지 않습니다.
 - 속성값은 큰따옴표나 작은따옴표로 감쌉니다. `=` 양쪽에 공백이 있어도 됩니다.
 - 속성값에서 `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`와 `&#10;`, `&#x0A;` 같은 문자 참조를 풉니다. DOCTYPE에서 정의한 이름 같은 다른 참조는 글자
   그대로 남습니다.
@@ -325,7 +325,7 @@ fill.xml:47:23: error: unknown <binary> op "pow": write one of add, sub, mul, di
 | `<step>` 안의 문장이 루프를 떠납니다 | `<return> cannot stand in the <step> of a <for>, which always goes on to the <cond>; leave the loop in the <body> or with the <cond>` |
 | 중첩이 500단계보다 깊습니다. 첫 피연산자가 다시 `<binary>`인 것은 단계로 세지 않습니다 | `this expression nests more than 500 levels deep, …`, `this statement stands more than 500 levels deep, …` |
 | 닫는 태그의 이름이 다르거나 닫는 태그가 빠졌습니다 | `</else> closes <then>: write </then>, …`, `not closed at the end of the input: <yiri>` |
-| `<yiri>` 루트가 없습니다 | `missing <yiri> root element: put the items between <yiri version="1.0"> and </yiri>` |
+| `<yiri>` 루트가 없습니다 | `missing <yiri> root element: put the items between <yiri version="1"> and </yiri>` |
 
 읽을 때 오류가 아니라 경고가 나오는 것은 세 가지입니다. 64비트를 넘는 16진수, `inf`와 `nan`, 아무 일도 하지 않는 어노테이션입니다.
 
@@ -356,5 +356,5 @@ yiric wf32.xml --from-xml -o out/wf32
 
 ## 버전
 
-형식의 버전은 언어나 패키지의 버전과 따로 오릅니다. 패키지 1.x에서는 읽을 수 있던 문서를 계속 읽고, 요소와 속성의 뜻을 바꾸지 않습니다. 약속의 범위는
-[버전과 호환](compatibility.md)에 있습니다.
+형식의 버전은 언어나 패키지의 버전과 따로 오릅니다. 지금 읽을 수 있는 문서는 yiri의 이후 모든 버전에서도 읽을 수 있고, 요소와 속성의 뜻도
+바뀌지 않습니다. 약속의 범위는 [버전과 호환](compatibility.md)에 있습니다.

@@ -1,4 +1,4 @@
-<yiri version="1.0">
+<yiri version="0.3">
   <resource name="vol">
     <type name="texture3d">
       <type name="float4" />

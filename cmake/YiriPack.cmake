@@ -109,7 +109,7 @@ function(yiri_add_pack)
   write_basic_package_version_file(
     ${CMAKE_BINARY_DIR}/yiri-config-version.cmake
     VERSION ${PROJECT_VERSION}
-    COMPATIBILITY SameMajorVersion
+    COMPATIBILITY AnyNewerVersion
   )
 
   install(FILES

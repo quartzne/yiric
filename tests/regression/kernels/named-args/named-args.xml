@@ -1,4 +1,4 @@
-<yiri version="1.0">
+<yiri version="0.3">
   <struct name="Cell">
     <field name="weight">
       <type name="float" />

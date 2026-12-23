@@ -1,6 +1,6 @@
 # XML交換フォーマット
 
-ノードグラフエディターやDCCツールのように、ソーステキストを直接扱わないプログラムが、カーネルを作成したり変更したりするときに使うフォーマットです。カーネルの構文木(AST)をXMLで書いたもので、1つの式、1つの文が1つの要素になります。`yiric`は、ソースとXMLを同じ入力として扱います。このドキュメントでは、フォーマットのバージョン1.0を説明します。各要素が表す構文は、[言語リファレンス](language.md)で説明しています。
+ノードグラフエディターやDCCツールのように、ソーステキストを直接扱わないプログラムが、カーネルを作成したり変更したりするときに使うフォーマットです。カーネルの構文木(AST)をXMLで書いたもので、1つの式、1つの文が1つの要素になります。`yiric`は、ソースとXMLを同じ入力として扱います。このドキュメントでは、フォーマットのバージョン1を説明します。各要素が表す構文は、[言語リファレンス](language.md)で説明しています。
 
 ## 使い方
 
@@ -40,7 +40,7 @@ cmp out/a.yiri.json out/b.yiri.json
 `fill.xml`は次のとおりです。
 
 ```xml
-<yiri version="1.0">
+<yiri version="1">
   <resource name="dst">
     <type name="buffer">
       <type name="uint" />
@@ -113,7 +113,7 @@ XMLを`.yiri`のソースに戻す機能はありません。
 ## 文書の規則
 
 - エンコーディングはUTF-8です。先頭の`<?xml … ?>`は、あってもなくてもかまいません。`yiric`は書き出しません。
-- ルートは`<yiri>`で、`version`は`1.0`です。読み込むときは、`version`を検査しません。
+- ルートは`<yiri>`で、`version`は`1`です。読み込むときは、`version`を検査しません。
 - 属性値は、二重引用符または一重引用符で囲みます。`=`の前後に空白があってもかまいません。
 - 属性値の中では、`&amp;`、`&lt;`、`&gt;`、`&quot;`、`&apos;`と、`&#10;`、`&#x0A;`のような文字参照を展開します。DOCTYPEで定義した名前など、ほかの参照は、そのままの文字列として残ります。
 - コメント(`<!-- -->`)、CDATA、DOCTYPE、要素の間の空白は無視します。改行とインデントは自由です。要素の間に空白以外のテキストがあると、エラーです。
@@ -310,7 +310,7 @@ fill.xml:47:23: error: unknown <binary> op "pow": write one of add, sub, mul, di
 | `<step>`の中の文がループを抜けます | `<return> cannot stand in the <step> of a <for>, which always goes on to the <cond>; leave the loop in the <body> or with the <cond>` |
 | 入れ子が500段より深くなっています。最初のオペランドがまた`<binary>`であるものは、段に数えません | `this expression nests more than 500 levels deep, …`、`this statement stands more than 500 levels deep, …` |
 | 閉じタグの名前が違うか、閉じタグがありません | `</else> closes <then>: write </then>, …`、`not closed at the end of the input: <yiri>` |
-| ルートの`<yiri>`がありません | `missing <yiri> root element: put the items between <yiri version="1.0"> and </yiri>` |
+| ルートの`<yiri>`がありません | `missing <yiri> root element: put the items between <yiri version="1"> and </yiri>` |
 
 読み込むときに、エラーではなく警告になるものは3つあります。64ビットを超える16進数、`inf`と`nan`、何の働きもしないアノテーションです。
 
@@ -341,4 +341,4 @@ yiric wf32.xml --from-xml -o out/wf32
 
 ## バージョン
 
-フォーマットのバージョンは、言語やパッケージのバージョンとは別に上がります。パッケージ1.xでは、読み込めていた文書を引き続き読み込み、要素と属性の意味を変えません。約束の範囲は、[バージョンと互換性](compatibility.md)にあります。
+フォーマットのバージョンは、言語やパッケージのバージョンとは別に上がります。現在読み込める文書は、yiriの以降のすべてのバージョンでも読み込め、要素と属性の意味も変わりません。約束の範囲は、[バージョンと互換性](compatibility.md)にあります。

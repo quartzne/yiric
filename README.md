@@ -138,14 +138,15 @@ cmake --build build --config Release --target yiric yiri_bench
 
 ## Build and install
 
-You do not have to build yiri yourself. The [releases page](https://github.com/quartzne/yiric/releases) has these files:
+You do not have to build yiri yourself. The [releases page](https://github.com/quartzne/yiric/releases) has these files. `<N>` is the number of the
+version:
 
 | File | What it is for |
 |---|---|
-| `yiri-cli-<version>-windows-x64-setup.exe` | The command line on Windows. The installer copies `yiric` and `yiri` to your user folder and adds them to `PATH`. It needs no administrator rights |
-| `yiri-cli-<version>-linux-x64.tar.gz` | The command line on Linux. Unpack it and run `./yiri install` in its folder |
-| `yiri-lib-<version>-windows-x64.zip` | For an engine on Windows: the headers, the static libraries for Release and Debug, the CMake package, the documents and the samples |
-| `yiri-lib-<version>-linux-x64.tar.gz` | The same for an engine on Linux |
+| `yiri-cli-v<N>-windows-x64-setup.exe` | The command line on Windows. The installer copies `yiric` and `yiri` to your user folder and adds them to `PATH`. It needs no administrator rights |
+| `yiri-cli-v<N>-linux-x64.tar.gz` | The command line on Linux. Unpack it and run `./yiri install` in its folder |
+| `yiri-lib-v<N>-windows-x64.zip` | For an engine on Windows: the headers, the static libraries for Release and Debug, the CMake package, the documents and the samples |
+| `yiri-lib-v<N>-linux-x64.tar.gz` | The same for an engine on Linux |
 
 The installer is not signed, so Windows warns you when you start it for the first time, and `SHA256SUMS` on the same page holds the checksums of the
 files. How to use the library package is described in [Host contract](docs/en/host-contract.md#cmake-package). On macOS, build yiri from source.
@@ -252,7 +253,7 @@ for (const yiri::PlannedDispatch& d : plan.sequence) {
 ```
 
 ```cmake
-find_package(yiri 1.0 CONFIG REQUIRED)
+find_package(yiri 1 CONFIG REQUIRED)
 target_link_libraries(engine PRIVATE yiri::manifest)
 ```
 
@@ -274,9 +275,9 @@ picture, and [`samples/host-plan`](samples/host-plan) is a small one that only r
 
 ## Status
 
-- **Versions.** Package 1.0.0, language v1, manifest schema 1, XML interchange format 1.0. Within 1.x, source code that compiles keeps compiling with
-  the same meaning, and the command line, the manifest, the XML, the installed headers and the CMake package stay compatible. The details are in
-  [Versions and compatibility](docs/en/compatibility.md).
+- **Versions.** Package v1, language v1, manifest schema 1, XML interchange format 1. Releases are counted: whatever a release changes, the number
+  goes up by one. In every later version, source code that compiles now keeps compiling with the same meaning, and the command line, the manifest, the
+  XML, the installed headers and the CMake package stay compatible. The details are in [Versions and compatibility](docs/en/compatibility.md).
 - **Operating systems.** yiri is developed on Windows. CI builds and tests it on Windows with MSVC, on Ubuntu with GCC and Clang, and on macOS with
   Clang. The machines of CI have no GPU. On Linux, the Vulkan runtime has therefore been built, but it has never run a kernel. On macOS, it is not
   built. The D3D12 runtime and the viewers are built only on Windows.

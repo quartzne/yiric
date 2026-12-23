@@ -73,7 +73,7 @@ yiric kernel.yiri --emit-spvasm -o out/k            # SPIR-V 어셈블리를 표
 | `--tir-verify-each` | 최적화 패스마다 TIR을 검증합니다. 어긋나면 그 패스의 이름을 알려 주고 멈춥니다 |
 | `--spv-selftest <file>`, `--tir-selftest`, `--tir-spv-selftest <dir>`, `--tir-hlsl-selftest <dir>` | 컴파일러의 자체 테스트. 입력 파일 없이 실행됩니다 |
 
-그 밖에 `-h`와 `--help`는 도움말을, `-V`와 `--version`은 `yiric 1.0.0 (language v1)` 형식의 버전을 출력하고 끝납니다.
+그 밖에 `-h`와 `--help`는 도움말을, `-V`와 `--version`은 `yiric v1 (language v1)` 형식의 버전을 출력하고 끝납니다.
 
 `--target`과 `--schedule`은 두 번 쓰면 오류입니다. 다른 옵션은 마지막에 쓴 값을 따릅니다.
 

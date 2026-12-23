@@ -114,14 +114,14 @@ cmake --build build --config Release --target yiric yiri_bench
 
 ## ビルドとインストール
 
-yiriを自分でビルドする必要はありません。[リリースページ](https://github.com/quartzne/yiric/releases)に、次のファイルがあります。
+yiriを自分でビルドする必要はありません。[リリースページ](https://github.com/quartzne/yiric/releases)に、次のファイルがあります。`<N>`はバージョンの番号です。
 
 | ファイル | 用途 |
 |---|---|
-| `yiri-cli-<version>-windows-x64-setup.exe` | Windowsのコマンドラインで使う場合。インストーラーが`yiric`と`yiri`をユーザーフォルダーにコピーし、`PATH`に追加します。管理者権限は必要ありません |
-| `yiri-cli-<version>-linux-x64.tar.gz` | Linuxのコマンドラインで使う場合。展開して、そのフォルダーで`./yiri install`を実行します |
-| `yiri-lib-<version>-windows-x64.zip` | Windowsのエンジンで使う場合。ヘッダー、ReleaseとDebugの静的ライブラリ、CMakeパッケージ、ドキュメント、サンプルが入っています |
-| `yiri-lib-<version>-linux-x64.tar.gz` | Linuxのエンジンで使う場合。内容はWindows用と同じです |
+| `yiri-cli-v<N>-windows-x64-setup.exe` | Windowsのコマンドラインで使う場合。インストーラーが`yiric`と`yiri`をユーザーフォルダーにコピーし、`PATH`に追加します。管理者権限は必要ありません |
+| `yiri-cli-v<N>-linux-x64.tar.gz` | Linuxのコマンドラインで使う場合。展開して、そのフォルダーで`./yiri install`を実行します |
+| `yiri-lib-v<N>-windows-x64.zip` | Windowsのエンジンで使う場合。ヘッダー、ReleaseとDebugの静的ライブラリ、CMakeパッケージ、ドキュメント、サンプルが入っています |
+| `yiri-lib-v<N>-linux-x64.tar.gz` | Linuxのエンジンで使う場合。内容はWindows用と同じです |
 
 インストーラーには署名がないので、初めて起動するときにWindowsが警告を表示します。ファイルのチェックサムは、同じページの`SHA256SUMS`にあります。ライブラリパッケージの使い方は、[ホスト契約](docs/ja/host-contract.md#cmakeパッケージ)で説明しています。macOSでは、ソースからビルドしてください。
 
@@ -213,7 +213,7 @@ for (const yiri::PlannedDispatch& d : plan.sequence) {
 ```
 
 ```cmake
-find_package(yiri 1.0 CONFIG REQUIRED)
+find_package(yiri 1 CONFIG REQUIRED)
 target_link_libraries(engine PRIVATE yiri::manifest)
 ```
 
@@ -232,7 +232,7 @@ VulkanとD3D12のリファレンスランタイム(`yiri::runtime_vk`、`yiri::r
 
 ## 現在の状況
 
-- **バージョン**: パッケージは1.0.0、言語はv1、マニフェストはschema 1、XML交換フォーマットは1.0です。1.xの間は、コンパイルできていたソースを引き続き同じ意味でコンパイルでき、コマンドライン、マニフェスト、XML、インストールされるヘッダー、CMakeパッケージの互換性も損ないません。詳しくは[バージョンと互換性](docs/ja/compatibility.md)を参照してください。
+- **バージョン**: パッケージはv1、言語はv1、マニフェストはschema 1、XML交換フォーマットは1です。リリースは順に数え、何を変えても番号が1つ上がります。以降のすべてのバージョンで、現在コンパイルできるソースを引き続き同じ意味でコンパイルでき、コマンドライン、マニフェスト、XML、インストールされるヘッダー、CMakeパッケージの互換性も損ないません。詳しくは[バージョンと互換性](docs/ja/compatibility.md)を参照してください。
 - **OS**: Windowsで開発しています。CIでは、WindowsのMSVC、UbuntuのGCCとClang、macOSのClangを使ってビルドし、テストしています。CIのマシンにはGPUがありません。そのため、LinuxではVulkanランタイムをビルドしただけで、カーネルを実行したことはありません。macOSでは、このランタイムをビルドしていません。D3D12ランタイムとビューアーは、Windowsでのみビルドします。
 - **GPU**: レイを飛ばすカーネルには、Vulkanの`VK_KHR_ray_query`か、D3D12のレイトレーシングティア1.1が必要です。出力するSPIR-Vは1.6なので、Vulkanは1.3以降が必要です。このコンパイラの出力を測定し、テストしたGPUは、AMD Radeon RX 9070 XTだけです。
 - **Godot**: Godot 4.8でwavefrontカーネルを実行するには、`--generate-spirv-debug-info`を付けてGodotを起動する必要があります。既定の設定では、GodotがSPIR-Vを最適化し直すときにステージのループを壊し、デバイスロストを起こします。カーネルは`--spirv-entry-main`を付けてコンパイルします。

@@ -80,8 +80,8 @@ DXIL은 `cs_6_5` 프로파일입니다. ray query를 쓰면 레이 트레이싱 
 
 ## 매니페스트의 필드
 
-기계가 읽는 스키마는 [`schema/yiri-manifest-v1.schema.json`](../../schema/yiri-manifest-v1.schema.json)입니다. 1.x 동안 필드의 뜻은 바뀌지 않지만
-필드가 더해질 수는 있습니다. 모르는 필드는 무시하세요. 스키마 파일도 모르는 필드를 허용하므로, 엔진의 로더가 이 파일로 검사해도 나중에 더해진 필드에서
+기계가 읽는 스키마는 [`schema/yiri-manifest-v1.schema.json`](../../schema/yiri-manifest-v1.schema.json)입니다. 이후 버전에서도 필드의 뜻은 바뀌지
+않지만 필드가 더해질 수는 있습니다. 모르는 필드는 무시하세요. 스키마 파일도 모르는 필드를 허용하므로, 엔진의 로더가 이 파일로 검사해도 나중에 더해진 필드에서
 실패하지 않습니다.
 
 ### 루트
@@ -406,8 +406,8 @@ wavefront 커널에서는 한 프레임의 모든 스테이지에 같은 바이�
 
 ### CMake 패키지
 
-[릴리스 페이지](https://github.com/quartzne/yiric/releases)의 라이브러리 패키지(`yiri-lib-<version>-…`)에는 CMake 패키지 `yiri`가 헤더, 정적 라이브러리와 함께 들어 있으며, 그 OS에서 쓸 수
-있는 타깃이 모두 있습니다. 원하는 곳에 압축을 풀면 됩니다.
+[릴리스 페이지](https://github.com/quartzne/yiric/releases)의 라이브러리 패키지(`yiri-lib-v<N>-…`, `<N>`은 버전 번호)에는 CMake 패키지 `yiri`가
+헤더, 정적 라이브러리와 함께 들어 있으며, 그 OS에서 쓸 수 있는 타깃이 모두 있습니다. 원하는 곳에 압축을 풀면 됩니다.
 
 | 라이브러리 패키지 | 빌드한 환경 |
 |---|---|
@@ -446,7 +446,7 @@ target_compile_features(print_plan PRIVATE cxx_std_20)
 - Vulkan은 `yiri::runtime_vk`에만 필요합니다. Vulkan을 찾지 못해도 패키지는 찾을 수 있고 `yiri::manifest`를 쓸 수 있습니다.
 - 꼭 있어야 하는 타깃은 `find_package(yiri CONFIG REQUIRED COMPONENTS runtime_vk)`처럼 적습니다. 이름은 `manifest`, `runtime_vk`,
   `runtime_dx12`입니다. 타깃이 없으면 `find_package`가 이유를 알려 주며 실패합니다.
-- `find_package(yiri 1.0 …)`처럼 버전을 적으면, 주 버전이 같고 그 버전 이상인 패키지를 받습니다.
+- `find_package(yiri 1 …)`처럼 버전을 적으면, CMake는 그 버전과 이후의 모든 버전의 패키지를 받아들입니다.
 
 이 패키지를 쓰는 프로젝트가 둘 있습니다. [`samples/render`](../../samples/render/README.ko.md)는 커널을 실행해 그림을 저장하고,
 [`samples/host-plan`](../../samples/host-plan)은 매니페스트만 읽습니다.

@@ -753,7 +753,7 @@ bool uninstall(bool remove_path, std::string& err) {
 void print_doctor() {
   fs::path home = home_dir();
   fs::path bin = bin_dir();
-  std::cout << "yiri " << YIRI_VERSION << " (language v" << YIRI_LANGUAGE_VERSION << ")\n";
+  std::cout << "yiri v" << YIRI_VERSION << " (language v" << YIRI_LANGUAGE_VERSION << ")\n";
   std::cout << "home: " << home.string() << "\n";
   std::cout << "bin:  " << bin.string() << "\n";
   fs::path yiric;
@@ -1756,7 +1756,7 @@ void warn_ignored(std::string_view cmd, const std::vector<std::string>& args,
 }
 
 void print_help() {
-  std::cout << "yiri " << YIRI_VERSION << " (language v" << YIRI_LANGUAGE_VERSION
+  std::cout << "yiri v" << YIRI_VERSION << " (language v" << YIRI_LANGUAGE_VERSION
             << ") - toolchain manager (compile with yiric)\n"
             << "\n"
             << "Install\n"
@@ -1831,7 +1831,7 @@ static int run(int argc, char** argv) {
   }
   if (cmd == "-V" || cmd == "--version" || cmd == "version") {
     warn_ignored("version", args);
-    std::cout << "yiri " << YIRI_VERSION << " (language v" << YIRI_LANGUAGE_VERSION << ")\n";
+    std::cout << "yiri v" << YIRI_VERSION << " (language v" << YIRI_LANGUAGE_VERSION << ")\n";
     fs::path p;
     std::string err;
     if (yiric_to_run(p, err))

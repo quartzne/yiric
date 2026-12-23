@@ -1,4 +1,4 @@
-<yiri version="1.0">
+<yiri version="0.3">
   <resource name="src">
     <type name="buffer">
       <type name="float4" />

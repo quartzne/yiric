@@ -163,7 +163,7 @@ Generated code may change between releases; the meaning of a source may not.
 
 ## Compatibility
 
-From 1.0.0 on, everything in this list keeps working through 1.x. The details are in [docs/en/compatibility.md](docs/en/compatibility.md).
+Everything in this list keeps working in every later version. The details are in [docs/en/compatibility.md](docs/en/compatibility.md).
 
 | promised | that means |
 |---|---|
@@ -171,7 +171,7 @@ From 1.0.0 on, everything in this list keeps working through 1.x. The details ar
 | `yiric` and `yiri` | flags, commands, exit codes, names of output files, the position format `file:line:col`, the fields of `--diag-json` |
 | environment | `YIRI_HOME` `YIRI_YIRIC` `YIRI_LIB` `YIRI_DXC` `YIRI_D3D12_DEBUG`, `YIRI_OPT` `YIRI_FP_CONTRACT` `YIRI_WAVE_QUEUE` `YIRI_WAVE_STATE` |
 | manifest schema 1 | names, values and meaning of its fields; how a host computes sizes from them |
-| XML 1.0 | documents that could be read can still be read |
+| XML 1 | documents that could be read can still be read |
 | installed headers | sources that use them still compile |
 | CMake package `yiri` | the targets `yiri::manifest`, `yiri::runtime_vk`, `yiri::runtime_dx12` |
 
@@ -192,9 +192,11 @@ difference may change. Call it a correction in the commit message and in the cha
 promise.
 
 **If you cannot do the task without a break: stop before you implement it.** Say what would break, who would notice, and what the alternatives are,
-and let the owner decide. If a break is approved, the old form warns on stderr for at least one release, and is removed only with 2.0.0.
+and let the owner decide. If a break is approved, the old form first warns on stderr for at least one release. The changelog of the version
+that removes it says so at its very beginning, with what to change.
 
-A new feature raises the language version by one. The version numbers stand in `VERSION`, in `CMakeLists.txt` (`YIRI_LANGUAGE_VERSION`), in
+Releases are counted: v1, v2, v3. Whatever a release changes, `VERSION` goes up by one, so the number does not tell whether something breaks. A new
+language feature raises the language version by one. The version numbers stand in `VERSION`, in `CMakeLists.txt` (`YIRI_LANGUAGE_VERSION`), in
 `selfhost/compiler/main.yiri` (`usage` and `--version`) and in the expected output in `tests/regression/cli/index.json`.
 
 ## Style

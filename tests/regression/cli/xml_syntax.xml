@@ -5,7 +5,7 @@
   <!ELEMENT yiri ANY>
   <!ENTITY note "a > b ]>">
 ]>
-<yiri version = '1.0'>
+<yiri version = '0.3'>
   <!-- <fn name="k"><body><frob /></body></fn> -->
   <resource name='out_buf'>
     <type

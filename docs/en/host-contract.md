@@ -84,8 +84,8 @@ signature, so the host has to create one.
 
 ## Fields of the manifest
 
-The machine-readable schema is [`schema/yiri-manifest-v1.schema.json`](../../schema/yiri-manifest-v1.schema.json). Within 1.x, the meaning of a field
-does not change, but fields may be added. Ignore fields that you do not know. The schema file allows unknown fields too, so if your engine's loader
+The machine-readable schema is [`schema/yiri-manifest-v1.schema.json`](../../schema/yiri-manifest-v1.schema.json). In later versions, the meaning of a
+field does not change, but fields may be added. Ignore fields that you do not know. The schema file allows unknown fields too, so if your engine's loader
 validates with this file, it does not fail on a field that was added later.
 
 ### Root
@@ -426,8 +426,8 @@ calculation. The engine does the allocation and the recording.
 
 ### CMake package
 
-The library package from the [releases page](https://github.com/quartzne/yiric/releases) (`yiri-lib-<version>-…`) contains the CMake package `yiri` with the headers, the static libraries
-and all targets of its system. Unpack it wherever you like.
+The library package from the [releases page](https://github.com/quartzne/yiric/releases) (`yiri-lib-v<N>-…`, where `<N>` is the number of
+the version) contains the CMake package `yiri` with the headers, the static libraries and all targets of its system. Unpack it wherever you like.
 
 | Library package | Built with |
 |---|---|
@@ -466,7 +466,7 @@ target_compile_features(print_plan PRIVATE cxx_std_20)
 - Only `yiri::runtime_vk` needs Vulkan. If Vulkan is not found, the package is still found and you can use `yiri::manifest`.
 - If your project needs a certain target, ask for it, as in `find_package(yiri CONFIG REQUIRED COMPONENTS runtime_vk)`. The names are `manifest`,
   `runtime_vk` and `runtime_dx12`. If the target is missing, `find_package` fails and gives the reason.
-- If you give a version, as in `find_package(yiri 1.0 …)`, CMake accepts a package of the same major version that is at least that version.
+- If you give a version, as in `find_package(yiri 1 …)`, CMake accepts a package of that version and of every later one.
 
 Two projects use this package: [`samples/render`](../../samples/render/README.md), which runs a kernel and writes a picture, and
 [`samples/host-plan`](../../samples/host-plan), which only reads a manifest.

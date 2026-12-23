@@ -1,4 +1,4 @@
-<yiri version="1.0">
+<yiri version="0.3">
   <const name="TABLE">
     <array type="float[4]">
       <lit kind="float" value="0.1" />

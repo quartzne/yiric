@@ -255,7 +255,7 @@ fn merge_host_units(inout files: vec<Unit>, inout main: Unit) -> Unit {
 }
 
 fn usage() {
-    print("yiric 1.0.0 (language v1)\n");
+    print("yiric v1 (language v1)\n");
     print("\n");
     print("usage: yiric <input.yiri> [options]\n");
     print("\n");
@@ -359,7 +359,7 @@ fn main() -> int {
             return 0;
         }
         if a == "--version" || a == "-V" {
-            print("yiric 1.0.0 (language v1)\n");
+            print("yiric v1 (language v1)\n");
             return 0;
         }
         if a == "--tir-selftest" {

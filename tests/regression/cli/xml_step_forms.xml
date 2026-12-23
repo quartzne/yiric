@@ -1,4 +1,4 @@
-<yiri version="1.0">
+<yiri version="0.3">
   <resource name="b"><type name="buffer"><type name="uint" /></type></resource>
   <fn name="note">
     <param name="v" inout="false"><type name="uint" /></param>

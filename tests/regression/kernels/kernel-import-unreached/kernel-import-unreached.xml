@@ -1,4 +1,4 @@
-<yiri version="1.0">
+<yiri version="0.3">
   <struct name="LibCam">
     <field name="eye">
       <type name="float4" />

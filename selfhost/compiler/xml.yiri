@@ -345,7 +345,7 @@ fn xml_stmt_v11(inout s: Stmt, ind: int) -> string {
 }
 
 fn to_xml(inout u: Unit) -> string {
-    let o: string = "<yiri version=\"1.0\">\n";
+    let o: string = "<yiri version=\"1\">\n";
     let i = 0;
     while i < u.items.len() {
         if u.items[i].kind == IT_RES {
@@ -1831,7 +1831,7 @@ fn from_xml(path: string, src: string, inout errs: int, inout warns: int) -> Uni
     while ri < roots.len() && roots[ri].tag != "yiri" { ri = ri + 1; }
     if !r.deep {
         if ri == roots.len() {
-            x_diag(r, 0, 0 - 1, "error", "missing <yiri> root element: put the items between <yiri version=\"1.0\"> and </yiri>");
+            x_diag(r, 0, 0 - 1, "error", "missing <yiri> root element: put the items between <yiri version=\"1\"> and </yiri>");
         } else {
             let k: int = 0;
             while k < roots.len() {

@@ -1,4 +1,4 @@
-<yiri version="1.0">
+<yiri version="0.3">
   <resource name="o"><type name="buffer"><type name="uint" /></type></resource>
   <fn name="twice">
     <annotation name="numthreads"><arg kind="int" value="8" /><arg kind="int" value="1" /><arg kind="int" value="1" /></annotation>

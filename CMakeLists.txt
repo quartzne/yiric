@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 file(STRINGS "${CMAKE_SOURCE_DIR}/VERSION" YIRI_VERSION LIMIT_COUNT 1)
+if(NOT YIRI_VERSION MATCHES "^[1-9][0-9]*$")
+  message(FATAL_ERROR "VERSION holds a count, 1, 2, 3 and so on, and not \"${YIRI_VERSION}\"")
+endif()
 project(yiri VERSION ${YIRI_VERSION} LANGUAGES CXX)
 set(YIRI_LANGUAGE_VERSION "1")
 
