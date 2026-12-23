@@ -1954,7 +1954,7 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
                     }
                     let texel: string = elem_of_res(recv.ty);
                     if starts_with(texel, "int") || starts_with(texel, "uint") {
-                        sema_warn(s, e.start, "texture2d.sample filters texels, and `" + texel + "` texels cannot be filtered (`--target dxil` refuses the call): read an integer texture with `.load`");
+                        sema_warn(s, e.start, "texture2d.sample filters texels, and `" + texel + "` texels cannot be filtered (`--target hlsl` and `--target dxil` refuse the call): read an integer texture with `.load`");
                     }
                 }
             }

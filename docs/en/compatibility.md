@@ -20,9 +20,11 @@ The language version goes up by one when syntax or a feature is added. Source co
 
 From 1.0.0 on, the following holds as long as the major version of the package is 1. New features only add to what is there.
 
-**Language.** Source code that compiles now also compiles with later versions, and it keeps its meaning. If a later version accepts source code that
-is an error now, that does not break compatibility. If the compiler behaves differently from the language reference, making it follow the reference
-counts as a bug fix. If this changes the result of a kernel, the [CHANGELOG](../../CHANGELOG.md) says so.
+**Language.** Source code that compiles now also compiles with later versions, and it keeps its meaning. If a later version adds a built-in function
+or a built-in type, a function or a struct of yours with the same name keeps its meaning. For example, in a program with `struct half2 { … }`, `half2`
+is still that struct after a type `half2` has been added. If a later version accepts source code that is an error now, that does not break
+compatibility. If the compiler behaves differently from the language reference, making it follow the reference counts as a bug fix. If this changes
+the result of a kernel, the [CHANGELOG](../../CHANGELOG.md) says so.
 
 The promise covers the meaning of the source, not the bytes of the output. The generated SPIR-V, DXIL and HLSL and the `stride` of generated buffers
 can differ from version to version, so always use shaders and a manifest that come from the same compilation.

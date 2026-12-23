@@ -260,8 +260,8 @@ fn path_trace(@dispatch_id dtid: uint3) {
 `yiri plan`의 `sequence`에서 `(indirect)`가 붙은 스테이지는 3번이 정한 그룹 수로 실행되는 간접 디스패치입니다. 큐, 정렬 결과, 간접 인자 버퍼도 모두
 `generated` 줄에 크기와 함께 나옵니다.
 
-정렬에는 키를 버킷 수로 나눈 나머지를 씁니다. 버킷은 기본으로 8개입니다. 재질이 더 많으면 `@wavefront(sort: "material", sort_buckets: 64)`처럼 재질
-수에 맞추세요. 1024개까지 쓸 수 있습니다.
+정렬에는 키를 버킷 수로 나눈 나머지를 씁니다. 버킷은 기본으로 8개입니다. 재질이 더 많으면 `@wavefront(sort: "material", sort_buckets: 64)`처럼 재질 수에 맞추세요. 1024개까지, `--target dxil`에서는 255개까지
+쓸 수 있습니다.
 
 ## 8. 어느 스케줄을 쓸까
 

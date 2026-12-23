@@ -137,7 +137,7 @@ let h = q.committed_hit();
 웨이브(Vulkan의 서브그룹)의 스레드들이 대체로 같은 코드를 실행합니다. `@sort_key`는 `committed_hit()` 바로 다음 `let`에 붙이고, 그 값은 `uint`여야
 합니다.
 
-정렬 버킷은 기본 8개이고 키를 버킷 수로 나눈 나머지로 고릅니다. 재질이 더 많으면 `sort_buckets: 32`처럼 수를 지정하세요. 한도는 1024입니다.
+정렬 버킷은 기본 8개이고 키를 버킷 수로 나눈 나머지로 고릅니다. 재질이 더 많으면 `sort_buckets: 32`처럼 수를 지정하세요. 한도는 1024이고, `--target dxil`에서는 255입니다.
 
 | | megakernel-path | wavefront-fused | wavefront-sort |
 |---|---|---|---|

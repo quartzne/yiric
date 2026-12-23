@@ -35,6 +35,7 @@ directory, so do not delete that directory.
 
 | Option | Meaning |
 |---|---|
+| `--scene NAME` | `pool` (default) or `europa`, the [second scene](#the-second-scene-europa) |
 | `--size WxH` | Size of the picture. The default is `1280x720` |
 | `--samples N` | Paths per pixel. The default is 256 |
 | `--schedule NAME` | `megakernel` (default), `wavefront`, or `both`, which renders the picture twice and compares the results bit for bit |
@@ -45,6 +46,41 @@ The picture above was made with `--samples 65536`, which took about two minutes 
 four times as many samples:
 
 ![The same part of the picture with 1, 16, 256 and 4096 samples per pixel](../../docs/assets/render-samples.png)
+
+## The second scene: Europa
+
+![Tilted slabs of ice glow blue-green on a bright plain with brown ridges. Jupiter, a little more than half lit, stands in a black sky above the horizon, and the small moon Io to the left of it.](../../docs/assets/europa.png)
+
+This is the ice of Europa, a moon of Jupiter, seen from just above the ground. The kernel is [`europa.yiri`](europa.yiri):
+
+```bash
+./build/yiri_render --scene europa --samples 65536 -o europa.png
+```
+
+That took about three minutes on an AMD Radeon RX 9070 XT. The median GPU times per sample there:
+
+| Size | megakernel (ms) | wavefront (ms) |
+|---|---:|---:|
+| 1280×720 | 2.36 | 9.03 |
+| 1920×1080 | 5.08 | 22.15 |
+
+- **Ice.** Every block is a closed shape. A ray enters it through a rough surface that is partly covered with frost, changes its direction again and
+  again inside, and leaves it somewhere else. On the way the ice absorbs red light most, green less and blue hardly at all, with the values that were
+  measured for pure ice at 650, 543 and 496 nm (Warren and Brandt, 2008). So white sunlight comes out blue-green after a few metres. The ground is
+  opaque: its frost scatters light evenly, and where the grains are coarser, it gets a little bluer.
+- **Sun.** Seen from there it is only 0.1 degrees wide, so no bounce would find it. Every ray that reaches a surface from outside, or leaves a block,
+  sends a shadow ray to it. The ice around and Jupiter light the shadows.
+- **Jupiter.** A flattened sphere with its true size and distance, 12.2 degrees wide. The program paints its bands by letting a wind blow the colors
+  along, and the kernel lights them with the same sun as the ground. The equator of Jupiter, the sun and the moon Io lie almost in one plane, and that
+  decides how the bands are tilted.
+- **Ground.** One mesh of rings around the camera, so there are no seams. With the blocks, it has about 11 million triangles, and in the
+  distance they are two pixels wide. The ground curves with the radius of the moon. The camera stands on a plate 75 m above the plain, and from there
+  the horizon is about 15 km away.
+
+**What is true, and what is not.** The sizes and distances in the sky, the black sky without haze, the hard shadows and the brightness of Jupiter beside
+the ice are calculated. Nothing is brightened for effect, and no stars are visible because the exposure is made for ice in sunlight. The ground is
+invented: no spacecraft has landed on Europa, and the sharpest pictures from space show nothing smaller than several metres. The slabs of clear ice a
+few metres high, the color of the stains and the places of the ridges, about 200 m high at most, were chosen for the picture.
 
 ## The two schedules
 
@@ -62,15 +98,20 @@ and runs seven dispatches in each of the 24 bounces. Wavefront pays off when sha
 Both kernels are compiled with `--fp-contract off`. That makes the two pictures equal bit for bit. Without it, the last digits differ, and so do the
 paths. On this card, the option did not make the megakernel slower.
 
+The table is for the pool. The other scene has its own above, and its paths may take 64 bounces.
+
 ## Files
 
 | File | Contents |
 |---|---|
 | `pool.yiri` | The kernel: camera, bounce loop, materials, direct light |
-| `optics.yiri` | Imported by the kernel: random numbers, directions, Fresnel |
-| `layout.yiri` | Imported by the kernel: the structs that the host fills in |
+| `europa.yiri` | The kernel of the second scene: sky, frost, the way through the ice |
+| `optics.yiri` | Imported by both kernels: random numbers, directions, Fresnel, rough surfaces |
+| `layout.yiri` | Imported by both kernels: the structs that the host fills in |
 | `main.cpp` | Options, output, comparison of the schedules |
 | `scene.cpp`, `mesh.cpp` | The scene, its materials, camera and light, and the shapes |
+| `europa.cpp`, `landscape.cpp` | The second scene: its sky, camera and kinds of ice, and the ground with its ridges and blocks |
+| `jupiter.cpp`, `noise.cpp` | The colors of Jupiter, and the noise that gives everything its irregular shape |
 | `renderer.cpp` | Uploads the scene, binds the resources by name, records one frame per sample, reads the result back |
 | `accel.cpp` | Builds the acceleration structure |
 | `image.cpp` | Exposure, tone curve, sRGB, PNG |
@@ -92,9 +133,13 @@ Edit `scene.cpp` and build again. `add_things` places the spheres and the glass,
 the sun, the sky and the exposure. A smaller sun gives sharper patterns, but needs many more samples. The kernel knows the material numbers of water (0) and
 glass (1). If you use more than eight materials, raise `sort_buckets` too.
 
+For the second scene, the numbers at the top of `europa.cpp` place the camera, the sun, Jupiter and Io. `kLargeBlocks` and `kRidges` in `landscape.cpp`
+place the slabs and the ridges.
+
 ## Limits
 
-- A path ends after 24 bounces. The program prints how much of the path weight is lost for that reason: less than 0.1% in this picture.
+- A path ends after 24 bounces in the pool and after 64 in the ice. The program prints how much of the path weight is lost for that reason: less than
+  0.1% in both pictures.
 - A picture has at most 8192×8192 pixels. On cards that allow only 65,535 thread groups per dispatch, the limit is 8,388,480 pixels, which is enough
   for 3840×2160.
 - Shadows of glass and water contain light patterns that only chance finds. They are the last part of the picture to become clean.

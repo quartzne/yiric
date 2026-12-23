@@ -22,6 +22,7 @@ namespace {
 
 constexpr const char* kUsage =
     "usage: yiri_render [options]\n"
+    "  --scene NAME     pool (default) or europa\n"
     "  --size WxH       size of the picture, at most 8192x8192; default 1280x720\n"
     "  --samples N      paths per pixel, at most 1048576; default 256\n"
     "  --schedule NAME  megakernel (default), wavefront, or both to compare them\n"
@@ -31,6 +32,7 @@ constexpr const char* kUsage =
 
 struct Options {
   uint32_t width = 1280, height = 720, samples = 256;
+  std::string scene = "pool";
   std::string schedule = "megakernel";
   std::string output = "render.png";
   bool furnace = false;
@@ -63,12 +65,15 @@ Options parse_options(int argc, char** argv) {
       o.help = true;
       continue;
     }
-    if (name != "--size" && name != "--samples" && name != "--schedule" && name != "-o") {
+    if (name != "--scene" && name != "--size" && name != "--samples" && name != "--schedule" && name != "-o") {
       throw std::invalid_argument("unknown option '" + std::string(name) + "'");
     }
     if (i + 1 == argc) throw std::invalid_argument(std::string(name) + " needs a value");
     const std::string_view value = argv[++i];
-    if (name == "--size") {
+    if (name == "--scene") {
+      want(value == "pool" || value == "europa", name, "pool or europa", value);
+      o.scene = value;
+    } else if (name == "--size") {
       const size_t x = value.find('x');
       want(x != std::string_view::npos && parse_number(value.substr(0, x), 8192, o.width) &&
                parse_number(value.substr(x + 1), 8192, o.height),
@@ -128,14 +133,15 @@ int run(const Options& o) {
   require_vulkan_loader();
   const yiri::vk::Gpu gpu = take(yiri::vk::Gpu::create());
 
-  Scene scene = pool_scene(o.width, o.height);
-  if (o.furnace) turn_into_furnace(scene);
+  const bool europa = o.scene == "europa";
+  Scene scene = europa ? europa_scene(o.width, o.height) : pool_scene(o.width, o.height);
+  if (o.furnace) europa ? turn_europa_into_furnace(scene) : turn_into_furnace(scene);
   std::printf("picture     %ux%u, %u samples per pixel, %zu triangles\n", o.width, o.height, o.samples,
               scene.mesh.triangle_material.size());
 
   const Renderer renderer(gpu, scene);
   const auto render = [&](const char* schedule) {
-    Rendering r = renderer.render(YIRI_RENDER_KERNELS, schedule, o.samples);
+    Rendering r = renderer.render(YIRI_RENDER_KERNELS "/" + o.scene, schedule, o.samples);
     std::printf("%-11s %.3f ms per sample\n", schedule, r.median_ms);
     return r;
   };

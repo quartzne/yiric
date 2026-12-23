@@ -366,20 +366,32 @@ yiri_apply_asan(yiri_render_png_test)
 add_test(NAME render_sample_png COMMAND yiri_render_png_test)
 yiri_asan_test(render_sample_png)
 if(TARGET yiric)
-  add_test(NAME render_sample_kernel COMMAND ${CMAKE_COMMAND}
-    -D YIRIC=$<TARGET_FILE:yiric> -D SRC=${CMAKE_SOURCE_DIR}/samples/render/pool.yiri
-    -D OUT_DIR=${CMAKE_BINARY_DIR}/render-sample/check -P ${CMAKE_SOURCE_DIR}/cmake/YiriRenderSampleCheck.cmake)
-  yiri_asan_test(render_sample_kernel)
+  foreach(_scene pool europa)
+    set(_name render_sample_kernel)
+    if(_scene STREQUAL "europa")
+      set(_name render_sample_kernel_europa)
+    endif()
+    add_test(NAME ${_name} COMMAND ${CMAKE_COMMAND}
+      -D YIRIC=$<TARGET_FILE:yiric> -D SRC=${CMAKE_SOURCE_DIR}/samples/render/${_scene}.yiri
+      -D OUT_DIR=${CMAKE_BINARY_DIR}/render-sample/check-${_scene} -P ${CMAKE_SOURCE_DIR}/cmake/YiriRenderSampleCheck.cmake)
+    yiri_asan_test(${_name})
+  endforeach()
 endif()
 if(TARGET yiri_runtime_vk AND TARGET yiric)
   add_subdirectory(${CMAKE_SOURCE_DIR}/samples/render ${CMAKE_BINARY_DIR}/render-sample)
   yiri_apply_asan(yiri_render)
   yiri_set_bin_dir(yiri_render)
-  add_test(NAME render_sample COMMAND ${CMAKE_COMMAND}
-    -D RENDER=$<TARGET_FILE:yiri_render> -D OUT_DIR=${CMAKE_BINARY_DIR}/render-sample/runtime
-    -P ${CMAKE_SOURCE_DIR}/cmake/YiriRenderSampleCheck.cmake)
-  set_tests_properties(render_sample PROPERTIES LABELS "runtime" SKIP_REGULAR_EXPRESSION "YIRI_RUNTIME_SKIP")
-  yiri_asan_test(render_sample)
+  foreach(_scene pool europa)
+    set(_name render_sample)
+    if(_scene STREQUAL "europa")
+      set(_name render_sample_europa)
+    endif()
+    add_test(NAME ${_name} COMMAND ${CMAKE_COMMAND}
+      -D RENDER=$<TARGET_FILE:yiri_render> -D SCENE=${_scene} -D OUT_DIR=${CMAKE_BINARY_DIR}/render-sample/runtime-${_scene}
+      -P ${CMAKE_SOURCE_DIR}/cmake/YiriRenderSampleCheck.cmake)
+    set_tests_properties(${_name} PROPERTIES LABELS "runtime" SKIP_REGULAR_EXPRESSION "YIRI_RUNTIME_SKIP")
+    yiri_asan_test(${_name})
+  endforeach()
 endif()
 
 if(NOT YIRI_ASAN AND NOT YIRI_UBSAN)

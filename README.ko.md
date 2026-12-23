@@ -17,12 +17,15 @@
 어떤 순서로 디스패치할지를 담은 JSON 매니페스트도 함께 나옵니다. 자기 엔진이나 렌더러에서 컴퓨트 셰이더의 ray query로 광선을 쏘는 그래픽스 프로그래머를
 위한 언어입니다.
 
+![갈색 능선이 뻗은 밝은 얼음 평원에 기울어진 얼음판들이 청록색으로 빛나고, 검은 하늘에는 절반 조금 넘게 빛을 받은 목성이 지평선 위에, 그 왼쪽에는 작은 위성 이오가 떠 있는 그림](docs/assets/europa.png)
+
+목성의 위성 유로파의 얼음 벌판입니다. yiri로 쓴 경로 추적기 [`europa.yiri`](samples/render/europa.yiri)가 그렸습니다. 빛은 실제 얼음에서처럼 덩어리
+속으로 들어가 흩어지다가 청록색이 되어 나옵니다.
+
 ![타일을 붙인 수영장에 유리 구, 금색 구, 주황색 구가 반쯤 물에 잠겨 있고, 가장자리에는 흰 구와 물이 담긴 유리잔이 있는 그림](docs/assets/render.png)
 
-yiri로 쓴 경로 추적기 [`pool.yiri`](samples/render/pool.yiri)가 그린 그림입니다. 직접 그려 보는 방법과 원리는
-[`samples/render`](samples/render/README.ko.md)의 안내에 있습니다. 픽셀마다 표본을 많이 쓸수록 노이즈가 줄어듭니다.
-
-![같은 부분을 픽셀당 표본 1, 16, 256, 4,096개로 그린 그림](docs/assets/render-samples.png)
+구와 유리가 있는 수영장이며, [`pool.yiri`](samples/render/pool.yiri)가 그렸습니다. 두 그림을 직접 그려 보는 방법과 원리는
+[`samples/render`](samples/render/README.ko.md)의 안내에 있습니다.
 
 ## 커널 하나
 

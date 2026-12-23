@@ -11,6 +11,29 @@ struct Material {
     ior: float,
     roughness: float,
     joint: float,
+    thickness: float,
+    absorption: float3,
+    scattering: float,
+    grain: float,
+}
+
+struct Coating {
+    stain: float,
+    frost: float,
+}
+
+struct Sky {
+    jupiter: float3,
+    jupiter_stretch: float,
+    jupiter_north: float3,
+    limb: float,
+    io: float3,
+    map_width: uint,
+    io_color: float3,
+    map_height: uint,
+    sunlight: float3,
+    sun_spread: float,
+    glow: float3,
 }
 
 struct View {

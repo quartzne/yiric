@@ -168,8 +168,8 @@ if  import  inout  let  module  resource  return  struct  switch  true  while
   `u` to large values. A decimal number that does not even fit in 64 bits is an error.
 - A hexadecimal number is taken as a bit pattern, so there is no warning up to 32 bits. `0xFFFFFFFF` is the `int` -1. Beyond 32 bits, the compiler
   warns and keeps only the lower 32 bits.
-- A floating-point number beyond the range of `float` (`1.0e39`) becomes infinity, with a warning. So does an integer of 65520 or more where a `half`
-  is expected. A number that is also beyond the range of a 64-bit floating-point number is an error.
+- A floating-point number beyond the range of `float` (`1.0e39`) becomes infinity, with a warning. So does a number of 65520 or more where a `half` is
+  expected. A number that is also beyond the range of a 64-bit floating-point number is an error.
 - In a string you can write `\n` `\t` `\"` `\\`. Any other escape causes a warning, and so does a string that is not closed by the end of the line.
 
 ## Types
@@ -337,7 +337,7 @@ These are the places where values are converted implicitly, and what each place 
 | Argument of a function | The same type; conversion between numeric scalars, but not from a floating-point number to an integer. With `inout`, the same rule applies to the value on its way back, so an `int` variable cannot be passed to a `float` parameter | Error |
 | Value in a struct constructor | Scalar to scalar (`bool` too), scalar to vector, vector to vector of the same width, but not a floating-point number to an integer | Error |
 | Argument of `ray_make` | Numeric scalar to numeric scalar, scalar to vector, vector to vector of the same width. `bool` is not accepted | Error |
-| `const` with a type | Numeric scalar to numeric scalar, scalar to vector, vector to vector of the same width. Conversions that an assignment does not allow cause a warning | See [Constants](#constants) |
+| `const` with a type | Numeric scalar to numeric scalar, scalar to vector, vector to vector of the same width, but not a floating-point number to an integer. Other conversions that an assignment does not allow cause a warning | See [Constants](#constants) |
 | Condition of `if`, `while`, `for`, `do` | `bool` and numeric scalars (true if not 0) | Code-generation error |
 | Index of a buffer, an array or a vector | An `int` or `uint` scalar | Error. Write `buf[uint(x)]` |
 | Coordinates of a texture | The type in the table of [Textures](#textures) | Error |
@@ -346,8 +346,8 @@ Three points need care:
 
 - **In a `let` and in an assignment, only integer literals become floating-point numbers implicitly.** `let a: float = 1;` works, but
   `let a: float = -1;` is an error, because `-1` is not a literal but an expression. Write `-1.0`. The `N` of `const N = 3;` is not a literal either.
-- **A floating-point number never becomes an integer implicitly.** To drop the fraction, write `int(x)` or `uint(x)`. The exceptions are a `const`
-  with a type and the `let` of a `for`, and there the compiler warns.
+- **A floating-point number never becomes an integer implicitly.** To drop the fraction, write `int(x)` or `uint(x)`. This is also true for a `const`
+  with a type and for the `let` of a `for`.
 - An assignment does not convert the component type of a vector. `let p: int2 = id.xy;` is an error. Write `int2(id.xy)`.
 
 ### Memory layout
@@ -439,8 +439,9 @@ On D3D12, it is the register number, and the kind of resource decides the letter
 `rwtexture2d`, `rwtexture3d`), `b` (`constant`, `push`) or `s` (`sampler`). Resources of different kinds never share a number. A resource that a
 kernel does not use is left out of the manifest for that kernel, and the numbers of the others do not change.
 
-**A resource is not a value.** You cannot store it in a variable or pass it to a function (code-generation error). Inside a function, use it directly
-by its name.
+**A resource is not a value.** You cannot store it in a variable, pass it to a function (not with `inout` either) or return it from a function
+(code-generation error). Inside a function, use it directly by its name. A `buffer<T>` or `constant<T>` whose struct holds no data is an error if a
+kernel uses it, and causes a warning if it is only declared.
 
 **Buffers.** There is no separate type for read-only buffers. A type that cannot be an element is an error where the buffer is declared, even if you
 never use the buffer: a name that is not declared, a matrix that does not exist such as `float2x2`, a `sampler` or another buffer, or a `ray_query`.
@@ -456,7 +457,7 @@ the command buffer for each dispatch (push constants on Vulkan, root constants o
 values. During one run of the kernel, all threads and all stages see the same values. Breaking one of these rules for `push<T>` is an error:
 
 - A file contains at most one.
-- The fields are `bool` `int` `uint` `float` and vectors with 2 to 4 components, nothing else.
+- There is at least one field. The fields are `bool` `int` `uint` `float` and vectors with 2 to 4 components, nothing else.
 - The size is at most 128 bytes.
 
 `push<T>` also takes a slot number, but it is not a descriptor. On Vulkan, there is no binding with that number.
@@ -493,8 +494,10 @@ cannot contain itself either. Containing itself through another struct or an arr
 of the same type, keep the values in a buffer and store an index. Field names must be unique. If two are the same, the second one is an error, so name
 the fields that only fill gaps `pad0`, `pad1` and so on. There are no methods and no default values, and structs cannot be compared (error).
 
-If you declare a struct named `ray` or `hit`, it is used in place of the built-in type. The compiler warns, because the generated code is wrong if the
-fields differ.
+A struct cannot have the name of a built-in type: a scalar, a vector, a matrix, `void`, `sampler`, `accel` or `ray_query` (error). If you declare a
+struct named `ray` or `hit`, it is used in place of the built-in type, and the compiler warns. If its fields differ from those of the built-in type,
+using `ray_make`, `.trace` or `.committed_hit` is an error. A struct with the name of a resource type that takes `<…>`, such as `buffer`, causes a
+warning.
 
 ### Constants
 
@@ -511,7 +514,7 @@ const OFFSETS = int2[4](int2(-1, 0), int2(1, 0), int2(0, -1), int2(0, 1));
 A `const` at module level must have an initializer. If you do not write a type, the constant gets the type of the initializer. `1.0 / 2.0` is a
 `float`, `4u * 2u` is a `uint`, and `1 / 2` is the `int` 0. An initializer can use constants that are declared before or after it, and it can call
 functions and constructors. Names in an initializer refer to the module. A local variable of the same name at the place where you use the constant
-does not change its value.
+does not change its value. A local variable does not stand in for a name that the module does not have, either.
 
 Wherever the name of a constant is used, it is replaced by the initializer. If the initializer reads a resource, the resource is therefore read again
 at every use.
@@ -521,14 +524,15 @@ If a constant is declared with a type and the initializer has a different one, t
 | Initializer | Module `const` | `const` in a function |
 |---|---|---|
 | Conversion that also works in an assignment: `const W: float = 2;` | Converted | Converted |
-| Number that can be converted: `const N: int = 2.5;`, `const V: float3 = 1.0;` | Converted, with a warning | Converted, with a warning |
+| Other number that is not cut: `const F: float = -3;`, `const V: float3 = 1.0;` | Converted, with a warning | Converted, with a warning |
+| Floating-point number for an integer: `const N: int = 2.5;` | Error if a kernel uses the constant, warning if nothing does | Error |
 | Between a number and `bool`: `const B: bool = 1;` | Converted, with a warning | Warning. The constant has the type of the initializer |
 | No conversion possible: `const X: float = float3(1.0);` | Warning. Using the constant is a code-generation error | Warning. The constant has the type of the initializer |
 
 Some mistakes in the initializer of a module `const` give a wrong value: an index out of range, a floating-point number that would be cut to an
 integer, a constructor with the wrong number of components, a swizzle with a component that the vector does not have. They are errors if a kernel uses
-the constant and warnings if none does. An unknown name only causes a warning. If you use a constant with an unknown name in it, the kernel does not
-compile. Using a constant whose initializer refers to the constant itself is an error, even if the reference goes through other constants.
+the constant and warnings if none does. The same is true of an unknown name and an unknown field. Such an error also says where the constant is used.
+Using a constant whose initializer refers to the constant itself is an error, even if the reference goes through other constants.
 
 The value of a `half` constant is the nearest `half`. With `const H: half = 50001;`, `float(H)` is 50016.
 
@@ -570,7 +574,9 @@ fn test(@dispatch_id id: uint3) {
   variable, a field, an array element, a swizzle, a buffer element or a texel of a read-write texture. A buffer element is read before the call and
   written after the call has finished. Do not pass the same variable to two `inout` parameters.
 - You can call functions regardless of the order in which they are declared. A declaration that ends in `;` instead of a body
-  (`fn f(x: uint) -> uint;`) is allowed but not necessary. If there is no definition, the call is an error.
+  (`fn f(x: uint) -> uint;`) is allowed but not necessary. A call always follows the definition. If the number or the types of the parameters or the
+  return type in the declaration differ from the definition, or if there is no definition, the compiler warns. Calling a function that has no
+  definition is an error.
 - Two functions with the same name are an error. There is no overloading by parameter type.
 - Functions that are never called are checked too.
 - Recursion is not allowed. A function that calls itself is an error, and so are two functions that call each other. A cycle of three or more
@@ -620,13 +626,14 @@ and `"rays"` (ray count) otherwise. The group count is rounded up, so if the siz
 run the body too, and the kernel has to filter them out itself: `if id.x >= origins.len() { return; }`
 
 An annotation that the compiler does not know is an error, wherever it appears. `@wavefrnt(…)` does not compile. A known annotation in a place where
-it does nothing (`@numthreads` on a function that is not a kernel) causes a warning. If the same annotation appears twice in one place, or if a
-parameter has two system values, the first one counts and the compiler warns.
+it does nothing (`@numthreads` on a function that is not a kernel) causes a warning. On a field of a struct, every annotation is an error. If the same
+annotation appears twice in one place, or if a parameter has two system values, the first one counts and the compiler warns.
 
 ## Statements
 
 A statement ends with `;`. A block in braces can only be the body of a function, an `if` or a loop. A block on its own and an empty statement `;` are
-errors. An expression can be a statement too, and its value is discarded: `q.proceed();`
+errors. An expression can be a statement too, and its value is discarded: `q.proceed();` A statement that is only an operation, such as `a == b;`,
+does nothing, and the compiler warns.
 
 ### `let` and `const`
 
@@ -693,7 +700,8 @@ do {
 
 - In the parentheses of a `for` you write all three parts: one `let`, a condition, and one assignment or `++` or `--`. You cannot leave a part empty
   or extend it with commas. The variable is visible only in the loop. If you write a type and the initializer is a number of another type, the
-  compiler only warns and converts the value, unlike with any other `let`.
+  compiler only warns and converts the value, unlike with any other `let`. However, a floating-point number for an integer, as in `let i: int = 0.5`,
+  is an error.
 - `do` runs the body once before it tests the condition. It must end with `;`. Variables declared in the body are not visible in the condition.
 - `break;` leaves the innermost loop or `switch`. `continue;` goes to the next iteration of the innermost loop; a `for` runs its increment first, and
   a `do` tests its condition first. A `break` without a loop or `switch` to leave is an error, and so is a `continue` outside a loop.
@@ -804,14 +812,15 @@ If the component types differ, convert first and then compute, as in `0.5 * floa
 
 A comparison gives a `bool`. Vectors cannot be compared with each other (code-generation error). Compare the components: `a.x == b.x && a.y == b.y`.
 Comparing structs or arrays is an error. `bool` allows only `==` and `!=`. If a floating-point comparison involves NaN, only `!=` is true, and all
-other comparisons are false.
+other comparisons are false. To test for NaN, use `isnan(x)`. `x != x` works too, but in a D3D12 shader compiled with `--opt 0`, `dxc` makes the
+comparison of two copies false, for example `y != x` after `let y = x;`.
 
 `!`, `&&` and `||` accept only `bool`. If `n` is an integer, `!n` is an error. Write `n == 0u` or the like.
 
 If the right side of `&&` or `||` contains a call to one of your functions, a method call, an atomic operation or a resource read, it is not evaluated
 when the left side already decides the result. So `i < buf.len() && buf[i] > 0.0` is safe. If the right side contains none of these, both sides are
 evaluated, and the result is the same. [Wave functions](#wave-functions) belong to this second case: in `c && wave_active_sum(x) > 1.0`, all lanes
-take part in the sum, whatever `c` is.
+take part in the sum, whatever `c` is. The name of a module constant on the right side counts as if its initializer were written there.
 
 ### The ternary operator
 
@@ -1053,8 +1062,8 @@ fn resolve(@dispatch_id id: uint3) {
 - **`.size()`** is the size of mip 0, in the order width, height, depth.
 - Coordinates are not checked against the size of the image. Reading or writing outside the image is undefined, so limit the coordinates with `clamp`
   first.
-- Indexing a `texture2d` and using `.load` on a `rwtexture2d` are errors. A 2D `.sample` with a wrong number of arguments or a wrong sampler causes a
-  warning and a code-generation error.
+- Indexing a `texture2d` and using `.load` or `.sample` on a `rwtexture2d` are errors. A `.sample` with a wrong number of arguments or a wrong sampler
+  is an error too.
 - It is an error if the type of the coordinates is not the one in the table. To read by pixel index, use `.load(id.xy)`, not `.sample`. To select a
   texel with floating-point numbers, convert them, as in `img[int2(p)]`.
 
@@ -1231,12 +1240,12 @@ table (the only exception is a negative `capacity`, which causes a warning and i
 | Argument | Value | Default | Meaning |
 |---|---|---|---|
 | `sort` | `"none"` or `"material"` | `"none"` | Whether the hits are sorted before shading |
-| `sort_buckets` | 1 to 1024 | 8 | Number of sort buckets. Hits with the same `key % sort_buckets` are grouped together. With `sort: "none"` it is not used and causes a warning |
+| `sort_buckets` | 1 to 1024. With `--target hlsl` and `dxil`, 1 to 255 | 8 | Number of sort buckets. Hits with the same `key % sort_buckets` are grouped together. With `sort: "none"` it is not used and causes a warning |
 | `capacity` | Integer of 1 or more | Ray count | Number of items that fit into the hit queue. If it is smaller than the ray count, `yiri::plan_kernel` refuses it. With `sort: "none"` there is no queue, so it has no effect and causes a warning |
 | `queue` | String | `"hits"` | Name of the queue in the manifest. It has nothing to do with sorting |
 
 Set `sort_buckets` to the number of different keys. If there are more keys than buckets, a bucket mixes several materials, and sorting helps less. If
-there are more than 1024 different keys, use 1024.
+there are more different keys than the limit, use the limit: 1024, or 255 with `--target hlsl` and `dxil`.
 
 ### The shape of the kernel
 
@@ -1288,7 +1297,8 @@ The stages of a wavefront kernel do not test the condition of the bounce loop. T
 - The body does not change `i`.
 
 `bounces` is then the same as the number of iterations that the loop runs in the megakernel. For `i < N; i += K` with the start value `S`, it is
-`(N - S) / K`, rounded up.
+`(N - S) / K`, rounded up. Loops with another condition or increment, such as `i > 0; i -= 1`, are counted up to 65535 iterations. A longer one is
+treated like a loop in which only the bound is a constant (below).
 
 This is what happens with other forms:
 
@@ -1445,8 +1455,8 @@ fn main() -> int {
 ```
 
 A file with a `module name;` line is a host file. So is a file without any `@kernel` that has a function marked `@host` or an `enum`. **Do not write a
-`module` line in a kernel file.** The file would be read as a host file, and you get the error ``the `module` line makes this a host file``, which
-points to that line.
+`module` line in a kernel file.** The file would be read as a host file, and both compiling and `--check` report the error
+``the `module` line makes this a host file``, which points to that line.
 
 `yiric hello.yiri --target cpp -o out/hello` turns a host file into one C++ source file. It does not check the types, so run
 `yiric hello.yiri --check` first. [cli.md](cli.md#host-profile) describes how to build the C++ source.
@@ -1459,7 +1469,8 @@ These are the differences from kernels:
   the built-in functions described above.
 - A `let` without an initializer is not filled with 0. Write an initializer for numbers and `bool`. `string`, `vec` and `map` start empty.
 - Recursion is allowed. The program starts at `fn main() -> int`.
-- You can declare an `enum`, but nothing more. There is no expression that uses its values, so use integer `const` declarations instead.
+- You can declare an `enum`, but nothing more. There is no expression that uses its values, so use integer `const` declarations instead. In a file
+  with a kernel, an `enum` causes a warning.
 
 | Called on | Methods |
 |---|---|
@@ -1487,7 +1498,7 @@ These are the differences from kernels:
 | Elements in one array constructor | 65532 with `--target spirv` | Error. Use two arrays, or read the values from a `buffer` |
 | Size of one element of a `buffer<T>` | 2048 bytes with `--target hlsl` and `dxil` | Error |
 | `push<T>` | 128 bytes, one per file | Error |
-| Chain of module constants that use each other | None. Only a chain of constants that call your functions, or in which `&&` or `\|\|` skips its right side, ends at 400 | Error |
+| Chain of module constants that use each other | None. Only a constant that calls your functions, or in which `&&` or `\|\|` skips its right side, can lead through at most 399 other constants | Error |
 | `@numthreads` | The product of the three must fit in 32 bits. With `--target hlsl` and `dxil`, `z` is at most 64 and the product at most 1024 | Error. The compiler does not check the limits of the device. Vulkan guarantees 128, 128 and 64 for the three axes and a product of 128 on every device |
 | Group count of a dispatch | 65535 per axis. This is the limit of D3D12 and the value that Vulkan guarantees | The compiler does not check it |
 | Nesting in the source | 500 levels. From the body of the function on, every block and every `else if` counts as one level. In the expression inside them, every pair of parentheses, argument, index, field, unary operator and value of `?:` counts as one more. Types can also be nested 500 levels deep | Error |
@@ -1495,10 +1506,11 @@ These are the differences from kernels:
 | Operators in a row in one expression | 49999. A row such as `a + b + c + …` is one level of nesting, however long it is | Error |
 | Calls that a kernel makes | 100000. A call inside a function counts again for every place that calls the function. A call in a loop counts once. For a module constant that calls functions, the limit is the same | Error. Compiling gets slow long before that |
 | Functions with an early `return` that call each other in a chain | None | From a few hundred functions on, compiling takes very long |
-| `sort_buckets` | 1024 | Error |
+| `sort_buckets` | 1024. With `--target hlsl` and `dxil`, 255 | Error |
 
 The following limits are so high that you will hardly ever meet them. Beyond them, there is an error too: 65535 characters in a name, 16383 fields in
-a struct, 255 parameters in a function, 16383 labels in a `switch`, and 5000 files in a chain in which each file imports the next.
+a struct, 255 levels of structs inside structs, 255 parameters in a function, 16383 labels in a `switch`, and 5000 files in a chain in which each file
+imports the next. One element of a buffer must be smaller than 4 GB, and a bounce loop must run fewer than 2^32 times.
 
 Shaders are written as SPIR-V 1.6 for Vulkan 1.3 and as DXIL for shader model 6.5. The following need additional device features:
 
@@ -1539,17 +1551,22 @@ The following compiles, but it is better not to leave it as it is. The table giv
 | `` `@uniform` binding has a varying initializer `` | The value can differ from lane to lane. Remove `@uniform` or change the expression |
 | `the value is converted to` | The written type and the type of the initializer differ, so the value changes. Write the initializer in the written type |
 | `keeps the type` | The type written on a `const` in a function has been ignored |
-| `type mismatch`, `undefined name`, `unknown type`, `is out of range`, `is negative`, `would be cut`, `invalid swizzle` | As a warning, this means that a module constant is declared incorrectly. If a kernel uses it, the warning usually becomes an error. Do not use the constant until you have corrected it |
+| `type mismatch`, `undefined name`, `unknown field`, `unknown type`, `is out of range`, `is negative`, `would be cut`, `invalid swizzle` | As a warning, this means that a module constant is declared incorrectly. If a kernel uses it, the warning usually becomes an error. Do not use the constant until you have corrected it |
 | `does not fit`, `is too large for` | A literal is outside the range of its type and becomes another value or infinity. Add `u` or change the value |
 | `can reach its end without a` | A function with a return value can end without a `return`. The result is then undefined, so put a `return` at the end |
 | ``changes a `const` `` | A field or a component of a constant is being changed. Use `let` |
 | `recursion is not allowed in kernels` | As a warning, this means recursion among functions that no kernel calls, or a call that the compiler has removed. If a kernel reaches it, it becomes an error, so use a loop instead |
 | `is never called` | The function has the same name as the constructor of a type. Rename it |
-| `has the name of the builtin type` | A struct named `ray` or `hit` is used in place of the built-in type |
+| ``the declaration `fn …` `` | A function declaration without a body differs from the definition, or there is no definition. Correct the declaration or remove it |
+| `has the name of a built-in type` | A struct named `ray` or `hit` is used in place of the built-in type, or a struct has the name of a resource type such as `buffer`. Rename it |
+| `holds no data, so no kernel can use it` | The struct in a `buffer<T>` or `constant<T>` holds no data. Add a field |
 | `texels cannot be filtered` | `.sample` is used on an integer texture. Read it with `.load` |
-| `a kernel with this call does not compile`, `` write `tex.sample(smp, uv)` ``, ``a `let` cannot hold a resource`` | `.sample` or a resource is used incorrectly. The compilation then fails |
+| ``a `let` cannot hold a resource`` | A variable is declared with the type of a resource. The compilation then fails |
+| `this statement does nothing` | The result of an operation is not used. If you wanted to assign, write `=` instead of `==` |
+| `does nothing in a kernel file` | An `enum` has no effect in a file with a kernel. Write a `const` for each value |
 | `may not be traced in the stage of` | There is a path on which a ray query that was traced in another stage is read |
 | `cannot be counted` | `bounces` can differ from the number of iterations in the megakernel |
+| `the plan of the host lists every dispatch of every round` | The bounces are too many for the plan of the host, which holds at most 1,048,576 dispatches. Lower the bound of the loop, or let the host request fewer `bounces` |
 | `never runs` | The condition of the bounce loop is false from the start, so the body does not run |
 | `capacity is ignored`, `must be positive`, `sort_buckets is ignored`, `does not choose sorting`, `` `@sort_key` is ignored `` | An argument of `@wavefront` does not have the intended effect |
 | `does nothing`, `is ignored on parameter`, `takes no arguments; the ones given here are ignored`, ``duplicate `@…` `` | The annotation or its argument does nothing. Move it to the place that the message names, or remove it |

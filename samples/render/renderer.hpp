@@ -25,6 +25,6 @@ class Renderer {
  private:
   const yiri::vk::Gpu& gpu_;
   uint32_t pixels_ = 0;
-  yiri::vk::Buffer vertices_, indices_, triangle_material_, materials_, view_;
+  yiri::vk::Buffer vertices_, indices_, triangle_material_, materials_, view_, coating_, sky_, jupiter_map_;
   Accel accel_;
 };

@@ -59,7 +59,8 @@ Do this in every frame:
 
 If you give the driver a shader that uses a feature the device does not have, you get an error that says little about the cause, or the program
 crashes. An engine that does the dispatching itself has to check the following first. The reference runtimes check it themselves: they refuse such a
-kernel and name the missing feature.
+kernel and name the missing feature. The Vulkan runtime also refuses a thread group that exceeds the `maxComputeWorkGroupSize` or the
+`maxComputeWorkGroupInvocations` of the device.
 
 ### Vulkan
 
@@ -106,7 +107,7 @@ validates with this file, it does not fail on a field that was added later.
 | `bounces` | Integer of 1 or more | For wavefront kernels | How many times to repeat the `per_bounce` stages |
 | `sort` | `"material"`, `"none"` | For wavefront kernels | Whether the hits are sorted |
 | `fused` | `true` | When `sort` is `"none"` | Tracing and shading happen in one stage |
-| `sort_buckets` | 1 to 1024 | When `sort` is `"material"` | Number of sort buckets. `stride` already accounts for them, so you do not have to compute a buffer size from this |
+| `sort_buckets` | 1 to 1024. With `--target hlsl` and `dxil`, at most 255 | When `sort` is `"material"` | Number of sort buckets. `stride` already accounts for them, so you do not have to compute a buffer size from this |
 | `capacity` | Integer of 1 or more | When the kernel has `@wavefront(capacity: …)` | Element count of the queue buffers |
 | `queue` | String | For wavefront kernels | Name of the queue. Not used for dispatching |
 
@@ -519,7 +520,7 @@ The engine fills in `HostRequest`.
 |---|---|
 | `ray_count` | Ray count. Used for `rays` and `queue` stages |
 | `width`, `height` | Image size. Used for an `extent` stage |
-| `bounces` | Number of bounces to run. If it is 0, `bounces` of the manifest is used |
+| `bounces` | Number of bounces to run. If it is 0, `bounces` of the manifest is used. If the plan has more than 1,048,576 dispatches, it fails |
 
 `HostPlan` is the result.
 
@@ -532,8 +533,8 @@ The engine fills in `HostRequest`.
 
 If `plan_kernel` fails, it returns `false` and writes the reason to `err`. This happens when a rule that `from_json` checks is broken, when a kernel
 has a queue and its `capacity` is smaller than the ray count, or when there is an `extent` stage and the width or the height is 0. It also happens
-when the size of a generated buffer exceeds 64 bits, or when a group count exceeds 32 bits. It does not look at the device's limit for the group
-count, so the engine has to check this.
+when the size of a generated buffer exceeds 64 bits, when a group count exceeds 32 bits, or when there are more than 1,048,576 dispatches. It does not
+look at the device's limit for the group count, so the engine has to check this.
 
 In the same header, `yiri::find_push(kernel)` finds the `push` binding, `yiri::image_kind_dims(kind)` gives the dimension of an image (2, 3, or 0 if
 it is not an image), and `yiri::image_kind_storage(kind)` tells you whether it is a storage image. To see only the plan, without building a program,

@@ -38,3 +38,38 @@ fn fresnel(cos_in: float, cos_out: float, eta: float) -> float {
 fn turned_to(side: float3, d: float3) -> float3 {
     return normalize(d - side * (2.0 * min(dot(d, side), 0.0)));
 }
+
+fn reflected_share(c: float, eta: float) -> float {
+    let k = 1.0 - eta * eta * (1.0 - c * c);
+    return k <= 0.0 || c <= 0.0 ? 1.0 : fresnel(c, sqrt(max(k, 0.0)), eta);
+}
+
+fn visible_facet(n: float3, v: float3, roughness: float, u1: float, u2: float) -> float3 {
+    let stretched = normalize(n * dot(n, v) + (v - n * dot(n, v)) * roughness);
+    let half_way = around(n, (1.0 - u1) * (1.0 + dot(stretched, n)) - dot(stretched, n), u2) + stretched;
+    return normalize(n * dot(n, half_way) + (half_way - n * dot(n, half_way)) * roughness);
+}
+
+fn facet_density(n: float3, v: float3, h: float3, roughness: float) -> float {
+    let nh = max(dot(n, h), 0.0);
+    let nv = max(dot(n, v), 0.0);
+    let a = roughness * roughness;
+    let spread = nh * nh * (a - 1.0) + 1.0;
+    return nh > 0.0 ? a / (PI * spread * spread) * 2.0 / (nv + sqrt(a + (1.0 - a) * nv * nv)) : 0.0;
+}
+
+fn mirror_density(n: float3, v: float3, l: float3, roughness: float) -> float {
+    return facet_density(n, v, normalize(v + l), roughness) * 0.25;
+}
+
+fn refracted_density(n: float3, v: float3, l: float3, roughness: float, eta: float) -> float {
+    let h = normalize(v * eta + l);
+    h = dot(h, n) < 0.0 ? -h : h;
+    let c = dot(v, h);
+    let beyond = -dot(l, h);
+    if c <= 0.0 || beyond <= 0.0 {
+        return 0.0;
+    }
+    let change = eta * c - beyond;
+    return (1.0 - fresnel(c, beyond, eta)) * facet_density(n, v, h, roughness) * c * beyond / (change * change);
+}

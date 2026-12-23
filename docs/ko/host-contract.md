@@ -55,8 +55,8 @@ yiric kernel.yiri --target dxil -o out/k    # out/k.yiri.json, out/k.<entry>.dxi
 
 ## 장치가 지원해야 하는 것
 
-장치에 없는 기능을 쓰는 셰이더를 드라이버에 넘기면 원인을 알기 어려운 오류로 실패하거나 프로그램이 비정상 종료됩니다. 직접 디스패치하는 엔진은 아래의
-것을 먼저 확인해야 합니다. 참조 런타임은 스스로 확인하고 없는 기능이 있으면 그 이름을 알려 주며 거부합니다.
+장치에 없는 기능을 쓰는 셰이더를 드라이버에 넘기면 원인을 알기 어려운 오류로 실패하거나 프로그램이 비정상 종료됩니다. 직접 디스패치하는 엔진은 아래의 것을 먼저 확인해야 합니다. 참조 런타임은 스스로 확인하고 없는 기능이 있으면 그 이름을 알려 주며 거부합니다.
+Vulkan 런타임은 스레드 그룹이 장치의 `maxComputeWorkGroupSize`나 `maxComputeWorkGroupInvocations`를 넘을 때도 거부합니다.
 
 ### Vulkan
 
@@ -103,7 +103,7 @@ DXIL은 `cs_6_5` 프로파일입니다. ray query를 쓰면 레이 트레이싱 
 | `bounces` | 1 이상의 정수 | wavefront | `per_bounce` 스테이지를 반복하는 횟수 |
 | `sort` | `"material"`, `"none"` | wavefront | 히트를 정렬하는지 여부 |
 | `fused` | `true` | `sort`가 `"none"`일 때 | 광선을 쏘는 일과 셰이딩을 한 스테이지에서 합니다 |
-| `sort_buckets` | 1~1024 | `sort`가 `"material"`일 때 | 정렬 버킷 수. `stride`에 이미 반영되어 있으므로 버퍼 크기를 따로 계산하지 않아도 됩니다 |
+| `sort_buckets` | 1~1024. `--target hlsl`과 `dxil`에서는 255까지 | `sort`가 `"material"`일 때 | 정렬 버킷 수. `stride`에 이미 반영되어 있으므로 버퍼 크기를 따로 계산하지 않아도 됩니다 |
 | `capacity` | 1 이상의 정수 | 커널이 `@wavefront(capacity: …)`를 적었을 때 | 큐 버퍼의 원소 수 |
 | `queue` | 문자열 | wavefront | 큐의 이름. 디스패치에는 쓰지 않습니다 |
 
@@ -500,7 +500,7 @@ int main(int argc, char** argv) {
 |---|---|
 | `ray_count` | 광선 수. `rays`와 `queue` 스테이지가 있을 때 씁니다 |
 | `width`, `height` | 화면 크기. `extent` 스테이지가 있을 때 씁니다 |
-| `bounces` | 반복할 바운스 수. 0이면 매니페스트의 `bounces`를 씁니다 |
+| `bounces` | 반복할 바운스 수. 0이면 매니페스트의 `bounces`를 씁니다. 디스패치가 모두 1,048,576개를 넘으면 계획이 실패합니다 |
 
 `HostPlan`이 결과입니다.
 
@@ -511,9 +511,8 @@ int main(int argc, char** argv) {
 | `buffers` | 모든 바인딩. 생성 버퍼는 `count`와 `bytes`가 채워져 있습니다. `push`는 `count`가 1이고 `bytes`가 블록의 크기입니다. 나머지 바인딩은 둘 다 0입니다 |
 | `sequence` | 디스패치 순서대로 나열한 스테이지. `indirect`가 `true`면 간접 디스패치이고, 아니면 `groups_x`, `groups_y`, `groups_z`를 씁니다 |
 
-실패하면 `false`를 돌려주고 `err`에 이유를 적습니다. `from_json`이 검사하는 규칙을 어겼을 때, 큐가 있는 커널의 `capacity`가 광선 수보다 작을 때,
-`extent` 스테이지가 있는데 너비나 높이가 0일 때, 생성 버퍼의 크기가 64비트를 넘을 때, 그룹 수가 32비트를 넘을 때 실패합니다. 장치의 그룹 수 한도는
-검사하지 않으므로 엔진이 확인해야 합니다.
+실패하면 `false`를 돌려주고 `err`에 이유를 적습니다. `from_json`이 검사하는 규칙을 어겼을 때, 큐가 있는 커널의 `capacity`가 광선 수보다 작을 때, `extent` 스테이지가 있는데 너비나 높이가 0일 때, 생성 버퍼의 크기가 64비트를
+넘을 때, 그룹 수가 32비트를 넘을 때, 디스패치가 1,048,576개를 넘을 때 실패합니다. 장치의 그룹 수 한도는 검사하지 않으므로 엔진이 확인해야 합니다.
 
 같은 헤더의 `yiri::find_push(kernel)`은 `push` 바인딩을 찾아 주고, `yiri::image_kind_dims(kind)`는 이미지의 차원(2, 3, 이미지가 아니면 0)을,
 `yiri::image_kind_storage(kind)`는 저장 이미지인지를 알려 줍니다. 프로그램을 빌드하지 않고 계획만 보려면 `yiri plan out/k.yiri.json --rays 2073600`을 쓰세요.

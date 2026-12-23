@@ -145,7 +145,7 @@ hits with the same material are next to each other, so the threads of a wave (su
 `let` directly after `committed_hit()`, and the value must be a `uint`.
 
 There are 8 sort buckets by default. The key modulo the number of buckets selects the bucket. If you have more materials, state the number, as in
-`sort_buckets: 32`. The limit is 1024.
+`sort_buckets: 32`. The limit is 1024, or 255 with `--target dxil`.
 
 | | megakernel-path | wavefront-fused | wavefront-sort |
 |---|---|---|---|

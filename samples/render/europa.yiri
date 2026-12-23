@@ -1,0 +1,246 @@
+import layout;
+import optics;
+
+struct Path {
+    throughput: float3,
+    seed: uint,
+    radiance: float3,
+    nesting: uint,
+    origin: float3,
+    ice: uint,
+    direction: float3,
+}
+
+struct Surface {
+    face: float3,
+    opaque: uint,
+    color: float3,
+    frost: float,
+    thickness: float,
+    roughness: float,
+    eta: float,
+}
+
+resource scene: accel;
+resource vertices: buffer<Vertex>;
+resource indices: buffer<uint>;
+resource triangle_material: buffer<uint>;
+resource materials: buffer<Material>;
+resource view: constant<View>;
+resource settings: push<Pass>;
+resource accumulated: buffer<float4>;
+resource coating: buffer<Coating>;
+resource sky: constant<Sky>;
+resource jupiter_map: buffer<float4>;
+
+const MAX_BOUNCE = 64;
+const GROUND = 0u;
+const FAR_AWAY = 200000.0;
+
+fn jupiter_color(p: float3, towards_us: float3) -> float3 {
+    let right = normalize(cross(sky.jupiter_north, towards_us));
+    let x = (atan2(dot(p, right), dot(p, towards_us)) / (2.0 * PI) + 0.5) * float(sky.map_width) - 0.5;
+    let y = (0.5 - asin(clamp(dot(p, sky.jupiter_north), -1.0, 1.0)) / PI) * float(sky.map_height) - 0.5;
+    let column = uint(max(x, 0.0));
+    let row = uint(max(y, 0.0));
+    let next_column = min(column + 1u, sky.map_width - 1u);
+    let next_row = min(row + 1u, sky.map_height - 1u);
+    let above = lerp(jupiter_map[row * sky.map_width + column], jupiter_map[row * sky.map_width + next_column], frac(max(x, 0.0)));
+    let below = lerp(jupiter_map[next_row * sky.map_width + column], jupiter_map[next_row * sky.map_width + next_column], frac(max(x, 0.0)));
+    return lerp(above, below, frac(max(y, 0.0))).xyz;
+}
+
+fn steady_dot(a: float3, b: float3) -> float {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+fn point_on_globe(center: float3, d: float3) -> float3 {
+    let along = steady_dot(center, d);
+    let scale = 1.0 / steady_dot(d, d);
+    let nearest = d * (along * scale) - center;
+    let k = (1.0 - steady_dot(nearest, nearest)) * scale;
+    return k < 0.0 || along < 0.0 ? float3(0.0) : nearest - d * sqrt(max(k, 0.0));
+}
+
+fn environment(d: float3) -> float3 {
+    let io = point_on_globe(sky.io, d);
+    if dot(io, io) > 0.0 {
+        return sky.sunlight * sky.io_color * (max(steady_dot(io, view.sun_direction), 0.0) / PI);
+    }
+    let north = sky.jupiter_north;
+    let center = sky.jupiter + north * (dot(sky.jupiter, north) * sky.jupiter_stretch);
+    let p = point_on_globe(center, d + north * (dot(d, north) * sky.jupiter_stretch));
+    let n = normalize(p + north * (dot(p, north) * sky.jupiter_stretch));
+    let light = dot(n, view.sun_direction);
+    if dot(p, p) == 0.0 || light <= 0.0 {
+        return sky.glow;
+    }
+    let limb = pow(light, sky.limb) * pow(max(-dot(n, d), 0.001), sky.limb - 1.0);
+    return sky.glow + sky.sunlight * jupiter_color(p, -normalize(sky.jupiter)) * (limb / PI);
+}
+
+fn occluded(origin: float3, d: float3) -> bool {
+    let q = ray_query();
+    q.trace(scene, flags: 4u, mask: 0xFFu, ray_make(origin, 0.0, d, FAR_AWAY));
+    while q.proceed() {
+        if q.candidate_is_nonopaque_triangle() {
+            q.commit_candidate();
+        }
+    }
+    return q.committed();
+}
+
+fn surface_at(h: hit, id: uint, direction: float3) -> Surface {
+    let a = indices[h.primitive * 3u];
+    let b = indices[h.primitive * 3u + 1u];
+    let c = indices[h.primitive * 3u + 2u];
+    let w = 1.0 - h.bary.x - h.bary.y;
+    let stain = coating[a].stain * w + coating[b].stain * h.bary.x + coating[c].stain * h.bary.y;
+    let frost = coating[a].frost * w + coating[b].frost * h.bary.x + coating[c].frost * h.bary.y;
+    let outside = normalize(cross(vertices[b].position - vertices[a].position, vertices[c].position - vertices[a].position));
+    let entering = dot(outside, direction) < 0.0;
+    let m = materials[id];
+    let grains = id == GROUND ? exp(-sqrt(m.absorption) * (m.grain * (1.0 - frost))) : float3(1.0);
+    return Surface(entering ? outside : -outside, id == GROUND ? 1u : 0u, lerp(m.color * grains, m.accent, stain), frost, m.thickness,
+        m.roughness, entering ? 1.0 / m.ior : m.ior);
+}
+
+fn scattered(s: Surface, v: float3, l: float3) -> float3 {
+    let up = dot(s.face, l);
+    let turned = l - s.face * (2.0 * up);
+    let even = abs(up) / PI;
+    if s.opaque == 1u {
+        let gloss = (1.0 - s.frost) * reflected_share(dot(s.face, v), s.eta);
+        return s.color * ((1.0 - gloss) * even)
+            + gloss * (mirror_density(s.face, v, l, s.roughness) + mirror_density(s.face, v, turned, s.roughness));
+    }
+    if up > 0.0 {
+        let clear = reflected_share(dot(v, normalize(v + l)), s.eta) * mirror_density(s.face, v, l, s.roughness)
+            + reflected_share(dot(v, normalize(v + turned)), s.eta) * mirror_density(s.face, v, turned, s.roughness);
+        return s.color * (s.frost * s.thickness * even) + (1.0 - s.frost) * clear;
+    }
+    let clear = refracted_density(s.face, v, l, s.roughness, s.eta) + refracted_density(s.face, v, turned, s.roughness, s.eta);
+    return s.color * (s.frost * (1.0 - s.thickness) * even) + (1.0 - s.frost) * clear;
+}
+
+fn go_on(inout path: Path, s: Surface) -> bool {
+    let v = -path.direction;
+    let bare = 1.0 - s.frost;
+    if s.opaque == 1u {
+        bare *= reflected_share(dot(s.face, v), s.eta);
+    }
+    if random(path.seed) >= bare {
+        let through = s.opaque == 0u && random(path.seed) >= s.thickness;
+        path.direction = around(through ? -s.face : s.face, sqrt(1.0 - random(path.seed)), random(path.seed));
+        path.throughput *= s.color;
+        return through;
+    }
+    let facet = visible_facet(s.face, v, s.roughness, random(path.seed), random(path.seed));
+    let c = dot(v, facet);
+    if s.opaque == 1u || random(path.seed) < reflected_share(c, s.eta) {
+        path.direction = turned_to(s.face, facet * (2.0 * c) - v);
+        return false;
+    }
+    let beyond = sqrt(max(1.0 - s.eta * s.eta * (1.0 - c * c), 0.0));
+    path.direction = turned_to(-s.face, facet * (s.eta * c - beyond) - v * s.eta);
+    return true;
+}
+
+fn add_sunlight(inout path: Path, s: Surface, position: float3, gap: float) {
+    let height = random(path.seed) * sky.sun_spread;
+    let sideways = around(view.sun_direction, 0.0, random(path.seed));
+    let d = normalize(view.sun_direction * (1.0 - height) + sideways * sqrt(height * (2.0 - height)));
+    let outwards = path.nesting == 0u ? s.face : -s.face;
+    if dot(outwards, d) > 0.0 && !occluded(position + outwards * gap, d) {
+        path.radiance += path.throughput * sky.sunlight * scattered(s, -path.direction, d);
+    }
+}
+
+fn meet_surface(inout path: Path, h: hit, id: uint) {
+    let s = surface_at(h, id, path.direction);
+    let position = path.origin + path.direction * h.t;
+    let gap = 0.0001 + 0.00002 * length(position - view.eye);
+    let entering = s.eta < 1.0;
+    let crossed = false;
+    if s.opaque == 1u {
+        if path.nesting == 0u {
+            add_sunlight(path, s, position, gap);
+        } else {
+            s.frost = 1.0;
+        }
+        crossed = go_on(path, s);
+    } else if entering ? path.nesting > 0u : path.nesting != 1u {
+        crossed = true;
+    } else {
+        add_sunlight(path, s, position, gap);
+        crossed = go_on(path, s);
+    }
+    path.origin = position + s.face * (crossed ? -gap : gap);
+    if crossed && entering {
+        path.ice = path.nesting == 0u ? id : path.ice;
+        path.nesting += 1u;
+    } else if crossed && path.nesting > 0u {
+        path.nesting -= 1u;
+    }
+}
+
+fn camera_path(index: uint) -> Path {
+    let seed = hash(index ^ hash(settings.sample_index));
+    let pixel = float2(float(index % view.width) + random(seed), float(index / view.width) + random(seed));
+    let offset = (pixel - float2(float(view.width), float(view.height)) * 0.5) * view.pixel_angle;
+    let d = normalize(view.forward + view.right * offset.x - view.up * offset.y);
+    return Path(float3(1.0), seed, float3(0.0), 0u, view.eye, 0u, d);
+}
+
+@kernel
+@numthreads(128, 1, 1)
+@wavefront(queue: "hits", sort: "material", sort_buckets: 8)
+fn render_europa(@dispatch_id thread: uint3) {
+    let index = thread.x;
+    if index >= view.width * view.height {
+        return;
+    }
+    let path = camera_path(index);
+
+    for (let bounce = 0; bounce < MAX_BOUNCE; bounce += 1) {
+        let reach = FAR_AWAY;
+        if path.nesting > 0u {
+            reach = -log(1.0 - random(path.seed)) / materials[path.ice].scattering;
+        }
+        let q = ray_query();
+        q.trace(scene, flags: 0u, mask: 0xFFu, ray_make(path.origin, 0.0, path.direction, reach));
+        while q.proceed() {
+            if q.candidate_is_nonopaque_triangle() {
+                q.commit_candidate();
+            }
+        }
+
+        if q.committed() {
+            let h = q.committed_hit();
+            @sort_key let id = triangle_material[h.primitive];
+            if path.nesting > 0u {
+                path.throughput *= exp(-materials[path.ice].absorption * h.t);
+            }
+            meet_surface(path, h, id);
+        } else if path.nesting > 0u {
+            path.throughput *= exp(-materials[path.ice].absorption * reach);
+            path.origin += path.direction * reach;
+            path.direction = around(path.direction, 1.0 - 2.0 * random(path.seed), random(path.seed));
+        } else {
+            if bounce == 0 || 1.0 - dot(path.direction, view.sun_direction) > sky.sun_spread {
+                path.radiance += path.throughput * environment(path.direction);
+            }
+            path.throughput = float3(0.0);
+            break;
+        }
+
+        let survives = bounce < 6 ? 1.0 : min(largest(path.throughput), 1.0);
+        if random(path.seed) >= survives {
+            path.throughput = float3(0.0);
+            break;
+        }
+        path.throughput /= survives;
+    }
+
+    accumulated[index] += float4(path.radiance, largest(path.throughput));
+}

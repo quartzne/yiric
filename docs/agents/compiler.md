@@ -57,7 +57,7 @@ What `main()` in `main.yiri` does with a kernel file, in this order:
 | number the expressions, record their types | `number_exprs`, `type_unit`, called by `low_kernels` | `lower` |
 | build TIR, verify it, refuse what is too large for a shader | `tir_from_unit`, `low_verify`, `low_limits`, called by `low_kernels` | `tir_build`, `lower` |
 | cut `@wavefront` kernels, write the manifest text, verify again | `twave_lower_cfg`, called by `low_kernels` | `tir_wave` |
-| refuse what HLSL or D3D12 does not take (`--target hlsl\|dxil`, also with `--check`): kernel names, layouts, group sizes, endless kernels, integer `.sample` | `hlsl_run`, `hlsl_errors` | `main`, `hlsl_new` |
+| refuse what HLSL or D3D12 does not take (`--target hlsl\|dxil`, also with `--check`): kernel names, layouts, group sizes, `sort_buckets` above 255, endless kernels, integer `.sample` | `hlsl_run`, `hlsl_errors` | `main`, `hlsl_new` |
 | optimize and verify again (`--opt 1`, the default) | `tir_opt_run` | `tir_opt` |
 | write one `.spv` per entry, or HLSL and one `.dxil` per entry, then the manifest and the XML; a failure removes them (`out_undo`) | `spv_new_backend`, `hlsl_new_backend_w` | `main`, `hlsl_new` |
 
@@ -140,7 +140,8 @@ The compiler must be compiled by the seed, which knows only a part of the langua
 - Give every `let` that receives the result of a call its type: `let v: int = tir_load(m, p);`. The seed and `yiric` infer types with separate code; a
   written type keeps their C++ equal.
 - Do not name anything `t` followed by digits (`t0`): the checker reserves these names.
-- Functions may be used before they are defined. A line `fn f(…) -> T;` without a body is read and ignored.
+- Functions may be used before they are defined. A line `fn f(…) -> T;` without a body makes nothing; `--check` warns if it differs from the
+  definition or has none.
 
 Neither the seed nor `yiric --target cpp` checks types, so a type error in these sources shows up as a C++ error in `stage1.cpp`. For a message with a
 position run `yiric selfhost/compiler/main.yiri --check`. It checks the whole compiler in about a second, and `main.yiri` can be replaced by the one
@@ -205,8 +206,10 @@ type of each expression by `Expr.id`. The TIR builder reads only this table; it 
 
 **Names of functions.** `builtin_ret_ty` is also the list of the built-in functions (`is_builtin_fn`). A user's function of the same name wins, unless
 the number of arguments fits only the built-in, and so does the constructor of a struct (`sema_struct_call`). A kernel never hides a built-in, and
-constructors (`float3(…)`, `ray_query()`) win over everything. `sema_fn_wins` decides this for the checker, for the builder (`tbld_call_fn`) and for
-every walk that follows calls. Ask it before you compare a name with a built-in.
+constructors (`float3(…)`, `ray_query()`) win over everything. The names of the scalars, vectors and matrices, `void`, `sampler`, `accel` and
+`ray_query` always mean the built-in type, so a struct with such a name is an error; a struct `ray` or `hit` takes the place of the built-in one, with
+a warning (`sema_struct_name`). `sema_fn_wins` decides about calls for the checker, for the builder (`tbld_call_fn`) and for every walk that follows
+calls. Ask it before you compare a name with a built-in.
 
 **Named arguments.** `Expr.key` holds the name. `sema_arg_names` compares it with the name that belongs to the place: a parameter, a field, or an
 entry of `builtin_params`. Names never reorder arguments, so the builder does not look at them. Only the arguments of annotations are found by `key`.
@@ -214,23 +217,26 @@ entry of `builtin_params`. Names never reorder arguments, so the builder does no
 **The language is frozen in one direction**: a source that compiles today must compile tomorrow. When you find something that should have been
 refused, report it as a warning, not as an error. `Sema.demote` turns errors into warnings while it is set, as in the initializers of module
 constants; `sema_err_always` ignores it, and `sema_warn` reports a warning directly. `sema_err_live` is for mistakes that give a wrong value: an error
-in a function and in the initializer of a constant that a kernel uses (`sema_live_items`), a warning in a constant that nobody uses.
+in a function and in the initializer of a constant that a kernel uses (`sema_live_items`), a warning in a constant that nobody uses. For a constant
+that is used it adds a note with the place of the use (`sema_use_note`). The errors that the builder finds in an initializer get the same note from
+the fields `cname utop uitem uat` of `LowDiag`.
 
 **Unreached imported functions** (`Sema.lenient`): an identifier that is not declared, and the chain of indices, fields and methods on it, is no error
 in them. All other rules hold.
 
-**Module constants** have no storage. Each use lowers the initializer again, in the scope of the module (`tbld_const_scope`). Therefore a call or a
-resource read in an initializer happens at every use. `tbld_const_graph` knows which constants use which: one that leads back to itself is an error at
-its initializer. A constant with a chain of more than 16 others behind it, or whose expansion lowers more than 4096 initializers, lowers each constant
-it needs once per block instead, as long as none of them calls a function or skips the right side of `&&` or `||`. A chain of more than 400 that do
-(`TBLD_CONST_NEST`) is an error.
+**Module constants** have no storage. Each use lowers the initializer again, always in the scope of the module (`tbld_const_value`): locals of the
+place of use are not visible in it, and a name that the module does not have is an error of the checker. Therefore a call or a resource read in an
+initializer happens at every use. `tbld_const_graph` knows which constants use which: one that leads back to itself is an error at its initializer. A
+constant with a chain of more than 16 others behind it, or whose expansion lowers more than 4096 initializers, lowers each constant it needs once per
+block instead, as long as none of them calls a function or skips the right side of `&&` or `||`. A constant that leads through more than 399 others
+that do is an error (`TBLD_CONST_NEST` counts the constant itself too).
 
 **Recursion.** The checker refuses a function that calls itself and two that call each other. Longer circles, and circles through the initializer of a
 module constant, can be harmless: no kernel reaches them, a local name cuts them, or the passes remove the call. So `const_rec` lets the names only
 raise a suspicion. Then `crec_build` makes the module that the same command line would write, cut and optimized, and `crec_check` looks at the calls
 left in it. A circle that a kernel reaches is an error with the way back; another one is a warning. The answer may therefore depend on `--opt`,
 `--schedule` and `--target`. `crec_build` repeats the steps of `low_kernels` and the passes: change them together. The same module decides whether a
-shader contains a type that it cannot hold, such as a struct with a `void` field.
+shader contains a type that it cannot hold, such as a struct with a `void` field, or a resource whose element holds no data (`crec_odd_errors`).
 
 ## 5. TIR, the intermediate representation
 
@@ -421,9 +427,9 @@ source file. ` nocontract` marks the flag.
   `xml`), because the step must lead back to the header.
 
 **The limits of a shader** (`low_limits`). A call becomes a copy, so the calls of a kernel are counted through the functions it calls, 100000 at most
-(`LOW_CALLS_MAX`), and so are its nested blocks, 1000 (`LOW_NEST_MAX`). SPIR-V takes 16383 labels in a `switch`, 16383 fields and 255 parameters.
-These limits hold for every target and every `--opt`, so that a source has one answer. Only `--target spirv` has the limit of 65532 elements written
-in one array (`low_spirv_limits`).
+(`LOW_CALLS_MAX`), and so are its nested blocks, 1000 (`LOW_NEST_MAX`). SPIR-V takes 16383 labels in a `switch`, 16383 fields, 255 structs inside each
+other and 255 parameters, and an element of a buffer that a kernel uses must be smaller than 4 GB. These limits hold for every target and every
+`--opt`, so that a source has one answer. Only `--target spirv` has the limit of 65532 elements written in one array (`low_spirv_limits`).
 
 **The conversion rules.** They define what mixed expressions mean, so they are part of the language:
 
@@ -444,8 +450,9 @@ in one array (`low_spirv_limits`).
    or `u32x3`.
 9. Constants are folded at once where the value is certain (conversions except float to int, splats, constructors, `-`, `!`). `half` constants are
    read with `tir_const_fval`.
-10. `&&` and `||` become a selection with a phi if the right side has a user call, a method, an atomic or a resource access. Otherwise they are
-    `TOP_AND`, `TOP_OR`. Mathematical and wave functions do not count: moving a wave function into a branch would change its value. `?:` computes both
+10. `&&` and `||` become a selection with a phi if the right side has a user call, a method, an atomic or a resource access (`tbld_has_effect`).
+    Otherwise they are `TOP_AND`, `TOP_OR`. The name of a module constant counts as its initializer, so `a && READY` does not call what `READY` calls
+    when `a` is false. Mathematical and wave functions do not count: moving a wave function into a branch would change its value. `?:` computes both
     arms and selects. It has the type of its first arm; a second arm that is wider or would be cut is an error, and an integer literal takes the type
     of a real arm beside it.
 
@@ -470,10 +477,11 @@ cut lies behind them. A shape that cannot be cut is an error at the statement th
 
 **The number of rounds** has to be known here: the stages do not test the loop condition, the host runs `bounces` rounds. `tw_trip_of` counts a loop
 whose start, condition and step use nothing but constants and the loop variable, an `int` or `uint` that changes only in the step and does not wrap.
-It has a formula for `i < N` and `i <= N` with a constant step; other loops it runs, up to 65,536 rounds (`tw_eval`: 32-bit integers, no real numbers,
+It has a formula for `i < N` and `i <= N` with a constant step; other loops it runs, up to 65,535 rounds (`tw_eval`: 32-bit integers, no real numbers,
 no calls). If it cannot count but the condition has a constant bound, `tw_bound_of` warns and takes the bound as if the loop went there in steps of 1.
 Without such a bound the kernel is an error. A loop whose condition is false from the start (`tw_never_runs`) gets `bounces` 1, the least that the
-schema allows, and `_init` writes `yiri_alive = 0`.
+schema allows, and `_init` writes `yiri_alive = 0`. A loop with more rounds than a plan has room for gets a warning (`TW_PLAN_MAX`, 1,048,576
+dispatches, the limit of `yiri::plan_kernel`); 2^32 rounds are an error.
 
 **Edges** (`tws_edge`). When a stage clones the kernel's control flow, these edges change:
 
@@ -653,6 +661,8 @@ Points that are easy to get wrong:
 - **HLSL**: a value is written into its user only if it has one use, in the same block (`thl_pure`). A read of memory also needs that no side effect
   lies between (`thl_memread`). Wave functions and values marked for no contraction are never written in. An instruction that is a statement in HLSL
   (`GetDimensions`, `Interlocked…`) is neither pure nor a read there.
+- **HLSL**: a bare `1` has no type there. Where no other operand gives it one (the left side of a shift, two literals, `-`, `~`), it is written as
+  `int(1)` (`thl_typed`). A comparison of a float with itself is written with `isnan`, because dxc folds `x != x` to false.
 - **HLSL**: `continue` repeats the continue block at each place where it occurs, because HLSL would skip it. Inside a `switch`, HLSL's `break` leaves
   the switch; leaving the loop around it goes over a flag `yiri_ladder_N`.
 - **HLSL**: names made by the compiler are `_N` and `yiri_…`. If a user's name is the same, an underscore is added (`thl_take`, `thl_gname`,
@@ -742,7 +752,8 @@ Take `exp2(x)` as the model; `git grep -n '"exp2"' selfhost` shows every place. 
 
 **Compatibility.** A user's function or struct wins over a built-in of the same name (`sema_fn_wins`, `sema_struct_call`). So a source that defines
 `fn step(…)` keeps its meaning when `step` becomes a built-in; add a test that shows it for the new name. Constructors are different, because they win
-over a user's function. A new one, such as `half(…)` or `float3x3(…)`, takes its name away from functions that have it today: ask first (AGENTS.md).
+over a user's function. A new one, such as `half(…)` or `float3x3(…)`, takes its name away from functions that have it today: ask first (AGENTS.md). A
+new type must lose to a user's struct of the same name; do not add its name to those that `sema_struct_name` refuses.
 
 ### Add a statement
 

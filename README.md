@@ -18,12 +18,15 @@ kernel runs as one shader or is split into several stages. The compiler does the
 together with a JSON manifest that tells the engine what to bind and in what order to dispatch. yiri is for graphics programmers who trace rays with ray
 queries in compute shaders, in their own engine or renderer.
 
+![Tilted slabs of ice glow blue-green on a bright plain with brown ridges. Jupiter, a little more than half lit, stands in a black sky above the horizon, and the small moon Io to the left of it.](docs/assets/europa.png)
+
+This is the ice of Europa, a moon of Jupiter. It was rendered by [`europa.yiri`](samples/render/europa.yiri), a path tracer written in yiri. Light enters
+the blocks, scatters inside and comes out blue-green, as in real ice.
+
 ![A glass sphere, a golden sphere and an orange sphere stand half under water in a tiled pool. A white sphere and a glass of water stand on the edge.](docs/assets/render.png)
 
-This picture was rendered by [`pool.yiri`](samples/render/pool.yiri), a path tracer written in yiri. The guide of
-[`samples/render`](samples/render/README.md) shows how to render it yourself and explains how it works. The more samples per pixel, the less noise:
-
-![The same part of the picture with 1, 16, 256 and 4,096 samples per pixel](docs/assets/render-samples.png)
+This is a pool with spheres and glass, rendered by [`pool.yiri`](samples/render/pool.yiri). The guide of [`samples/render`](samples/render/README.md) shows
+how to render both pictures yourself and explains how they work.
 
 ## A kernel
 

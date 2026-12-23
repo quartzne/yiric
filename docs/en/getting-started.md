@@ -268,7 +268,7 @@ In the `sequence` line of `yiri plan`, the stages marked `(indirect)` are indire
 queue, the sorted queue and the buffer for the indirect arguments also appear in `generated` lines, with their sizes.
 
 The sort uses the key modulo the number of buckets. The default is 8 buckets. If you have more materials, set the number to match, as in
-`@wavefront(sort: "material", sort_buckets: 64)`. You can use up to 1024 buckets.
+`@wavefront(sort: "material", sort_buckets: 64)`. You can use up to 1024 buckets, or up to 255 with `--target dxil`.
 
 ## 8. Which schedule to use
 

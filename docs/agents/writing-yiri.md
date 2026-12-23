@@ -142,13 +142,15 @@ fn tour(@dispatch_id pixel: uint3, @group_index lane: uint) {
 Rules of form:
 
 - Statements end in `;`. Bodies always have braces. There is no bare `{ … }` block. Parentheses around a condition are optional.
-- A struct has commas between fields (a trailing one is fine) and no `;` after the closing brace.
+- A struct has commas between fields (a trailing one is fine) and no `;` after the closing brace. It cannot have the name of a built-in type
+  (`float3`, `sampler`, `accel` …); `ray`, `hit` and `buffer` get a warning.
 - `for` needs `let name = …`, a condition and one increment. All three must be there. The variable ends with the loop.
 - `++` and `--` are statements, before or after the operand. They are not expressions; neither is `=`.
 - Every `let` can be assigned again. There is no `var` or `mut`. `let x: T;` without a value is zero, each time the statement runs.
 - A name may be declared once per block. An inner block may hide it, and the body of a function may declare the name of a parameter again.
-- `const` works at module level, outside of functions, and inside functions. At module level there is nothing else that holds a value: no global
-  variables, no `groupshared`.
+- `const` works at module level, outside of functions, and inside functions. The names in the initializer of a module-level `const` are those of the
+  module, never locals of the place where it is used. An `enum` has no effect in a kernel file: write a `const` for each value. At module level there
+  is nothing else that holds a value: no global variables, no `groupshared`.
 - Items of a file may come in any order. A function can be called above its definition.
 - `else if`, `break`, `continue`, `return` work as in C. `switch` differs, see section 5.
 - Comments are `// …` and `/* … */`; block comments do not nest.
@@ -187,7 +189,7 @@ and a `@wavefront` kernel cannot keep a `half` between stages. Use `float` unles
 | `return e;` | `int` ↔ `uint` only. `return 1;` in a function that returns `float` is an error |
 | a function argument | any number to any number, but never `float` or `half` to `int` or `uint`: write `f(int(x))`. An `inout` argument is converted in both directions, so an `int` variable does not fit a `float` parameter. Vectors must match exactly |
 | a field in a struct constructor, an argument of `ray_make` | any number, but never a real one for an integer; for a vector field also a scalar (it repeats) or a vector of the same size. A field also takes a `bool` for a number and a number for a `bool` |
-| `const x: T = e;`, the `let` of a `for` | any number, **even a real one for an integer, which is cut**; a `const` also takes a scalar or a vector of the same size for a vector. A warning if `e` is not already allowed by the first row |
+| `const x: T = e;`, the `let` of a `for` | any number, but never a real one for an integer: write `int(2.5)`; also a scalar or a vector of the same size for a vector. A warning if `e` is not already allowed by the first row |
 | a condition of `if`, `while`, `for`, `do`, `?:` | any number: true if not 0 |
 | the index of a buffer, an array or a vector | `int` or `uint`: write `buf[uint(x)]` |
 | the coordinates of a texture | nothing: exactly the types of section 4 |
@@ -253,7 +255,8 @@ fn read_everything(@dispatch_id p: uint3) {
 
 - `.sample` and `.load` always use mip 0. There is no mip argument, no gradient, no gather, no comparison sampler.
 - Sampling filters, so sample only `float` textures. Read integer textures with `.load`.
-- A resource is used by its name. It cannot be stored in a `let`, passed to a function or returned. A function reads the global name directly.
+- A resource is used by its name. It cannot be stored in a `let`, passed to a function (not with `inout` either) or returned. A function reads the
+  global name directly.
 - `constant<S>` and `push<S>` are read field by field. `let c = camera;` does not compile.
 - The order of the `resource` lines is the binding order (slot 0, 1, 2 …). Inserting one in the middle renumbers the rest; append instead.
 - A kernel's manifest lists only the resources that the kernel reaches. The slot numbers keep their gaps.
@@ -274,6 +277,7 @@ of an element as `stride`. A `constant<S>` is laid out as std140.
 - a kernel that never ends: every way through it leads to a loop such as `while true` without `break` or `return`. An endless loop that only some
   inputs reach is refused by dxc. For SPIR-V both compile without a word and hang the GPU.
 - a thread group of more than 1024 threads, or with more than 64 in `z`.
+- `sort_buckets` above 255.
 - blocks nested more than 256 deep in the HLSL, those of called functions and each `else if` included.
 
 **Kernels.** `@kernel` and `@numthreads(x, y, z)` (three positive integer literals) are required, a return type is not allowed. The parameters are
@@ -324,8 +328,10 @@ becomes an integer by itself: where the type above is an integer and one operand
   `all`.
 - `&&`, `||` and `!` need `bool`. `bool` has no arithmetic: write `b ? 1.0 : 0.0`, `float(b)` or `uint(b)`.
 - `a && b` and `a || b` skip `b` when `b` calls a function of yours or a method, reads a resource or does an atomic operation, so
-  `i < buf.len() && buf[i] > 0.0` is safe. A wave function in `b` always runs. `c ? a : b` **always evaluates both sides**.
+  `i < buf.len() && buf[i] > 0.0` is safe. The name of a module-level `const` in `b` counts as its initializer. A wave function in `b` always runs.
+  `c ? a : b` **always evaluates both sides**.
 - `int` against `uint` compares as `uint`: `-1 < 1u` is false.
+- Test for NaN with `isnan(x)`. `x != x` works too, but on D3D12 with `--opt 0` dxc makes it false when the two sides are copies of one value.
 - `c ? a : b` has the type of `a`; `b` is converted unless that would cut it, and an integer literal beside a real number is real: `c ? 1 : 0.5` is
   `float`. A `bool` beside a number is an error. The condition is a scalar, or a number vector of the width of `a` and `b`, which then selects per
   component.
@@ -424,7 +430,7 @@ fn trace_paths(@dispatch_id dtid: uint3) {
 |---|---|
 | `sort: "none"` (default) | three stages: `<kernel>_init`, `_bounce`, `_resolve`. No queue. `@sort_key` is an error |
 | `sort: "material"` | nine stages; hits are sorted by `@sort_key` before shading. Use it when shading is expensive and differs between hits |
-| `sort_buckets: N` | 1 to 1024, default 8. A key goes to bucket `key % N`. Give the number of different keys. Only with `sort: "material"` |
+| `sort_buckets: N` | 1 to 1024, on D3D12 at most 255, default 8. A key goes to bucket `key % N`. Give the number of different keys. Only with `sort: "material"` |
 | `queue: "…"` | a name for the queue. It chooses nothing |
 | `capacity: N` | queue size, only with `sort: "material"`. Leave it out: the host then uses the ray count, and planning fails if it is smaller than that |
 
@@ -459,7 +465,8 @@ All three mean the same in the megakernel.
 - The stages skip threads beyond the ray count. The megakernel does not, so keep the check if you compile both.
 - No other kernel may have the name of a stage (`<kernel>_init` …), not even in other letter case, and no resource the name of a generated buffer
   (`yiri_<kernel>_state` …).
-- Check the manifest: `"schedule": "wavefront"` and the expected `"bounces"`.
+- Check the manifest: `"schedule": "wavefront"` and the expected `"bounces"`. The plan of the host holds at most 1,048,576 dispatches in all rounds
+  together.
 
 ## 10. Threads and memory
 
@@ -497,17 +504,20 @@ Every mistake in the source is reported as `file:line:col: error: …`, in the i
 has no position: it is about the command line, a missing `@kernel`, names that HLSL reserves, or dxc.
 
 `yiric` checks syntax and types first and generates code only when that finds no error. So fixing the last type error can bring new errors: compile
-again until it exits with 0. After a syntax error the parser continues and reports more; fix the first message and compile again.
+again until it exits with 0. With `--deny-warnings` a warning fails too; the last rows of the table are warnings. After a syntax error the parser
+continues and reports more; fix the first message and compile again.
 
 | message | usual cause | fix |
 |---|---|---|
 | `expected a declaration`, many times | `void main(…)`, a `let` or `static` outside of functions, `;` after a struct | `fn`, `const`, drop the `;` |
 | ``expected `;` `` then `expected expression` | a C declaration, `var x`, a cast `(uint)x`, `1U`, `x = i++` | `let`, `uint(x)`, `1u`, two statements |
 | `expected identifier` | a keyword as a name, or a literal like `1.` | rename; `1.0` |
-| `for-loop needs let` | `for (i = 0; …)` | `for (let i = 0; …)` |
-| ``undefined name `…` `` | a function that does not exist (`step`, `mul`, `round`), `half(x)`, `float3x3(…)`, a missing `resource` | section 7 |
-| `type mismatch` | a variable `int` or a negated literal where `float` is expected, a scalar for a vector, `int3` for `uint3`, a scalar as the first argument of a built-in or the first arm of `?:` where a vector is expected | convert: `float(n)`, `-1.0`, `float3(s)` |
-| `… which would cut the fraction; …`, `… would be cut; …` | a real number where the result or the parameter is an integer: `pixel.xy + 0.5`, `sqrt(n)`, `c ? n : 0.5`, `f(1.5)` | convert first, as the message says |
+| ``a `for` declares its variable: …`` | `for (i = 0; …)` | `for (let i = 0; …)` |
+| ``expected `=`, `+=`, `-=`, another assignment, `++` or `--` in the step of a `for`, …`` | `for (…; …; i + 1)` | `i += 1` |
+| ``undefined name `…` `` | a function that does not exist (`step`, `mul`, `round`), `half(x)`, `float3x3(…)`, a missing `resource`, a local name in the initializer of a module-level `const` | section 7; the line below the message says where the `const` is used |
+| `type mismatch` | a variable `int` or a negated literal where `float` is expected, a scalar for a vector, `int3` for `uint3`, `const N: int = 2.5;` | convert: `float(n)`, `-1.0`, `float3(s)`, `int(2.5)` |
+| `` `…` gives the type of its first argument, `float`, and argument 2 is a `float3`; … ``, `` `?:` has the type of its first arm, `float`, and the second arm is a `float3`; … `` | a scalar as the first argument of a built-in or the first arm of `?:`, with a vector after it | the vector first, or `float3(s)` |
+| `… which would cut the fraction; …`, `… would be cut …; …` | a real number where the result or the parameter is an integer: `pixel.xy + 0.5`, `sqrt(n)`, `c ? n : 0.5`, `f(1.5)` | convert first, as the message says |
 | `return type mismatch` | `return 0;` in a function that returns `float` | `return 0.0;` |
 | `argument type mismatch` | a vector of another type or size | convert it |
 | ``argument 2 of `…` is named `…`, not `…`: …`` | names in another order than the parameters, or a wrong name | the declared order, or no names |
@@ -517,8 +527,10 @@ again until it exits with 0. After a syntax error the parser continues and repor
 | ``` `float3` takes one argument or components adding to 3 ``` | wrong number of components | count them |
 | ``` `…` is not assignable ``` | writing to a `const` or to a resource without an index | use a `let` |
 | ``` `…` returns nothing, so its call has no value; … ``` | `let x = f();`, `if f() { … }` with an `f` that has no `->` | call it as a statement |
+| ``function `…` takes 1 argument, got 2: …`` | a wrong number of arguments | the message shows the parameters |
 | ``an index into `…` must be an int or uint scalar, not `float`; …`` | `buf[x]` with a real number or a `bool` | `buf[uint(x)]` |
 | ``` `.sample` on a `texture2d` takes a `float2` coordinate, not a `uint2`: … ``` | a pixel number where a coordinate from 0 to 1 belongs | `t.load(id.xy)`, or `(float2(id.xy) + 0.5) / float2(t.size())` |
+| `` `.sample` takes a sampler resource and one coordinate, got 1 argument(s); … ``, `` `.sample` reads a `texture2d` or a `texture3d`, not a `rwtexture2d<float4>`; … `` | no sampler, a mip level, a `rwtexture` | `t.sample(s, uv)`; `t[p]` for a `rwtexture` |
 | ``duplicate name `…` ``, ``duplicate field `…` …``, ``duplicate parameter `…` …`` | declared twice in a block; overloading; the same name in an imported file; two fields `pad` | rename |
 | ``` `t0` is reserved: … ``` | a name of `t` and digits | rename |
 | `resource type must be …` | `rwbuffer<…>`, `StructuredBuffer<…>` | section 4 |
@@ -527,6 +539,7 @@ again until it exits with 0. After a syntax error the parser continues and repor
 | ``` `@numthreads` takes exactly three arguments, got 1 ``` | `@numthreads(64)` | `@numthreads(64, 1, 1)` |
 | ``ray query used before `trace` `` | no `q.trace`, or `q` passed to a function | section 8 |
 | `recursion is not allowed in kernels: …` | a function that reaches itself, through others or through the initializer of a module-level `const` too | write a loop |
+| ``const `…` refers to itself (…); …`` | a ring of module-level `const` | give one of them a value of its own |
 | ``` `switch` case falls through: end it with `break;`, … ``` | a case without an end | add `break;` |
 | ``` `case` label must be an integer constant: … ``` | `case 1 + 1:`, `case 1.0:`, a local name | a literal, or a module-level `const` that holds one |
 | ``index 4 is out of range for `float[4]`: …`` | constant index | valid indices end at N - 1 |
@@ -539,7 +552,10 @@ again until it exits with 0. After a syntax error the parser continues and repor
 | ``` `*` works on two matrices of the same type, … ``` | matrix × vector | `dot` with rows |
 | ``` `cross` takes two 3-component vectors, not `float4`; … ``` | `cross(a4, b4)` | `cross(a4.xyz, b4.xyz)` |
 | ``` `…` is a resource, not a value: … ``` | a resource stored in a `let` or returned | use its name |
-| ``parameter `…` of `…` cannot be a `buffer<float>`: a resource cannot be copied; …`` | a resource as a parameter | use its name in the function |
+| ``parameter `…` of `…` cannot be a `buffer<float>`: a resource cannot be copied; …``, ``the result of `…` cannot be a `buffer<float>`: …`` | a resource as a parameter, `inout` or not, or as a result | use its name in the function |
+| ``resource `…` is a `buffer<…>`, and `…` holds no data, …`` | a struct without fields as an element | give the struct a field |
+| ``struct `float3` has the name of a built-in type, and `float3` always means that type; …`` | a struct named like a scalar, a vector, a matrix, `void`, `sampler`, `accel` or `ray_query` | rename the struct |
+| `` `ray_make` works with the built-in type `ray` (…), and the struct `ray` of this program has other fields; … `` | your own `struct ray` or `struct hit` | rename the struct |
 | ``a 2D texture is addressed with an `int2` or `uint2`, not a `uint3`; …`` | a `rwtexture2d` indexed with `uint3` or with real numbers | `t[id.xy]`, `t[int2(p)]` |
 | ``cannot assign to `…`: only the host writes a `constant<T>`; …`` | writing to `constant<S>` or `push<S>` | it is read-only |
 | ``` `…` is a `constant<…>` resource, which is read one field at a time, … ``` | `let c = camera;` | read its fields |
@@ -550,9 +566,10 @@ again until it exits with 0. After a syntax error the parser continues and repor
 | ``the `module` line makes this a host file, …``, `this is a host file (…), …` | a `module` line, or an `enum` and no `@kernel` | remove it |
 | ``the elements of `…` are 12 bytes apart in HLSL and 16 in the manifest, …``, ``` `…` is at byte 4 in HLSL and at byte 16 in the layout of the manifest, … ```, ``the columns of the matrix `…` are 12 bytes apart in HLSL …`` | a layout D3D12 cannot take | section 4 |
 | ``one element of `…` takes 2052 bytes, and Direct3D 12 takes at most 2048; …`` | a large struct in a `buffer`, with `--target hlsl` or `dxil` | several buffers |
-| ``… is a group of 2048 threads, and Direct3D 12 takes at most 1024, …`` | a thread group too large for `--target hlsl` or `dxil` | a smaller group |
+| ``… is a group of 2048 threads, and Direct3D 12 takes at most 1024; …`` | a thread group too large for `--target hlsl` or `dxil` | a smaller group |
+| ``` `sort_buckets: 256` of `…` is more than the queue holds with Direct3D 12, … ``` | more than 255 buckets, with `--target hlsl` or `dxil` | at most 255 |
 | `this loop never ends: …`, `yiric: dxc failed for entry …` with the warning `nothing leaves this loop, …` | `while true` without a way out, with `--target hlsl` or `dxil` | `break` or `return`, on every path |
-| ``kernel `Blur` differs from kernel `blur` only in the case of its letters, …`` | the names of two kernels, or of a kernel and a stage | rename one |
+| ``kernel `blur` differs from kernel `Blur` only in the case of its letters, …`` | the names of two kernels, or of a kernel and a stage | rename one |
 | ``kernel `…` makes more than 100000 calls, …`` | functions that call functions many times over: every call puts a copy into the shader | a loop, or fewer calls |
 | ``` `@wavefront` needs a bounce loop, and `…` has none: … ``` | no trace in the bounce loop, or it is inside a function | trace in the loop |
 | ``the number of rounds of `…`'s bounce loop must be known when the kernel is compiled; …`` | the loop head | section 9, rule 2 |
@@ -564,6 +581,11 @@ again until it exits with 0. After a syntax error the parser continues and repor
 | ``the hit branch of the `if` on `q.committed()` in `…` is empty, …`` | `if !q.committed() { break; }` with the hit code after it | put the hit code into the `else` |
 | ``the ray query `…` is not traced in the stage of `…` that reads it here: …`` | `q` used after `@sort_key`, after the loop or in a later round | use `h`, or copy what you need first |
 | ``` `…` (`half`) lives across a wavefront stage cut of `…`, … ``` | the ray state cannot hold this type | a `float`, or keep the value within a stage |
+| ``the bounce loop of `…` runs up to 900000 rounds, and the plan of the host lists every dispatch of every round, at most 1048576: …`` | warning: more rounds than a host can plan | a smaller bound |
+| ``this statement does nothing: the result of `==` is not used; …`` | warning: `a == b;` as a statement | `a = b;` |
+| ``the declaration `fn …` differs from the definition `fn …`, …``, ``the declaration `fn …` has no definition; …`` | warning: a function line that ends in `;` | remove it, functions need no declaration |
+| ``struct `…` has the name of a built-in type …`` | warning: your own `ray`, `hit`, `buffer` … | rename the struct |
+| ``enum `…` does nothing in a kernel file; …`` | warning: an `enum` beside a kernel | a `const` for each value |
 
 A library file that uses a resource by name does not pass `--check` on its own; check a file that imports it.
 
@@ -571,9 +593,9 @@ A library file that uses a resource by name does not pass `--check` on its own; 
 
 | you write | what happens | write |
 |---|---|---|
-| `const N: int = 2.5;` `for (let i: int = 0.5; …)` | the number is cut. A warning | `int(…)` where you mean it |
+| `o[0] == 1.0;` | nothing is stored. A warning | `o[0] = 1.0;` |
 | `i < n ? b[i] : 0.0` | `b[i]` is read even if `i` is out of range | an `if` |
-| your own `fn lerp(…)` or `struct lerp` | used instead of the built-in, also by imported files | another name |
+| your own `fn lerp(…)`, `struct lerp` or `struct ray` | used instead of the built-in, also by imported files. A warning only for `ray` and `hit` | another name |
 | a function with a result that can reach its end | an undefined value. A warning | return on every path |
 | `if near { q.trace(…); }`, then `q.committed()` | undefined where the trace did not run | read `q` in the same branch |
 | `a[i]` with `i` out of range, also negative | the last element | check `i` |

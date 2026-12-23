@@ -111,8 +111,8 @@ under both schedules, megakernel and wavefront, and compares those in the same w
 - Run one GPU program at a time, with a time limit, and end what you started. Timings are only comparable if nothing else uses the GPU.
 - The viewers `yiri_view` and `yiri_dx12_view` open a window. They are for people. `yiri_bench --view` opens none: it downloads a scene, traces it on
   the GPU and writes a picture to `build/bench/`.
-- The hosted CI (Linux with GCC and Clang, Windows with MSVC) has no GPU: a green run says nothing about these tests. If you could not run them, say
-  so plainly.
+- The hosted CI (Linux with GCC and Clang, Windows with MSVC, macOS with Clang) has no GPU: a green run says nothing about these tests. If you could
+  not run them, say so plainly.
 - For a kernel that hangs: [docs/en/gpu-tracking.md](docs/en/gpu-tracking.md).
 
 ### Adding a test
@@ -182,7 +182,8 @@ are not installed.
 
 - an error for a source that compiled, even a source that makes no sense. Give a warning instead.
 - another meaning for a source that compiled. This includes a new keyword, another result type, another order of evaluation, and a new constructor
-  such as `half(…)`, because constructors win over a user's function. A new built-in function is no break: there the user's function or struct wins.
+  such as `half(…)`, because constructors win over a user's function. A new built-in function is no break: there the user's function or struct wins. A
+  new built-in type has to lose to a user's struct of the same name in the same way.
 - a removed or renamed flag, value, file, field, header, function or CMake target; another exit code; a new required field in the manifest.
 - another slot number for a resource.
 

@@ -96,6 +96,7 @@ kernel does not use and functions that it does not call do not matter. The follo
 - Resources that HLSL would lay out differently from the manifest, for example `buffer<float3>`. All the rules are in [Host
   contract](host-contract.md#element-layout-and-stride).
 - `@numthreads` with more than 1024 threads, or with z above 64.
+- `sort_buckets` above 255.
 - A `buffer<T>` in which one element is larger than 2048 bytes.
 - `.sample` on an integer texture.
 - A kernel that never ends. This is a kernel in which every path leads to a loop whose condition is always true and that contains no `break` and no
@@ -202,9 +203,9 @@ yiric: 1 error(s), 0 warning(s)
   `yiric: no @kernel entry point to compile in lib.yiri`.
 - Errors in the step that generates code, after names and types have been checked (code-generation errors), have the same form and also give a
   position. Comparing two vectors with `==` is such an error.
-- `yiric` takes at most 49,999 operators in a row in one expression, although the message says 50000. A chain of module constants can have any length,
-  but it ends at 400 if the constants call your functions or if `&&` or `||` skips its right side in them. The
-  [Language reference](language.md#limits) lists all limits.
+- `yiric` takes at most 49,999 operators in a row in one expression. A chain of module constants can have any length, but a constant that calls your
+  functions, or in which `&&` or `||` skips its right side, can lead through at most 399 other constants. The [Language reference](language.md#limits)
+  lists all limits.
 - If `dxc` rejects a shader with `--target dxil`, its messages appear unchanged. Examples are a loop that never ends, but only for some inputs, and a
   statement that stores the result of dividing an integer by 0. `yiric` adds a warning with the position in the source for each place that may be the
   cause. The position in the messages of `dxc` refers to the HLSL file `<prefix>.<entry>.hlsl`, which `yiric` writes temporarily and then deletes. Add
@@ -254,7 +255,8 @@ way. You do not need it to write kernels.
 
 The contents of a file decide which of the two it is. With a `module` line, it is a host file. Without one, it is a kernel file if it has at least one
 `@kernel`. If it has no `@kernel` either, it is a host file if it has an `enum` or an `@host`. A file with none of the four is treated as a library
-that kernels import.
+that kernels import. If a file has both a `module` line and a `@kernel`, compiling it to a shader and `--check` both exit with 2. With `--target cpp`
+it is a host file, and a warning says that `@kernel` does nothing in it.
 
 ```bash
 yiric tool.yiri --check
@@ -289,7 +291,7 @@ Text lines do not start with `{`. A program that reads the output only has to pa
 | `severity` | `"error"` or `"warning"` |
 | `message` | The text of the diagnostic |
 | `import_chain` | Present only in diagnostics from an imported file. The paths along the chain of imports from the input file to that file, including both ends |
-| `notes` | Present only if there are additional lines. In the text, they are indented by two spaces. The directories that were searched for an import appear here |
+| `notes` | Present only if there are additional lines. In the text, they are indented by two spaces. The directories that were searched for an import appear here, and so does the place where a constant with a mistake is used |
 
 - The strings are valid UTF-8. Bytes that are not UTF-8 are replaced by U+FFFD.
 - Fields may be added. Ignore fields that you do not know.
@@ -315,7 +317,8 @@ determines the install root. Without it, the install root is:
 | Windows | `%LOCALAPPDATA%\yiri` |
 | Others | `~/.yiri` |
 
-If `YIRI_HOME` is `%USERPROFILE%`, `%LOCALAPPDATA%` or `$HOME` itself, `yiri` refuses to install. Use a directory below it.
+If `YIRI_HOME` is `%USERPROFILE%`, `%LOCALAPPDATA%` or `$HOME` itself, `yiri` refuses to install. Use a directory below it. If the install root
+already contains a directory named `env`, or a file `env` that `yiri install` did not write, `yiri install` copies nothing and exits with 1.
 
 **Windows.** `yiri install` puts `bin` at the front of the user `PATH`. Terminals that you open after that find `yiri`. It also gives `.yiri` files
 the yiri icon in Explorer. For this, it writes only the path of the picture to the current user's registry
@@ -344,8 +347,9 @@ If you installed with a different `YIRI_HOME`, use the `env` file below that dir
 yiri uninstall
 ```
 
-This deletes the installed files. On Windows it also removes the entry in the user `PATH` and the registration of the file icon. With `--keep-path`,
-`PATH` stays as it is. On Linux and macOS, you delete the line from your shell's startup file yourself.
+This deletes the installed files. Anything else in the install root stays as it is. On Windows it also removes the entry in the user `PATH` and the
+registration of the file icon. With `--keep-path`, `PATH` stays as it is. On Linux and macOS, you delete the line from your shell's startup file
+yourself.
 
 Windows cannot delete the file of a program that is running. If you uninstall with the installed `yiri`, it therefore moves its own `yiri.exe` to the
 temporary directory and tells you where it is. You can delete the moved file later. If moving is not possible either (this happens when the temporary
@@ -418,10 +422,11 @@ is the dispatch order. Indirect dispatches are marked `(indirect)`.
 |---|---|
 | `--rays N` | The ray count. The default is 1024 |
 | `--width W`, `--height H` | The image size. A kernel whose `dispatch` is `extent` needs both |
-| `--bounces N` | The number of bounces to run. Without this option, `bounces` from the manifest is used |
+| `--bounces N` | The number of bounces to run. Without this option, `bounces` from the manifest is used. A plan holds at most 1,048,576 dispatches |
 
 If the manifest has several kernels, only the first one is planned. If a value is not a number or is out of range, `yiri` exits with 2. If no plan is
-possible, for example because the ray count is greater than `capacity` or because one dispatch has more than 2^32-1 groups, it exits with 1.
+possible, for example because the ray count is greater than `capacity`, because one dispatch has more than 2^32-1 groups or because there are too many
+dispatches, it exits with 1.
 
 ### `yiri compile <dir>`
 

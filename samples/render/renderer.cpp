@@ -70,13 +70,18 @@ Renderer::Renderer(const Gpu& gpu, const Scene& scene) : gpu_(gpu) {
   triangle_material_ = upload(gpu, mesh.triangle_material);
   materials_ = upload(gpu, scene.materials);
   view_ = take(gpu.upload<View>(std::span(&scene.view, 1), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT));
+  if (!scene.coating.empty()) {
+    coating_ = upload(gpu, scene.coating);
+    sky_ = take(gpu.upload<Sky>(std::span(&scene.sky, 1), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT));
+    jupiter_map_ = upload(gpu, scene.jupiter_map);
+  }
   accel_ = build_accel(gpu, vertices_, static_cast<uint32_t>(mesh.vertices.size()), sizeof(Vertex), indices_,
                        static_cast<uint32_t>(mesh.triangle_material.size()));
 }
 
 Renderer::~Renderer() {
   accel_.destroy(gpu_);
-  for (const Buffer& b : {vertices_, indices_, triangle_material_, materials_, view_}) gpu_.destroy_buffer(b);
+  for (const Buffer& b : {vertices_, indices_, triangle_material_, materials_, view_, coating_, sky_, jupiter_map_}) gpu_.destroy_buffer(b);
 }
 
 Rendering Renderer::render(const std::string& kernels, const std::string& schedule, uint32_t samples) const {
@@ -89,7 +94,8 @@ Rendering Renderer::render(const std::string& kernels, const std::string& schedu
   host.tlas = accel_.tlas;
   host.ray_count = pixels_;
   host.named = {{"vertices", &vertices_}, {"indices", &indices_}, {"triangle_material", &triangle_material_},
-                {"materials", &materials_}, {"view", &view_}, {"accumulated", &accumulated}};
+                {"materials", &materials_}, {"view", &view_}, {"accumulated", &accumulated},
+                {"coating", &coating_}, {"sky", &sky_}, {"jupiter_map", &jupiter_map_}};
   const auto kernel = take(yiri::vk::StagedKernel::build(gpu_, kernels + "/" + schedule + ".yiri.json", kernels, schedule, host));
 
   const VkQueryPool timestamps = create_timestamps(gpu_);
