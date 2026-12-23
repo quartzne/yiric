@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## 1.0.0 (unreleased)
+## 1.0.0
 
 This is the first public release, with language v1, manifest schema 1 and XML interchange format 1.0.
 [Versions and compatibility](docs/en/compatibility.md) says what is promised for 1.x.
