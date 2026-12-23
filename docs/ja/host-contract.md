@@ -352,7 +352,14 @@ wavefrontカーネルでは、1つのフレームのすべてのステージに�
 
 ### CMakeパッケージ
 
-yiriをビルドしてインストールすると、CMakeパッケージ`yiri`ができます。
+[リリースページ](https://github.com/quartzne/yiric/releases)のライブラリパッケージ(`yiri-lib-<version>-…`)には、CMakeパッケージ`yiri`が、ヘッダー、静的ライブラリと一緒に入っています。そのOSで使えるターゲットがすべてそろっています。好きな場所に展開してください。
+
+| ライブラリパッケージ | ビルド環境 |
+|---|---|
+| Windows、x64 | Visual Studio 2022。ランタイムライブラリは`/MD`(Release)と`/MDd`(Debug) |
+| Linux、x64 | Ubuntu 22.04のGCC 11。位置独立コードなので、共有ライブラリにも組み込めます |
+
+ほかのコンパイラやほかのランタイムライブラリを使う場合は、yiriをソースからビルドします。同じCMakeパッケージができます。
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -360,7 +367,7 @@ cmake --build build --config Release
 cmake --install build --config Release --prefix "$PWD/inst"
 ```
 
-使う側では、`CMAKE_PREFIX_PATH`にその場所を指定し、次のようにリンクします。
+使う側では、`CMAKE_PREFIX_PATH`に、展開またはインストールしたフォルダーを指定し、次のようにリンクします。
 
 ```cmake
 cmake_minimum_required(VERSION 3.20)
@@ -379,7 +386,7 @@ target_compile_features(print_plan PRIVATE cxx_std_20)
 | `yiri::runtime_vk` | `yiri/runtime_vk.hpp` | Vulkan SDKのある環境で、`YIRI_BUILD_RUNTIME=ON`(既定)でビルドしたとき |
 | `yiri::runtime_dx12` | `yiri/runtime_dx12.hpp` | Windowsで、`YIRI_BUILD_RUNTIME=ON`でビルドしたとき |
 
-- ライブラリはすべて静的です。Visual Studioでは、yiriとエンジンの構成(Release、Debug)が同じでなければリンクできません。
+- ライブラリはすべて静的です。Visual Studioでは、yiriとエンジンの構成(Release、Debug)が同じでなければリンクできません。Windows用のライブラリパッケージには両方が入っていて、CMakeが適切なほうを選びます。ソースからビルドするときも、両方の構成を同じフォルダーにインストールできます。
 - Vulkanが必要なのは`yiri::runtime_vk`だけです。Vulkanが見つからなくてもパッケージは見つかり、`yiri::manifest`を使えます。
 - 特定のターゲットが必要な場合は、`find_package(yiri CONFIG REQUIRED COMPONENTS runtime_vk)`のように書きます。名前は`manifest`、`runtime_vk`、`runtime_dx12`です。ない場合は、`find_package`が理由を示して失敗します。
 - `find_package(yiri 1.0 …)`のようにバージョンを書くと、メジャーバージョンが同じで、書いたバージョン以上のパッケージを受け付けます。

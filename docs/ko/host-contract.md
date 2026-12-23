@@ -406,7 +406,15 @@ wavefront 커널에서는 한 프레임의 모든 스테이지에 같은 바이�
 
 ### CMake 패키지
 
-yiri를 빌드하고 설치하면 CMake 패키지 `yiri`가 생깁니다.
+[릴리스 페이지](https://github.com/quartzne/yiric/releases)의 라이브러리 패키지(`yiri-lib-<version>-…`)에는 CMake 패키지 `yiri`가 헤더, 정적 라이브러리와 함께 들어 있으며, 그 OS에서 쓸 수
+있는 타깃이 모두 있습니다. 원하는 곳에 압축을 풀면 됩니다.
+
+| 라이브러리 패키지 | 빌드한 환경 |
+|---|---|
+| Windows, x64 | Visual Studio 2022. 런타임 라이브러리는 `/MD`(Release)와 `/MDd`(Debug) |
+| Linux, x64 | Ubuntu 22.04의 GCC 11. 위치 독립 코드이므로 공유 라이브러리에도 넣을 수 있습니다 |
+
+다른 컴파일러나 다른 런타임 라이브러리를 쓴다면 yiri를 소스에서 빌드하세요. 같은 CMake 패키지가 생깁니다.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -414,7 +422,7 @@ cmake --build build --config Release
 cmake --install build --config Release --prefix "$PWD/inst"
 ```
 
-패키지를 쓰는 쪽에서는 `CMAKE_PREFIX_PATH`에 설치한 위치를 주고 이렇게 링크합니다.
+패키지를 쓰는 쪽에서는 `CMAKE_PREFIX_PATH`에 압축을 풀었거나 설치한 폴더를 주고 이렇게 링크합니다.
 
 ```cmake
 cmake_minimum_required(VERSION 3.20)
@@ -433,7 +441,8 @@ target_compile_features(print_plan PRIVATE cxx_std_20)
 | `yiri::runtime_vk` | `yiri/runtime_vk.hpp` | Vulkan SDK가 있는 곳에서 `YIRI_BUILD_RUNTIME=ON`(기본)으로 빌드했을 때 |
 | `yiri::runtime_dx12` | `yiri/runtime_dx12.hpp` | Windows에서 `YIRI_BUILD_RUNTIME=ON`으로 빌드했을 때 |
 
-- 라이브러리는 모두 정적입니다. Visual Studio에서는 yiri와 엔진의 구성(Release, Debug)이 같아야 링크됩니다.
+- 라이브러리는 모두 정적입니다. Visual Studio에서는 yiri와 엔진의 구성(Release, Debug)이 같아야 링크됩니다. Windows용 라이브러리 패키지에는 둘 다 들어
+  있고, CMake가 알맞은 쪽을 고릅니다. 소스에서 빌드할 때도 두 구성을 같은 폴더에 설치할 수 있습니다.
 - Vulkan은 `yiri::runtime_vk`에만 필요합니다. Vulkan을 찾지 못해도 패키지는 찾을 수 있고 `yiri::manifest`를 쓸 수 있습니다.
 - 꼭 있어야 하는 타깃은 `find_package(yiri CONFIG REQUIRED COMPONENTS runtime_vk)`처럼 적습니다. 이름은 `manifest`, `runtime_vk`,
   `runtime_dx12`입니다. 타깃이 없으면 `find_package`가 이유를 알려 주며 실패합니다.

@@ -36,6 +36,9 @@ cmake --build build-render --config Release
 With Visual Studio, the program is then in `build-render/Release`, otherwise in `build-render`. It loads the compiled kernels from the build
 directory, so do not delete that directory.
 
+You can also use the library package from the [releases page](https://github.com/quartzne/yiric/releases) instead of the first three commands. Set `CMAKE_PREFIX_PATH` to the unpacked folder.
+The library package does not contain `yiric`, so install the command line too.
+
 | Option | Meaning |
 |---|---|
 | `--scene NAME` | `pool` (default) or `europa` |

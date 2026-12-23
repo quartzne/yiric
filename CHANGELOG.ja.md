@@ -4,6 +4,8 @@
 
 最初の公開リリースです。言語はv1、マニフェストはschema 1、XML交換フォーマットは1.0です。1.xで何を約束するかは、[バージョンと互換性](docs/ja/compatibility.md)で説明しています。
 
+コマンドラインツールは、Windows用のインストーラーとLinux用のアーカイブで配布します。エンジン用のライブラリは、それぞれのOSのライブラリパッケージで配布します。Windows用のライブラリパッケージには、Visual Studio 2022用のReleaseとDebugのライブラリが入っています。
+
 ### 言語
 
 - スカラーの`bool`、`int`、`uint`、`float`、`half`、2～4成分の`float`・`int`・`uint`ベクトル、行列の`float3x3`と`float4x4`、`struct`、固定長配列`T[N]`、モジュールレベルの`const`で書く定数テーブル。

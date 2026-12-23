@@ -114,7 +114,18 @@ cmake --build build --config Release --target yiric yiri_bench
 
 ## ビルドとインストール
 
-必要なのは、C++20のコンパイラとCMake 3.20以降です。ほかのツールは、あるときだけ使われます。なければ、そのツールを必要とする部分だけが省かれます。
+yiriを自分でビルドする必要はありません。[リリースページ](https://github.com/quartzne/yiric/releases)に、次のファイルがあります。
+
+| ファイル | 用途 |
+|---|---|
+| `yiri-cli-<version>-windows-x64-setup.exe` | Windowsのコマンドラインで使う場合。インストーラーが`yiric`と`yiri`をユーザーフォルダーにコピーし、`PATH`に追加します。管理者権限は必要ありません |
+| `yiri-cli-<version>-linux-x64.tar.gz` | Linuxのコマンドラインで使う場合。展開して、そのフォルダーで`./yiri install`を実行します |
+| `yiri-lib-<version>-windows-x64.zip` | Windowsのエンジンで使う場合。ヘッダー、ReleaseとDebugの静的ライブラリ、CMakeパッケージ、ドキュメント、サンプルが入っています |
+| `yiri-lib-<version>-linux-x64.tar.gz` | Linuxのエンジンで使う場合。内容はWindows用と同じです |
+
+インストーラーには署名がないので、初めて起動するときにWindowsが警告を表示します。ファイルのチェックサムは、同じページの`SHA256SUMS`にあります。ライブラリパッケージの使い方は、[ホスト契約](docs/ja/host-contract.md#cmakeパッケージ)で説明しています。macOSでは、ソースからビルドしてください。
+
+ソースからビルドするには、C++20のコンパイラとCMake 3.20以降が必要です。ほかのツールは、あるときだけ使われます。なければ、そのツールを必要とする部分だけが省かれます。
 
 | あるもの | できること |
 |---|---|
@@ -139,7 +150,7 @@ ctest --test-dir build -C Release -LE runtime --output-on-failure
 - Visual Studioでは、`--config Release`と`-C Release`を省略しないでください。`-C`がないと、`ctest`はテストを実行できません。このとき、CMakeが`CMAKE_BUILD_TYPE`は使われないと警告しますが、そのままでかまいません。
 - 必要のない部分は、CMakeの構成時に外します。`-DYIRI_BUILD_RUNTIME=OFF`はリファレンスランタイムを、`-DYIRI_BUILD_BENCH=OFF`はベンチマークを、`-DYIRI_BUILD_VIEW=OFF`はWindows用のビューアーと、D3D12での動作を試すプログラム(`yiri_dx12_smoke`、`yiri_dx12_wave_smoke`)を外します。
 
-コマンドラインで使うには`yiri install`で、エンジンで使うには`cmake --install`でインストールします。
+ビルドしたyiriは、コマンドラインで使うには`yiri install`で、エンジンで使うには`cmake --install`でインストールします。
 
 ```bash
 ./build/yiri install

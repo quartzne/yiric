@@ -320,6 +320,11 @@ determines the install root. Without it, the install root is:
 If `YIRI_HOME` is `%USERPROFILE%`, `%LOCALAPPDATA%` or `$HOME` itself, `yiri` refuses to install. Use a directory below it. If the install root
 already contains a directory named `env`, or a file `env` that `yiri install` did not write, `yiri install` copies nothing and exits with 1.
 
+**The packages.** On Windows, the installer from the [releases page](https://github.com/quartzne/yiric/releases) runs `yiri install` for you and shows its message if it fails. With
+`/VERYSILENT /SUPPRESSMSGBOXES`, the installer opens no window, and its exit code is 0 only if the installation succeeded. It also puts yiri in the list
+of installed apps in the Windows settings and keeps a copy of `yiri.exe` for that entry in `%LOCALAPPDATA%\Programs\yiri`. On Linux, you run
+`./yiri install` in the folder of the unpacked archive.
+
 **Windows.** `yiri install` puts `bin` at the front of the user `PATH`. Terminals that you open after that find `yiri`. It also gives `.yiri` files
 the yiri icon in Explorer. For this, it writes only the path of the picture to the current user's registry
 (`HKCU\Software\Classes\.yiri\DefaultIcon`), so it needs no administrator rights, and the program that opens the files does not change. If another
@@ -350,6 +355,10 @@ yiri uninstall
 This deletes the installed files. Anything else in the install root stays as it is. On Windows it also removes the entry in the user `PATH` and the
 registration of the file icon. With `--keep-path`, `PATH` stays as it is. On Linux and macOS, you delete the line from your shell's startup file
 yourself.
+
+If you used the installer for Windows, remove yiri in the list of installed apps in the Windows settings. That entry runs `yiri uninstall` and then
+removes itself. If you run only `yiri uninstall`, the entry stays until you remove it there. In both cases `YIRI_HOME` has to be the same as when you
+installed.
 
 Windows cannot delete the file of a program that is running. If you uninstall with the installed `yiri`, it therefore moves its own `yiri.exe` to the
 temporary directory and tells you where it is. You can delete the moved file later. If moving is not possible either (this happens when the temporary

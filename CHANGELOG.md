@@ -5,6 +5,9 @@
 This is the first public release, with language v1, manifest schema 1 and XML interchange format 1.0.
 [Versions and compatibility](docs/en/compatibility.md) says what is promised for 1.x.
 
+The release has an installer for Windows and an archive for Linux with the command line, and a library package for engines for each of the two systems.
+The library package for Windows contains Release and Debug libraries for Visual Studio 2022.
+
 ### Language
 
 - The scalars `bool`, `int`, `uint`, `float` and `half`, vectors of `float`, `int` and `uint` with 2 to 4 components, the matrices `float3x3` and

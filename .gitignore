@@ -1,7 +1,6 @@
 /build*
 /inst*
 /tmp
-/_CPack_Packages/
 /*.zip
 /*.tar.gz
 /selfhost/stage1.cpp

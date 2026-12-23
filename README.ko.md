@@ -132,7 +132,19 @@ cmake --build build --config Release --target yiric yiri_bench
 
 ## 빌드와 설치
 
-C++20 컴파일러와 CMake 3.20 이상이 있으면 됩니다. 나머지 도구는 있을 때만 쓰이고, 없으면 그 도구가 필요한 부분만 빠집니다.
+yiri를 직접 빌드하지 않아도 됩니다. [릴리스 페이지](https://github.com/quartzne/yiric/releases)에서 다음 파일을 받을 수 있습니다.
+
+| 파일 | 용도 |
+|---|---|
+| `yiri-cli-<version>-windows-x64-setup.exe` | Windows에서 명령줄로 쓸 때. 설치 프로그램이 `yiric`과 `yiri`를 사용자 폴더에 복사하고 `PATH`에 추가합니다. 관리자 권한은 필요 없습니다 |
+| `yiri-cli-<version>-linux-x64.tar.gz` | Linux에서 명령줄로 쓸 때. 압축을 풀고 그 폴더에서 `./yiri install`을 실행합니다 |
+| `yiri-lib-<version>-windows-x64.zip` | Windows에서 엔진에 넣을 때. 헤더, Release와 Debug용 정적 라이브러리, CMake 패키지, 문서, 샘플이 들어 있습니다 |
+| `yiri-lib-<version>-linux-x64.tar.gz` | Linux에서 엔진에 넣을 때. 들어 있는 것은 Windows용과 같습니다 |
+
+설치 프로그램에는 서명이 없어서 처음 실행할 때 Windows가 경고를 표시하며, 파일의 체크섬은 같은 페이지의 `SHA256SUMS`에 있습니다. 라이브러리 패키지를 쓰는
+방법은 [호스트 계약](docs/ko/host-contract.md#cmake-패키지)에서 설명합니다. macOS에서는 소스에서 빌드하세요.
+
+소스에서 빌드하려면 C++20 컴파일러와 CMake 3.20 이상이 필요합니다. 나머지 도구는 있을 때만 쓰이고, 없으면 그 도구가 필요한 부분만 빠집니다.
 
 | 있으면 | 할 수 있는 것 |
 |---|---|
@@ -159,7 +171,7 @@ ctest --test-dir build -C Release -LE runtime --output-on-failure
 - 필요 없는 부분은 구성할 때 뺄 수 있습니다. `-DYIRI_BUILD_RUNTIME=OFF`는 참조 런타임을, `-DYIRI_BUILD_BENCH=OFF`는 벤치마크를,
   `-DYIRI_BUILD_VIEW=OFF`는 Windows용 뷰어와 D3D12 시험 프로그램(`yiri_dx12_smoke`, `yiri_dx12_wave_smoke`)을 뺍니다.
 
-명령줄에서 쓰려면 `yiri install`로, 엔진에서 쓰려면 `cmake --install`로 설치하세요.
+빌드한 yiri를 명령줄에서 쓰려면 `yiri install`로, 엔진에서 쓰려면 `cmake --install`로 설치하세요.
 
 ```bash
 ./build/yiri install

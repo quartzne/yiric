@@ -92,7 +92,7 @@ What `cmake --install` installs is the public part of the package. The rest of t
 | `yiri/image_formats.inc`. A table of the names of the texture storage formats with their Vulkan and DXGI formats | `include/` |
 | `yiri/runtime_vk.hpp`. If the Vulkan runtime was built | `include/` |
 | `yiri/runtime_dx12.hpp`. If the D3D12 runtime was built | `include/` |
-| The static libraries `yiri_manifest`, `yiri_runtime_vk`, `yiri_runtime_dx12` | `lib/` |
+| The static libraries `yiri_manifest`, `yiri_runtime_vk`, `yiri_runtime_dx12`. On Windows, the names of the Debug libraries end in `d` | `lib/` |
 | The CMake package `yiri` | `lib/cmake/yiri/` |
 | The JSON schema of the manifest | `share/yiri/schema/` |
 | Documents, examples and license | `share/doc/yiri/` |

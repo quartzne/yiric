@@ -5,6 +5,9 @@
 첫 공개 릴리스입니다. 언어 v1, 매니페스트 schema 1, XML 교환 형식 1.0을 담고 있습니다. 1.x에서 무엇을 약속하는지는
 [버전과 호환](docs/ko/compatibility.md)에 있습니다.
 
+명령줄 도구는 Windows용 설치 프로그램과 Linux용 압축 파일로, 엔진에 넣을 라이브러리는 두 OS의 라이브러리 패키지로 배포합니다. Windows용 라이브러리 패키지에는
+Visual Studio 2022용 Release와 Debug 라이브러리가 들어 있습니다.
+
 ### 언어
 
 - 스칼라 `bool`, `int`, `uint`, `float`, `half`, `float`·`int`·`uint`의 2~4성분 벡터, 행렬 `float3x3`과 `float4x4`, `struct`, 고정 크기 배열 `T[N]`,

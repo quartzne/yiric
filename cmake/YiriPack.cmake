@@ -2,18 +2,14 @@ include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
 function(yiri_add_pack)
-  set(CPACK_PACKAGE_NAME "yiri")
-  set(CPACK_PACKAGE_VENDOR "yiri")
-  set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
-  set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "yiri ${PROJECT_VERSION} (language v${YIRI_LANGUAGE_VERSION})")
-  set(CPACK_GENERATOR "TGZ;ZIP")
-  set(CPACK_PACKAGE_FILE_NAME "yiri-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}")
-  set(CPACK_SOURCE_GENERATOR "TGZ")
-  string(REGEX REPLACE "([][+.*()^$?|\\\\])" "\\\\\\1" _root "${CMAKE_SOURCE_DIR}")
-  set(CPACK_SOURCE_IGNORE_FILES
-    "^${_root}/build[^/]*/" "^${_root}/inst[^/]*/" "^${_root}/tmp/" "^${_root}/[.](git|claude|vscode)/" "^${_root}/_CPack_Packages/"
-    "/__pycache__/" "[.](zip|exe|dll|lib|spv|dxil|vsix|pyc)$" "[.]tar[.]gz$")
-  include(CPack)
+  foreach(_library yiri_manifest yiri_runtime_vk yiri_runtime_dx12)
+    if(TARGET ${_library})
+      set_target_properties(${_library} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+      if(WIN32)
+        set_target_properties(${_library} PROPERTIES DEBUG_POSTFIX d)
+      endif()
+    endif()
+  endforeach()
 
   install(TARGETS yiric yiri
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}

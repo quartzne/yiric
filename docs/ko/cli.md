@@ -302,6 +302,11 @@ yiric: 1 error(s), 0 warning(s)
 `YIRI_HOME`이 `%USERPROFILE%`, `%LOCALAPPDATA%`, `$HOME` 자체이면 설치를 거부합니다. 그 아래의 폴더를 지정하세요. 설치 루트에 `env`라는 폴더나, `yiri install`이 쓰지 않은 `env` 파일이 이미 있으면
 `yiri install`은 아무것도 복사하지 않고 1로 끝납니다.
 
+**패키지.** Windows에서는 [릴리스 페이지](https://github.com/quartzne/yiric/releases)의 설치 프로그램이 `yiri install`을 대신 실행하고, 실패하면 그 메시지를 보여 줍니다.
+`/VERYSILENT /SUPPRESSMSGBOXES`를 주면 설치 프로그램이 창을 열지 않으며, 설치에 성공했을 때만 종료 코드가 0입니다. 설치 프로그램은 Windows 설정의 설치된
+앱 목록에도 yiri를 추가하고, 그 항목이 쓸 `yiri.exe`를 `%LOCALAPPDATA%\Programs\yiri`에 하나 더 둡니다. Linux에서는 압축을 푼 폴더에서
+`./yiri install`을 실행하세요.
+
 **Windows.** 사용자 `PATH`의 맨 앞에 `bin`을 넣습니다. 새로 연 터미널부터 `yiri`를 쓸 수 있습니다. 탐색기의 `.yiri` 파일에는 yiri 아이콘을 붙입니다.
 현재 사용자의 레지스트리에 그림의 경로만 쓰므로(`HKCU\Software\Classes\.yiri\DefaultIcon`) 관리자 권한이 필요 없고, 파일을 여는 프로그램은 바뀌지
 않습니다. 다른 프로그램이 이미 `.yiri`를 맡고 있으면 건드리지 않고 알려 줍니다.
@@ -330,6 +335,9 @@ yiri uninstall
 
 설치한 파일을 지웁니다. 설치 루트에 있던 다른 것은 건드리지 않습니다. Windows에서는 사용자 `PATH`의 항목과 파일 아이콘 등록도 지우며, `--keep-path`를 주면 `PATH`는 그대로 둡니다. Linux와 macOS에서는 셸의 시작 파일에 넣은 줄을
 직접 지우세요.
+
+Windows에서 설치 프로그램으로 설치했다면 Windows 설정의 설치된 앱 목록에서 yiri를 제거하세요. 그 항목이 `yiri uninstall`을 실행한 다음 자신도 목록에서
+지웁니다. `yiri uninstall`만 실행하면 목록의 항목은 거기서 제거할 때까지 남아 있습니다. 어느 쪽이든 `YIRI_HOME`이 설치할 때와 같아야 합니다.
 
 Windows에서는 실행 중인 프로그램의 파일을 지울 수 없습니다. 그래서 설치된 `yiri`로 제거하면 그 `yiri.exe`를 임시 디렉터리로 옮기고 어디로 옮겼는지
 알려 줍니다. 옮긴 파일은 나중에 지워도 됩니다. 옮길 수도 없으면(예를 들어 임시 디렉터리가 다른 드라이브에 있을 때) 남은 파일의 경로를 출력하고 1로

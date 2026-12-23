@@ -8,7 +8,7 @@ endif()
 if(TARGET yiric)
   set(_yiric $<TARGET_FILE:yiric>)
 else()
-  find_program(YIRIC_EXE yiric HINTS "${yiri_DIR}/../../../bin" "$ENV{HOME}/.yiri/bin" "$ENV{USERPROFILE}/.yiri/bin" REQUIRED)
+  find_program(YIRIC_EXE yiric HINTS "${yiri_DIR}/../../../bin" "$ENV{HOME}/.yiri/bin" "$ENV{LOCALAPPDATA}/yiri/bin" REQUIRED)
   set(_yiric "${YIRIC_EXE}")
 endif()
 

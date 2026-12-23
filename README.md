@@ -138,8 +138,20 @@ cmake --build build --config Release --target yiric yiri_bench
 
 ## Build and install
 
-You need a C++20 compiler and CMake 3.20 or later. The other tools are used only if they are present. If one is missing, only the parts that need it
-are left out.
+You do not have to build yiri yourself. The [releases page](https://github.com/quartzne/yiric/releases) has these files:
+
+| File | What it is for |
+|---|---|
+| `yiri-cli-<version>-windows-x64-setup.exe` | The command line on Windows. The installer copies `yiric` and `yiri` to your user folder and adds them to `PATH`. It needs no administrator rights |
+| `yiri-cli-<version>-linux-x64.tar.gz` | The command line on Linux. Unpack it and run `./yiri install` in its folder |
+| `yiri-lib-<version>-windows-x64.zip` | For an engine on Windows: the headers, the static libraries for Release and Debug, the CMake package, the documents and the samples |
+| `yiri-lib-<version>-linux-x64.tar.gz` | The same for an engine on Linux |
+
+The installer is not signed, so Windows warns you when you start it for the first time, and `SHA256SUMS` on the same page holds the checksums of the
+files. How to use the library package is described in [Host contract](docs/en/host-contract.md#cmake-package). On macOS, build yiri from source.
+
+To build from source, you need a C++20 compiler and CMake 3.20 or later. The other tools are used only if they are present. If one is missing, only
+the parts that need it are left out.
 
 | If you have | You can |
 |---|---|
@@ -166,7 +178,7 @@ ctest --test-dir build -C Release -LE runtime --output-on-failure
 - Turn off the parts you do not need when you configure. `-DYIRI_BUILD_RUNTIME=OFF` leaves out the reference runtimes, `-DYIRI_BUILD_BENCH=OFF` the
   benchmark, and `-DYIRI_BUILD_VIEW=OFF` the Windows viewers and the D3D12 test programs (`yiri_dx12_smoke`, `yiri_dx12_wave_smoke`).
 
-To use yiri from the command line, install it with `yiri install`. To use it from an engine, install it with `cmake --install`.
+After the build, install yiri with `yiri install` to use it from the command line, and with `cmake --install` to use it from an engine.
 
 ```bash
 ./build/yiri install

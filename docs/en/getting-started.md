@@ -1,11 +1,28 @@
 # Getting started
 
-In this tutorial you build yiri, compile a kernel, read the manifest that comes with it, and switch a kernel with bounces to the wavefront schedule.
+In this tutorial you install yiri, compile a kernel, read the manifest that comes with it, and switch a kernel with bounces to the wavefront schedule.
 It is written for people who have used ray queries in HLSL or GLSL. You only compile here, so you don't need a GPU.
 
-## 1. Build and install
+## 1. Install
 
-You need a C++20 compiler and CMake 3.20 or later. `yiric` writes SPIR-V itself, so you don't need another shader compiler.
+You install two programs: the compiler `yiric` and the tool `yiri`. `yiric` writes SPIR-V itself, so you don't need another shader compiler.
+
+**Windows.** Download `yiri-cli-<version>-windows-x64-setup.exe` from the [releases page](https://github.com/quartzne/yiric/releases) and start it. The installer is not signed, so Windows
+shows a warning at the first start. Choose "More info" and then "Run anyway". When the installer has finished, open a new terminal.
+
+**Linux.** Download `yiri-cli-<version>-linux-x64.tar.gz` from the same page, unpack it and install from its folder. The programs run on Ubuntu 22.04
+and on distributions with the same or a newer glibc (2.35).
+
+```bash
+tar -xzf yiri-cli-1.0.0-linux-x64.tar.gz
+cd yiri-cli-1.0.0-linux-x64
+./yiri install
+```
+
+At the end, `yiri install` prints the line `. "$HOME/.yiri/env"`. Add that line to your shell's startup file (`~/.bashrc` or `~/.zshrc`) and open a new
+terminal.
+
+**From source.** On macOS, or if you want to build yiri yourself, you need a C++20 compiler and CMake 3.20 or later.
 
 ```bash
 git clone https://github.com/quartzne/yiric
@@ -15,14 +32,11 @@ cmake --build build --config Release --target yiri
 ./build/yiri install
 ```
 
-On Windows, run the commands in PowerShell. `--target yiri` builds only the compiler `yiric` and the tool `yiri`, which takes a few minutes.
-`yiri install` copies both to your user folder.
+On Windows, run the commands in PowerShell. `--target yiri` builds only `yiric` and `yiri`, which takes a few minutes. `yiri install` copies both to
+your user folder. On Windows it also adds them to `PATH`, so you only have to open a new terminal. On macOS and Linux it prints the line for the startup
+file. To follow along without installing, write `./build/yiric` and `./build/yiri` instead of `yiric` and `yiri` in the commands below.
 
-- On Windows it also adds them to `PATH`. Open a new terminal.
-- On Linux and macOS it prints the line `. "$HOME/.yiri/env"`. Add that line to your shell's startup file (`~/.bashrc` or `~/.zshrc`) and open a new
-  terminal.
-
-To follow along without installing, write `./build/yiric` and `./build/yiri` instead of `yiric` and `yiri` in the commands below. Check that it works:
+Check that it works:
 
 ```text
 $ yiric --version

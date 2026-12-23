@@ -1,0 +1,10 @@
+`yiric` is the compiler and `yiri` the command-line tool. Install both into your user folder:
+
+```bash
+./yiri install
+```
+
+The command copies the programs to `~/.yiri/bin` and prints one line. Add that line to the startup file of your shell (`~/.bashrc` or `~/.zshrc`)
+and open a new terminal. Then try `yiri doctor`. `yiri uninstall` removes the programs again.
+
+The guide: https://github.com/quartzne/yiric/blob/v@VERSION@/docs/en/getting-started.md

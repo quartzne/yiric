@@ -1,10 +1,24 @@
 # はじめに
 
-yiriのビルドから始めて、カーネルを1つコンパイルし、一緒に出力されたマニフェストを読み、バウンスのあるカーネルをwavefrontスケジュールに変えるところまで進みます。HLSLやGLSLでray queryを使ったことがある人向けのドキュメントです。コンパイルしかしないので、GPUはなくてもかまいません。
+yiriのインストールから始めて、カーネルを1つコンパイルし、一緒に出力されたマニフェストを読み、バウンスのあるカーネルをwavefrontスケジュールに変えるところまで進みます。HLSLやGLSLでray queryを使ったことがある人向けのドキュメントです。コンパイルしかしないので、GPUはなくてもかまいません。
 
-## 1. ビルドしてインストールする
+## 1. インストールする
 
-必要なのは、C++20のコンパイラとCMake 3.20以降です。SPIR-Vは`yiric`が直接書き出すので、ほかのシェーダーコンパイラは必要ありません。
+インストールするのは、コンパイラ`yiric`とツール`yiri`の2つのプログラムです。SPIR-Vは`yiric`が直接書き出すので、ほかのシェーダーコンパイラは必要ありません。
+
+**Windows**: [リリースページ](https://github.com/quartzne/yiric/releases)から`yiri-cli-<version>-windows-x64-setup.exe`をダウンロードし、起動します。インストーラーには署名がないので、初めて起動するときにWindowsが警告を表示します。「詳細情報」、「実行」の順に選んでください。インストールが終わったら、新しいターミナルを開きます。
+
+**Linux**: 同じページから`yiri-cli-<version>-linux-x64.tar.gz`をダウンロードして展開し、そのフォルダーでインストールします。Ubuntu 22.04と、glibcのバージョンがそれ以上(2.35以降)のディストリビューションで実行できます。
+
+```bash
+tar -xzf yiri-cli-1.0.0-linux-x64.tar.gz
+cd yiri-cli-1.0.0-linux-x64
+./yiri install
+```
+
+インストールの最後に、`yiri install`が`. "$HOME/.yiri/env"`の1行を表示します。この行をシェルの起動ファイル(`~/.bashrc`または`~/.zshrc`)に追加し、新しいターミナルを開いてください。
+
+**ソースからビルドする場合**: macOSで使うときや、yiriを自分でビルドするときは、C++20のコンパイラとCMake 3.20以降が必要です。
 
 ```bash
 git clone https://github.com/quartzne/yiric
@@ -14,12 +28,9 @@ cmake --build build --config Release --target yiri
 ./build/yiri install
 ```
 
-Windowsでは、PowerShellで実行してください。`--target yiri`は、コンパイラ`yiric`とツール`yiri`だけをビルドし、数分かかります。`yiri install`は、この2つをユーザーフォルダーにコピーします。
+Windowsでは、PowerShellで実行してください。`--target yiri`は、`yiric`と`yiri`だけをビルドし、数分かかります。`yiri install`は、この2つをユーザーフォルダーにコピーします。Windowsでは`PATH`にも追加するので、新しいターミナルを開くだけで使えます。macOSとLinuxでは、起動ファイルに追加する行を表示します。インストールせずに進める場合は、以下の`yiric`と`yiri`を`./build/yiric`と`./build/yiri`に読み替えてください。
 
-- Windowsでは、`PATH`にも追加します。新しいターミナルを開いてください。
-- LinuxとmacOSでは、`yiri install`が表示する`. "$HOME/.yiri/env"`の1行を、シェルの起動ファイル(`~/.bashrc`または`~/.zshrc`)に追加し、新しいターミナルを開いてください。
-
-インストールせずに進める場合は、以下の`yiric`と`yiri`を`./build/yiric`と`./build/yiri`に読み替えてください。正しく動くかどうかを確認します。
+正しく動くかどうかを確認します。
 
 ```text
 $ yiric --version

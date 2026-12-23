@@ -35,6 +35,9 @@ cmake --build build-render --config Release
 프로그램은 Visual Studio에서는 `build-render/Release`에, 그 밖에는 `build-render`에 만들어집니다. 컴파일한 커널을 빌드 디렉터리에서 읽으므로 그
 디렉터리를 지우지 마세요.
 
+처음 세 명령 대신 [릴리스 페이지](https://github.com/quartzne/yiric/releases)의 라이브러리 패키지를 써도 됩니다. `CMAKE_PREFIX_PATH`에 압축을 푼 폴더를 주세요. 라이브러리 패키지에는
+`yiric`이 없으므로 명령줄 도구도 설치해야 합니다.
+
 | 옵션 | 의미 |
 |---|---|
 | `--scene NAME` | `pool`(기본값) 또는 `europa` |

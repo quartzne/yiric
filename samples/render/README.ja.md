@@ -32,6 +32,8 @@ cmake --build build-render --config Release
 
 プログラムは、Visual Studioでは`build-render/Release`に、それ以外では`build-render`にできます。コンパイルしたカーネルをビルドディレクトリから読み込むので、このディレクトリは削除しないでください。
 
+最初の3つのコマンドの代わりに、[リリースページ](https://github.com/quartzne/yiric/releases)のライブラリパッケージを使うこともできます。`CMAKE_PREFIX_PATH`には、展開したフォルダーを指定します。ライブラリパッケージには`yiric`が入っていないので、コマンドラインツールもインストールしてください。
+
 | オプション | 意味 |
 |---|---|
 | `--scene NAME` | `pool`(既定値)、または`europa` |

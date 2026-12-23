@@ -1,11 +1,27 @@
 # 시작하기
 
-yiri를 빌드하고 커널 하나를 컴파일한 뒤, 함께 나온 매니페스트를 읽어 봅니다. 마지막에는 바운스가 있는 커널을 wavefront 스케줄로 바꿔 봅니다. HLSL이나
+yiri를 설치하고 커널 하나를 컴파일한 뒤, 함께 나온 매니페스트를 읽어 봅니다. 마지막에는 바운스가 있는 커널을 wavefront 스케줄로 바꿔 봅니다. HLSL이나
 GLSL에서 ray query를 써 본 사람을 위한 문서입니다. 컴파일만 하므로 GPU는 없어도 됩니다.
 
-## 1. 빌드하고 설치하기
+## 1. 설치하기
 
-C++20 컴파일러와 CMake 3.20 이상이 있으면 됩니다. SPIR-V는 `yiric`이 직접 출력하므로 다른 셰이더 컴파일러가 필요 없습니다.
+설치할 프로그램은 컴파일러 `yiric`과 도구 `yiri`입니다. SPIR-V는 `yiric`이 직접 출력하므로 다른 셰이더 컴파일러가 필요 없습니다.
+
+**Windows.** [릴리스 페이지](https://github.com/quartzne/yiric/releases)에서 `yiri-cli-<version>-windows-x64-setup.exe`를 받아 실행하세요. 설치 프로그램에 서명이 없어서 처음 실행할 때
+Windows가 경고를 표시합니다. "추가 정보"를 누른 다음 "실행"을 누르면 됩니다. 설치가 끝나면 새 터미널을 여세요.
+
+**Linux.** 같은 페이지에서 `yiri-cli-<version>-linux-x64.tar.gz`를 받아 압축을 풀고, 그 폴더에서 설치하세요. Ubuntu 22.04와, glibc 버전이 그와 같거나 더
+높은(2.35 이상) 배포판에서 실행됩니다.
+
+```bash
+tar -xzf yiri-cli-1.0.0-linux-x64.tar.gz
+cd yiri-cli-1.0.0-linux-x64
+./yiri install
+```
+
+설치가 끝날 때 `yiri install`이 `. "$HOME/.yiri/env"` 한 줄을 출력합니다. 이 줄을 셸의 시작 파일(`~/.bashrc`나 `~/.zshrc`)에 넣고 새 터미널을 여세요.
+
+**소스에서 빌드하기.** macOS를 쓰거나 yiri를 직접 빌드하고 싶다면 C++20 컴파일러와 CMake 3.20 이상이 필요합니다.
 
 ```bash
 git clone https://github.com/quartzne/yiric
@@ -15,13 +31,11 @@ cmake --build build --config Release --target yiri
 ./build/yiri install
 ```
 
-Windows에서는 PowerShell에서 실행하세요. `--target yiri`는 컴파일러 `yiric`과 도구 `yiri`만 빌드하며, 몇 분이 걸립니다. `yiri install`은 둘을 사용자
-폴더에 복사합니다.
+Windows에서는 PowerShell에서 실행하세요. `--target yiri`는 `yiric`과 `yiri`만 빌드하며, 몇 분이 걸립니다. `yiri install`은 둘을 사용자 폴더에 복사합니다.
+Windows에서는 `PATH`에도 추가하므로 새 터미널을 열기만 하면 되고, macOS와 Linux에서는 시작 파일에 넣을 줄을 출력합니다. 설치하지 않고 따라 하려면
+아래의 `yiric`과 `yiri`를 `./build/yiric`과 `./build/yiri`로 바꿔 쓰세요.
 
-- Windows에서는 `PATH`에도 추가됩니다. 새 터미널을 여세요.
-- Linux와 macOS에서는 `yiri install`이 출력하는 `. "$HOME/.yiri/env"` 한 줄을 셸의 시작 파일(`~/.bashrc`나 `~/.zshrc`)에 넣고 새 터미널을 여세요.
-
-설치하지 않고 따라 하려면 아래의 `yiric`과 `yiri`를 `./build/yiric`과 `./build/yiri`로 바꿔 쓰세요. 준비가 잘 되었는지 확인합니다.
+준비가 잘 되었는지 확인합니다.
 
 ```text
 $ yiric --version

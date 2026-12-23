@@ -426,7 +426,15 @@ calculation. The engine does the allocation and the recording.
 
 ### CMake package
 
-When you build and install yiri, you get the CMake package `yiri`.
+The library package from the [releases page](https://github.com/quartzne/yiric/releases) (`yiri-lib-<version>-…`) contains the CMake package `yiri` with the headers, the static libraries
+and all targets of its system. Unpack it wherever you like.
+
+| Library package | Built with |
+|---|---|
+| Windows, x64 | Visual Studio 2022, with the runtime libraries `/MD` (Release) and `/MDd` (Debug) |
+| Linux, x64 | GCC 11 on Ubuntu 22.04, as position-independent code, so the libraries can also go into a shared library |
+
+If you use another compiler or other runtime libraries, build yiri from source. You get the same CMake package:
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -434,7 +442,7 @@ cmake --build build --config Release
 cmake --install build --config Release --prefix "$PWD/inst"
 ```
 
-In the project that uses it, set `CMAKE_PREFIX_PATH` to the place where you have installed it, and link like this:
+In the project that uses it, set `CMAKE_PREFIX_PATH` to the folder where you have unpacked or installed it, and link like this:
 
 ```cmake
 cmake_minimum_required(VERSION 3.20)
@@ -454,6 +462,7 @@ target_compile_features(print_plan PRIVATE cxx_std_20)
 | `yiri::runtime_dx12` | `yiri/runtime_dx12.hpp` | When yiri was built with `YIRI_BUILD_RUNTIME=ON` on Windows |
 
 - All libraries are static. With Visual Studio, yiri and the engine must be built in the same configuration (Release, Debug), or they do not link.
+  The library package for Windows has both, and CMake chooses the right one. If you build from source, you can install both into the same folder.
 - Only `yiri::runtime_vk` needs Vulkan. If Vulkan is not found, the package is still found and you can use `yiri::manifest`.
 - If your project needs a certain target, ask for it, as in `find_package(yiri CONFIG REQUIRED COMPONENTS runtime_vk)`. The names are `manifest`,
   `runtime_vk` and `runtime_dx12`. If the target is missing, `find_package` fails and gives the reason.

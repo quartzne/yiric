@@ -85,7 +85,7 @@ yiri를 새 버전으로 바꿀 때 무엇이 그대로이고 무엇이 달라�
 | `yiri/image_formats.inc`. 텍스처 저장 형식의 이름과 Vulkan, DXGI 형식의 표 | `include/` |
 | `yiri/runtime_vk.hpp`. Vulkan 런타임을 빌드했을 때 | `include/` |
 | `yiri/runtime_dx12.hpp`. D3D12 런타임을 빌드했을 때 | `include/` |
-| 정적 라이브러리 `yiri_manifest`, `yiri_runtime_vk`, `yiri_runtime_dx12` | `lib/` |
+| 정적 라이브러리 `yiri_manifest`, `yiri_runtime_vk`, `yiri_runtime_dx12`. Windows에서 Debug 라이브러리의 이름은 `d`로 끝납니다 | `lib/` |
 | CMake 패키지 `yiri` | `lib/cmake/yiri/` |
 | 매니페스트의 JSON 스키마 | `share/yiri/schema/` |
 | 문서, 예제, 라이선스 | `share/doc/yiri/` |
