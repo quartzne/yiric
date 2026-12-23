@@ -265,3 +265,6 @@ Vulkan과 D3D12의 참조 런타임(`yiri::runtime_vk`, `yiri::runtime_dx12`)은
 ## 라이선스
 
 [BSD 3-Clause](LICENSE). Copyright (c) 2026, quartzne.
+
+yiri로 컴파일한 셰이더와 매니페스트는 만든 사람의 것이고, yiri의 라이선스 표기가 필요 없습니다. 정렬이나 큐처럼 컴파일러가 셰이더에 더한 코드도
+마찬가지입니다.
