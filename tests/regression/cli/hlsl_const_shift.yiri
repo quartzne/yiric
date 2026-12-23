@@ -1,0 +1,15 @@
+const FAR = 40;
+resource src: buffer<int>;
+resource dst: buffer<int>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    if 1 << 32 == 1 { dst[0] = 1; }
+    if 2147483647 >> 33u == 3 { dst[1] = 1; }
+    dst[2] = src[0] >> FAR;
+    dst[3] = src[0] << -1;
+    if 1 << (FAR - 8) == 1 { dst[4] = 1; }
+    dst[5] = src[0] << src[1];
+    dst[6] = (src[0] * int2(1, 2) << int2(3, 35)).y;
+}

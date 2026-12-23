@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://yiri.dev/schema/yiri-manifest-v1.schema.json",
+  "$id": "https://raw.githubusercontent.com/quartzne/yiric/stable/schema/yiri-manifest-v1.schema.json",
   "title": "yiri kernel manifest",
   "description": "Manifest schema 1. Breaking field or meaning changes require a schema bump. Optional fields may be added within schema 1: a reader ignores the fields it does not know, so this schema allows them. The XML interchange is a separate version axis.",
   "type": "object",

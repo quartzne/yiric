@@ -15,7 +15,8 @@ cmake --build build --config Release --target yiri
 ./build/yiri install
 ```
 
-`--target yiri`는 컴파일러 `yiric`과 도구 `yiri`만 빌드합니다. `yiri install`은 둘을 사용자 폴더에 복사합니다.
+Windows에서는 PowerShell에서 실행하세요. `--target yiri`는 컴파일러 `yiric`과 도구 `yiri`만 빌드하며, 몇 분이 걸립니다. `yiri install`은 둘을 사용자
+폴더에 복사합니다.
 
 - Windows에서는 `PATH`에도 추가됩니다. 새 터미널을 여세요.
 - Linux와 macOS에서는 `yiri install`이 출력하는 `. "$HOME/.yiri/env"` 한 줄을 셸의 시작 파일(`~/.bashrc`나 `~/.zshrc`)에 넣고 새 터미널을 여세요.

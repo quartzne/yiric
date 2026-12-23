@@ -1,0 +1,22 @@
+struct ray { o: float3, near: float, d: float3, far: float }
+struct hit { t: float, prim: uint, inst: uint, uv: float2 }
+
+resource scene: accel;
+resource outf: buffer<float>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let r = ray_make(float3(float(id.x), 0.0, 0.0), 0.001, float3(0.0, 0.0, 1.0), 1000.0);
+    let q = ray_query();
+    q.trace(scene, 0u, 0xFFu, r);
+    while q.proceed() { }
+    if q.committed() {
+        let h = q.committed_hit();
+        outf[id.x] = h.t * r.far + float(h.prim * 2u + h.inst) + h.uv.y;
+    }
+    let s = ray(r.o + r.d, r.near, r.d, r.far);
+    q.trace(scene, 0u, 0xFFu, s);
+    while q.proceed() { }
+    outf[1] = q.committed_hit().t;
+}

@@ -1,12 +1,14 @@
 [English](README.md) | 한국어 | [日本語](README.ja.md)
 
-# yiri로 그린 수영장
+# yiri로 그린 유로파와 수영장
+
+![갈색 능선이 뻗은 밝은 얼음 평원에 기울어진 얼음판들이 청록색으로 빛나고, 검은 하늘에는 절반 조금 넘게 빛을 받은 목성이 지평선 위에, 그 왼쪽에는 작은 위성 이오가 떠 있는 그림](../../docs/assets/europa.png)
 
 ![타일을 붙인 수영장에 유리 구, 금색 구, 주황색 구가 반쯤 물에 잠겨 있고, 가장자리에는 흰 구와 물이 담긴 유리잔이 있는 그림](../../docs/assets/render.png)
 
-`yiri_render`는 작은 경로 추적기입니다. 커널은 [`pool.yiri`](pool.yiri)이고, 이를 감싼 C++ 프로그램이 장면과 가속 구조를 만든 뒤 Vulkan에서 커널을
-실행해 PNG 파일을 저장합니다. 설치한 `yiri::runtime_vk` 라이브러리를 쓰는 호스트의 예제이기도 합니다. 장면은 프로그램이 직접 만들기 때문에 내려받을
-파일이 없습니다.
+`yiri_render`는 장면이 두 개인 작은 경로 추적기입니다. 하나는 목성의 위성 유로파의 얼음 벌판이고, 다른 하나는 구와 유리가 있는 수영장입니다. 커널은
+[`europa.yiri`](europa.yiri)와 [`pool.yiri`](pool.yiri)이고, 이를 감싼 C++ 프로그램이 장면과 가속 구조를 만든 뒤 Vulkan에서 커널을 실행해 PNG 파일을
+저장합니다. 설치한 `yiri::runtime_vk` 라이브러리를 쓰는 호스트의 예제이기도 합니다. 장면은 프로그램이 직접 만들기 때문에 내려받을 파일이 없습니다.
 
 Vulkan 1.3과 `VK_KHR_ray_query`를 지원하는 GPU와 드라이버가 필요합니다. 빌드하려면 C++20 컴파일러, CMake 3.20 이상, Vulkan SDK가 있어야 합니다.
 
@@ -35,23 +37,21 @@ cmake --build build-render --config Release
 
 | 옵션 | 의미 |
 |---|---|
-| `--scene NAME` | `pool`(기본값) 또는 [두 번째 장면](#두-번째-장면-유로파)인 `europa` |
+| `--scene NAME` | `pool`(기본값) 또는 `europa` |
 | `--size WxH` | 그림의 크기. 기본값은 `1280x720`입니다 |
 | `--samples N` | 픽셀마다 추적하는 경로의 수. 기본값은 256입니다 |
 | `--schedule NAME` | `megakernel`(기본값), `wavefront`, `both` 중 하나. `both`는 그림을 두 번 그려 결과가 비트 단위로 같은지 비교합니다 |
 | `--furnace` | 검사용으로, 온통 하얀 세계에서 같은 형태를 그립니다. 유리 속 경로가 바운스 한도에 걸리는 곳을 빼면 그림 전체가 고른 회색이고, `light` 줄의 두 수를 더하면 1이 되어야 합니다 |
 | `-o FILE` | PNG 파일의 이름. 기본값은 `render.png`입니다 |
 
-위 그림은 `--samples 65536`으로 그렸고, AMD Radeon RX 9070 XT에서 2분쯤 걸렸습니다. 샘플을 네 배로 늘릴 때마다 노이즈가 절반으로
+수영장 그림은 `--samples 65536`으로 그렸고, AMD Radeon RX 9070 XT에서 2분쯤 걸렸습니다. 샘플을 네 배로 늘릴 때마다 노이즈가 절반으로
 줄어듭니다.
 
 ![그림의 같은 부분을 픽셀마다 샘플 1, 16, 256, 4096개로 그린 결과](../../docs/assets/render-samples.png)
 
-## 두 번째 장면: 유로파
+## 유로파
 
-![갈색 능선이 뻗은 밝은 얼음 평원에 기울어진 얼음판들이 청록색으로 빛나고, 검은 하늘에는 절반 조금 넘게 빛을 받은 목성이 지평선 위에, 그 왼쪽에는 작은 위성 이오가 떠 있는 그림](../../docs/assets/europa.png)
-
-목성의 위성 유로파의 얼음 위에서, 땅에 가까운 높이로 바라본 풍경입니다. 커널은 [`europa.yiri`](europa.yiri)입니다.
+첫 번째 그림은 유로파의 얼음 위에서, 땅에 가까운 높이로 바라본 풍경입니다. 커널은 [`europa.yiri`](europa.yiri)입니다.
 
 ```bash
 ./build/yiri_render --scene europa --samples 65536 -o europa.png
@@ -102,13 +102,13 @@ CMake는 `pool.yiri`를 두 번 컴파일합니다. 한 번은 `--schedule megak
 
 | 파일 | 내용 |
 |---|---|
-| `pool.yiri` | 커널: 카메라, 바운스 루프, 재질, 직접 조명 |
-| `europa.yiri` | 두 번째 장면의 커널: 하늘, 서리, 얼음 속을 지나는 길 |
+| `pool.yiri` | 수영장의 커널: 카메라, 바운스 루프, 재질, 직접 조명 |
+| `europa.yiri` | 유로파의 커널: 하늘, 서리, 얼음 속을 지나는 길 |
 | `optics.yiri` | 두 커널이 import하는 모듈: 난수, 방향, 프레넬, 거친 표면 |
 | `layout.yiri` | 두 커널이 import하는 모듈: 호스트가 채우는 구조체 |
 | `main.cpp` | 옵션, 출력, 두 스케줄의 비교 |
-| `scene.cpp`, `mesh.cpp` | 장면과 재질, 카메라, 조명, 그리고 형태 |
-| `europa.cpp`, `landscape.cpp` | 두 번째 장면: 하늘, 카메라, 얼음의 종류, 그리고 능선과 덩어리가 있는 땅 |
+| `scene.cpp`, `mesh.cpp` | 수영장의 장면과 재질, 카메라, 조명, 그리고 형태 |
+| `europa.cpp`, `landscape.cpp` | 유로파: 하늘, 카메라, 얼음의 종류, 그리고 능선과 덩어리가 있는 땅 |
 | `jupiter.cpp`, `noise.cpp` | 목성의 색, 그리고 모든 형태를 불규칙하게 만드는 노이즈 |
 | `renderer.cpp` | 장면을 업로드하고, 리소스를 이름으로 바인딩하고, 샘플마다 한 프레임을 기록하고, 결과를 읽어 옵니다 |
 | `accel.cpp` | 가속 구조를 만듭니다 |
@@ -130,7 +130,7 @@ CMake는 `pool.yiri`를 두 번 컴파일합니다. 한 번은 `--schedule megak
 정합니다. 태양이 작을수록 빛 무늬가 선명해지지만 샘플이 훨씬 많이 필요합니다. 커널은 물(0)과 유리(1)의 재질 번호를 알고 있습니다. 재질을 8개보다 많이
 쓰면 `sort_buckets`도 늘리세요.
 
-두 번째 장면에서는 `europa.cpp` 맨 위의 수들이 카메라, 태양, 목성, 이오의 위치를 정합니다. 얼음판과 능선의 위치는 `landscape.cpp`의 `kLargeBlocks`와
+유로파에서는 `europa.cpp` 맨 위의 수들이 카메라, 태양, 목성, 이오의 위치를 정합니다. 얼음판과 능선의 위치는 `landscape.cpp`의 `kLargeBlocks`와
 `kRidges`에 있습니다.
 
 ## 한계

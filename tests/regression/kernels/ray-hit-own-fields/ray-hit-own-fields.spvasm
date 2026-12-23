@@ -1,0 +1,66 @@
+; entry k
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 34
+; Schema: 0
+               OpCapability Shader
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %14 "k" %5 %10 %13
+               OpExecutionMode %14 LocalSize 1 1 1
+               OpName %3 "buffer<f32>"
+               OpName %5 "outf"
+               OpName %8 "buffer<u32>"
+               OpName %10 "outu"
+               OpName %13 "dispatch_id"
+               OpName %14 "k"
+               OpDecorate %2 ArrayStride 4
+               OpDecorate %3 Block
+               OpMemberDecorate %3 0 Offset 0
+               OpDecorate %5 Binding 0
+               OpDecorate %5 DescriptorSet 0
+               OpDecorate %7 ArrayStride 4
+               OpDecorate %8 Block
+               OpMemberDecorate %8 0 Offset 0
+               OpDecorate %10 Binding 1
+               OpDecorate %10 DescriptorSet 0
+               OpDecorate %13 BuiltIn GlobalInvocationId
+          %1 = OpTypeFloat 32
+          %2 = OpTypeRuntimeArray %1
+          %3 = OpTypeStruct %2
+          %4 = OpTypePointer StorageBuffer %3
+          %5 = OpVariable %4 StorageBuffer
+          %6 = OpTypeInt 32 0
+          %7 = OpTypeRuntimeArray %6
+          %8 = OpTypeStruct %7
+          %9 = OpTypePointer StorageBuffer %8
+         %10 = OpVariable %9 StorageBuffer
+         %11 = OpTypeVector %6 3
+         %12 = OpTypePointer Input %11
+         %13 = OpVariable %12 Input
+         %16 = OpTypeVoid
+         %17 = OpTypeFunction %16
+         %20 = OpConstant %6 2
+         %22 = OpTypePointer StorageBuffer %6
+         %23 = OpTypeInt 32 1
+         %24 = OpConstant %23 0
+         %26 = OpTypePointer StorageBuffer %1
+         %28 = OpConstant %1 5.5
+         %29 = OpConstant %23 1
+         %31 = OpConstant %1 2.75
+         %33 = OpConstant %6 14
+         %14 = OpFunction %16 None %17
+         %15 = OpLabel
+         %18 = OpLoad %11 %13
+         %19 = OpCompositeExtract %6 %18 0
+         %21 = OpIAdd %6 %19 %20
+         %25 = OpAccessChain %22 %10 %24 %24
+               OpStore %25 %21
+         %27 = OpAccessChain %26 %5 %24 %24
+               OpStore %27 %28
+         %30 = OpAccessChain %26 %5 %24 %29
+               OpStore %30 %31
+         %32 = OpAccessChain %22 %10 %24 %29
+               OpStore %32 %33
+               OpReturn
+               OpFunctionEnd

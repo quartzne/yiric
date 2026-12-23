@@ -1,0 +1,266 @@
+<yiri version="1.0">
+  <struct name="ray">
+    <field name="o">
+      <type name="float3" />
+    </field>
+    <field name="near">
+      <type name="float" />
+    </field>
+    <field name="d">
+      <type name="float3" />
+    </field>
+    <field name="far">
+      <type name="float" />
+    </field>
+  </struct>
+  <struct name="hit">
+    <field name="t">
+      <type name="float" />
+    </field>
+    <field name="prim">
+      <type name="uint" />
+    </field>
+    <field name="inst">
+      <type name="uint" />
+    </field>
+    <field name="uv">
+      <type name="float2" />
+    </field>
+  </struct>
+  <resource name="scene">
+    <type name="accel" />
+  </resource>
+  <resource name="outf">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="id" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="r">
+        <call callee="ray_make">
+          <arg>
+            <call callee="float3">
+              <arg>
+                <call callee="float">
+                  <arg>
+                    <member name="x">
+                      <ident name="id" />
+                    </member>
+                  </arg>
+                </call>
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+            </call>
+          </arg>
+          <arg>
+            <lit kind="float" value="0.001" />
+          </arg>
+          <arg>
+            <call callee="float3">
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="1.0" />
+              </arg>
+            </call>
+          </arg>
+          <arg>
+            <lit kind="float" value="1000.0" />
+          </arg>
+        </call>
+      </let>
+      <let name="q">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="q" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <ident name="r" />
+          </arg>
+        </method>
+      </exprstmt>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="q" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+        </body>
+      </while>
+      <if>
+        <cond>
+          <method name="committed">
+            <recv>
+              <ident name="q" />
+            </recv>
+          </method>
+        </cond>
+        <then>
+          <let name="h">
+            <method name="committed_hit">
+              <recv>
+                <ident name="q" />
+              </recv>
+            </method>
+          </let>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="outf" />
+                <member name="x">
+                  <ident name="id" />
+                </member>
+              </index>
+            </target>
+            <value>
+              <binary op="add">
+                <binary op="add">
+                  <binary op="mul">
+                    <member name="t">
+                      <ident name="h" />
+                    </member>
+                    <member name="far">
+                      <ident name="r" />
+                    </member>
+                  </binary>
+                  <call callee="float">
+                    <arg>
+                      <binary op="add">
+                        <binary op="mul">
+                          <member name="prim">
+                            <ident name="h" />
+                          </member>
+                          <lit kind="uint" value="2" />
+                        </binary>
+                        <member name="inst">
+                          <ident name="h" />
+                        </member>
+                      </binary>
+                    </arg>
+                  </call>
+                </binary>
+                <member name="y">
+                  <member name="uv">
+                    <ident name="h" />
+                  </member>
+                </member>
+              </binary>
+            </value>
+          </assign>
+        </then>
+      </if>
+      <let name="s">
+        <call callee="ray">
+          <arg>
+            <binary op="add">
+              <member name="o">
+                <ident name="r" />
+              </member>
+              <member name="d">
+                <ident name="r" />
+              </member>
+            </binary>
+          </arg>
+          <arg>
+            <member name="near">
+              <ident name="r" />
+            </member>
+          </arg>
+          <arg>
+            <member name="d">
+              <ident name="r" />
+            </member>
+          </arg>
+          <arg>
+            <member name="far">
+              <ident name="r" />
+            </member>
+          </arg>
+        </call>
+      </let>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="q" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <ident name="s" />
+          </arg>
+        </method>
+      </exprstmt>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="q" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+        </body>
+      </while>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <member name="t">
+            <method name="committed_hit">
+              <recv>
+                <ident name="q" />
+              </recv>
+            </method>
+          </member>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

@@ -1,0 +1,134 @@
+<yiri version="1.0">
+  <struct name="ray">
+    <field name="dir">
+      <type name="float4" />
+    </field>
+    <field name="tmin">
+      <type name="uint" />
+    </field>
+  </struct>
+  <struct name="hit">
+    <field name="t">
+      <type name="uint" />
+    </field>
+    <field name="primitive">
+      <type name="float" />
+    </field>
+  </struct>
+  <resource name="outf">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <resource name="outu">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="id" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="h">
+        <call callee="hit">
+          <arg>
+            <member name="x">
+              <ident name="id" />
+            </member>
+          </arg>
+          <arg>
+            <lit kind="float" value="2.75" />
+          </arg>
+        </call>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outu" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <member name="t">
+              <ident name="h" />
+            </member>
+            <lit kind="uint" value="2" />
+          </binary>
+        </value>
+      </assign>
+      <let name="p">
+        <member name="primitive">
+          <ident name="h" />
+        </member>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <binary op="mul">
+            <ident name="p" />
+            <lit kind="float" value="2.0" />
+          </binary>
+        </value>
+      </assign>
+      <let name="r">
+        <call callee="ray">
+          <arg>
+            <call callee="float4">
+              <arg>
+                <ident name="p" />
+              </arg>
+            </call>
+          </arg>
+          <arg>
+            <lit kind="uint" value="7" />
+          </arg>
+        </call>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <member name="w">
+            <member name="dir">
+              <ident name="r" />
+            </member>
+          </member>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outu" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <binary op="shl">
+            <member name="tmin">
+              <ident name="r" />
+            </member>
+            <lit kind="uint" value="1" />
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

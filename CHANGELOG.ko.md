@@ -57,6 +57,8 @@
 - `examples/`: 기능을 하나씩 보여 주는 커널 12개.
 - `lib/`: 카메라와 GI에 쓰는 함수(`camlib`, `gilib`)와, 픽셀마다 샘플 하나(1 spp)로 그린 그림의 잡음을 줄이는 커널(`yiri-Denoiser`). 디노이저는 커널
   소스만 들어 있고 실행하는 프로그램은 없습니다.
+- `samples/`: 유로파의 얼음 벌판이나 수영장을 그려 PNG 파일로 저장하는 경로 추적기 `render`(Vulkan 호스트 포함)와, 매니페스트를 읽어 계획을 출력하는
+  작은 프로그램 `host-plan`.
 
 ### 벤치마크와 테스트
 
@@ -66,7 +68,8 @@
 
 ### 알려진 제한
 
-- 측정과 GPU 테스트는 AMD Radeon RX 9070 XT 한 장에서 했습니다. NVIDIA와 Intel GPU, macOS, Linux의 Vulkan 런타임은 확인하지 않았습니다.
+- 측정과 GPU 테스트는 AMD Radeon RX 9070 XT 한 장에서 했습니다. NVIDIA와 Intel GPU, Linux의 Vulkan 런타임은 확인하지 않았습니다. macOS에서는
+  런타임을 빌드하지 않습니다.
 - wavefront의 바운스 루프는 횟수를 컴파일할 때 알 수 있어야 합니다. 시작과 조건과 증가가 상수로 정해진 `for` 루프를 셉니다. 셀 수 없으면 경고하거나
   컴파일을 거부합니다.
 - Godot 4.8에서 wavefront 커널을 실행하려면 Godot를 `--generate-spirv-debug-info`로 시작해야 합니다.

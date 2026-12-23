@@ -453,10 +453,36 @@ fn hlsl_entry_item(inout u: Unit, en: string) -> int {
     return it;
 }
 
-fn hlsl_depth_error(inout u: Unit, en: string, text: string, inout errs: vec<LowDiag>) {
+fn hlsl_src_depth(inout sts: vec<Stmt>) -> int {
+    let most: int = 0;
+    let i: int = 0;
+    while i < sts.len() {
+        let a: int = hlsl_src_depth(sts[i].body);
+        let b: int = hlsl_src_depth(sts[i].else_b);
+        if a > most { most = a; }
+        if b > most { most = b; }
+        i = i + 1;
+    }
+    return most + 1;
+}
+
+const HLSL_FLAT_DEPTH: int = 128;
+
+fn hlsl_src_flat(inout u: Unit) -> bool {
+    let i: int = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_FN && hlsl_src_depth(u.items[i].func.body) > HLSL_FLAT_DEPTH { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+
+fn hlsl_depth_error(inout u: Unit, en: string, text: string, level: int, inout errs: vec<LowDiag>) {
     let d: int = hlsl_depth(text);
     if d <= HLSL_MAX_DEPTH { return; }
-    low_put(errs, hlsl_entry_item(u, en), 0 - 1, "", "error", "the blocks of `" + en + "` and of the functions it calls are nested " + int_to_str(d) + " deep in HLSL, and dxc takes at most " + int_to_str(HLSL_MAX_DEPTH) + "; use a `switch`, or leave early with `return`");
+    let also: string = "";
+    if level > 0 && hlsl_src_flat(u) { also = ", or compile with `--opt 0`"; }
+    low_put(errs, hlsl_entry_item(u, en), 0 - 1, "", "error", "the blocks of `" + en + "` and of the functions it calls are nested " + int_to_str(d) + " deep in HLSL, and dxc takes at most " + int_to_str(HLSL_MAX_DEPTH) + "; use a `switch` or a table" + also);
 }
 
 fn hlsl_layout_errors(inout m: TMod, inout u: Unit, inout errs: vec<LowDiag>) {
@@ -518,7 +544,7 @@ fn hlsl_new_backend_w(inout x: LowCtx, inout u: Unit, ents: vec<string>, dir: st
             bi = 0;
             while bi < ents.len() {
                 let en2: string = "";
-                hlsl_depth_error(u, ents[bi], hlsl_from_tir_entry(m, ents[bi], en2), bad);
+                hlsl_depth_error(u, ents[bi], hlsl_from_tir_entry(m, ents[bi], en2), hcfg.level, bad);
                 bi = bi + 1;
             }
         }
@@ -538,7 +564,7 @@ fn hlsl_new_backend_w(inout x: LowCtx, inout u: Unit, ents: vec<string>, dir: st
         let ename: string = "";
         texts.push(hlsl_from_tir_entry(m, ents[ei], ename));
         enames.push(ename);
-        hlsl_depth_error(u, ents[ei], texts[ei], bad);
+        hlsl_depth_error(u, ents[ei], texts[ei], hcfg.level, bad);
         ei = ei + 1;
     }
     if low_stop(x, u, bad, ws) { return 1; }

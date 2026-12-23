@@ -663,6 +663,9 @@ Points that are easy to get wrong:
   (`GetDimensions`, `Interlocked…`) is neither pure nor a read there.
 - **HLSL**: a bare `1` has no type there. Where no other operand gives it one (the left side of a shift, two literals, `-`, `~`), it is written as
   `int(1)` (`thl_typed`). A comparison of a float with itself is written with `isnan`, because dxc folds `x != x` to false.
+- **HLSL**: `+`, `-`, `*` and unary minus on `int` are computed in `uint` and converted back once at the end of the chain (`int((uint(x) + 1u))`). dxc marks
+  arithmetic on `int` as `nsw` and folds the comparisons, divisions and shifts behind it as if it could not overflow. A constant shift amount is masked
+  with 31.
 - **HLSL**: `continue` repeats the continue block at each place where it occurs, because HLSL would skip it. Inside a `switch`, HLSL's `break` leaves
   the switch; leaving the loop around it goes over a flag `yiri_ladder_N`.
 - **HLSL**: names made by the compiler are `_N` and `yiri_…`. If a user's name is the same, an underscore is added (`thl_take`, `thl_gname`,

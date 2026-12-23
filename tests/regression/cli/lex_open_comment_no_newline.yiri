@@ -1,5 +1,5 @@
-// 닫히지 않은 `/*` 뒤는 끝까지 주석이다. 이 파일은 줄 바꿈 없이 끝난다(마지막 줄에 줄 바꿈을 넣지 않는다) — 예전에는
-// 마지막 글자가 코드로 다시 읽혀 "expected a declaration" 이 하나 더 났다. 괄호와 `;` 로 끝나도 같다: 선언은 이미 닫혔다.
+// Everything after an open `/*` is a comment. This file ends without a line break, and the end of its last line looks
+// like code.
 resource out_buf: buffer<uint>;
 
 @kernel

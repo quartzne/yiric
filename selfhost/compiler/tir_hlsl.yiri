@@ -32,6 +32,7 @@ struct THl {
     sw: vec<int>,
     nest: vec<int>,
     rqoff: vec<bool>,
+    raymk: bool,
 }
 
 fn thl_bools(n: int) -> vec<bool> {
@@ -67,7 +68,7 @@ fn thl_state(inout m: TMod) -> THl {
     return THl(thl_strs(n), thl_bools(n), thl_bools(n), tir_ints(n, 0), thl_bools(n),
                tir_ints(n, 0 - 1), none, none2, tir_ints(n, 0), tir_ints(nb, 0), tir_ints(n, 0),
                thl_bools(nb), thl_bools(nf), thl_strs(nf), thl_strs(nt), thl_bools(nt), thl_bools(nt),
-               taken, gtaken, "", 0, 0 - 1, 0, none3, tir_ints(n, 0), thl_bools(n));
+               taken, gtaken, "", 0, 0 - 1, 0, none3, tir_ints(n, 0), thl_bools(n), false);
 }
 
 fn thl_type_name(n: string) -> bool {
@@ -815,6 +816,81 @@ fn thl_typed(inout m: TMod, v: int, s: string) -> string {
     return "int(" + int_to_str(m.insts[v].lit) + ")";
 }
 
+fn thl_wraps(inout m: TMod, v: int) -> bool {
+    let op: int = m.insts[v].op;
+    if op != TOP_ADD && op != TOP_SUB && op != TOP_MUL && op != TOP_NEG { return false; }
+    let sc: int = tir_ty_scalar(m, m.insts[v].ty);
+    return tir_ty_kind(m, sc) == TTY_INT && tir_ty_signed(m, sc);
+}
+
+fn thl_uint_ty(inout m: TMod, t: int) -> string {
+    let n: int = tir_ty_ncomp(m, t);
+    if n > 1 { return "uint" + int_to_str(n); }
+    return "uint";
+}
+
+fn thl_wrap_text(inout st: THl, inout m: TMod, i: int) -> string {
+    let xs: string = thl_uex(st, m, tir_opnd(m, i, 0));
+    if m.insts[i].op == TOP_NEG { return "(0u - " + xs + ")"; }
+    return "(" + xs + " " + thl_bin_sym(m.insts[i].op) + " " + thl_uex(st, m, tir_opnd(m, i, 1)) + ")";
+}
+
+fn thl_uex(inout st: THl, inout m: TMod, v: int) -> string {
+    let op: int = m.insts[v].op;
+    let t: int = m.insts[v].ty;
+    if op == TOP_CONST { return int_to_str(u32_wrap(m.insts[v].lit)) + "u"; }
+    if op == TOP_CONST_COMPOSITE || (st.inl[v] && op == TOP_CONSTRUCT) {
+        let cs: string = "";
+        let k: int = 0;
+        while k < tir_nops(m, v) {
+            if k > 0 { str_push(cs, ", "); }
+            str_push(cs, thl_uex(st, m, tir_opnd(m, v, k)));
+            k = k + 1;
+        }
+        return thl_uint_ty(m, t) + "(" + cs + ")";
+    }
+    if st.inl[v] {
+        if thl_wraps(m, v) { return thl_wrap_text(st, m, v); }
+        if op == TOP_SPLAT { return "((" + thl_uint_ty(m, t) + ")" + thl_post(thl_uex(st, m, tir_opnd(m, v, 0))) + ")"; }
+        if op == TOP_CONVERT {
+            let xt: int = tir_val_ty(m, tir_opnd(m, v, 0));
+            let xc: int = tir_ty_scalar(m, xt);
+            if tir_ty_kind(m, xc) == TTY_INT && !tir_ty_signed(m, xc) { return thl_ex(st, m, tir_opnd(m, v, 0)); }
+        }
+    }
+    return thl_uint_ty(m, t) + "(" + thl_ex(st, m, v) + ")";
+}
+
+fn thl_const_tree(inout st: THl, inout m: TMod, v: int) -> bool {
+    if thl_is_const_op(m.insts[v].op) { return true; }
+    if !st.inl[v] { return false; }
+    let k: int = 0;
+    while k < tir_nops(m, v) {
+        if !thl_const_tree(st, m, tir_opnd(m, v, k)) { return false; }
+        k = k + 1;
+    }
+    return tir_nops(m, v) > 0;
+}
+
+fn thl_shift_amount(inout st: THl, inout m: TMod, y: int) -> string {
+    let t: int = m.insts[y].ty;
+    if m.insts[y].op == TOP_CONST { return thl_int_text(m, t, u32_wrap(m.insts[y].lit) & 31); }
+    if m.insts[y].op == TOP_CONST_COMPOSITE {
+        let parts: vec<string> = vec_new();
+        let k: int = 0;
+        while k < tir_nops(m, y) {
+            let pt: string = thl_shift_amount(st, m, tir_opnd(m, y, k));
+            parts.push(pt);
+            k = k + 1;
+        }
+        return thl_compose(st, m, t, parts);
+    }
+    let ys: string = thl_ex(st, m, y);
+    if thl_is_const_op(m.insts[y].op) || !thl_const_tree(st, m, y) { return ys; }
+    if tir_ty_signed(m, tir_ty_scalar(m, t)) { return "(" + ys + " & 31)"; }
+    return "(" + ys + " & 31u)";
+}
+
 fn thl_bin_sym(op: int) -> string {
     if op == TOP_ADD { return "+"; }
     if op == TOP_SUB { return "-"; }
@@ -1039,13 +1115,15 @@ fn thl_select_numeric(inout m: TMod, t: int) -> bool {
 fn thl_rhs(inout st: THl, inout m: TMod, i: int) -> string {
     let op: int = m.insts[i].op;
     let t: int = m.insts[i].ty;
+    if thl_wraps(m, i) { return thl_ty(st, m, t) + "(" + thl_wrap_text(st, m, i) + ")"; }
     if tir_is_binop(op) {
         let x: int = tir_opnd(m, i, 0);
         let y: int = tir_opnd(m, i, 1);
         let xt: int = tir_val_ty(m, x);
         let xs: string = thl_ex(st, m, x);
+        if op == TOP_SHL || op == TOP_SHR { return "(" + thl_typed(m, x, xs) + " " + thl_bin_sym(op) + " " + thl_shift_amount(st, m, y) + ")"; }
         let ys: string = thl_ex(st, m, y);
-        if op == TOP_SHL || op == TOP_SHR || m.insts[y].op == TOP_CONST { xs = thl_typed(m, x, xs); }
+        if m.insts[y].op == TOP_CONST { xs = thl_typed(m, x, xs); }
         if tir_ty_is_bool(m, xt) && (op == TOP_AND || op == TOP_OR || op == TOP_XOR) {
             if op == TOP_XOR { return "(" + xs + " != " + ys + ")"; }
             if tir_ty_ncomp(m, xt) > 1 {
@@ -1061,7 +1139,7 @@ fn thl_rhs(inout st: THl, inout m: TMod, i: int) -> string {
         }
         return "(" + xs + " " + thl_bin_sym(op) + " " + ys + ")";
     }
-    if op == TOP_NEG { return "(-" + thl_post(thl_typed(m, tir_opnd(m, i, 0), thl_ex(st, m, tir_opnd(m, i, 0)))) + ")"; }
+    if op == TOP_NEG { return "(-" + thl_post(thl_ex(st, m, tir_opnd(m, i, 0))) + ")"; }
     if op == TOP_NOT { return "(!" + thl_post(thl_ex(st, m, tir_opnd(m, i, 0))) + ")"; }
     if op == TOP_BNOT { return "(~" + thl_post(thl_typed(m, tir_opnd(m, i, 0), thl_ex(st, m, tir_opnd(m, i, 0)))) + ")"; }
     if op == TOP_SELECT {
@@ -1076,6 +1154,8 @@ fn thl_rhs(inout st: THl, inout m: TMod, i: int) -> string {
     if op == TOP_CONVERT {
         let x: int = tir_opnd(m, i, 0);
         let xt: int = tir_val_ty(m, x);
+        let tc: int = tir_ty_scalar(m, t);
+        if st.inl[x] && thl_wraps(m, x) && tir_ty_kind(m, tc) == TTY_INT && !tir_ty_signed(m, tc) { return thl_uex(st, m, x); }
         let xs: string = thl_ex(st, m, x);
         if tir_ty_is_bool(m, t) && !tir_ty_is_bool(m, xt) {
             return "(" + thl_post(xs) + " != " + thl_zero_of(m, xt) + ")";
@@ -1400,7 +1480,7 @@ fn thl_stmt(inout st: THl, inout m: TMod, i: int) {
         let q: string = thl_post(thl_ex(st, m, tir_opnd(m, i, 0)));
         let ray: string = "yiri_make_RayDesc(" + thl_args(st, m, i, 4, false) + ")";
         let rt: int = tir_ty_struct_find(m, "ray");
-        if rt >= 0 { st.need_mk[rt] = true; }
+        if rt >= 0 && m.tys[rt].a == TBS_RAY { st.need_mk[rt] = true; } else { st.raymk = true; }
         thl_line(st, q + ".TraceRayInline(" + thl_ex(st, m, tir_opnd(m, i, 1)) + ", " + thl_ex(st, m, tir_opnd(m, i, 2)) + ", " + thl_ex(st, m, tir_opnd(m, i, 3)) + ", " + ray + ");");
         return;
     }
@@ -2405,6 +2485,9 @@ fn thl_lower(inout m: TMod, only: int, ename: string) -> string {
     while t < m.tys.len() {
         if tir_ty_kind(m, t) == TTY_STRUCT && st.need_mk[t] { thl_emit_mk(st, m, t, out); }
         t = t + 1;
+    }
+    if st.raymk {
+        str_push(out, "RayDesc yiri_make_RayDesc(float3 a0, float a1, float3 a2, float a3)\n{\n    RayDesc r;\n    r.Origin = a0;\n    r.TMin = a1;\n    r.Direction = a2;\n    r.TMax = a3;\n    return r;\n}\n\n");
     }
     if kdecl != "" { str_push(out, kdecl + "\n"); }
     if protos != "" { str_push(out, protos + "\n"); }

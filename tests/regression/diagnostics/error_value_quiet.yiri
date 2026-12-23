@@ -1,0 +1,17 @@
+resource image: rwtexture2d<float4>;
+resource smp: sampler;
+resource outf: buffer<float>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let a: nope = 1.0;
+    let b: nope;
+    let c = image.sample(smp, float2(0.5));
+    outf[0] = a.x + a;
+    outf[1] = b[3];
+    outf[2] = c.x;
+    outf[3] = a.load(int2(1)).x;
+    outf[4] = b.len();
+    b[2] = c.y;
+}

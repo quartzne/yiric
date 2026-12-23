@@ -1,0 +1,14 @@
+struct ray { origin: float3, tmax: float, dir: float3, tmin: float }
+struct hit { t: float, instance: uint, id: uint, bary: float2 }
+
+resource scene: accel;
+resource outf: buffer<float>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let r = ray(float3(1.0), 9.0, float3(0.0, 0.0, 1.0), 0.0);
+    let q = ray_query();
+    q.trace(scene, 0u, 255u, r);
+    outf[0] = q.committed_hit().t;
+}

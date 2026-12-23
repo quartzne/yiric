@@ -73,7 +73,7 @@ function(yiri_add_pack)
   install(FILES
     README.md README.ko.md README.ja.md
     CHANGELOG.md CHANGELOG.ko.md CHANGELOG.ja.md
-    LICENSE NOTICE.md VERSION
+    LICENSE NOTICE.md VERSION AGENTS.md
     DESTINATION ${CMAKE_INSTALL_DOCDIR}
     COMPONENT devel
   )
@@ -83,6 +83,11 @@ function(yiri_add_pack)
   )
   install(DIRECTORY bench/kernels
     DESTINATION ${CMAKE_INSTALL_DOCDIR}/bench
+    COMPONENT devel
+  )
+  install(FILES
+    lib/yiri-Denoiser/README.md lib/yiri-Denoiser/README.ko.md lib/yiri-Denoiser/README.ja.md
+    DESTINATION ${CMAKE_INSTALL_DOCDIR}/lib/yiri-Denoiser
     COMPONENT devel
   )
   install(DIRECTORY tools/vscode-yiri

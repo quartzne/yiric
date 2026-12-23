@@ -150,6 +150,7 @@ ctest --test-dir build -C Release -LE runtime --output-on-failure
 ```
 
 - 이 저장소는 SHA-256 형식을 씁니다. 내려받으려면 Git 2.30 이상이 필요하고, SHA-1을 쓰는 저장소에는 서브모듈로 넣을 수 없습니다.
+- Windows에서는 PowerShell에서 실행하세요. 전체 빌드와 테스트는 각각 몇 분씩 걸립니다. `ctest`에 `-j 8`을 주면 테스트를 여덟 개씩 함께 실행합니다.
 - 컴파일러만 필요하면 `cmake --build build --config Release --target yiri`로 `yiric`과 `yiri`만 빌드하세요.
 - `yiric`, `yiri`, `yiri_bench`는 `build/` 바로 아래에 생깁니다.
 - `-LE runtime`은 GPU가 필요한 테스트를 뺍니다. ray query를 지원하는 GPU가 있으면 이 옵션 없이 실행하세요.

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "k",
+      "schedule": "megakernel",
+      "numthreads": [1, 1, 1],
+      "stages": [
+        { "entry": "k", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "outf", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

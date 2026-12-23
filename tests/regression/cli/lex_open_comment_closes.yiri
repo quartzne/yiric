@@ -1,4 +1,4 @@
-// 위와 같지만 마지막 글자가 아직 열려 있던 커널을 닫는다. 받던 소스이므로 그대로 컴파일된다(줄 바꿈 없이 끝난다).
+// The comment is never closed, and the last character of the file closes the kernel. No line break at the end.
 resource out_buf: buffer<uint>;
 
 @kernel

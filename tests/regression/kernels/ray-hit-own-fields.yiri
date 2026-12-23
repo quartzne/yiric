@@ -1,0 +1,17 @@
+struct ray { dir: float4, tmin: uint }
+struct hit { t: uint, primitive: float }
+
+resource outf: buffer<float>;
+resource outu: buffer<uint>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let h = hit(id.x, 2.75);
+    outu[0] = h.t + 2u;
+    let p = h.primitive;
+    outf[0] = p * 2.0;
+    let r = ray(float4(p), 7u);
+    outf[1] = r.dir.w;
+    outu[1] = r.tmin << 1u;
+}

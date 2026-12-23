@@ -495,9 +495,10 @@ of the same type, keep the values in a buffer and store an index. Field names mu
 the fields that only fill gaps `pad0`, `pad1` and so on. There are no methods and no default values, and structs cannot be compared (error).
 
 A struct cannot have the name of a built-in type: a scalar, a vector, a matrix, `void`, `sampler`, `accel` or `ray_query` (error). If you declare a
-struct named `ray` or `hit`, it is used in place of the built-in type, and the compiler warns. If its fields differ from those of the built-in type,
-using `ray_make`, `.trace` or `.committed_hit` is an error. A struct with the name of a resource type that takes `<…>`, such as `buffer`, causes a
-warning.
+struct named `ray` or `hit`, it is used in place of the built-in type, and the compiler warns. Its fields have the types that
+the struct gives them. `ray_make`, `.trace` and `.committed_hit` fill and read the fields by position, so they work with the struct if it has the same
+number of fields with the same types in the same order. Otherwise, or if a field has the name of a built-in field that stands at another position, using
+them is an error. A struct with the name of a resource type that takes `<…>`, such as `buffer`, causes a warning.
 
 ### Constants
 

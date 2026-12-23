@@ -1,0 +1,9 @@
+resource outf: buffer<float>;
+const SUM: float = true + true;
+const CUT: int = 2.5;
+const IDLE = -true;
+fn unused() -> float { return SUM + float(CUT); }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) { outf[0] = 1.0; }

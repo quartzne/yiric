@@ -24,6 +24,14 @@
     "code": 0
   },
   {
+    "name": "ray-hit-renamed",
+    "code": 0
+  },
+  {
+    "name": "ray-hit-own-fields",
+    "code": 0
+  },
+  {
     "name": "const-short-circuit",
     "code": 0
   },

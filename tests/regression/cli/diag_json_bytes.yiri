@@ -1,5 +1,5 @@
-// `--diag-json` 의 칸은 글 형식과 같이 바이트로 센다. 오류 앞에 같은 줄의 한글(3 바이트 글자)이 있어,
-// 칸 수가 UTF-16 칸과 갈린다 — VS Code 확장(tools/vscode-yiri/diag.js)이 바이트 칸을 바꾸는지 잰다.
+// --diag-json counts columns in bytes. The comment before the error holds a character of three bytes, so the column
+// differs from a count in UTF-16 units.
 resource out_buf: buffer<uint>;
 
 @kernel

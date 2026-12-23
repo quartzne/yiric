@@ -1861,5 +1861,53 @@
       "kernel_inout_param.yiri:7:25: error: `inout` gives a value back to the caller, and a kernel has none: remove it from `d`",
       "kernel_inout_param.yiri:7:54: error: `inout` gives a value back to the caller, and a kernel has none: remove it from `g`"
     ]
+  },
+  {
+    "name": "hit_field_types",
+    "code": 1,
+    "contains": [
+      "hit_field_types.yiri:1:8: warning: struct `hit` has the name of a built-in type and takes its place in this program",
+      "hit_field_types.yiri:8:5: error: type mismatch: `outu[0]` is a `uint`, and the value is a `float`; write `uint(h.primitive)`",
+      "yiric: 1 error(s), 1 warning(s)"
+    ]
+  },
+  {
+    "name": "ray_fields_swapped",
+    "code": 1,
+    "contains": [
+      "ray_fields_swapped.yiri:12:5: error: `.trace` works with the built-in type `ray`",
+      "ray_fields_swapped.yiri:13:15: error: `.committed_hit` works with the built-in type `hit`",
+      "yiric: 2 error(s), 2 warning(s)"
+    ]
+  },
+  {
+    "name": "ray_field_type",
+    "code": 1,
+    "contains": [
+      "ray_field_type.yiri:10:13: error: `ray_make` works with the built-in type `ray`",
+      "ray_field_type.yiri:12:5: error: `.trace` works with the built-in type `ray`",
+      "ray_field_type.yiri:13:15: error: `.committed_hit` works with the built-in type `hit`",
+      "yiric: 3 error(s), 2 warning(s)"
+    ]
+  },
+  {
+    "name": "error_value_quiet",
+    "code": 1,
+    "contains": [
+      "error_value_quiet.yiri:8:5: error: unknown type `nope`",
+      "error_value_quiet.yiri:9:5: error: unknown type `nope`",
+      "error_value_quiet.yiri:10:13: error: `.sample` reads a `texture2d` or a `texture3d`, not a `rwtexture2d<float4>`",
+      "yiric: 3 error(s), 0 warning(s)"
+    ]
+  },
+  {
+    "name": "const_no_operator_unused",
+    "code": 1,
+    "contains": [
+      "const_no_operator_unused.yiri:2:20: error: cannot apply arithmetic to these types: a `bool` + a `bool`; a `bool` is no number, write `int(true)`",
+      "const_no_operator_unused.yiri:3:18: warning: type mismatch: `CUT` is an `int`",
+      "const_no_operator_unused.yiri:4:14: warning: cannot apply arithmetic to these types: `-` on a `bool`",
+      "yiric: 1 error(s), 2 warning(s)"
+    ]
   }
 ]

@@ -64,6 +64,8 @@ This is the first public release, with language v1, manifest schema 1 and XML in
 - `examples/`: 12 kernels that each show one feature.
 - `lib/`: functions for cameras and GI (`camlib`, `gilib`), and the kernels of `yiri-Denoiser`, which reduce the noise in images rendered with one
   sample per pixel (1 spp). The denoiser consists only of kernel sources. There is no program that runs it.
+- `samples/`: `render`, a path tracer with its own Vulkan host that renders the ice of Europa or a pool and writes a PNG file, and `host-plan`, a small
+  program that reads a manifest and prints the plan.
 
 ### Benchmark and tests
 
@@ -75,8 +77,8 @@ This is the first public release, with language v1, manifest schema 1 and XML in
 
 ### Known limitations
 
-- Measurements and GPU tests were done on a single AMD Radeon RX 9070 XT. NVIDIA and Intel GPUs, macOS and the Vulkan runtime on Linux have not been
-  checked.
+- Measurements and GPU tests were done on a single AMD Radeon RX 9070 XT. NVIDIA and Intel GPUs and the Vulkan runtime on Linux have not been checked.
+  On macOS, the runtimes are not built.
 - In a wavefront kernel, the number of iterations of the bounce loop must be known when the kernel is compiled. The compiler counts `for` loops whose
   start, condition and step are determined by constants. If it cannot count the iterations, it warns or refuses to compile.
 - To run wavefront kernels in Godot 4.8, you have to start Godot with `--generate-spirv-debug-info`.
