@@ -1,0 +1,255 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/yiri-dark.svg">
+  <img src="docs/assets/yiri.svg" alt="yiri 아이콘: 눈을 감은 늑대의 옆얼굴" width="120" height="120">
+</picture>
+
+[English](README.md) | 한국어 | [日本語](README.ja.md)
+
+# yiri
+
+**실시간 레이 트레이싱 커널을 작성하는 언어**
+
+> [!WARNING]
+> **실험적인 프로젝트입니다.** 실제 제품에 쓰인 적이 아직 없고, GPU는 AMD Radeon RX 9070 XT 한 장에서만 시험했습니다. 쓰기 전에 직접 확인해 보세요.
+
+> [!NOTE]
+> 지금은 문서만 먼저 공개했습니다. 소스 코드와 예제는 1.0과 함께 올릴 예정입니다. 그전까지는 빌드 방법을 따라 할 수 없고, 아직 열리지 않는 링크도 있습니다.
+
+문법은 C 계열이고, 컴파일러 이름은 `yiric`입니다. 커널에는 광선 하나가 무엇을 하는지만 쓰면 됩니다. 셰이더 하나로 실행할지 여러 스테이지로 나눠
+실행할지는 어노테이션으로 고르고, 실제로 나누는 일은 컴파일러가 맡습니다. 컴파일하면 Vulkan용 SPIR-V나 D3D12용 DXIL이 나오고, 엔진이 무엇을 바인딩하고
+어떤 순서로 디스패치할지를 담은 JSON 매니페스트도 함께 나옵니다. 자기 엔진이나 렌더러에서 컴퓨트 셰이더의 ray query로 광선을 쏘는 그래픽스 프로그래머를
+위한 언어입니다.
+
+## 커널 하나
+
+```yiri
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+resource material_ids: buffer<uint>;
+
+// ... TMIN, TMAX, MAX_BOUNCE, struct PathState, fn sky, fn albedo
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits", sort: "material")
+fn path_trace(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let o = origins[idx];
+    let state = PathState(float3(1.0, 1.0, 1.0), float3(0.0, 0.0, 0.0));
+    let pos = o.xyz;
+    let dir = normalize(float3(0.0, 1.0, 0.0));
+
+    for (let bounce = 0; bounce < MAX_BOUNCE; bounce += 1) {
+        let r = ray_make(pos, TMIN, dir, TMAX);
+        let q = ray_query();
+        q.trace(scene, flags: 0u, mask: 0xFFu, r);
+        while q.proceed() {
+            if q.candidate_is_nonopaque_triangle() {
+                q.commit_candidate();
+            }
+        }
+
+        if !q.committed() {
+            state.accum += state.throughput * sky(dir);
+            break;
+        } else {
+            let h = q.committed_hit();
+            @sort_key let mat = material_ids[h.primitive];
+            state.throughput = state.throughput * albedo(mat);
+            pos = pos + dir * h.t;
+            dir = normalize(dir + float3(0.01, 0.02, 0.03));
+        }
+    }
+
+    radiance[idx] = float4(state.accum.x, state.accum.y, state.accum.z, 1.0);
+}
+```
+
+[`examples/wavefront-sort.yiri`](examples/wavefront-sort.yiri)에 있는 커널입니다. `// ...`로 줄인 선언은 그 파일에서 볼 수 있습니다. 본문은 광선
+하나의 경로를 처음부터 끝까지 따라갑니다. 실행 방식은 `@wavefront` 한 줄과, 정렬할 값을 표시한 `@sort_key`만으로 정해집니다.
+
+| 스케줄 | 소스에 쓰는 것 | 컴파일 결과 |
+|---|---|---|
+| megakernel | `@wavefront`를 쓰지 않습니다. 써 두었더라도 `--schedule megakernel`을 주면 무시합니다 | 셰이더 1개. 스레드 하나가 바운스 루프를 끝까지 실행합니다 |
+| 정렬하는 wavefront | `@wavefront(sort: "material")`와 `@sort_key` | 스테이지 9개. 바운스마다 광선을 쏘아 맞은 것을 큐에 넣고, 키로 정렬한 뒤 셰이딩합니다 |
+| 정렬하지 않는 wavefront | `@wavefront(sort: "none")`. `@sort_key`는 뺍니다 | 스테이지 3개. 큐 없이 바운스마다 디스패치를 나눕니다 |
+
+세 방식은 모두 같은 계산을 합니다. 큐와 정렬, 스테이지 사이에 넘기는 광선 상태, 간접 디스패치는 컴파일러가 만들고, 버퍼의 크기와 디스패치 순서는
+매니페스트에 기록합니다. 어느 방식이 빠른지는 커널과 장면에 달려 있습니다. yiri에서는 커널을 다시 쓰지 않고도 스케줄을 바꿔 가며 측정해 볼 수 있습니다.
+
+## 측정 결과
+
+yiri로 쓴 커널은 같은 계산을 손으로 쓴 HLSL과 속도 차이가 3% 이내였습니다. 어느 스케줄이 빠른지는 셰이딩 비용에 따라 달랐습니다. 셰이딩이 가벼운 커널에서는 megakernel이, 무거운 커널에서는 정렬하는 wavefront가 빨랐습니다.
+
+모든 값은 AMD Radeon RX 9070 XT 한 장에서 광선 1,048,576개로 측정했습니다. 시간은 미리 실행해 클록을 올린 뒤 GPU 타임스탬프로 200번 측정한 값의
+최솟값입니다.
+
+**손으로 쓴 HLSL과 비교.** 커널 3개(`visibility`, `reflect_gi`, `path_trace_wavefront`)를 megakernel로 컴파일했습니다. 같은 계산을 손으로 쓴
+[HLSL](bench/kernels/control)은 `dxc`로 컴파일해, 둘을 Vulkan에서 번갈아 실행했습니다. 세 번 실행하는 동안 HLSL의 시간을 yiri의 시간으로 나눈 값은
+99.4~102.8%였고, 출력은 비트 단위로 같았습니다. 한 번 실행하는 데 0.1 ms가 걸리지 않으므로 이 정도 차이는 측정 오차입니다.
+
+**스케줄 비교.** `path_trace_heavy`는 재질마다 셰이딩 비용이 다른 경로 추적기입니다. 재질 번호가 `m`(0~7)이면 셰이딩 루프가 `m × 비용 + 8`번
+반복됩니다. 바운스는 두 번이고 장면은 삼각형 16,384개이며, 첫 바운스에서 광선의 절반이 맞습니다. 같은 소스를 megakernel과 정렬하는 wavefront로
+컴파일해, 비용을 올려 가며 측정했습니다.
+
+| 비용 | megakernel (ms) | wavefront (ms) | 배율, Vulkan | 배율, D3D12 |
+|---:|---:|---:|---:|---:|
+| 24 | 0.2540 | 0.6587 | 0.39x | 0.42x |
+| 60 | 0.5954 | 0.7020 | 0.85x | 0.81x |
+| 120 | 1.1594 | 0.8170 | 1.42x | 1.34x |
+| 240 | 2.2780 | 1.0873 | 2.10x | 2.00x |
+| 480 | 4.4409 | 1.6526 | 2.69x | 2.62x |
+| 960 | 8.8241 | 2.8205 | 3.13x | 3.11x |
+
+배율은 megakernel의 시간을 wavefront의 시간으로 나눈 값입니다. 1보다 크면 wavefront가 빠릅니다. 표의 두 시간은 Vulkan에서 드라이버 32.0.32031.5009로
+측정했고, D3D12의 배율은 그보다 앞선 드라이버에서 측정했습니다.
+
+- 비용이 60과 120 사이일 때 순서가 뒤바뀝니다. 셰이딩이 거의 없는 커널에서는 wavefront가 훨씬 느립니다. `path_trace`(정렬)가 0.15x,
+  `path_trace_nosort`(정렬 없음)가 0.18x였습니다.
+- 삼각형이 4,194,304개인 장면에서는 재질 수와 정렬 버킷 수를 각각 8, 64, 256으로 바꿔 보았고, 9가지 경우 모두 wavefront가 빨랐습니다(Vulkan,
+  1.20x~1.86x).
+- 난수를 쓰지 않는 커널에서는 두 스케줄의 출력이 비트 단위로 같았습니다. 난수로 방향을 고르는 커널은 평균 1.85e-11만큼 달랐습니다. 드라이버가 곱셈과
+  덧셈을 합치는 위치가 셰이더마다 다르기 때문이며, `--fp-contract off`로 컴파일하면 이 커널의 출력도 같았습니다.
+
+**측정하지 않은 것.** 이 컴파일러로 NVIDIA나 Intel GPU에서 측정한 수치는 없습니다. 위의 커널은 모두 벤치마크용으로 만든 것이며, 렌더러의 한 프레임이나
+실제 재질 그래프를 측정한 값은 아닙니다.
+
+Vulkan의 수치는 아래 명령으로 다시 측정할 수 있습니다. Vulkan SDK와 `dxc`가 있어야 하고([빌드와 설치](#빌드와-설치)), GPU가 Vulkan 1.3과
+`VK_KHR_ray_query`를 지원해야 합니다. D3D12의 수치는 `yiri_dx12_wave_smoke`로 측정했습니다.
+
+```bash
+cmake --build build --config Release --target yiric yiri_bench
+./build/yiri_bench
+```
+
+## 빌드와 설치
+
+C++20 컴파일러와 CMake 3.20 이상이 있으면 됩니다. 나머지 도구는 있을 때만 쓰이고, 없으면 그 도구가 필요한 부분만 빠집니다.
+
+| 있으면 | 할 수 있는 것 |
+|---|---|
+| Vulkan SDK | Vulkan 참조 런타임과 GPU 테스트를 빌드하고 `yiri_bench`로 측정합니다. `spirv-val`로 출력을 검증하는 테스트도 추가됩니다 |
+| `dxc` | `--target dxil`로 컴파일합니다. `YIRI_DXC`, `PATH`, `VULKAN_SDK` 순서로 찾습니다. Windows용 Vulkan SDK에 들어 있습니다 |
+| Windows SDK | D3D12 참조 런타임과 뷰어를 빌드합니다 |
+| Python 3, Node.js | 저장소를 검사하는 테스트 몇 개가 추가됩니다 |
+
+```bash
+git clone https://github.com/quartzne/yiric
+cd yiric
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+ctest --test-dir build -C Release -LE runtime --output-on-failure
+```
+
+- 컴파일러만 필요하면 `cmake --build build --config Release --target yiri`로 `yiric`과 `yiri`만 빌드하세요.
+- `yiric`, `yiri`, `yiri_bench`는 `build/` 바로 아래에 생깁니다.
+- `-LE runtime`은 GPU가 필요한 테스트를 뺍니다. ray query를 지원하는 GPU가 있으면 이 옵션 없이 실행하세요.
+- Visual Studio에서는 `--config Release`와 `-C Release`를 빼면 안 됩니다. `-C`가 없으면 `ctest`가 테스트를 실행하지 못합니다. Visual Studio를 쓰면
+  CMake가 `CMAKE_BUILD_TYPE`을 쓰지 않는다고 경고하는데, 그대로 두면 됩니다.
+- 필요 없는 부분은 구성할 때 뺄 수 있습니다. `-DYIRI_BUILD_RUNTIME=OFF`는 참조 런타임을, `-DYIRI_BUILD_BENCH=OFF`는 벤치마크를,
+  `-DYIRI_BUILD_VIEW=OFF`는 Windows용 뷰어와 D3D12 시험 프로그램(`yiri_dx12_smoke`, `yiri_dx12_wave_smoke`)을 뺍니다.
+
+명령줄에서 쓰려면 `yiri install`로, 엔진에서 쓰려면 `cmake --install`로 설치하세요.
+
+```bash
+./build/yiri install
+cmake --install build --config Release --prefix "$PWD/inst"
+```
+
+`yiri install`은 `yiri`와 `yiric`을 사용자 폴더에 복사합니다. Windows에서는 `PATH`에도 추가하므로 새 터미널을 열기만 하면 됩니다. Linux와 macOS에서는
+설치가 끝날 때 출력되는 한 줄(`. "$HOME/.yiri/env"`)을 셸의 시작 파일에 직접 넣으세요. `cmake --install`은 두 프로그램과 함께 헤더, 정적 라이브러리,
+CMake 패키지를 설치합니다. 두 프로그램에는 C++ 런타임이 들어 있어서 Visual C++ 재배포 패키지가 없는 컴퓨터에서도 실행됩니다.
+
+`yiri doctor`는 이 컴퓨터에서 SPIR-V 컴파일, DXIL 컴파일, GPU 실행이 되는지 알려 줍니다. 안 되는 것이 있으면 이유와 설치해야 할 것도 함께 출력합니다.
+
+## 첫 커널
+
+```bash
+yiri init hello                                 # hello/kernel.yiri
+yiric hello/kernel.yiri -o out/hello            # out/hello.trace_visibility.spv, out/hello.yiri.json
+yiri plan out/hello.yiri.json --rays 1048576    # 엔진이 준비할 것과 디스패치 순서
+
+yiric examples/wavefront-sort.yiri -o out/wf    # 스테이지 9개
+yiric examples/wavefront-sort.yiri --schedule megakernel -o out/wf_mega    # 같은 소스, 셰이더 1개
+yiri list out/wf.yiri.json                      # 스케줄과 스테이지
+```
+
+설치하지 않았다면 `./build/yiri`와 `./build/yiric`으로 실행하세요. [시작하기](docs/ko/getting-started.md)에서 이 과정을 하나씩 설명하고, 커널을
+wavefront로 바꾸는 방법까지 보여 줍니다.
+
+## 엔진에서 쓰기
+
+매니페스트에는 커널마다 디스패치할 스테이지와 바인딩할 리소스가 적혀 있습니다. 다음은 `out/wf.yiri.json`의 `stages`와 `bindings`에서 한 줄씩 옮긴
+것입니다.
+
+```text
+{ "entry": "path_trace_shade", "dispatch": "queue", "per_bounce": true }
+{ "slot": 7, "name": "yiri_path_trace_state", "kind": "buffer", "generated": true, "stride": 64, "domain": "rays" }
+```
+
+첫째 줄은 바운스마다 간접 디스패치로 실행되는 셰이딩 스테이지입니다. 둘째 줄은 광선마다 64바이트를 쓰는 버퍼를 만들어 7번 슬롯에 바인딩하라는
+뜻입니다. 스테이지를 나누려고 컴파일러가 만든 버퍼에는 이렇게 `"generated": true`가 붙고, 할당은 호스트가 합니다. 나머지는 소스에 `resource`로 선언한
+것이며 엔진이 이름을 보고 채웁니다. 슬롯은 Vulkan에서는 디스크립터 세트 0의 binding 번호, D3D12에서는 레지스터 번호가 됩니다.
+
+JSON을 직접 읽어도 되고, C++ 라이브러리 `yiri::manifest`를 써도 됩니다. 이 라이브러리는 GPU API를 호출하지 않습니다. 할당할 바이트 수와 디스패치
+목록을 계산해 주면 엔진이 자기 RHI로 실행합니다. 아래 예에서 `allocate`, `dispatch`, `dispatch_indirect`는 엔진의 함수입니다.
+
+```cpp
+#include <yiri/manifest.hpp>
+// ...
+yiri::Manifest manifest;
+std::string err;
+if (!yiri::Manifest::from_json(json_text, manifest, err)) return false;
+
+yiri::HostRequest request;
+request.ray_count = 1920 * 1080;
+
+yiri::HostPlan plan;
+if (!yiri::plan_kernel(manifest.kernels[0], request, plan, err)) return false;
+
+for (const yiri::PlannedBuffer& b : plan.buffers) {
+  if (b.generated) allocate(b.slot, b.bytes);
+}
+for (const yiri::PlannedDispatch& d : plan.sequence) {
+  if (d.indirect) dispatch_indirect(d.entry);
+  else dispatch(d.entry, d.groups_x, d.groups_y, d.groups_z);
+}
+```
+
+```cmake
+find_package(yiri 1.0 CONFIG REQUIRED)
+target_link_libraries(engine PRIVATE yiri::manifest)
+```
+
+Vulkan과 D3D12의 참조 런타임(`yiri::runtime_vk`, `yiri::runtime_dx12`)은 할당부터 디스패치와 배리어까지 직접 하는 라이브러리입니다. 엔진의 장치와
+커맨드 버퍼를 넘겨받아 쓸 수 있습니다. 엔진이 지켜야 하는 모든 규칙은 [호스트 계약](docs/ko/host-contract.md)에, 작은 예는
+[`samples/host-plan`](samples/host-plan)에 있습니다.
+
+## 문서
+
+| 문서 | 내용 |
+|---|---|
+| [시작하기](docs/ko/getting-started.md) | 빌드부터 wavefront 커널까지 따라 하기 |
+| [언어 명세](docs/ko/language.md) | 문법, 타입, 내장 함수, 스케줄의 규칙 |
+| [예제](examples/README.ko.md) | 기능을 하나씩 보여 주는 작은 커널 |
+| [명령줄 도구](docs/ko/cli.md) | `yiric`과 `yiri`의 옵션, 환경 변수, 기계가 읽는 진단 |
+| [호스트 계약](docs/ko/host-contract.md) | 매니페스트를 읽어 엔진에서 커널을 실행하는 방법 |
+| [문서 목록](docs/ko/README.md) | 나머지 문서 전부. 컴파일러의 구조, 호환, XML, GPU가 멈췄을 때 |
+
+## 상태
+
+- **버전.** 패키지 1.0.0, 언어 v1, 매니페스트 schema 1, XML 교환 형식 1.0입니다. 1.x에서는 컴파일되던 소스가 같은 뜻으로 계속 컴파일되고, 명령줄,
+  매니페스트, XML, 설치되는 헤더와 CMake 패키지의 호환을 깨지 않습니다. 자세한 내용은 [버전과 호환](docs/ko/compatibility.md)에 있습니다.
+- **운영체제.** Windows에서 개발합니다. Linux에서는 CI가 Ubuntu의 GCC와 Clang으로 빌드하고 테스트합니다. 이 CI에는 Vulkan SDK가 없어서 Vulkan 런타임은
+  Linux에서 확인하지 않았습니다. macOS에서는 아무것도 확인하지 않았습니다. D3D12 런타임과 뷰어는 Windows에서만 빌드합니다.
+- **GPU.** 광선을 쏘는 커널에는 Vulkan의 `VK_KHR_ray_query`나 D3D12의 레이 트레이싱 티어 1.1이 필요합니다. 출력하는 SPIR-V가 1.6이므로 Vulkan은 1.3
+  이상이어야 합니다. 이 컴파일러의 출력을 측정하고 테스트한 GPU는 AMD Radeon RX 9070 XT뿐입니다.
+- **Godot.** Godot 4.8에서 wavefront 커널을 실행하려면 Godot를 `--generate-spirv-debug-info`로 시작해야 합니다. 기본 설정의 Godot는 SPIR-V를 다시
+  최적화하다가 스테이지의 루프를 망가뜨리고, 그 결과 장치를 잃습니다. 커널은 `--spirv-entry-main`으로 컴파일하세요.
+- **범위.** 컴퓨트 셰이더의 ray query만 다룹니다. 레이 트레이싱 파이프라인(raygen, closest hit 셰이더), 창, 카메라, 장면 관리는 없습니다. D3D12 참조
+  런타임을 다른 엔진의 프레임 안에서 실행해 본 적은 없습니다.
+
+## 라이선스
+
+[BSD 3-Clause](LICENSE). Copyright (c) 2026, quartzne.

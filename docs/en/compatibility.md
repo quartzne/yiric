@@ -1,0 +1,104 @@
+# Versions and compatibility
+
+This document says what stays the same and what can change when you move to a new version of yiri. It is for people who write kernels, people who use
+`yiric` in their build, and people who develop an engine that reads the manifest.
+
+## The four versions
+
+There are four versions, and they go up independently. When one goes up, the others can stay the same.
+
+| Version | Now | Where it is written | What it refers to |
+|---|---|---|---|
+| Package | 1.0.0 | `yiric --version`, `VERSION`, the CMake package | The release as a whole: programs, libraries and headers |
+| Language | v1 | In parentheses in the output of `yiric --version` | The syntax and the meaning of `.yiri` files. [Language reference](language.md) |
+| Manifest | schema 1 | `schema` in `*.yiri.json` | The fields of the manifest and their meaning. [Host contract](host-contract.md) |
+| XML | 1.0 | `version` of the `<yiri>` element | The format of `--emit-xml` and `--from-xml`. [XML interchange format](xml-interchange.md) |
+
+The language version goes up by one when syntax or a feature is added. Source code for earlier versions still compiles after that.
+
+## What is promised within 1.x
+
+From 1.0.0 on, the following holds as long as the major version of the package is 1. New features only add to what is there.
+
+**Language.** Source code that compiles now also compiles with later versions, and it keeps its meaning. If a later version accepts source code that
+is an error now, that does not break compatibility. If the compiler behaves differently from the language reference, making it follow the reference
+counts as a bug fix. If this changes the result of a kernel, the [CHANGELOG](../../CHANGELOG.md) says so.
+
+The promise covers the meaning of the source, not the bytes of the output. The generated SPIR-V, DXIL and HLSL and the `stride` of generated buffers
+can differ from version to version, so always use shaders and a manifest that come from the same compilation.
+
+**Command line.** The options and commands of `yiric` and `yiri`, the exit codes, the rules for the names of output files, the position format of
+diagnostics (`<file>:<line>:<col>`) and the fields of `--diag-json` are not removed and do not change their meaning. The same is true of these
+environment variables:
+
+- `YIRI_HOME`, `YIRI_YIRIC`, `YIRI_LIB`, `YIRI_DXC`, `YIRI_D3D12_DEBUG`
+- `YIRI_OPT`, `YIRI_FP_CONTRACT`, `YIRI_WAVE_QUEUE`, `YIRI_WAVE_STATE`
+
+**Manifest.** The meaning of the fields and values of schema 1 does not change. The changes that would break compatibility are listed
+[below](#manifest-schema-1).
+
+**XML.** Documents that can be read now can still be read by later versions.
+
+**Headers and CMake package.** Code that uses `yiri/manifest.hpp`, `yiri/runtime.hpp`, `yiri/runtime_vk.hpp` and `yiri/runtime_dx12.hpp` still
+compiles, and the names of the CMake package and its targets stay the same. The libraries are static, so rebuild your engine when you change the
+package.
+
+If something has to be removed or changed, there is a warning on standard error for at least one version before that. The removal itself happens only
+in a new major version of the package (2.0.0).
+
+## What is not promised
+
+The following can change without a warning and without a new version number:
+
+- The wording of diagnostics. In a program that reads them, rely on the position and the `severity` of `--diag-json`.
+- New warnings. A later 1.x version may add some, so a build that uses `--deny-warnings` can stop when you update `yiric`.
+- The text that `--emit-spvasm`, `--emit-hlsl`, `--emit-tir`, `--emit-tir-wave` and `--dump-types` print.
+- Environment variables for developing the compiler: `YIRI_TIR_VERIFY_*`, `YIRI_WAVE_SORT_*`.
+- Environment variables for finding where the GPU hangs: `YIRI_GPU_TRACE`, `YIRI_GPU_TIMEOUT_MS`.
+- The contents and the thresholds of the benchmark `yiri_bench`, the viewers (`yiri_view`, `yiri_dx12_view`), the environment variables that these
+  programs read (`YIRI_BENCH_*`, `YIRI_VIEW_*`), and `scripts/`.
+- The kernels and functions in `lib/`. They are not installed. If you want to use them, it is safest to copy them into your project.
+- Headers that are not installed: `yiri_host_rt.hpp`, and `ast.hpp`, `bench.hpp`, `compile.hpp`, `ty.hpp` and `vm.hpp` in `yiri/`.
+
+## Manifest schema 1
+
+If any of the following changed, hosts that already exist would misread the manifest. Such a change is possible only if `schema` goes up to 2, and it
+is not made within 1.x.
+
+- Required fields: adding, removing or renaming one
+- The meaning of values that `schedule`, `sort`, `dispatch`, `domain` and `kind` already have
+- How the size of a generated buffer is calculated from `domain` and `stride`
+- The relation between the `stride` of the queue header and `sort_buckets`. The `stride` is at least `8 + sort_buckets * 8`
+- What a host has to do with and without `capacity`
+
+Optional fields that can be ignored may be added within schema 1. If your host reads the manifest itself, have it ignore fields that it does not know.
+`yiri::manifest` and [`schema/yiri-manifest-v1.schema.json`](../../schema/yiri-manifest-v1.schema.json) also accept unknown fields with any value, and
+are strict about the values of the fields they know.
+
+New values of `kind`, `format` and `dispatch` may also be added within schema 1. They appear only for kernels that use a language feature added in the
+same version, and never for kernels that already compiled before. A host that finds a value it does not know should stop with an error, as
+`yiri::manifest` does.
+
+## What is installed
+
+What `cmake --install` installs is the public part of the package. The rest of the repository is internal implementation.
+
+| Installed | Location |
+|---|---|
+| `yiric`, `yiri` | `bin/` |
+| `yiri/manifest.hpp`, `yiri/runtime.hpp` | `include/` |
+| `yiri/image_formats.inc`. A table of the names of the texture storage formats with their Vulkan and DXGI formats | `include/` |
+| `yiri/runtime_vk.hpp`. If the Vulkan runtime was built | `include/` |
+| `yiri/runtime_dx12.hpp`. If the D3D12 runtime was built | `include/` |
+| The static libraries `yiri_manifest`, `yiri_runtime_vk`, `yiri_runtime_dx12` | `lib/` |
+| The CMake package `yiri` | `lib/cmake/yiri/` |
+| The JSON schema of the manifest | `share/yiri/schema/` |
+| Documents, examples and license | `share/doc/yiri/` |
+
+The CMake target is `yiri::manifest`. If runtimes were built, there are also `yiri::runtime_vk` and `yiri::runtime_dx12`. State the version you want
+in `find_package`. An installed version is accepted if it has the same major version and is at least the version you stated.
+
+```cmake
+find_package(yiri 1.0 CONFIG REQUIRED)
+target_link_libraries(engine PRIVATE yiri::manifest)
+```

@@ -1,0 +1,81 @@
+# CHANGELOG
+
+## 1.0.0 (unreleased)
+
+This is the first public release, with language v1, manifest schema 1 and XML interchange format 1.0.
+[Versions and compatibility](docs/en/compatibility.md) says what is promised for 1.x.
+
+### Language
+
+- The scalars `bool`, `int`, `uint`, `float` and `half`, vectors of `float`, `int` and `uint` with 2 to 4 components, the matrices `float3x3` and
+  `float4x4`, `struct`, fixed-size arrays `T[N]`, and constant tables declared as module-level `const`.
+- The resources `accel`, `buffer<T>`, `constant<T>`, `push<T>`, `sampler`, `texture2d<T>`, `rwtexture2d<T>`, `texture3d<T>` and `rwtexture3d<T>`. A
+  texture can specify its storage format. Slots follow the order of declaration.
+- `if`, `for`, `while`, `do`/`while`, `switch` without fallthrough, compound assignment, the ternary operator, functions with `inout` parameters, and
+  arguments that can be named.
+- Ray queries in compute shaders, built-in math functions, `.sample` and `.load` on textures, `atomic_min` and `atomic_add`, `wave_lane` and
+  `wave_active_sum`.
+- The schedule annotations `@wavefront` (`queue`, `sort`, `sort_buckets`, `capacity`) and `@sort_key`. `@uniform` checks whether a value differs
+  between threads.
+- With `import`, several kernels can share functions, structs and constants.
+- The rules are in the [Language reference](docs/en/language.md).
+
+### The compiler `yiric`
+
+- Writes SPIR-V 1.6 without external tools. For DXIL it generates HLSL and compiles it with `dxc`. You can also get only the HLSL.
+- Splits `@wavefront` kernels into three stages (`sort: "none"`) or nine (`sort: "material"`). With `--schedule megakernel` it compiles the same
+  source to a single shader.
+- In both SPIR-V and DXIL, the memory layout of buffer elements matches the `stride` in the manifest. `--target dxil` refuses element types for which
+  this is not possible.
+- Reports errors in the source as `file:line:col`, including those in imported files. With `--diag-json`, it also reports them as JSON.
+- With `--check`, it finds the same errors as compiling a kernel to SPIR-V, without writing any files.
+- Writes the AST as XML and reads it back.
+- The compiler is written in yiri. The build compiles it with a small compiler written in C++ and then checks that the result compiles itself to the
+  same C++ again.
+
+### Manifest and host libraries
+
+- `yiri::manifest`: reads and validates the manifest. `yiri::plan_kernel` computes the allocation sizes and the list of dispatches. The library calls
+  no GPU API.
+- `yiri::runtime_vk`, `yiri::runtime_dx12`: the reference runtimes for Vulkan and D3D12. They create their own device or use the engine's, and record
+  into the engine's command buffer. They support constants set per dispatch, binding sets in which only the resources differ, 3D textures and GPU
+  times per stage.
+- Both runtimes refuse out-of-range copies and dispatches before they are submitted. They also refuse a shader that uses a feature the device does not
+  have, and name the feature.
+- On devices with `VK_AMD_buffer_marker`, the Vulkan runtime reports the stage in which the GPU hung if you set `YIRI_GPU_TRACE=1`.
+- The CMake package `yiri` and the JSON schema of the manifest are installed.
+
+### The command-line tool `yiri`
+
+- Installs `yiric` in your user folder, finds it and runs it. On Windows, it adds the programs to `PATH` and gives `.yiri` files an icon.
+- `yiri init`, `check`, `compile`, `list`, `plan`, `validate`, `doctor`. `doctor` tells you whether your machine can compile to SPIR-V, compile to
+  DXIL and run kernels on the GPU. For each command, `--help` shows how to use it.
+- `yiri` and `yiric` contain the C++ runtime, so they do not need the Visual C++ Redistributable.
+
+### Editor
+
+- VS Code extension: syntax highlighting, diagnostics when you open or save a file, file icons. You package and install it yourself from the
+  repository.
+
+### Kernels
+
+- `examples/`: 12 kernels that each show one feature.
+- `lib/`: functions for cameras and GI (`camlib`, `gilib`), and the kernels of `yiri-Denoiser`, which reduce the noise in images rendered with one
+  sample per pixel (1 spp). The denoiser consists only of kernel sources. There is no program that runs it.
+
+### Benchmark and tests
+
+- `yiri_bench`: a comparison with hand-written HLSL, and a comparison of the times and outputs of the two schedules. With `--view` it downloads the
+  Sponza scene, renders it and writes a BMP.
+- The tests compare the SPIR-V, the manifest and the XML that the compiler writes with stored results, byte for byte, and check the diagnostics and
+  the command line. If the tools are present, every kernel in the repository is validated with `spirv-val` and `dxc`. CI runs on Ubuntu (GCC, Clang)
+  and Windows (MSVC).
+
+### Known limitations
+
+- Measurements and GPU tests were done on a single AMD Radeon RX 9070 XT. NVIDIA and Intel GPUs, macOS and the Vulkan runtime on Linux have not been
+  checked.
+- In a wavefront kernel, the number of iterations of the bounce loop must be known when the kernel is compiled. The compiler counts `for` loops whose
+  start, condition and step are determined by constants. If it cannot count the iterations, it warns or refuses to compile.
+- To run wavefront kernels in Godot 4.8, you have to start Godot with `--generate-spirv-debug-info`.
+- Ray tracing pipelines (raygen and closest-hit shaders) are not covered.
