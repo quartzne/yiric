@@ -85,16 +85,6 @@
     ]
   },
   {
-    "name": "forward_declaration",
-    "code": 0,
-    "contains": [
-      "forward_declaration.yiri:5:4: warning: the declaration `fn mix(x: int) -> int` differs from the definition `fn mix(x: float, y: float) -> float`, and only the definition counts; correct the declaration or remove it",
-      "forward_declaration.yiri:6:4: warning: the declaration `fn bump(x: float)` differs from the definition `fn bump(inout x: float)`, and only the definition counts; correct the declaration or remove it",
-      "forward_declaration.yiri:7:4: warning: the declaration `fn lost(x: float) -> float` has no definition; write the function with its body, or remove the declaration",
-      "forward_declaration.yiri:8:4: warning: the declaration `fn odd(x: nope) -> float` has no definition, and the type `nope` does not exist; write the function with its body, or remove the declaration"
-    ]
-  },
-  {
     "name": "resource_as_value",
     "code": 1,
     "contains": [
@@ -117,18 +107,6 @@
       "const_no_operator.yiri:7:14: error: cannot compare these types: a `Cell` and a `Cell`",
       "const_no_operator.yiri:8:14: warning: cannot apply arithmetic to these types: `-` on a `bool`; write `!true`",
       "yiric: 5 error(s), 1 warning(s)"
-    ]
-  },
-  {
-    "name": "idle_code",
-    "code": 0,
-    "contains": [
-      "idle_code.yiri:3:6: warning: enum `Mode` does nothing in a kernel file; write a `const` for each value, as in `const A = 0;`",
-      "idle_code.yiri:13:5: warning: this statement does nothing: the result of `==` is not used; write `outf[0] = ...` to assign",
-      "idle_code.yiri:14:5: warning: this statement does nothing: the result of `+` is not used; assign it to something, or remove the statement",
-      "idle_code.yiri:15:20: warning: integer literal `70000` is too large for `half` and becomes infinite: the largest `half` is 65504",
-      "idle_code.yiri:16:21: warning: integer literal `65520` is too large for `half` and becomes infinite",
-      "idle_code.yiri:16:28: warning: float literal `1.0e6` is too large for `half` and becomes infinite"
     ]
   },
   {

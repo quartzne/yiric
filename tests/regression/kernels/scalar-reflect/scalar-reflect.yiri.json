@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "scalar_reflect",
+      "schedule": "megakernel",
+      "numthreads": [1, 1, 1],
+      "stages": [
+        { "entry": "scalar_reflect", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "f", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 1, "name": "v", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "n", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

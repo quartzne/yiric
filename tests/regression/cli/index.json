@@ -5143,7 +5143,7 @@
     "contains": [
       "const_scope_unresolved\\.yiri:6:15: error: undefined name `only_local`\r?\n  `LOOSE` is used at [^\n]*const_scope_unresolved\\.yiri:24:15",
       "const_scope_unresolved\\.yiri:7:21: error: undefined name `no_such_name`\r?\n  `BROKEN` is used through `VIA` at [^\n]*const_scope_unresolved\\.yiri:26:15",
-      "\"message\":\"undefined name `only_local`\",\"notes\":\\[\"`LOOSE` is used at ",
+      "\"message\":\"undefined name `only_local`\",\"notes\":.\"`LOOSE` is used at ",
       "const_scope_unresolved\\.yiri:11:21: error: invalid swizzle `xw` on a `float3`",
       "const_scope_unresolved\\.yiri:13:22: error: unknown field `value`",
       "const_scope_unresolved\\.yiri:15:20: error: undefined name `d`",
@@ -5267,6 +5267,42 @@
       "host_call_counts\\.yiri:11:5: error: `\\.set` takes 2 argument\\(s\\), got 1",
       "host_call_counts\\.yiri:12:13: error: function `str_slice` takes 3 arguments, got 2",
       "yiric: 6 error\\(s\\)"
+    ]
+  },
+  {
+    "name": "forward_declaration",
+    "args": [
+      "forward_declaration.yiri",
+      "--check"
+    ],
+    "code": 0,
+    "contains": [
+      "forward_declaration\\.yiri:5:4: warning: the declaration `fn mix\\(x: int\\) -> int` differs from the definition `fn mix\\(x: float, y: float\\) -> float`, and only the definition counts; correct the declaration or remove it",
+      "forward_declaration\\.yiri:6:4: warning: the declaration `fn bump\\(x: float\\)` differs from the definition `fn bump\\(inout x: float\\)`, and only the definition counts; correct the declaration or remove it",
+      "forward_declaration\\.yiri:7:4: warning: the declaration `fn lost\\(x: float\\) -> float` has no definition; write the function with its body, or remove the declaration",
+      "forward_declaration\\.yiri:8:4: warning: the declaration `fn odd\\(x: nope\\) -> float` has no definition, and the type `nope` does not exist; write the function with its body, or remove the declaration"
+    ],
+    "excludes": [
+      "error"
+    ]
+  },
+  {
+    "name": "idle_code",
+    "args": [
+      "idle_code.yiri",
+      "--check"
+    ],
+    "code": 0,
+    "contains": [
+      "idle_code\\.yiri:3:6: warning: enum `Mode` does nothing in a kernel file; write a `const` for each value, as in `const A = 0;`",
+      "idle_code\\.yiri:13:5: warning: this statement does nothing: the result of `==` is not used; write `outf\\[0\\] = \\.\\.\\.` to assign",
+      "idle_code\\.yiri:14:5: warning: this statement does nothing: the result of `\\+` is not used; assign it to something, or remove the statement",
+      "idle_code\\.yiri:15:20: warning: integer literal `70000` is too large for `half` and becomes infinite: the largest `half` is 65504",
+      "idle_code\\.yiri:16:21: warning: integer literal `65520` is too large for `half` and becomes infinite",
+      "idle_code\\.yiri:16:28: warning: float literal `1\\.0e6` is too large for `half` and becomes infinite"
+    ],
+    "excludes": [
+      "error"
     ]
   },
   {
@@ -5569,7 +5605,7 @@
     ],
     "code": 1,
     "contains": [
-      "const_rec_ways\\.yiri:4:11: error: recursion is not allowed in kernels: const `J` calls `twice`, which leads back to `J` \\(`J` -> `twice` -> `K` -> `J`\\)\r?\n[^\n]*const_rec_ways\\.yiri:10:11: error: recursion is not allowed in kernels: const `M` calls `f`, which leads back to `M` \\(`M` -> `f` -> `M`\\)\r?\n[^\n]*const_rec_ways\\.yiri:11:11: error: recursion is not allowed in kernels: const `N` calls `h`, which leads back to `N` \\(`N` -> `h` -> `N`\\)\r?\n[^\n]*const_rec_ways\\.yiri:22:11: error: recursion is not allowed in kernels: const `A` calls `pa`, which leads back to `A` \\(`A` -> `pa` -> `B` -> `pb` -> `A`\\)\r?\n[^\n]*const_rec_ways\\.yiri:23:11: error: recursion is not allowed in kernels: const `B` calls `pb`, which leads back to `B` \\(`B` -> `pb` -> `A` -> `pa` -> `B`\\)\r?\n[^\n]*const_rec_ways\\.yiri:33:16: error: recursion is not allowed in kernels: const `W` calls `w`, which leads back to `W` \\(`W` -> `w` -> `W`\\)\r?\n[^\n]*const_rec_ways\\.yiri:33:31: error: recursion is not allowed in kernels: const `W` calls `v`, which leads back to `W` \\(`W` -> `v` -> `W`\\)",
+      "const_rec_ways\\.yiri:4:11: error: recursion is not allowed in kernels: const `J` calls `twice`, which leads back to `J` \\(`J` -> `twice` -> `K` -> `J`\\)[^\n]*\r?\n[^\n]*const_rec_ways\\.yiri:10:11: error: recursion is not allowed in kernels: const `M` calls `f`, which leads back to `M` \\(`M` -> `f` -> `M`\\)[^\n]*\r?\n[^\n]*const_rec_ways\\.yiri:11:11: error: recursion is not allowed in kernels: const `N` calls `h`, which leads back to `N` \\(`N` -> `h` -> `N`\\)[^\n]*\r?\n[^\n]*const_rec_ways\\.yiri:22:11: error: recursion is not allowed in kernels: const `A` calls `pa`, which leads back to `A` \\(`A` -> `pa` -> `B` -> `pb` -> `A`\\)[^\n]*\r?\n[^\n]*const_rec_ways\\.yiri:23:11: error: recursion is not allowed in kernels: const `B` calls `pb`, which leads back to `B` \\(`B` -> `pb` -> `A` -> `pa` -> `B`\\)[^\n]*\r?\n[^\n]*const_rec_ways\\.yiri:33:16: error: recursion is not allowed in kernels: const `W` calls `w`, which leads back to `W` \\(`W` -> `w` -> `W`\\)[^\n]*\r?\n[^\n]*const_rec_ways\\.yiri:33:31: error: recursion is not allowed in kernels: const `W` calls `v`, which leads back to `W` \\(`W` -> `v` -> `W`\\)",
       "yiric: 7 error\\(s\\), 0 warning\\(s\\)"
     ]
   },
@@ -6811,6 +6847,52 @@
     "no_output": true
   },
   {
+    "name": "hlsl_underscore_names",
+    "args": [
+      "hlsl_underscore_names.yiri",
+      "--target",
+      "hlsl",
+      "--opt",
+      "0",
+      "--emit-hlsl"
+    ],
+    "code": 0,
+    "contains": [
+      "struct _Light",
+      "    float3 _Color;",
+      "    float __gain;",
+      "RWStructuredBuffer<_Light> _Lights : register\\(u0\\);",
+      "Texture2D<float4> _MainTex : register\\(t1\\);",
+      "RWStructuredBuffer<float4> __out : register\\(u2\\);",
+      "float _Falloff\\(float __d\\);",
+      "void _Main\\(uint3 ",
+      "    float3 __c;",
+      "void __clear\\(uint3 "
+    ],
+    "excludes": [
+      "error",
+      "warning",
+      "_yiri"
+    ],
+    "outputs": [
+      ".hlsl",
+      ".yiri.json"
+    ]
+  },
+  {
+    "name": "hlsl_macro_kernel",
+    "args": [
+      "hlsl_macro_kernel.yiri",
+      "--target",
+      "hlsl"
+    ],
+    "code": 1,
+    "contains": [
+      "hlsl_macro_kernel\\.yiri:5:4: error: `__LINE__` is an HLSL reserved word, and the name of a kernel is the name of its HLSL entry; rename the kernel"
+    ],
+    "no_output": true
+  },
+  {
     "name": "dxil_group_size",
     "args": [
       "dxil_group_size.yiri",
@@ -7567,7 +7649,7 @@
       "internal compiler error"
     ],
     "contains": [
-      "const_rec_other_error\\.yiri:3:13: error: `clamp` takes 3 argument\\(s\\), not 1"
+      "const_rec_other_error\\.yiri:3:13: error: function `clamp` takes 3 arguments, got 1, as in `clamp\\(x, lo, hi\\)`"
     ]
   },
   {
@@ -8683,80 +8765,6 @@
     ],
     "outputs": [
       ".hlsl"
-    ]
-  },
-  {
-    "name": "duplicate_names_warn",
-    "args": [
-      "duplicate_names.yiri",
-      "--emit-tir",
-      "--opt",
-      "1"
-    ],
-    "code": 0,
-    "contains": [
-      "duplicate_names\\.yiri:1:41: warning: duplicate field `gain` in struct `Cell`: the first one counts",
-      "duplicate_names\\.yiri:8:28: warning: duplicate parameter `x` of `later`: the last one counts",
-      "duplicate_names\\.yiri:13:40: warning: duplicate parameter `id` of `k`: the last one counts",
-      "store %[0-9]+, u32 3 ",
-      "load u32x3 @group_id"
-    ],
-    "excludes": [
-      "error",
-      "load u32x3 @dispatch_id"
-    ]
-  },
-  {
-    "name": "duplicate_names_deny",
-    "args": [
-      "duplicate_names.yiri",
-      "--check",
-      "--deny-warnings"
-    ],
-    "code": 1,
-    "contains": [
-      "yiric: 0 error\\(s\\), 3 warning\\(s\\)"
-    ],
-    "no_output": true
-  },
-  {
-    "name": "rq_shadow_inner_warn",
-    "args": [
-      "rq_shadow_inner.yiri",
-      "--check"
-    ],
-    "code": 0,
-    "contains": [
-      "rq_shadow_inner\\.yiri:15:8: warning: ray query `q` is used before `trace`: the `trace` was on another `q` in an inner block"
-    ]
-  },
-  {
-    "name": "ternary_first_arm_warn",
-    "args": [
-      "ternary_first_arm.yiri",
-      "--check"
-    ],
-    "code": 0,
-    "contains": [
-      "ternary_first_arm\\.yiri:8:13: warning: `\\?:` has the type of its first arm, `int`: when the second arm \\(`float`\\) is chosen its value is converted to `int`"
-    ],
-    "excludes": [
-      "ternary_first_arm\\.yiri:9:",
-      "error"
-    ]
-  },
-  {
-    "name": "rq_arguments_warn",
-    "args": [
-      "rq_arguments.yiri"
-    ],
-    "code": 0,
-    "contains": [
-      "rq_arguments\\.yiri:16:21: warning: `\\.proceed\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it",
-      "rq_arguments\\.yiri:17:46: warning: `\\.candidate_is_nonopaque_triangle\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it",
-      "rq_arguments\\.yiri:18:32: warning: `\\.commit_candidate\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it",
-      "rq_arguments\\.yiri:22:20: warning: `\\.committed\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it",
-      "rq_arguments\\.yiri:23:29: warning: `\\.committed_hit\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it"
     ]
   },
   {

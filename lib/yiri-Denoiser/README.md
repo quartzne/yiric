@@ -72,6 +72,11 @@ which sources may be read.
 - Reflections in curved mirrors are followed approximately, as if everything they show were far away. Flat mirrors have not been tried.
 - A pixel on the outline of an object has one history for two surfaces. It settles only when the camera stands still.
 
+## License
+
+The denoiser is under the [BSD 3-Clause](../../LICENSE) license, and so are the shaders compiled from it. If you distribute them, include the text of
+`LICENSE` with them. Shaders compiled from your own kernels need no notice.
+
 ## Papers
 
 - Schied et al. 2017, *Spatiotemporal Variance-Guided Filtering*: the structure of the chain.

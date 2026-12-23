@@ -197,9 +197,70 @@ fn thl_bad_entry(n: string) -> bool {
     return thl_keyword(n) || thl_object(n);
 }
 
+fn thl_under_word(n: string) -> bool {
+    if n.len() < 3 || n.byte(0) != 95 { return false; }
+    if n == "_Alignas" || n == "_Alignof" || n == "_Atomic" || n == "_Complex" || n == "_Decimal128" { return true; }
+    if n == "_Decimal32" || n == "_Decimal64" || n == "_Generic" || n == "_Imaginary" { return true; }
+    if n == "_Nonnull" || n == "_Noreturn" || n == "_Null_unspecified" || n == "_Nullable" { return true; }
+    if n == "_Pragma" || n == "_Static_assert" || n == "_Thread_local" || n == "__BASE_FILE__" { return true; }
+    if n == "__BYTE_ORDER__" || n == "__COUNTER__" || n == "__DATE__" || n == "__DECIMAL_DIG__" { return true; }
+    if n == "__DXC_VERSION_COMMITS" || n == "__DXC_VERSION_MAJOR" || n == "__DXC_VERSION_MINOR" { return true; }
+    if n == "__DXC_VERSION_RELEASE" || n == "__FILE__" || n == "__FLT_RADIX__" || n == "__FUNCTION__" { return true; }
+    if n == "__GNUC_MINOR__" || n == "__GNUC_PATCHLEVEL__" || n == "__GNUC__" { return true; }
+    if n == "__GXX_ABI_VERSION" || n == "__HLSL_VERSION" || n == "__INCLUDE_LEVEL__" { return true; }
+    if n == "__LINE__" || n == "__LITTLE_ENDIAN__" || n == "__ORDER_BIG_ENDIAN__" { return true; }
+    if n == "__ORDER_LITTLE_ENDIAN__" || n == "__ORDER_PDP_ENDIAN__" || n == "__PRETTY_FUNCTION__" { return true; }
+    if n == "__SHADER_STAGE_AMPLIFICATION" || n == "__SHADER_STAGE_COMPUTE" { return true; }
+    if n == "__SHADER_STAGE_DOMAIN" || n == "__SHADER_STAGE_GEOMETRY" || n == "__SHADER_STAGE_HULL" { return true; }
+    if n == "__SHADER_STAGE_LIBRARY" || n == "__SHADER_STAGE_MESH" || n == "__SHADER_STAGE_PIXEL" { return true; }
+    if n == "__SHADER_STAGE_VERTEX" || n == "__SHADER_TARGET_MAJOR" || n == "__SHADER_TARGET_MINOR" { return true; }
+    if n == "__SHADER_TARGET_STAGE" || n == "__TIMESTAMP__" || n == "__TIME__" || n == "__VERSION__" { return true; }
+    if n == "__alignof" || n == "__alignof__" || n == "__array_extent" || n == "__array_rank" { return true; }
+    if n == "__asm" || n == "__asm__" || n == "__attribute" || n == "__attribute__" { return true; }
+    if n == "__builtin_choose_expr" { return true; }
+    if n == "__builtin_convertvector" || n == "__builtin_offsetof" { return true; }
+    if n == "__builtin_omp_required_simd_align" || n == "__builtin_va_arg" { return true; }
+    if n == "__builtin_va_list" || n == "__cdecl" || n == "__char16_t" || n == "__char32_t" { return true; }
+    if n == "__clang__" || n == "__clang_major__" || n == "__clang_minor__" { return true; }
+    if n == "__clang_patchlevel__" || n == "__clang_version__" || n == "__complex" { return true; }
+    if n == "__complex__" || n == "__const" || n == "__const__" || n == "__declspec" { return true; }
+    if n == "__decltype" || n == "__extension__" || n == "__fastcall" || n == "__fp16" { return true; }
+    if n == "__func__" || n == "__has_attribute" || n == "__has_builtin" { return true; }
+    if n == "__has_cpp_attribute" || n == "__has_declspec_attribute" || n == "__has_extension" { return true; }
+    if n == "__has_feature" || n == "__has_include" || n == "__has_include_next" { return true; }
+    if n == "__has_nothrow_assign" || n == "__has_nothrow_constructor" || n == "__has_nothrow_copy" { return true; }
+    if n == "__has_nothrow_move_assign" || n == "__has_trivial_assign" { return true; }
+    if n == "__has_trivial_constructor" || n == "__has_trivial_copy" { return true; }
+    if n == "__has_trivial_destructor" || n == "__has_trivial_move_assign" { return true; }
+    if n == "__has_trivial_move_constructor" || n == "__has_virtual_destructor" { return true; }
+    if n == "__has_warning" || n == "__hlsl_dx_compiler" || n == "__imag" || n == "__imag__" { return true; }
+    if n == "__inline" || n == "__inline__" || n == "__int128" || n == "__is_abstract" { return true; }
+    if n == "__is_arithmetic" || n == "__is_array" || n == "__is_base_of" || n == "__is_class" { return true; }
+    if n == "__is_complete_type" || n == "__is_compound" || n == "__is_const" { return true; }
+    if n == "__is_constructible" || n == "__is_convertible" || n == "__is_convertible_to" { return true; }
+    if n == "__is_empty" || n == "__is_enum" || n == "__is_final" || n == "__is_floating_point" { return true; }
+    if n == "__is_function" || n == "__is_fundamental" || n == "__is_identifier" { return true; }
+    if n == "__is_integral" || n == "__is_literal" || n == "__is_literal_type" { return true; }
+    if n == "__is_lvalue_expr" || n == "__is_lvalue_reference" || n == "__is_member_function_pointer" { return true; }
+    if n == "__is_member_object_pointer" || n == "__is_member_pointer" { return true; }
+    if n == "__is_nothrow_assignable" || n == "__is_nothrow_constructible" || n == "__is_object" { return true; }
+    if n == "__is_pod" || n == "__is_pointer" || n == "__is_polymorphic" || n == "__is_reference" { return true; }
+    if n == "__is_rvalue_expr" || n == "__is_rvalue_reference" || n == "__is_same" { return true; }
+    if n == "__is_scalar" || n == "__is_signed" || n == "__is_standard_layout" || n == "__is_trivial" { return true; }
+    if n == "__is_trivially_assignable" || n == "__is_trivially_constructible" { return true; }
+    if n == "__is_trivially_copyable" || n == "__is_union" || n == "__is_unsigned" { return true; }
+    if n == "__is_void" || n == "__is_volatile" || n == "__label__" || n == "__llvm__" { return true; }
+    if n == "__module_private__" || n == "__null" || n == "__nullptr" || n == "__objc_no" { return true; }
+    if n == "__objc_yes" || n == "__pascal" || n == "__private_extern__" || n == "__real" { return true; }
+    if n == "__real__" || n == "__restrict" || n == "__restrict__" || n == "__signed" { return true; }
+    if n == "__signed__" || n == "__stdcall" || n == "__thiscall" || n == "__thread" { return true; }
+    if n == "__typeof" || n == "__typeof__" || n == "__underlying_type" || n == "__vectorcall" { return true; }
+    if n == "__volatile" || n == "__volatile__" { return true; }
+    return false;
+}
+
 fn thl_keyword(n: string) -> bool {
-    if n.len() > 1 && n.byte(0) == 95 && (n.byte(1) == 95 || (n.byte(1) >= 65 && n.byte(1) <= 90)) { return true; }
-    if thl_type_name(n) { return true; }
+    if thl_type_name(n) || thl_under_word(n) { return true; }
     if n == "sampler_state" || n == "Technique" || n == "technique10" || n == "technique11" { return true; }
     if n == "typeid" || n == "wchar_t" { return true; }
     if n == "in" || n == "out" || n == "inout" || n == "uniform" || n == "static" || n == "const" { return true; }

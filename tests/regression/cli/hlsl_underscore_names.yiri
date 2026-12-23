@@ -1,0 +1,21 @@
+struct _Light { _Color: float3, __gain: float }
+
+resource _Lights: buffer<_Light>;
+resource _MainTex: texture2d<float4>;
+resource __out: buffer<float4>;
+
+fn _Falloff(__d: float) -> float { return 1.0 / (1.0 + __d * __d); }
+
+@kernel
+@numthreads(8, 8, 1)
+fn _Main(@dispatch_id _Id: uint3) {
+    let _L = _Lights[_Id.x];
+    let __c = _L._Color * (_L.__gain * _Falloff(float(_Id.y)));
+    __out[_Id.x] = _MainTex.load(_Id.xy) + float4(__c, 1.0);
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn __clear(@dispatch_id id: uint3) {
+    __out[id.x] = float4(0.0);
+}

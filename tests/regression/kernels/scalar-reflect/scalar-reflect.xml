@@ -1,0 +1,190 @@
+<yiri version="1.0">
+  <resource name="f">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <resource name="v">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="n">
+    <type name="buffer">
+      <type name="int" />
+    </type>
+  </resource>
+  <fn name="scalar_reflect">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="f" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <call callee="reflect">
+              <arg>
+                <index>
+                  <ident name="f" />
+                  <lit kind="int" value="1" />
+                </index>
+              </arg>
+              <arg>
+                <lit kind="float" value="1.0" />
+              </arg>
+            </call>
+            <lit kind="float" value="3.0" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="f" />
+            <lit kind="int" value="2" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="div">
+              <lit kind="float" value="7.75" />
+              <call callee="normalize">
+                <arg>
+                  <index>
+                    <ident name="f" />
+                    <lit kind="int" value="1" />
+                  </index>
+                </arg>
+              </call>
+            </binary>
+            <call callee="float">
+              <arg>
+                <binary op="gt">
+                  <call callee="normalize">
+                    <arg>
+                      <index>
+                        <ident name="f" />
+                        <lit kind="int" value="3" />
+                      </index>
+                    </arg>
+                  </call>
+                  <lit kind="float" value="0.0" />
+                </binary>
+              </arg>
+            </call>
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="n" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <binary op="ne">
+              <call callee="reflect">
+                <arg>
+                  <index>
+                    <ident name="f" />
+                    <lit kind="int" value="4" />
+                  </index>
+                </arg>
+                <arg>
+                  <index>
+                    <ident name="f" />
+                    <lit kind="int" value="5" />
+                  </index>
+                </arg>
+              </call>
+              <lit kind="float" value="0.0" />
+            </binary>
+            <lit kind="int" value="1" />
+            <lit kind="int" value="3" />
+          </ternary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="f" />
+            <lit kind="int" value="6" />
+          </index>
+        </target>
+        <value>
+          <call callee="reflect">
+            <arg>
+              <call callee="reflect">
+                <arg>
+                  <index>
+                    <ident name="f" />
+                    <lit kind="int" value="4" />
+                  </index>
+                </arg>
+                <arg>
+                  <index>
+                    <ident name="f" />
+                    <lit kind="int" value="5" />
+                  </index>
+                </arg>
+              </call>
+            </arg>
+            <arg>
+              <call callee="normalize">
+                <arg>
+                  <index>
+                    <ident name="f" />
+                    <lit kind="int" value="7" />
+                  </index>
+                </arg>
+              </call>
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="v" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <call callee="reflect">
+            <arg>
+              <index>
+                <ident name="v" />
+                <lit kind="int" value="1" />
+              </index>
+            </arg>
+            <arg>
+              <call callee="normalize">
+                <arg>
+                  <index>
+                    <ident name="v" />
+                    <lit kind="int" value="2" />
+                  </index>
+                </arg>
+              </call>
+            </arg>
+          </call>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

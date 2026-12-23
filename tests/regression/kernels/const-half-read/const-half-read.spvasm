@@ -134,7 +134,7 @@
          %60 = OpAccessChain %34 %5 %35 %59
                OpStore %60 %61
          %63 = OpAccessChain %34 %5 %35 %62
-               OpStore %63 %58
+               OpStore %63 %61
          %65 = OpAccessChain %34 %5 %35 %64
                OpStore %65 %66
          %68 = OpAccessChain %34 %5 %35 %67
