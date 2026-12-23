@@ -22,6 +22,13 @@ kernel runs as one shader or is split into several stages. The compiler does the
 together with a JSON manifest that tells the engine what to bind and in what order to dispatch. yiri is for graphics programmers who trace rays with ray
 queries in compute shaders, in their own engine or renderer.
 
+![A glass sphere, a golden sphere and an orange sphere stand half under water in a tiled pool. A white sphere and a glass of water stand on the edge.](docs/assets/render.png)
+
+This picture was rendered by [`pool.yiri`](samples/render/pool.yiri), a path tracer written in yiri. The guide of
+[`samples/render`](samples/render/README.md) shows how to render it yourself and explains how it works. The more samples per pixel, the less noise:
+
+![The same part of the picture with 1, 16, 256 and 4,096 samples per pixel](docs/assets/render-samples.png)
+
 ## A kernel
 
 ```yiri
@@ -150,6 +157,7 @@ cmake --build build --config Release
 ctest --test-dir build -C Release -LE runtime --output-on-failure
 ```
 
+- The repository uses the SHA-256 object format. Cloning it needs Git 2.30 or later, and it cannot be a submodule of a repository that uses SHA-1.
 - If you only need the compiler, `cmake --build build --config Release --target yiri` builds `yiric` and `yiri` and nothing else.
 - `yiric`, `yiri` and `yiri_bench` are placed directly in `build/`.
 - `-LE runtime` leaves out the tests that need a GPU. If you have a GPU that supports ray queries, run the tests without this option.
@@ -189,6 +197,8 @@ If you have not installed yiri, call `./build/yiri` and `./build/yiric` instead.
 one by one and goes on to switch a kernel to the wavefront schedule.
 
 ## Use from an engine
+
+A game ships the compiled shaders and the manifest. It does not need the compiler ([What to ship](docs/en/host-contract.md#what-to-ship)).
 
 For each kernel, the manifest lists the stages to dispatch and the resources to bind. Here is one line from `stages` and one from `bindings` in
 `out/wf.yiri.json`:
@@ -236,7 +246,8 @@ target_link_libraries(engine PRIVATE yiri::manifest)
 
 The reference runtimes for Vulkan and D3D12 (`yiri::runtime_vk`, `yiri::runtime_dx12`) are libraries that do all of it themselves, from allocation to
 dispatches and barriers. They can use your engine's device and command buffer. All the rules that an engine has to follow are in
-[Host contract](docs/en/host-contract.md), and a small example is in [`samples/host-plan`](samples/host-plan).
+[Host contract](docs/en/host-contract.md). [`samples/render`](samples/render/README.md) is a complete example that runs a kernel on Vulkan and writes a
+picture, and [`samples/host-plan`](samples/host-plan) is a small one that only reads a manifest.
 
 ## Documentation
 
@@ -254,8 +265,9 @@ dispatches and barriers. They can use your engine's device and command buffer. A
 - **Versions.** Package 1.0.0, language v1, manifest schema 1, XML interchange format 1.0. Within 1.x, source code that compiles keeps compiling with
   the same meaning, and the command line, the manifest, the XML, the installed headers and the CMake package stay compatible. The details are in
   [Versions and compatibility](docs/en/compatibility.md).
-- **Operating systems.** yiri is developed on Windows. For Linux, CI builds and tests it with GCC and Clang on Ubuntu. That CI has no Vulkan SDK, so
-  the Vulkan runtime has not been checked on Linux. On macOS, nothing has been checked. The D3D12 runtime and the viewers are built only on Windows.
+- **Operating systems.** yiri is developed on Windows. CI builds and tests it on Windows with MSVC, on Ubuntu with GCC and Clang, and on macOS with
+  Clang. The machines of CI have no GPU. On Linux, the Vulkan runtime has therefore been built, but it has never run a kernel. On macOS, it is not
+  built. The D3D12 runtime and the viewers are built only on Windows.
 - **GPU.** Kernels that trace rays need `VK_KHR_ray_query` on Vulkan or raytracing tier 1.1 on D3D12. The compiler writes SPIR-V 1.6, so you need
   Vulkan 1.3 or later. The AMD Radeon RX 9070 XT is the only GPU on which the output of this compiler has been measured and tested.
 - **Godot.** To run wavefront kernels in Godot 4.8, you have to start Godot with `--generate-spirv-debug-info`. With its default settings, Godot

@@ -17,6 +17,12 @@
 
 構文はC系で、コンパイラの名前は`yiric`です。カーネルには、1本のレイが行う処理だけを書きます。その処理を1つのシェーダーで実行するか、複数のステージに分けて実行するかはアノテーションで選び、分割はコンパイラが行います。コンパイルすると、Vulkan用のSPIR-VまたはD3D12用のDXILと一緒に、エンジンが何をバインドし、どの順序でディスパッチするかを記述したJSONのマニフェストが出力されます。自分のエンジンやレンダラーで、コンピュートシェーダーのray queryを使ってレイを飛ばすグラフィックスプログラマーのための言語です。
 
+![タイル張りのプールに、ガラスの球、金色の球、オレンジ色の球が半分水に浸かっていて、縁には白い球と水の入ったグラスが置かれている画像](docs/assets/render.png)
+
+yiriで書いたパストレーサー[`pool.yiri`](samples/render/pool.yiri)が描いた画像です。自分で描く方法と仕組みは、[`samples/render`](samples/render/README.ja.md)のガイドにあります。1ピクセルあたりのサンプルが多いほど、ノイズが減ります。
+
+![同じ部分を1ピクセルあたり1、16、256、4,096サンプルで描いた画像](docs/assets/render-samples.png)
+
 ## カーネルの例
 
 ```yiri
@@ -126,6 +132,7 @@ cmake --build build --config Release
 ctest --test-dir build -C Release -LE runtime --output-on-failure
 ```
 
+- このリポジトリはSHA-256のオブジェクト形式を使っています。クローンにはGit 2.30以降が必要で、SHA-1を使うリポジトリのサブモジュールにはできません。
 - コンパイラだけを使う場合は、`cmake --build build --config Release --target yiri`で`yiric`と`yiri`だけをビルドします。
 - `yiric`、`yiri`、`yiri_bench`は、`build/`の直下にできます。
 - `-LE runtime`は、GPUが必要なテストを除外します。ray queryに対応したGPUがあれば、このオプションを付けずに実行します。
@@ -158,6 +165,8 @@ yiri list out/wf.yiri.json                      # スケジュールとステー
 インストールしていない場合は、代わりに`./build/yiri`と`./build/yiric`を実行します。[はじめに](docs/ja/getting-started.md)では、この手順を1つずつ説明し、カーネルをwavefrontに変えるところまで扱います。
 
 ## エンジンで使う
+
+ゲームには、コンパイル済みのシェーダーとマニフェストを含めます。コンパイラーを含める必要はありません([ゲームに含めるファイル](docs/ja/host-contract.md#ゲームに含めるファイル))。
 
 マニフェストには、ディスパッチするステージとバインドするリソースが、カーネルごとに書かれています。次は、`out/wf.yiri.json`の`stages`と`bindings`から1行ずつ抜き出したものです。
 
@@ -197,7 +206,7 @@ find_package(yiri 1.0 CONFIG REQUIRED)
 target_link_libraries(engine PRIVATE yiri::manifest)
 ```
 
-VulkanとD3D12のリファレンスランタイム(`yiri::runtime_vk`、`yiri::runtime_dx12`)は、割り当てからディスパッチ、バリアまでを直接行うライブラリです。エンジンのデバイスとコマンドバッファを受け取って使うこともできます。エンジンが守るべき規則は、すべて[ホスト契約](docs/ja/host-contract.md)にあります。小さな例は[`samples/host-plan`](samples/host-plan)にあります。
+VulkanとD3D12のリファレンスランタイム(`yiri::runtime_vk`、`yiri::runtime_dx12`)は、割り当てからディスパッチ、バリアまでを直接行うライブラリです。エンジンのデバイスとコマンドバッファを受け取って使うこともできます。エンジンが守るべき規則は、すべて[ホスト契約](docs/ja/host-contract.md)にあります。[`samples/render`](samples/render/README.ja.md)はカーネルをVulkanで実行して画像を保存する完全な例で、[`samples/host-plan`](samples/host-plan)はマニフェストを読み込むだけの小さな例です。
 
 ## ドキュメント
 
@@ -213,7 +222,7 @@ VulkanとD3D12のリファレンスランタイム(`yiri::runtime_vk`、`yiri::r
 ## 現在の状況
 
 - **バージョン**: パッケージは1.0.0、言語はv1、マニフェストはschema 1、XML交換フォーマットは1.0です。1.xの間は、コンパイルできていたソースを引き続き同じ意味でコンパイルでき、コマンドライン、マニフェスト、XML、インストールされるヘッダー、CMakeパッケージの互換性も損ないません。詳しくは[バージョンと互換性](docs/ja/compatibility.md)を参照してください。
-- **OS**: Windowsで開発しています。Linuxについては、CIで、UbuntuのGCCとClangを使ってビルドし、テストしています。このCIにはVulkan SDKがないので、LinuxでのVulkanランタイムの動作は確認していません。macOSでは、何も確認していません。D3D12ランタイムとビューアーは、Windowsでのみビルドします。
+- **OS**: Windowsで開発しています。CIでは、WindowsのMSVC、UbuntuのGCCとClang、macOSのClangを使ってビルドし、テストしています。CIのマシンにはGPUがありません。そのため、LinuxではVulkanランタイムをビルドしただけで、カーネルを実行したことはありません。macOSでは、このランタイムをビルドしていません。D3D12ランタイムとビューアーは、Windowsでのみビルドします。
 - **GPU**: レイを飛ばすカーネルには、Vulkanの`VK_KHR_ray_query`か、D3D12のレイトレーシングティア1.1が必要です。出力するSPIR-Vは1.6なので、Vulkanは1.3以降が必要です。このコンパイラの出力を測定し、テストしたGPUは、AMD Radeon RX 9070 XTだけです。
 - **Godot**: Godot 4.8でwavefrontカーネルを実行するには、`--generate-spirv-debug-info`を付けてGodotを起動する必要があります。既定の設定では、GodotがSPIR-Vを最適化し直すときにステージのループを壊し、デバイスロストを起こします。カーネルは`--spirv-entry-main`を付けてコンパイルします。
 - **対象範囲**: コンピュートシェーダーのray queryだけを扱います。レイトレーシングパイプライン(raygen、closest hitシェーダー)、ウィンドウ、カメラ、シーン管理の機能はありません。D3D12のリファレンスランタイムを、ほかのエンジンのフレームの中で実行したことはありません。

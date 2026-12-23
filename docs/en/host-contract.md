@@ -22,6 +22,22 @@ There is one shader file per stage, and `<entry>` is `stages[].entry` in the man
 SPIR-V module is also called `<entry>`. With `--spirv-entry-main`, the names inside all modules become `main`, but the file names and the manifest
 stay the same.
 
+### What to ship
+
+Compile the kernels when you build your game, and ship only the results. The game does not need the compiler.
+
+| File | In the game? |
+|---|---|
+| The manifest and the shaders that it names (`.spv` or `.dxil`) | Yes |
+| `yiri::manifest`, `yiri::runtime_vk`, `yiri::runtime_dx12` | They are static libraries. If you link one, it becomes part of your executable, so there is no DLL to add |
+| `yiric` and `dxc` | No |
+
+The exception is a game that compiles kernels itself. Support for mods and reloading a shader while the game runs are examples. In that case, ship
+`yiric` too. It is a single file and needs no installation. `dxc` is needed only for `--target dxil`.
+
+If your program contains one of these libraries or `yiric`, include the text of [`LICENSE`](../../LICENSE) with it. If you ship `yiric`, include
+[`NOTICE.md`](../../NOTICE.md) as well.
+
 ## What to do
 
 Do this once, when you load a kernel:

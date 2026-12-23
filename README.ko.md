@@ -20,6 +20,13 @@
 어떤 순서로 디스패치할지를 담은 JSON 매니페스트도 함께 나옵니다. 자기 엔진이나 렌더러에서 컴퓨트 셰이더의 ray query로 광선을 쏘는 그래픽스 프로그래머를
 위한 언어입니다.
 
+![타일을 붙인 수영장에 유리 구, 금색 구, 주황색 구가 반쯤 물에 잠겨 있고, 가장자리에는 흰 구와 물이 담긴 유리잔이 있는 그림](docs/assets/render.png)
+
+yiri로 쓴 경로 추적기 [`pool.yiri`](samples/render/pool.yiri)가 그린 그림입니다. 직접 그려 보는 방법과 원리는
+[`samples/render`](samples/render/README.ko.md)의 안내에 있습니다. 픽셀마다 표본을 많이 쓸수록 노이즈가 줄어듭니다.
+
+![같은 부분을 픽셀당 표본 1, 16, 256, 4,096개로 그린 그림](docs/assets/render-samples.png)
+
 ## 커널 하나
 
 ```yiri
@@ -142,6 +149,7 @@ cmake --build build --config Release
 ctest --test-dir build -C Release -LE runtime --output-on-failure
 ```
 
+- 이 저장소는 SHA-256 형식을 씁니다. 내려받으려면 Git 2.30 이상이 필요하고, SHA-1을 쓰는 저장소에는 서브모듈로 넣을 수 없습니다.
 - 컴파일러만 필요하면 `cmake --build build --config Release --target yiri`로 `yiric`과 `yiri`만 빌드하세요.
 - `yiric`, `yiri`, `yiri_bench`는 `build/` 바로 아래에 생깁니다.
 - `-LE runtime`은 GPU가 필요한 테스트를 뺍니다. ray query를 지원하는 GPU가 있으면 이 옵션 없이 실행하세요.
@@ -179,6 +187,8 @@ yiri list out/wf.yiri.json                      # 스케줄과 스테이지
 wavefront로 바꾸는 방법까지 보여 줍니다.
 
 ## 엔진에서 쓰기
+
+게임에는 컴파일된 셰이더와 매니페스트를 넣습니다. 컴파일러는 넣지 않아도 됩니다([게임에 넣을 파일](docs/ko/host-contract.md#게임에-넣을-파일)).
 
 매니페스트에는 커널마다 디스패치할 스테이지와 바인딩할 리소스가 적혀 있습니다. 다음은 `out/wf.yiri.json`의 `stages`와 `bindings`에서 한 줄씩 옮긴
 것입니다.
@@ -223,8 +233,9 @@ target_link_libraries(engine PRIVATE yiri::manifest)
 ```
 
 Vulkan과 D3D12의 참조 런타임(`yiri::runtime_vk`, `yiri::runtime_dx12`)은 할당부터 디스패치와 배리어까지 직접 하는 라이브러리입니다. 엔진의 장치와
-커맨드 버퍼를 넘겨받아 쓸 수 있습니다. 엔진이 지켜야 하는 모든 규칙은 [호스트 계약](docs/ko/host-contract.md)에, 작은 예는
-[`samples/host-plan`](samples/host-plan)에 있습니다.
+커맨드 버퍼를 넘겨받아 쓸 수 있습니다. 엔진이 지켜야 하는 모든 규칙은 [호스트 계약](docs/ko/host-contract.md)에 있습니다.
+[`samples/render`](samples/render/README.ko.md)는 커널을 Vulkan에서 실행해 그림을 저장하는 완전한 예이고,
+[`samples/host-plan`](samples/host-plan)은 매니페스트만 읽는 작은 예입니다.
 
 ## 문서
 
@@ -241,8 +252,9 @@ Vulkan과 D3D12의 참조 런타임(`yiri::runtime_vk`, `yiri::runtime_dx12`)은
 
 - **버전.** 패키지 1.0.0, 언어 v1, 매니페스트 schema 1, XML 교환 형식 1.0입니다. 1.x에서는 컴파일되던 소스가 같은 뜻으로 계속 컴파일되고, 명령줄,
   매니페스트, XML, 설치되는 헤더와 CMake 패키지의 호환을 깨지 않습니다. 자세한 내용은 [버전과 호환](docs/ko/compatibility.md)에 있습니다.
-- **운영체제.** Windows에서 개발합니다. Linux에서는 CI가 Ubuntu의 GCC와 Clang으로 빌드하고 테스트합니다. 이 CI에는 Vulkan SDK가 없어서 Vulkan 런타임은
-  Linux에서 확인하지 않았습니다. macOS에서는 아무것도 확인하지 않았습니다. D3D12 런타임과 뷰어는 Windows에서만 빌드합니다.
+- **운영체제.** Windows에서 개발합니다. CI는 Windows의 MSVC, Ubuntu의 GCC와 Clang, macOS의 Clang으로 빌드하고 테스트합니다. CI의 컴퓨터에는 GPU가
+  없습니다. 그래서 Linux에서는 Vulkan 런타임을 빌드만 했고 커널을 실행해 본 적은 없습니다. macOS에서는 이 런타임을 빌드하지 않습니다. D3D12 런타임과
+  뷰어는 Windows에서만 빌드합니다.
 - **GPU.** 광선을 쏘는 커널에는 Vulkan의 `VK_KHR_ray_query`나 D3D12의 레이 트레이싱 티어 1.1이 필요합니다. 출력하는 SPIR-V가 1.6이므로 Vulkan은 1.3
   이상이어야 합니다. 이 컴파일러의 출력을 측정하고 테스트한 GPU는 AMD Radeon RX 9070 XT뿐입니다.
 - **Godot.** Godot 4.8에서 wavefront 커널을 실행하려면 Godot를 `--generate-spirv-debug-info`로 시작해야 합니다. 기본 설정의 Godot는 SPIR-V를 다시
