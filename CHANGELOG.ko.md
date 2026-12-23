@@ -22,10 +22,13 @@
 - SPIR-V 1.6을 외부 도구 없이 출력합니다. DXIL은 HLSL을 만들어 `dxc`로 컴파일하고, HLSL만 받을 수도 있습니다.
 - `@wavefront` 커널을 스테이지 3개(`sort: "none"`)나 9개(`sort: "material"`)로 나눕니다. `--schedule megakernel`이면 같은 소스를 셰이더 하나로
   컴파일합니다.
-- SPIR-V와 DXIL에서 버퍼 원소의 배치가 매니페스트의 `stride`와 같습니다. 같게 만들 수 없는 원소 타입은 `--target dxil`이 거부합니다.
+- SPIR-V와 DXIL에서 버퍼 원소의 배치가 매니페스트의 `stride`와 같습니다. 같게 만들 수 없는 리소스와 D3D12가 받지 않는 다른 커널은 `--target hlsl`과
+  `--target dxil`이 소스의 위치를 알려 주며 거부합니다.
 - 소스의 오류는 임포트한 파일 안의 것까지 `file:line:col`로 나오고, `--diag-json`을 주면 JSON으로도 나옵니다.
-- `--check`는 파일을 쓰지 않고, 커널을 SPIR-V로 컴파일할 때와 같은 오류를 찾습니다.
-- AST를 XML로 쓰고 다시 읽습니다.
+- `--check`는 파일을 쓰지 않고, 커널을 SPIR-V로 컴파일할 때와 같은 오류를 찾습니다. `--target hlsl`이나 `--target dxil`을 함께 주면 그 타깃이 거부하는
+  것도 찾습니다.
+- 컴파일이 실패하면 그 실행의 셰이더, 매니페스트, XML을 남기지 않습니다.
+- AST를 XML로 쓰고 다시 읽습니다. 소스가 말할 수 없는 것이 XML에 있으면 그 위치와 함께 오류로 알립니다.
 - 컴파일러는 yiri로 쓰여 있습니다. 빌드할 때 C++로 된 작은 컴파일러가 이것을 컴파일하고, 그 결과가 자기 자신을 같은 C++로 다시 컴파일하는지
   확인합니다.
 
@@ -59,7 +62,7 @@
 
 - `yiri_bench`: 손으로 쓴 HLSL과의 비교, 두 스케줄의 시간과 출력 비교. `--view`를 주면 Sponza 장면을 내려받아 그리고 BMP로 씁니다.
 - 테스트는 출력의 SPIR-V, 매니페스트, XML을 저장된 결과와 바이트로 비교하고, 진단과 명령줄을 확인합니다. 도구가 있으면 저장소의 모든 커널을
-  `spirv-val`과 `dxc`로 검증합니다. CI는 Ubuntu(GCC, Clang)와 Windows(MSVC)에서 실행됩니다.
+  `spirv-val`과 `dxc`로 검증합니다. CI는 Ubuntu(GCC, Clang), Windows(MSVC), macOS(Clang)에서 실행됩니다.
 
 ### 알려진 제한
 

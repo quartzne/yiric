@@ -1,0 +1,39 @@
+struct Vertex {
+    position: float3,
+    normal: float3,
+}
+
+struct Material {
+    color: float3,
+    kind: uint,
+    accent: float3,
+    tile: float,
+    ior: float,
+    roughness: float,
+    joint: float,
+}
+
+struct View {
+    eye: float3,
+    width: uint,
+    right: float3,
+    height: uint,
+    up: float3,
+    lens_radius: float,
+    forward: float3,
+    focus_distance: float,
+    sun_direction: float3,
+    sun_cos: float,
+    sun_in_water: float3,
+    sun_in_water_cos: float,
+    sun_radiance: float3,
+    sky_falloff: float,
+    horizon: float3,
+    pixel_angle: float,
+    zenith: float3,
+    sun_glow: float,
+}
+
+struct Pass {
+    sample_index: uint,
+}

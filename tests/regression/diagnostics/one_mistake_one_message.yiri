@@ -1,0 +1,13 @@
+resource outf: buffer<float>;
+resource many: float[4];
+const ONE = 1.0;
+
+fn copy(a: float, inout b: float) { b = a; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    copy(1.0, ONE);
+    let a: Foo = 1.0;
+    outf[0] = a + 1.0;
+}

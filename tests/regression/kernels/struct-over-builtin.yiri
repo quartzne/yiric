@@ -2,7 +2,6 @@ struct reflect { gain: float, tint: float3, on: bool }
 struct lerp { from: float, to: float }
 struct atomic_add { slot: uint, by: uint, times: uint }
 struct sign { v: int }
-struct float3 { v: int }
 
 const START = lerp(0.5, 1.5);
 

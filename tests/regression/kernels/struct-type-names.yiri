@@ -1,0 +1,24 @@
+struct double { hi: float, lo: float }
+struct half2 { x: half, y: half }
+struct buffer { size: uint, gain: float }
+struct hit { t: float, normal: float3 }
+
+resource data: buffer<double>;
+resource pairs: buffer<half2>;
+resource sizes: buffer<buffer>;
+resource outf: buffer<float>;
+
+fn surface(t: float) -> hit { return hit(t, float3(0.0, 1.0, 0.5)); }
+
+@kernel
+@numthreads(1, 1, 1)
+fn names(@dispatch_id d: uint3) {
+    let a = data[d.x];
+    data[1] = double(a.hi + a.lo, 0.5);
+    let p = pairs[0];
+    outf[0] = float(p.x) + float(p.y);
+    let b = sizes[0];
+    sizes[1] = buffer(b.size + 1u, b.gain * 2.0);
+    let h = surface(a.hi);
+    outf[1] = h.t + h.normal.z;
+}

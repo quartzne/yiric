@@ -1,0 +1,17 @@
+const N: int = 2.5;
+const V: int3 = F * 2.0;
+const IDLE: uint = 2.5;
+const F = float3(0.5);
+const H: half = 0.5;
+
+resource outi: buffer<int>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outi[0] = N;
+    outi[1] = V.x;
+    for (let i: int = 0.5; i < 4; i++) { outi[2] = i; }
+    const L: uint = H;
+    outi[3] = int(L);
+}

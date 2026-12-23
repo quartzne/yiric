@@ -9,7 +9,7 @@ yiric kernel.yiri --emit-xml kernel.xml -o out/kernel
 yiric kernel.xml --from-xml -o out/kernel
 ```
 
-`--emit-xml`は、コンパイルしながらXMLも書き出します。構文や型のエラーがあるソースからは、XMLは出力されません。XMLは、シェーダーより先に書き出されます。そのため、`@kernel`のないライブラリファイルもXMLに変換できますが、コンパイルするカーネルがないので、終了コードは1です。`--check`のようにファイルを書き出さないオプションと一緒に指定するか、[ホストプロファイル](cli.md#ホストプロファイル)のファイルに指定すると、警告だけを出し、XMLは書き出しません。
+`--emit-xml`は、コンパイルしながらXMLも書き出します。XMLは、コンパイルが最後まで成功したときにシェーダーと一緒に出力されるので、エラーがあれば出力されません。`@kernel`のないライブラリファイルでは、XMLだけを書き出し、終了コード0で終了します。`--check`のようにファイルを書き出さないオプションと一緒に指定するか、[ホストプロファイル](cli.md#ホストプロファイル)のファイルに指定すると、警告だけを出し、XMLは書き出しません。
 
 `--from-xml`は、入力がXMLであることを表します。ほかのオプションは、ソースを渡すときと同じように使えます。型の検査とスケジュールの規則の検査も、同じように行います。
 
@@ -116,8 +116,8 @@ XMLを`.yiri`のソースに戻す機能はありません。
 - ルートは`<yiri>`で、`version`は`1.0`です。読み込むときは、`version`を検査しません。
 - 属性値は、二重引用符または一重引用符で囲みます。`=`の前後に空白があってもかまいません。
 - 属性値の中では、`&amp;`、`&lt;`、`&gt;`、`&quot;`、`&apos;`と、`&#10;`、`&#x0A;`のような文字参照を展開します。DOCTYPEで定義した名前など、ほかの参照は、そのままの文字列として残ります。
-- コメント(`<!-- -->`)、CDATA、DOCTYPE、要素の間の空白とテキストは無視します。改行とインデントは自由です。
-- 下の表にない属性は無視します。ツールがノードの位置などを書いておくことはできますが、`yiric`が改めて書き出したXMLには、コメントと同じく残りません。
+- コメント(`<!-- -->`)、CDATA、DOCTYPE、要素の間の空白は無視します。改行とインデントは自由です。要素の間に空白以外のテキストがあると、エラーです。
+- 下の表にない属性は無視します。名前に`:`を含む要素(`<ed:pos x="3" />`)も、その中の要素も含めて無視します。表にないほかの要素はエラーです。そのため、ツールはノードの位置などを書いておけます。`yiric`が改めて書き出したXMLには、このような属性と要素は、コメントと同じく残りません。
 
 Pythonの`xml.etree.ElementTree`が書き出す文書は、この規則に合っています。
 
@@ -133,15 +133,15 @@ Pythonの`xml.etree.ElementTree`が書き出す文書は、この規則に合っ
 | `<struct>` | `name` | `<field>`\* | `struct Tap { … }` |
 | `<field>` | `name` | `<type>` | `pos: float2` |
 | `<fn>` | `name` | `<annotation>`\*、`<param>`\*、`<returns>`?、`<body>` | `fn bump(inout x: float) -> float { … }` |
-| `<param>` | `name`、`inout` | `<annotation>`?、`<type>` | `inout x: float`、`@dispatch_id d: uint3` |
+| `<param>` | `name`、`inout`? | `<annotation>`?、`<type>` | `inout x: float`、`@dispatch_id d: uint3` |
 | `<returns>` | | `<type>` | `-> float` |
 | `<body>` | | 文\* | `{ … }` |
 
-`inout`は`true`または`false`です。`<resource>`の順序がマニフェストのスロット番号を決めるので、順序を変えるとバインディングも変わります。
+`inout`は`true`または`false`で、なければ`false`です。`name`、`callee`、`key`は、ソースにも書ける名前でなければなりません。`<resource>`の順序がマニフェストのスロット番号を決めるので、順序を変えるとバインディングも変わります。
 
 ## 型
 
-型は`<type name="…">`で、山括弧の中の引数は子の`<type>`です。テクスチャの格納フォーマットも、子の1つとして書きます。配列は、ソースに書くテキストのまま、1つの名前にします。長さは、ソースと同じく、1以上の10進数です。
+型は`<type name="…">`で、山括弧の中の引数は子の`<type>`です。テクスチャの格納フォーマットも、子の1つとして書きます。配列は、ソースに書くテキストのまま、1つの名前にします。長さは1以上2147483647以下の10進数です。それ以外はエラーです。
 
 ```xml
 <type name="rwtexture2d">
@@ -192,7 +192,9 @@ Pythonの`xml.etree.ElementTree`が書き出す文書は、この規則に合っ
 | `<exprstmt>` | | 式 | `f(x);` |
 
 - `<target>`、`<value>`、`<cond>`、`<selector>`、`<label>`には、式を1つ入れます。
-- `<then>`、`<else>`、`<body>`には、文を入れます。`<init>`と`<step>`には、文を1つ入れます。2つ目以降は無視し、警告します。
+- `<then>`、`<else>`、`<body>`には、文を入れます。`<init>`と`<step>`には、文を1つ入れるか、何も入れません。これらの要素はどれも空にできますが、省略できるのは`<else>`だけです。
+- `<step>`は、常に`<cond>`に戻る必要があります。その中に`<return>`や、その`<for>`の`<break>`、`<continue>`があると、エラーです。この3つは、`<init>`の文にもできません。
+- `<let>`には、`<type>`か式が必要です。`<case>`には、`<label>`か`<default />`が必要です。
 - 続けて書いたラベルは、1つの`<case>`の中の複数の`<label>`です。`default`も続いていれば、`<default />`も入れます。
 
 ```xml
@@ -284,43 +286,35 @@ Pythonの`xml.etree.ElementTree`が書き出す文書は、この規則に合っ
 
 ## 読み込むときのエラーと警告
 
-この読み込み処理は、XMLの検証ツールではありません。読み込みながら見つけた問題は、ソースの問題と同じ形で、XMLファイルの行と列を付けて表示します。`--diag-json`を指定すると、JSONでも出力します。
+XMLで書けるのはソースで書けることだけで、それ以外はエラーです。正しいXMLであること、要素ごとに表の属性と子要素があること、表にない要素がないことが必要です。エラーは、ソースのエラーと同じ形で、XMLファイルの行と列を付けて一度にすべて表示し、終了コードは1です。タグが対応していないときだけ、その位置で読み込みをやめます。`--diag-json`を指定すると、JSONでも出力します。
 
 ```text
-fill.xml:47:23: warning: unknown <binary> op "pow"; read as "add"
+fill.xml:47:23: error: unknown <binary> op "pow": write one of add, sub, mul, div, mod, eq, ne, lt, le, gt, ge, and, or, bitand, bitor, bitxor, shl, shr
 ```
 
-次のものはエラーで、終了コードは1です。表のメッセージでは、先頭の位置を省きました。
+表のメッセージでは、先頭の位置を省きました。
 
 | 入力 | メッセージ |
 |---|---|
-| ルートの`<yiri>`がないか、閉じられていません。内側の閉じタグが1つ抜けているだけの場合も同じです | `missing <yiri> root element: put the items between <yiri version="1.0"> and </yiri>` |
-| 式の子要素が足りません | `<binary> needs 2 operand(s), has 1: add the missing expression element(s)` |
-| 文の場所に未知の要素があります | `unknown statement element <leave>: write one of let, const, assign, …` |
+| 子要素が足りません | `<for> has no <step>: add one, empty if nothing stands there`、`<cond> holds no expression: put one expression element in it`、`<binary> needs 2 operand(s), has 1: add the missing expression element(s)` |
+| 子要素が1つ多くあります | `<step> holds one statement; this one is too many` |
+| 表にない要素があります | `<note> has no place in <fn>, which holds <annotation>, <param>, <returns>, <body>`、`unknown statement element <leave>: write one of let, const, assign, …` |
 | 文の場所に式があります | `<ident> is an expression, not a statement: put it inside <exprstmt>` |
-| 文に必要な式がありません | `<if> has no <cond>: add one with an expression in it`、`<cond> holds no expression: put one expression element in it` |
-| 数を書く場所の値が、数で始まっていません | `<lit> value "abc" is not an integer: write digits, as in 16 or 0x10` |
+| 要素の間にテキストがあります | `text between the elements means nothing here: write a value as an element, as in <lit kind="int" value="1" />` |
+| 属性が足りません | `<resource> has no name: write name="..."` |
+| ソースに書けない名前です | ``"a b" is not a name: write letters, digits and `_`, …`` |
+| `op`または`kind`が一覧にありません | `unknown <binary> op "pow": write one of add, sub, …` |
+| 値が、`kind`に合った書き方になっていません | `<lit> value "1.5" is not an integer: write digits, as in 16 or 0x10`、`<lit> value "1" is neither true nor false: write one of the two` |
 | 数が64ビットに収まりません | `<lit> value "1e400" is out of range for a 64-bit float` |
+| 配列の長さが、1以上2147483647以下の10進数ではありません | ``array length must be a positive integer literal: write `T[N]` with N >= 1, not `float[0]` ``、`array length 2147483648 is too large: …` |
+| `<step>`の中の文がループを抜けます | `<return> cannot stand in the <step> of a <for>, which always goes on to the <cond>; leave the loop in the <body> or with the <cond>` |
+| 入れ子が500段より深くなっています。最初のオペランドがまた`<binary>`であるものは、段に数えません | `this expression nests more than 500 levels deep, …`、`this statement stands more than 500 levels deep, …` |
+| 閉じタグの名前が違うか、閉じタグがありません | `</else> closes <then>: write </then>, …`、`not closed at the end of the input: <yiri>` |
+| ルートの`<yiri>`がありません | `missing <yiri> root element: put the items between <yiri version="1.0"> and </yiri>` |
 
-子要素は、`<binary>`と`<index>`には2つ、`<ternary>`には3つ、`<unary>`、`<member>`、`<method>`には1つ必要です。
+読み込むときに、エラーではなく警告になるものは3つあります。64ビットを超える16進数、`inf`と`nan`、何の働きもしないアノテーションです。
 
-次のものは、警告を1行表示し、読み込みを続けます。終了コードは変わりません。ツールを作っている間は、`--deny-warnings`を指定して、警告があれば終了コード1で終わるようにしてください。
-
-| 入力 | 扱い | メッセージ |
-|---|---|---|
-| 一覧にない`op` | `<binary>`では`add`、`<unary>`では`not`、`<assign>`では`assign`とみなします | `unknown <binary> op "pow"; read as "add"` |
-| 一覧にない`kind` | `int`とみなします | `unknown literal kind "long"; read as "int"` |
-| 数の後に別のテキストがあります | 前の数だけを読み取ります | `<lit> value "1.5" is not an integer; read as 1` |
-| `bool`の値または`inout`が、`true`でも`false`でもありません | `false`とみなします | `<lit> value "1" is neither true nor false; read as false` |
-| `<let>`、`<return>`、`<exprstmt>`に、式ではなく未知の要素があります | 式がないものとみなします | `<note> is not an expression; <return> is read without one` |
-| 属性値に引用符がありません | 次の二重引用符の中のテキストを値とします | ``the value of attribute `op` is not in quotes`` |
-| 閉じタグの名前が違います | 最も内側の開いている要素を閉じます | `</else> closes <then>` |
-| 開いている要素がないのに、閉じタグがあります | 捨てます | `stray </x> ignored` |
-| 最後まで閉じられていない要素があります | その要素を捨てます。ルートを捨てると、上のエラーが続きます | `not closed at the end of the input, dropped: <yiri>` |
-
-トップレベルや、式の子要素の場所にある未知の要素は、何も表示せずに無視します。
-
-名前や型の誤りは、その次の段階で、通常の診断メッセージとして報告されます。属性の名前を間違えると、値が空とみなされ、`undefined name`のように、原因の分かりにくいメッセージが出ることがあります。位置はその要素を指します。
+文書にエラーがなければ、次の段階で、ソースと同じように名前と型を検査し、問題を通常の診断メッセージとして報告します。位置はその要素を指します。
 
 ## ツールで変更する例
 

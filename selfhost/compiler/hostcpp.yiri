@@ -2,6 +2,7 @@ module hostcpp;
 
 import util;
 import parser;
+import sema;
 
 fn cpp_reserved(n: string) -> bool {
     if n == "alignas" || n == "alignof" || n == "and" || n == "and_eq" || n == "asm" || n == "auto" { return true; }
@@ -126,20 +127,6 @@ fn user_fn_at(inout files: vec<Unit>, name: string, n: int, inout fi: int, inout
         i = i + 1;
     }
     return false;
-}
-
-fn host_rt_arity(name: string) -> int {
-    if name == "args" || name == "vec_new" || name == "map_new" { return 0; }
-    if name == "read_file" || name == "print" || name == "eprint" || name == "fail" ||
-       name == "parse_int" || name == "parse_float" || name == "int_to_str" || name == "remove_file" ||
-       name == "make_dirs" || name == "file_exists" || name == "run_cmd" || name == "env_get" ||
-       name == "float_to_str" || name == "str_len" || name == "str_from_byte" { return 1; }
-    if name == "f32_round" || name == "f32_bits" || name == "f32_from_bits" || name == "i32_wrap" ||
-       name == "u32_wrap" { return 1; }
-    if name == "write_file" || name == "try_write_file" || name == "run_argv" || name == "str_byte" || name == "str_eq" ||
-       name == "str_push" || name == "bytes_push_u32" || name == "bytes_u32_at" { return 2; }
-    if name == "str_slice" { return 3; }
-    return 0 - 1;
 }
 
 fn ty_rank(n: string) -> int {

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "conds",
+      "schedule": "megakernel",
+      "numthreads": [8, 1, 1],
+      "stages": [
+        { "entry": "conds", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "calls", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 1, "name": "outu", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

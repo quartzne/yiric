@@ -1,0 +1,8 @@
+// 문자열의 바이트는 UTF-8 이어야 한다. 예전에는 0xFF 가 매니페스트에 그대로 나가 JSON 을 읽는 쪽이 멈췄다. 한글은 된다.
+resource scene: accel;
+resource outf: buffer<float>;
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits�", sort: "none")
+fn k(@dispatch_id d: uint3) { outf[0] = 1.0; }

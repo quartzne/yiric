@@ -11,7 +11,7 @@
     "name": "wrong_arity_renamed",
     "code": 1,
     "contains": [
-      "takes 1 arguments",
+      "takes 1 argument, got ",
       "helper"
     ]
   },
@@ -28,6 +28,153 @@
     "code": 1,
     "contains": [
       "invalid swizzle"
+    ]
+  },
+  {
+    "name": "for_step_operator",
+    "code": 1,
+    "contains": [
+      "for_step_operator.yiri:7:30: error: expected `=`, `+=`, `-=`, another assignment, `++` or `--` in the step of a `for`, as in `i += 1`",
+      "for_step_operator.yiri:8:29: error: expected `=`, `+=`, `-=`, another assignment, `++` or `--` in the step of a `for`, as in `i += 1`",
+      "yiric: 2 error(s), 0 warning(s)"
+    ]
+  },
+  {
+    "name": "typed_const_cut",
+    "code": 1,
+    "contains": [
+      "typed_const_cut.yiri:1:16: error: type mismatch: `N` is an `int`, and its value is a `float`; write `int(2.5)`",
+      "typed_const_cut.yiri:2:17: error: type mismatch: `V` is an `int3`, and its value is a `float3`; write `int3(F * 2.0)`",
+      "typed_const_cut.yiri:3:20: warning: type mismatch: `IDLE` is a `uint`, and its value is a `float`; write `uint(2.5)`",
+      "typed_const_cut.yiri:14:10: error: type mismatch: `i` is an `int`, and its value is a `float`; write `int(0.5)`",
+      "typed_const_cut.yiri:15:5: error: type mismatch: `L` is a `uint`, and its value is a `half`; write `uint(H)`",
+      "yiric: 4 error(s)"
+    ]
+  },
+  {
+    "name": "resource_no_data",
+    "code": 1,
+    "contains": [
+      "resource_no_data.yiri:8:10: error: resource `e` is a `buffer<Empty>`, and `Empty` holds no data, so there is nothing to bind; give the struct a field",
+      "resource_no_data.yiri:9:10: error: resource `n` is a `buffer<Nest>`, and `Nest` holds no data, so there is nothing to bind; give the struct a field",
+      "resource_no_data.yiri:11:10: error: resource `rows` is a `buffer<Row>`, and the field `slots` of `Row` is an array of `Empty`, which holds no data; give that struct a field or remove the array",
+      "resource_no_data.yiri:10:10: warning: resource `idle` is a `constant<Empty>`, and `Empty` holds no data, so no kernel can use it; give the struct a field",
+      "yiric: 3 error(s), 1 warning(s)"
+    ]
+  },
+  {
+    "name": "struct_builtin_name",
+    "code": 1,
+    "contains": [
+      "struct_builtin_name.yiri:1:8: error: struct `float3` has the name of a built-in type, and `float3` always means that type; rename the struct",
+      "struct_builtin_name.yiri:2:8: error: struct `half` has the name of a built-in type, and `half` always means that type; rename the struct",
+      "struct_builtin_name.yiri:3:8: error: struct `sampler` has the name of a built-in type",
+      "struct_builtin_name.yiri:4:8: error: struct `ray_query` has the name of a built-in type",
+      "yiric: 4 error(s), 0 warning(s)"
+    ]
+  },
+  {
+    "name": "ray_struct_fields",
+    "code": 1,
+    "contains": [
+      "ray_struct_fields.yiri:1:8: warning: struct `ray` has the name of a built-in type and takes its place in this program",
+      "ray_struct_fields.yiri:10:13: error: `ray_make` works with the built-in type `ray` (origin: float3, tmin: float, dir: float3, tmax: float), and the struct `ray` of this program has other fields; rename the struct",
+      "ray_struct_fields.yiri:12:5: error: `.trace` works with the built-in type `ray`",
+      "ray_struct_fields.yiri:13:15: error: `.committed_hit` works with the built-in type `hit` (t: float, primitive: uint, instance: uint, bary: float2), and the struct `hit`",
+      "yiric: 3 error(s), 2 warning(s)"
+    ]
+  },
+  {
+    "name": "forward_declaration",
+    "code": 0,
+    "contains": [
+      "forward_declaration.yiri:5:4: warning: the declaration `fn mix(x: int) -> int` differs from the definition `fn mix(x: float, y: float) -> float`, and only the definition counts; correct the declaration or remove it",
+      "forward_declaration.yiri:6:4: warning: the declaration `fn bump(x: float)` differs from the definition `fn bump(inout x: float)`, and only the definition counts; correct the declaration or remove it",
+      "forward_declaration.yiri:7:4: warning: the declaration `fn lost(x: float) -> float` has no definition; write the function with its body, or remove the declaration",
+      "forward_declaration.yiri:8:4: warning: the declaration `fn odd(x: nope) -> float` has no definition, and the type `nope` does not exist; write the function with its body, or remove the declaration"
+    ]
+  },
+  {
+    "name": "resource_as_value",
+    "code": 1,
+    "contains": [
+      "resource_as_value.yiri:5:21: error: the result of `pick` cannot be a `buffer<float>`: a resource cannot be copied; use it by the name it was declared with",
+      "resource_as_value.yiri:6:20: error: the result of `sky` cannot be a `texture2d<float4>`: a resource cannot be copied",
+      "resource_as_value.yiri:7:15: error: parameter `b` of `fill` cannot be a `buffer<float>`: a resource cannot be copied",
+      "resource_as_value.yiri:8:14: error: parameter `s` of `use` cannot be a `sampler`: a resource cannot be copied",
+      "resource_as_value.yiri:9:16: error: parameter `v` of `empty` cannot be a `void`: it holds no value",
+      "yiric: 5 error(s)"
+    ]
+  },
+  {
+    "name": "const_no_operator",
+    "code": 1,
+    "contains": [
+      "const_no_operator.yiri:3:13: error: cannot apply arithmetic to these types: a `bool` + a `bool`; a `bool` is no number, write `int(true)`",
+      "const_no_operator.yiri:4:15: error: cannot apply arithmetic to these types: `-` on a `bool`; write `!true`",
+      "const_no_operator.yiri:5:14: error: cannot apply arithmetic to these types: a `bool` < a `bool`",
+      "const_no_operator.yiri:6:13: error: cannot apply arithmetic to these types: `-` on a `Cell`",
+      "const_no_operator.yiri:7:14: error: cannot compare these types: a `Cell` and a `Cell`",
+      "const_no_operator.yiri:8:14: warning: cannot apply arithmetic to these types: `-` on a `bool`; write `!true`",
+      "yiric: 5 error(s), 1 warning(s)"
+    ]
+  },
+  {
+    "name": "idle_code",
+    "code": 0,
+    "contains": [
+      "idle_code.yiri:3:6: warning: enum `Mode` does nothing in a kernel file; write a `const` for each value, as in `const A = 0;`",
+      "idle_code.yiri:13:5: warning: this statement does nothing: the result of `==` is not used; write `outf[0] = ...` to assign",
+      "idle_code.yiri:14:5: warning: this statement does nothing: the result of `+` is not used; assign it to something, or remove the statement",
+      "idle_code.yiri:15:20: warning: integer literal `70000` is too large for `half` and becomes infinite: the largest `half` is 65504",
+      "idle_code.yiri:16:21: warning: integer literal `65520` is too large for `half` and becomes infinite",
+      "idle_code.yiri:16:28: warning: float literal `1.0e6` is too large for `half` and becomes infinite"
+    ]
+  },
+  {
+    "name": "not_a_function",
+    "code": 1,
+    "contains": [
+      "not_a_function.yiri:9:21: error: `id` is a `uint3`, not a function; index it with `id[...]`",
+      "not_a_function.yiri:10:15: error: `outf` is a `buffer<float>`, not a function; index it with `outf[...]`",
+      "not_a_function.yiri:11:15: error: `GAIN` is a `float`, not a function",
+      "not_a_function.yiri:12:15: error: `sky` is a `texture2d<float4>`, not a function; read it with `sky.load(...)` or `sky.sample(...)`",
+      "not_a_function.yiri:13:15: error: undefined name `nowhere`",
+      "yiric: 5 error(s), 0 warning(s)"
+    ]
+  },
+  {
+    "name": "one_mistake_one_message",
+    "code": 1,
+    "contains": [
+      "one_mistake_one_message.yiri:2:10: error: resource `many`: arrays of resources are not supported",
+      "one_mistake_one_message.yiri:10:15: error: `ONE` is not assignable, so it cannot be passed to an `inout` parameter",
+      "one_mistake_one_message.yiri:11:5: error: unknown type `Foo`",
+      "yiric: 3 error(s), 0 warning(s)"
+    ]
+  },
+  {
+    "name": "for_head_incomplete",
+    "code": 1,
+    "contains": [
+      "for_head_incomplete.yiri:8:10: error: a `for` declares its variable: write `for (let i = 0; i < n; i++)`, or use `while`",
+      "for_head_incomplete.yiri:9:28: error: a `for` needs a step, as in `for (let i = 0; i < n; i++)`; use `while` for a loop without one",
+      "yiric: 2 error(s), 0 warning(s)"
+    ]
+  },
+  {
+    "name": "messages_with_advice",
+    "code": 1,
+    "contains": [
+      "messages_with_advice.yiri:12:15: error: function `lift` takes 1 argument, got 2: `fn lift(x: float) -> float`",
+      "messages_with_advice.yiri:13:15: error: function `clamp` takes 3 arguments, got 1, as in `clamp(x, lo, hi)`",
+      "messages_with_advice.yiri:14:15: error: value of type `texture2d` is not indexable: read it with `.load(int2)` or `.sample(sampler, float2)`",
+      "messages_with_advice.yiri:15:15: error: `.load` reads a `texture2d` or a `texture3d`, not a `buffer<float>`; read it with `outf[...]`",
+      "messages_with_advice.yiri:16:15: error: unknown field `z` on a `Cell`; its fields are `gain`, `on`",
+      "messages_with_advice.yiri:17:15: error: unknown method `push` on a `buffer<float>`, which has `.len()`",
+      "messages_with_advice.yiri:18:21: error: invalid swizzle `w` on a `uint3`; its components are `xyz` or `rgb`, up to four of one set",
+      "messages_with_advice.yiri:19:8: error: cannot compare these types: a `bool` and an `int`; write `int(c.on)`",
+      "messages_with_advice.yiri:20:15: error: cannot apply arithmetic to these types: a `Cell` * a `float`; compute with the fields of `Cell`"
     ]
   },
   {
@@ -452,7 +599,7 @@
     "code": 1,
     "contains": [
       "builtin_name_calls.yiri:5:37: error: recursion is not allowed",
-      "builtin_name_calls.yiri:13:16: error: function `saturate` takes 1 arguments",
+      "builtin_name_calls.yiri:13:16: error: function `saturate` takes 1 argument, got ",
       "builtin_name_calls.yiri:14:25: error: argument type mismatch",
       "builtin_name_calls.yiri:15:5: error: type mismatch",
       "yiric: 4 error"
@@ -546,7 +693,7 @@
     "code": 1,
     "contains": [
       "const_ctor_count.yiri:1:12: error: `float3` takes one argument or components adding to 3",
-      "const_ctor_count.yiri:2:15: error: function `float` takes 1 arguments",
+      "const_ctor_count.yiri:2:15: error: function `float` takes 1 argument, got ",
       "const_ctor_count.yiri:3:14: error: `int2` takes one argument or components adding to 2",
       "const_ctor_count.yiri:4:14: warning: `float4` takes one argument or components adding to 4",
       "yiric: 3 error(s), 1 warning(s)"
@@ -638,12 +785,10 @@
     "name": "const_swizzle_beyond",
     "code": 1,
     "contains": [
-      "const_swizzle_beyond.yiri:2:22: warning: invalid swizzle `xz`",
-      "const_swizzle_beyond.yiri:3:22: warning: invalid swizzle `xyz`",
-      "const_swizzle_beyond.yiri:4:22: warning: invalid swizzle `yw`",
+      "const_swizzle_beyond.yiri:4:22: warning: invalid swizzle `yw` on a `float2`",
       "const_swizzle_beyond.yiri:2:22: error: invalid swizzle `xz` on a `float2`",
       "const_swizzle_beyond.yiri:3:22: error: invalid swizzle `xyz` on a `float2`",
-      "yiric: 2 error(s), 3 warning(s)"
+      "yiric: 2 error(s), 1 warning(s)"
     ]
   },
   {
@@ -723,7 +868,7 @@
     "name": "texture_load_receiver",
     "code": 1,
     "contains": [
-      "load requires a texture2d receiver",
+      "`.load` reads a `texture2d` or a `texture3d`, not a `buffer<float4>`; read it with `source[...]`",
       "yiric: 1 error"
     ]
   },
@@ -802,7 +947,7 @@
     "name": "finite_predicate_vector",
     "code": 1,
     "contains": [
-      "require a scalar float or half",
+      "`isnan` takes one `float` or `half`, not a `float2`",
       "yiric: 1 error"
     ]
   },

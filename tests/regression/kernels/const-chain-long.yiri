@@ -34,10 +34,6 @@ const L21 = L20; const L22 = L21; const L23 = L22; const L24 = L23; const L25 = 
 const L27 = L26; const L28 = L27; const L29 = L28; const L30 = L29; const L31 = L30; const L32 = L31;
 const L33 = L32; const L34 = L33; const L35 = L34; const L36 = L35; const L37 = L36; const L38 = L37;
 const L39 = L38; const L40 = L39;
-const Z0 = Z1 + 1; const Z1 = Z2 + 1; const Z2 = Z3 + 1; const Z3 = Z4 + 1; const Z4 = Z5 + 1; const Z5 = Z6 + 1;
-const Z6 = Z7 + 1; const Z7 = Z8 + 1; const Z8 = Z9 + 1; const Z9 = Z10 + 1; const Z10 = Z11 + 1;
-const Z11 = Z12 + 1; const Z12 = Z13 + 1; const Z13 = Z14 + 1; const Z14 = Z15 + 1; const Z15 = Z16 + 1;
-const Z16 = Z17 + 1; const Z17 = Z18 + 1; const Z18 = Z19 + 1; const Z19 = Z0;
 const IDLE = OTHER; const OTHER = IDLE;
 
 fn two(x: int) -> int { return x + 2; }
@@ -58,6 +54,4 @@ fn k(@dispatch_id d: uint3) {
         case L40: outi[6] = C5; break;
         default: outi[6] = C1 + C2; break;
     }
-    let Z19 = 100;
-    outi[7] = Z0;
 }

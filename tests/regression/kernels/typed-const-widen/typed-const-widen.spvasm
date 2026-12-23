@@ -1,0 +1,73 @@
+; entry widen
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 41
+; Schema: 0
+               OpCapability Shader
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %6 "widen" %5
+               OpExecutionMode %6 LocalSize 1 1 1
+               OpName %3 "buffer<f32>"
+               OpName %5 "outf"
+               OpName %6 "widen"
+               OpDecorate %2 ArrayStride 4
+               OpDecorate %3 Block
+               OpMemberDecorate %3 0 Offset 0
+               OpDecorate %5 Binding 0
+               OpDecorate %5 DescriptorSet 0
+          %1 = OpTypeFloat 32
+          %2 = OpTypeRuntimeArray %1
+          %3 = OpTypeStruct %2
+          %4 = OpTypePointer StorageBuffer %3
+          %5 = OpVariable %4 StorageBuffer
+         %16 = OpTypeVoid
+         %17 = OpTypeFunction %16
+         %18 = OpTypePointer StorageBuffer %1
+         %19 = OpTypeInt 32 1
+         %20 = OpConstant %19 0
+         %22 = OpConstant %1 12.75
+         %23 = OpConstant %1 0
+         %26 = OpConstant %1 3
+         %27 = OpTypeBool
+         %29 = OpConstant %19 1
+         %31 = OpConstant %1 1
+         %32 = OpTypeInt 32 0
+         %33 = OpConstant %32 2
+         %36 = OpConstant %32 5
+         %40 = OpConstant %32 1
+          %6 = OpFunction %16 None %17
+          %7 = OpLabel
+         %21 = OpAccessChain %18 %5 %20 %20
+               OpStore %21 %22
+               OpBranch %8
+          %8 = OpLabel
+         %25 = OpPhi %1 %23 %7 %24 %10
+         %28 = OpFOrdLessThan %27 %25 %26
+               OpLoopMerge %11 %10 None
+               OpBranchConditional %28 %9 %11
+          %9 = OpLabel
+         %30 = OpAccessChain %18 %5 %20 %29
+               OpStore %30 %25
+               OpBranch %10
+         %10 = OpLabel
+         %24 = OpFAdd %1 %25 %31
+               OpBranch %8
+         %11 = OpLabel
+               OpBranch %12
+         %12 = OpLabel
+         %35 = OpPhi %32 %33 %11 %34 %14
+         %37 = OpULessThan %27 %35 %36
+               OpLoopMerge %15 %14 None
+               OpBranchConditional %37 %13 %15
+         %13 = OpLabel
+         %38 = OpConvertUToF %1 %35
+         %39 = OpAccessChain %18 %5 %20 %35
+               OpStore %39 %38
+               OpBranch %14
+         %14 = OpLabel
+         %34 = OpIAdd %32 %35 %40
+               OpBranch %12
+         %15 = OpLabel
+               OpReturn
+               OpFunctionEnd

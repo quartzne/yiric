@@ -1,0 +1,17 @@
+struct Cell { gain: float }
+
+const SUM = true + true;
+const MINUS = -true;
+const LESS = false < true;
+const NEG = -Cell(1.0);
+const SAME = Cell(1.0) == Cell(2.0);
+const IDLE = -true;
+
+resource outf: buffer<float>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outf[0] = float(SUM) + float(MINUS) + NEG.gain;
+    if LESS || SAME { outf[1] = 1.0; }
+}

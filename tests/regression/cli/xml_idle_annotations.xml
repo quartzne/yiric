@@ -1,0 +1,17 @@
+<yiri version="1.0">
+  <resource name="o"><type name="buffer"><type name="uint" /></type></resource>
+  <fn name="twice">
+    <annotation name="numthreads"><arg kind="int" value="8" /><arg kind="int" value="1" /><arg kind="int" value="1" /></annotation>
+    <annotation name="host" />
+    <param name="x"><annotation name="group_index" /><type name="uint" /></param>
+    <returns><type name="uint" /></returns>
+    <body><return><binary op="mul"><ident name="x" /><lit kind="uint" value="2" /></binary></return></body>
+  </fn>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads"><arg kind="int" value="8" /><arg kind="int" value="1" /><arg kind="int" value="1" /></annotation>
+    <annotation name="numthreads"><arg kind="int" value="64" /><arg kind="int" value="1" /><arg kind="int" value="1" /></annotation>
+    <param name="d"><annotation name="dispatch_id" /><type name="uint3" /></param>
+    <body><assign op="assign"><target><index><ident name="o" /><member name="x"><ident name="d" /></member></index></target><value><call callee="twice"><arg><member name="x"><ident name="d" /></member></arg></call></value></assign></body>
+  </fn>
+</yiri>

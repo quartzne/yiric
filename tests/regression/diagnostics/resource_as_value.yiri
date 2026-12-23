@@ -1,0 +1,20 @@
+resource outf: buffer<float>;
+resource tex: texture2d<float4>;
+resource scene: accel;
+
+fn pick(i: uint) -> buffer<float> { }
+fn sky(i: uint) -> texture2d<float4> { }
+fn fill(inout b: buffer<float>) { }
+fn use(inout s: sampler) { }
+fn empty(inout v: void) { }
+fn put(inout x: float) { x = 1.0; }
+fn shoot(inout q: ray_query) { q.trace(scene, 0u, 255u, ray_make(float3(0.0), 0.0, float3(1.0), 1.0)); }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    pick(d.x);
+    put(outf[0]);
+    let q = ray_query();
+    shoot(q);
+}

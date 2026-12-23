@@ -52,22 +52,26 @@ What `main()` in `main.yiri` does with a kernel file, in this order:
 | check types and rules | `check_unit_lib` | `sema` |
 | refuse what only the finished module shows, such as a long recursion (section 4) | `crec_check` | `const_rec` |
 | drop unreached imported functions that use undeclared names | `low_drop_dangling` | `lower`, `reach` |
-| `--emit-xml` | `to_xml` | `xml` |
-| refuse kernel names (`--target hlsl`), layouts and group sizes (`--target dxil`) that HLSL or D3D12 does not take | `hlsl_reserved_entry`, `dxil_reject`, `dxil_group_errors` | `main` |
+| `--emit-xml`: make the text, which is written last | `to_xml` | `xml` |
+| refuse outputs that would replace a source or each other | `out_clash` | `main` |
 | number the expressions, record their types | `number_exprs`, `type_unit`, called by `low_kernels` | `lower` |
-| build TIR and verify it | `tir_from_unit`, `low_verify`, called by `low_kernels` | `tir_build`, `lower` |
+| build TIR, verify it, refuse what is too large for a shader | `tir_from_unit`, `low_verify`, `low_limits`, called by `low_kernels` | `tir_build`, `lower` |
 | cut `@wavefront` kernels, write the manifest text, verify again | `twave_lower_cfg`, called by `low_kernels` | `tir_wave` |
+| refuse what HLSL or D3D12 does not take (`--target hlsl\|dxil`, also with `--check`): kernel names, layouts, group sizes, endless kernels, integer `.sample` | `hlsl_run`, `hlsl_errors` | `main`, `hlsl_new` |
 | optimize and verify again (`--opt 1`, the default) | `tir_opt_run` | `tir_opt` |
-| write the manifest, then one `.spv` per entry, or HLSL and one `.dxil` per entry | `spv_new_backend`, `hlsl_new_backend_w` | `main`, `hlsl_new` |
+| write one `.spv` per entry, or HLSL and one `.dxil` per entry, then the manifest and the XML; a failure removes them (`out_undo`) | `spv_new_backend`, `hlsl_new_backend_w` | `main`, `hlsl_new` |
 
-Mistakes in a source are found before the passes run. What goes wrong after `low_kernels` is a fault of the compiler, except for files that cannot be
-written, `dxc`, and a kernel name that `--target hlsl` can only judge in the finished text (`hlsl_names`). `--check` takes the same steps up to the
-end of `low_kernels` and leaves out the row about HLSL and D3D12. So it prints what compiling prints, and a kernel that it accepts compiles for
-SPIR-V. For a file without a kernel it ends after `crec_check`.
+Mistakes in a source are found before the passes run. What goes wrong after `hlsl_errors` is a fault of the compiler, except for files that cannot be
+written, `dxc`, and what can only be judged in the finished text: a kernel name (`hlsl_names`), the depth of the braces (`hlsl_depth_error`), an
+integer `.sample` that the passes leave (`hlsl_samples_left`), the number of ids of a SPIR-V module. `--check` takes the same steps up to the end of
+`low_kernels`, and with `--target hlsl` or `dxil` all of `hlsl_new_backend_w` up to writing. So it prints what compiling prints, except what dxc says
+and the number of ids. For a file without a kernel it ends after `crec_check`.
 
 Only the main file may declare resources, and its items come last, so the binding slots (the order of the resource declarations) do not depend on
-imports. A compile that fails deletes the manifest that an earlier run left under the same output prefix, unless it ends before the source is read.
-Everything a person reads goes to stderr; stdout holds only what `--emit-*`, `--dump-types`, the self tests, `--help` and `--version` print.
+imports. A compile that fails deletes the manifest that an earlier run left under the same output prefix; one that ends with 2 because of the command
+line, or whose input does not exist, touches nothing. `out_begin` deletes the old manifest before the first shader is written, so a run that is killed
+leaves none. Report every `wrote` line after the last file. Everything a person reads goes to stderr; stdout holds only what `--emit-*`,
+`--dump-types`, the self tests, `--help` and `--version` print.
 
 A file with a `module` line is a **host unit**: a program for the CPU. `yiric --target cpp` turns it into one C++ file (`emit_host` in `hostcpp`),
 without checking types; `--check` checks them. Both check the names of arguments, because C++ does not have them. The compiler itself is such a
@@ -77,14 +81,14 @@ program.
 
 | file | content | prefix of its names |
 |---|---|---|
-| `main` | command line, imports, order of the steps, DXIL layout refusals, output files | |
+| `main` | command line, imports, order of the steps, output files | |
 | `lexer` `parser` | tokens; the syntax tree (`Expr`, `Stmt`, `Item`, `Unit`, `TypeN`), numbering of expressions | `EX_*` `ST_*` `IT_*` `BOP_*` `AOP_*` |
 | `sema` | the checker and the type table | `sema_` `check_` |
 | `types` | names, sizes and alignments of types; `broadcast_ty`, the result type of mixed operands | |
 | `kernel` | names of the entries and stages, HLSL words that cause a message | |
 | `reach` | which imported functions are reached | `reach_` |
 | `const_rec` | recursion, judged by the calls in the finished module | `crec_` |
-| `lower` `low_diag` | the steps that compiling and `--check` share; the diagnostics of these steps | `low_` |
+| `lower` `low_diag` | the steps that compiling and `--check` share, the limits of a shader; the diagnostics of these steps | `low_` |
 | `diagnostics` | one place that prints a diagnostic, as text and as JSON; which file an item came from (`SrcMap`) | |
 | `xml` | the syntax tree to XML and back | `xml_` `x_` |
 | `hostcpp` | host units to C++ | `emit_` |
@@ -96,7 +100,7 @@ program.
 | `tir_opt_inline` `tir_opt_mem` `tir_opt_fold` `tir_opt_cfg` | the passes | `topt_` |
 | `tir_spv` `tir_spv_ty` `tir_spv_cont` | TIR to SPIR-V: instructions; types, layouts, constants; repair of continue constructs | `tsp_` `tspc_` |
 | `spv` `spv_ops` | SPIR-V module writer; opcode and enum tables, generated by `scripts/gen-spv-ops.py` | `spv_` `Spv*` |
-| `tir_hlsl` `tir_hlsl_lay` `hlsl_new` | TIR to HLSL; padding members; the driver that calls dxc | `thl_` `thy_` `hlsl_` |
+| `tir_hlsl` `tir_hlsl_lay` `hlsl_new` | TIR to HLSL; padding members and layouts that differ; what HLSL and D3D12 refuse, and the driver that calls dxc | `thl_` `thy_` `hlsl_` |
 | `tir_selftest` `tir_spv_selftest` `tir_hlsl_selftest` | hand-made modules for `--tir-selftest`, `--tir-spv-selftest <dir>`, `--tir-hlsl-selftest <dir>` | |
 | `util` | strings, number formatting, output files | |
 
@@ -118,8 +122,10 @@ Host units use the syntax of kernels with these differences:
   the checker passes `inout u: Unit`. Nothing marks a parameter that is only read: keep it unchanged yourself.
 - `let x: int;` without a value is **not** zero: it becomes a plain C++ declaration. Give numbers and `bool` a value. `string`, `vec` and `map` start
   empty.
-- Recursion works, on the stack of an ordinary program. If the source decides how long a chain is (constants, calls, blocks), walk it with a work
-  list.
+- Recursion works. `yiric` asks for 64 MB of stack, and the parser and the XML reader refuse more than 500 nested levels (`NEST_MAX`) and 50000 or
+  more operators in a row (`CHAIN_MAX`, both in `parser`), so a function may recurse over the tree. A row `a + b + c + …` is one level of `EX_BIN` for
+  each term: a function that follows the left operand needs a small frame, with the work in another function (`sema_chain`, `tbld_chain`, `xml_chain`,
+  `x_chain`). If the source decides how long something else is (constants, calls), walk it with a work list.
 - `fail("…")` prints and exits with 1.
 - There are no arrays `T[N]`, no vectors and no resources. `enum` can be declared but not used in expressions; write integer `const`s.
 - Built-in functions: `print eprint fail`, `args env_get run_argv run_cmd`, `read_file write_file try_write_file remove_file file_exists make_dirs`,
@@ -198,16 +204,17 @@ type of each expression by `Expr.id`. The TIR builder reads only this table; it 
 - If you add an expression form, handle it in `check_expr_raw`. Keep its operands in `kids`: `expr_walk` (parser) numbers what it finds there.
 
 **Names of functions.** `builtin_ret_ty` is also the list of the built-in functions (`is_builtin_fn`). A user's function of the same name wins, unless
-the number of arguments fits only the built-in. A kernel never hides a built-in, and constructors (`float3(…)`, `ray_query()`) win over everything.
-`sema_fn_wins` decides this for the checker, for the builder (`tbld_call_fn`) and for every walk that follows calls. Ask it before you compare a name
-with a built-in.
+the number of arguments fits only the built-in, and so does the constructor of a struct (`sema_struct_call`). A kernel never hides a built-in, and
+constructors (`float3(…)`, `ray_query()`) win over everything. `sema_fn_wins` decides this for the checker, for the builder (`tbld_call_fn`) and for
+every walk that follows calls. Ask it before you compare a name with a built-in.
 
 **Named arguments.** `Expr.key` holds the name. `sema_arg_names` compares it with the name that belongs to the place: a parameter, a field, or an
 entry of `builtin_params`. Names never reorder arguments, so the builder does not look at them. Only the arguments of annotations are found by `key`.
 
 **The language is frozen in one direction**: a source that compiles today must compile tomorrow. When you find something that should have been
 refused, report it as a warning, not as an error. `Sema.demote` turns errors into warnings while it is set, as in the initializers of module
-constants; `sema_err_always` ignores it, and `sema_warn` reports a warning directly.
+constants; `sema_err_always` ignores it, and `sema_warn` reports a warning directly. `sema_err_live` is for mistakes that give a wrong value: an error
+in a function and in the initializer of a constant that a kernel uses (`sema_live_items`), a warning in a constant that nobody uses.
 
 **Unreached imported functions** (`Sema.lenient`): an identifier that is not declared, and the chain of indices, fields and methods on it, is no error
 in them. All other rules hold.
@@ -215,7 +222,8 @@ in them. All other rules hold.
 **Module constants** have no storage. Each use lowers the initializer again, in the scope of the module (`tbld_const_scope`). Therefore a call or a
 resource read in an initializer happens at every use. `tbld_const_graph` knows which constants use which: one that leads back to itself is an error at
 its initializer. A constant with a chain of more than 16 others behind it, or whose expansion lowers more than 4096 initializers, lowers each constant
-it needs once per block instead, as long as none of them calls a function or skips the right side of `&&` or `||`.
+it needs once per block instead, as long as none of them calls a function or skips the right side of `&&` or `||`. A chain of more than 400 that do
+(`TBLD_CONST_NEST`) is an error.
 
 **Recursion.** The checker refuses a function that calls itself and two that call each other. Longer circles, and circles through the initializer of a
 module constant, can be harmless: no kernel reaches them, a local name cuts them, or the passes remove the call. So `const_rec` lets the names only
@@ -409,13 +417,19 @@ source file. ` nocontract` marks the flag.
   one line.
 - Code that nothing reaches is lowered like other code, because the manifest lists the resources that it names. That includes the step of a `for`
   whose body always leaves; `tbld_dead_steps` then gives the loop the `br header` of section 5. The condition of such a `do`/`while` is not lowered:
-  what it names goes into `TFn.dead`. The XML reader follows the same rule to decide which mistakes are only warnings (`x_falls` in `xml`): change
-  both.
+  what it names goes into `TFn.dead`. Only a source in XML could leave the loop from inside a step, and the reader refuses that (`x_step_leaves` in
+  `xml`), because the step must lead back to the header.
+
+**The limits of a shader** (`low_limits`). A call becomes a copy, so the calls of a kernel are counted through the functions it calls, 100000 at most
+(`LOW_CALLS_MAX`), and so are its nested blocks, 1000 (`LOW_NEST_MAX`). SPIR-V takes 16383 labels in a `switch`, 16383 fields and 255 parameters.
+These limits hold for every target and every `--opt`, so that a source has one answer. Only `--target spirv` has the limit of 65532 elements written
+in one array (`low_spirv_limits`).
 
 **The conversion rules.** They define what mixed expressions mean, so they are part of the language:
 
-0. Compute by the rules below, then convert the result to the type in the table of the checker. `0.5 * n` with an `int3` multiplies in `f32x3` and
-   becomes `int3`; `min(0, x)` with a float `x` compares as float and becomes `int`.
+0. Compute by the rules below, then convert the result to the type in the table of the checker. The checker refuses every mixture whose table type is
+   an integer although an operand is real, and gives an integer literal the type of the real number beside it (`sema_arith_ty`, `sema_builtin_ty`,
+   `sema_ternary_ty`), so this conversion never cuts.
 1. An integer literal whose table type is `float` or `half` is a constant of that type.
 2. Arithmetic, comparison and bit operations: the common type is the higher of `bool < int < uint < half < float`, and a scalar splats to the width of
    the vector. Vectors of different width, or a matrix with anything else, are an error. `& | ^` need an integer common type. Comparisons take only
@@ -426,12 +440,14 @@ source file. ` nocontract` marks the flag.
 5. Assignment, `let`, `return`, arguments, constructor components: convert to the receiving type; a scalar into a vector is converted, then splatted.
 6. A constructor with one argument also cuts a longer vector. With several it converts each component and joins.
 7. A condition that is not `bool` becomes `x != 0`.
-8. A buffer index that is a number but no integer becomes `u32`, a vector is an error. A texel coordinate becomes `u32x2` or `u32x3`.
+8. A buffer index is an `int` or a `uint` and becomes `u32`. A texel coordinate is an integer vector of the width of the texture and becomes `u32x2`
+   or `u32x3`.
 9. Constants are folded at once where the value is certain (conversions except float to int, splats, constructors, `-`, `!`). `half` constants are
    read with `tir_const_fval`.
 10. `&&` and `||` become a selection with a phi if the right side has a user call, a method, an atomic or a resource access. Otherwise they are
     `TOP_AND`, `TOP_OR`. Mathematical and wave functions do not count: moving a wave function into a branch would change its value. `?:` computes both
-    arms and selects. It has the type of its first arm; a wider second arm is an error.
+    arms and selects. It has the type of its first arm; a second arm that is wider or would be cut is an error, and an integer literal takes the type
+    of a real arm beside it.
 
 An index into an array or a vector is folded if it is a constant in range (the checker refuses a number that is not); otherwise it becomes
 `min(uint(i), N - 1)`. Both back ends and both schedules therefore touch the same element. A constant table (`const W = float[5](…)`) with a run-time
@@ -611,7 +627,7 @@ the other.
 | values | one id each | one `_N` each, or written into the expression that uses it, if that is safe |
 | resources | set 0, binding = slot | `register(<class><slot>)`: `t` acceleration structure and `texture*`, `u` buffer and `rwtexture*`, `b` constant and push, `s` sampler |
 | buffer layout | `Offset`, `ArrayStride` by std430. A type may exist three times: plain, `_std430`, `_std140` | padding members `yiri_pad<k>` bring the packing of dxc to std430 |
-| `constant<S>` | std140 block | `ConstantBuffer<S>`. `--target dxil` refuses layouts that differ (`dxil_reject`); `--target hlsl` writes them |
+| `constant<S>` | std140 block | `ConstantBuffer<S>`. `--target hlsl` and `dxil` refuse layouts that differ (`thy_differs`) |
 | `push<S>` | push constant block, no binding | `ConstantBuffer<yiri_push_S>` with padding |
 | `bool` in memory | `i32`, compared with 0 on load | `bool`, 4 bytes |
 | whole structs from memory | `OpCopyLogical`; with a `bool` inside, member by member | assignment |
@@ -663,10 +679,10 @@ A layout is computed in four places that must agree:
 
 | place | used for |
 |---|---|
-| `pack_size`, `pack_align`, `arr_pack_size` in `types.yiri` | checks, DXIL refusals, single fields in `tir_hlsl_lay.yiri` |
+| `pack_size`, `pack_align`, `arr_pack_size` in `types.yiri` | checks, single fields in `tir_hlsl_lay.yiri` |
 | `twm_*` in `tir_wave_man.yiri` | `stride` and `size` in the manifest. 0 means "not known": then the field is left out, never guessed |
 | `tsp_size`, `tsp_align`, `tsp_stride` in `tir_spv_ty.yiri` | SPIR-V decorations |
-| `thy_*` in `tir_hlsl_lay.yiri` | padding of HLSL structs |
+| `thy_*` in `tir_hlsl_lay.yiri` | padding of HLSL structs; the places of HLSL and of the manifest, compared field by field (`thy_differs`) |
 
 The host allocates `count * stride` bytes, and the shader derives the count from the size. A stride that is too small drops rays without a message.
 After a change here run the tests `new_backend_dxil`, which reads the strides back out of the DXIL, and `wave_state_selfcheck`. `new_backend_dxil`
@@ -710,8 +726,8 @@ Take `exp2(x)` as the model; `git grep -n '"exp2"' selfhost` shows every place. 
 
 1. `sema.yiri`: the number of arguments in `builtin_arity_ok`, the result type in `builtin_ret_ty`, the names of the parameters in `builtin_params`
    if it is not a single `x`. Refuse argument types that make no sense, with a message, as `sema_cross_args` does.
-2. `tir_build_expr.yiri`: the name in `tbld_is_builtin`. In `tbld_int_ok` if it keeps integers. In `tbld_builtin` if the result is not of the common
-   argument type. If existing instructions can express it, build those here, and you are done with the back ends.
+2. `tir_build_expr.yiri`: the name in `tbld_is_builtin`. In `builtin_keeps_int` (`sema.yiri`) if it keeps integers. In `tbld_builtin` if the result is
+   not of the common argument type. If existing instructions can express it, build those here, and you are done with the back ends.
 3. `tir_verify.yiri`: its class in `tir_builtin_class`, and a new class with its own check if none fits.
 4. `tir_spv.yiri`: `tsp_glsl_inst` for a GLSL.std.450 instruction, otherwise `tsp_i_builtin`. A new capability also needs a field in `TSpv` and a line
    in `tsp_caps`.
@@ -724,9 +740,9 @@ Take `exp2(x)` as the model; `git grep -n '"exp2"' selfhost` shows every place. 
    `tir_spv_selftest.yiri`.
 9. `tools/vscode-yiri/syntaxes/yiri.tmLanguage.json`, the reference in three languages, `docs/agents/writing-yiri.md`, the changelog.
 
-**Compatibility.** A user's function wins over a built-in of the same name (`sema_fn_wins`). So a source that defines `fn step(…)` keeps its meaning
-when `step` becomes a built-in; add a test that shows it for the new name. Constructors are different, because they win over a user's function. A new
-one, such as `half(…)` or `float3x3(…)`, takes its name away from functions that have it today: ask first (AGENTS.md).
+**Compatibility.** A user's function or struct wins over a built-in of the same name (`sema_fn_wins`, `sema_struct_call`). So a source that defines
+`fn step(…)` keeps its meaning when `step` becomes a built-in; add a test that shows it for the new name. Constructors are different, because they win
+over a user's function. A new one, such as `half(…)` or `float3x3(…)`, takes its name away from functions that have it today: ask first (AGENTS.md).
 
 ### Add a statement
 
@@ -742,7 +758,7 @@ one, such as `half(…)` or `float3x3(…)`, takes its name away from functions 
 5. `tir_build.yiri`: `tbld_stmt`, the source position in `tbld_stmt_src`; and `tbld_refs_stmt` in `tir_build_expr.yiri`. Build only the shapes of
    section 5. No pass and no back end needs to know a new statement.
 6. `tir_wave_cut.yiri`: `twn_walk`, which follows the scopes of the source to name the fields of the state.
-7. `xml.yiri`: writer and reader, and `x_falls`. A document that could be read stays readable.
+7. `xml.yiri`: writer and reader, and the row of the element in `x_form`. A document that could be read stays readable.
 8. `hostcpp.yiri`: C++ for it, if host units may use it. The compiler's own sources may not.
 9. Tests: goldens for a kernel that uses it in every position (in loops, in a `switch`, in a bounce loop under both schedules), diagnostics, the XML
    round trip (every golden test includes it), a host probe in `selfhost/probes/` that runs it on the CPU.

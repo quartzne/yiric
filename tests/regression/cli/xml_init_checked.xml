@@ -1,0 +1,24 @@
+<yiri version="1.0">
+  <resource name="o"><type name="buffer"><type name="float" /></type></resource>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads"><arg kind="int" value="1" /><arg kind="int" value="1" /><arg kind="int" value="1" /></annotation>
+    <param name="d" inout="false"><annotation name="dispatch_id" /><type name="uint3" /></param>
+    <body>
+      <let name="i"><lit kind="int" value="0" /></let>
+      <for>
+        <init><assign op="assign"><target><ident name="i" /></target><value><lit kind="float" value="1.5" /></value></assign></init>
+        <cond><binary op="lt"><ident name="i" /><lit kind="int" value="4" /></binary></cond>
+        <step><assign op="add"><target><ident name="i" /></target><value><lit kind="int" value="1" /></value></assign></step>
+        <body><assign op="assign"><target><index><ident name="o" /><ident name="i" /></index></target><value><lit kind="float" value="1.0" /></value></assign></body>
+      </for>
+      <for>
+        <init><exprstmt><call callee="cross"><arg><call callee="float2"><arg><lit kind="float" value="1.0" /></arg><arg><lit kind="float" value="0.0" /></arg></call></arg><arg><call callee="float2"><arg><lit kind="float" value="0.0" /></arg><arg><lit kind="float" value="1.0" /></arg></call></arg></call></exprstmt></init>
+        <cond><binary op="lt"><ident name="i" /><lit kind="int" value="8" /></binary></cond>
+        <step><assign op="add"><target><ident name="i" /></target><value><lit kind="int" value="1" /></value></assign></step>
+        <body />
+      </for>
+      <let name="t"><type name="float[3]" /></let>
+    </body>
+  </fn>
+</yiri>

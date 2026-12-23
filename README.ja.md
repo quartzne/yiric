@@ -14,6 +14,12 @@
 
 構文はC系で、コンパイラの名前は`yiric`です。カーネルには、1本のレイが行う処理だけを書きます。その処理を1つのシェーダーで実行するか、複数のステージに分けて実行するかはアノテーションで選び、分割はコンパイラが行います。コンパイルすると、Vulkan用のSPIR-VまたはD3D12用のDXILと一緒に、エンジンが何をバインドし、どの順序でディスパッチするかを記述したJSONのマニフェストが出力されます。自分のエンジンやレンダラーで、コンピュートシェーダーのray queryを使ってレイを飛ばすグラフィックスプログラマーのための言語です。
 
+![タイル張りのプールに、ガラスの球、金色の球、オレンジ色の球が半分水に浸かっていて、縁には白い球と水の入ったグラスが置かれている画像](docs/assets/render.png)
+
+yiriで書いたパストレーサー[`pool.yiri`](samples/render/pool.yiri)が描いた画像です。自分で描く方法と仕組みは、[`samples/render`](samples/render/README.ja.md)のガイドにあります。1ピクセルあたりのサンプルが多いほど、ノイズが減ります。
+
+![同じ部分を1ピクセルあたり1、16、256、4,096サンプルで描いた画像](docs/assets/render-samples.png)
+
 ## カーネルの例
 
 ```yiri
@@ -157,6 +163,8 @@ yiri list out/wf.yiri.json                      # スケジュールとステー
 
 ## エンジンで使う
 
+ゲームには、コンパイル済みのシェーダーとマニフェストを含めます。コンパイラーを含める必要はありません([ゲームに含めるファイル](docs/ja/host-contract.md#ゲームに含めるファイル))。
+
 マニフェストには、ディスパッチするステージとバインドするリソースが、カーネルごとに書かれています。次は、`out/wf.yiri.json`の`stages`と`bindings`から1行ずつ抜き出したものです。
 
 ```text
@@ -195,7 +203,7 @@ find_package(yiri 1.0 CONFIG REQUIRED)
 target_link_libraries(engine PRIVATE yiri::manifest)
 ```
 
-VulkanとD3D12のリファレンスランタイム(`yiri::runtime_vk`、`yiri::runtime_dx12`)は、割り当てからディスパッチ、バリアまでを直接行うライブラリです。エンジンのデバイスとコマンドバッファを受け取って使うこともできます。エンジンが守るべき規則は、すべて[ホスト契約](docs/ja/host-contract.md)にあります。小さな例は[`samples/host-plan`](samples/host-plan)にあります。
+VulkanとD3D12のリファレンスランタイム(`yiri::runtime_vk`、`yiri::runtime_dx12`)は、割り当てからディスパッチ、バリアまでを直接行うライブラリです。エンジンのデバイスとコマンドバッファを受け取って使うこともできます。エンジンが守るべき規則は、すべて[ホスト契約](docs/ja/host-contract.md)にあります。[`samples/render`](samples/render/README.ja.md)はカーネルをVulkanで実行して画像を保存する完全な例で、[`samples/host-plan`](samples/host-plan)はマニフェストを読み込むだけの小さな例です。
 
 ## ドキュメント
 
@@ -219,3 +227,5 @@ VulkanとD3D12のリファレンスランタイム(`yiri::runtime_vk`、`yiri::r
 ## ライセンス
 
 ライセンスは[BSD 3-Clause](LICENSE)です。Copyright (c) 2026, quartzne.
+
+yiriでコンパイルしたシェーダーとマニフェストは作った人のもので、yiriのライセンス表記は必要ありません。ソートやキューのように、コンパイラーがシェーダーに加えたコードも同じです。

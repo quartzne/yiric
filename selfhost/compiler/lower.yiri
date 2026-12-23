@@ -54,12 +54,78 @@ fn low_fn_item(inout u: Unit, text: string) -> int {
 const LOW_LABELS_MAX = 16383;
 const LOW_FIELDS_MAX = 16383;
 const LOW_PARAMS_MAX = 255;
+const LOW_STRUCTS_MAX = 255;
+const LOW_STRIDE_MAX = 4294967295;
 const LOW_NEST_MAX = 1000;
 const LOW_CALLS_MAX = 100000;
 
+fn low_structs(inout m: TMod, t: int, inout memo: vec<int>) -> int {
+    if tir_ty_kind(m, t) != TTY_STRUCT { return 0; }
+    if memo[t] > 0 { return memo[t]; }
+    let most: int = 0;
+    let i: int = 0;
+    while i < tir_ty_nfields(m, t) {
+        let d: int = low_structs(m, tir_ty_field(m, t, i), memo);
+        if d > most { most = d; }
+        i = i + 1;
+    }
+    memo[t] = most + 1;
+    return most + 1;
+}
+
+fn low_elems(inout m: TMod, t: int, inout memo: vec<int>) -> int {
+    if memo[t] > 0 { return memo[t]; }
+    let k: int = tir_ty_kind(m, t);
+    let n: int = 1;
+    if k == TTY_ARRAY { n = low_elems(m, tir_ty_elem(m, t), memo) * tir_ty_len(m, t); }
+    if k == TTY_STRUCT {
+        let i: int = 0;
+        while i < tir_ty_nfields(m, t) {
+            n = n + low_elems(m, tir_ty_field(m, t, i), memo);
+            i = i + 1;
+        }
+    }
+    if n > LOW_STRIDE_MAX { n = LOW_STRIDE_MAX + 1; }
+    memo[t] = n;
+    return n;
+}
+
+fn low_strides(inout m: TMod, inout u: Unit, inout out: vec<LowDiag>) {
+    let memo: vec<int> = tir_ints(m.tys.len(), 0);
+    let f: int = 0;
+    while f < m.fns.len() {
+        let used: vec<bool> = vec_new();
+        if m.fns[f].kernel { used = twm_used(m, f); }
+        let i: int = 0;
+        while i < m.globals.len() && used.len() > 0 {
+            let g: int = m.globals[i];
+            let res: int = tir_ty_elem(m, m.insts[g].ty);
+            if used[g] && tir_ty_kind(m, res) == TTY_BUFFER {
+                let e: int = tir_ty_elem(m, res);
+                let big: bool = low_elems(m, e, memo) > LOW_STRIDE_MAX;
+                if !big { big = tsp_stride(m, e, TSL_STD430) > LOW_STRIDE_MAX; }
+                let it: int = sema_item_index(u, IT_RES, m.insts[g].name);
+                if big && it >= 0 { low_put(out, it, 0 - 1, "", "error", "one element of `" + m.insts[g].name + "` takes 4 GB or more, and no device binds that much; split `" + tir_ty_src(m, e) + "` over several elements"); }
+            }
+            i = i + 1;
+        }
+        f = f + 1;
+    }
+}
+
 fn low_limits(inout m: TMod, inout u: Unit) -> vec<LowDiag> {
     let out: vec<LowDiag> = vec_new();
+    low_strides(m, u, out);
+    let memo: vec<int> = tir_ints(m.tys.len(), 0);
     let i: int = 0;
+    while i < m.tys.len() {
+        if low_structs(m, i, memo) == LOW_STRUCTS_MAX + 1 {
+            let it: int = sema_item_index(u, IT_STRUCT, m.tys[i].name);
+            if it >= 0 { low_put(out, it, 0 - 1, "", "error", "struct `" + m.tys[i].name + "` holds structs nested more than " + int_to_str(LOW_STRUCTS_MAX) + " deep, which no shader can; put the inner fields into one struct"); }
+        }
+        i = i + 1;
+    }
+    i = 0;
     while i < m.tys.len() {
         if tir_ty_kind(m, i) == TTY_STRUCT && tir_ty_nfields(m, i) > LOW_FIELDS_MAX {
             let it: int = sema_item_index(u, IT_STRUCT, m.tys[i].name);

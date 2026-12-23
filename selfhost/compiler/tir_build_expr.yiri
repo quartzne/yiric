@@ -22,10 +22,8 @@ const TBLD_CONT = 2;
 struct TBldConsts {
     ready: bool,
     g: ConstRefs,
-    nm: vec<string>,
-    nm0: vec<int>,
     loops: vec<bool>,
-    open: vec<bool>,
+    fx: vec<bool>,
     busy: vec<bool>,
     split: vec<bool>,
     reads: vec<bool>,
@@ -61,7 +59,8 @@ struct TBld {
     cur_item: int,
     ret_ty: int,
     mscope: bool,
-    cok: vec<int>,
+    utop: int,
+    uat: int,
     cbad: vec<bool>,
     cstk: vec<int>,
     cn: int,
@@ -91,7 +90,7 @@ struct TBldPlace {
 fn tbld_new(tys: vec<string>) -> TBld {
     return TBld(tys, vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(),
                 vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(),
-                0, 0, vec_new(), vec_new(), vec_new(), false, 0 - 1, 0 - 1, false, vec_new(), vec_new(),
+                0, 0, vec_new(), vec_new(), vec_new(), false, 0 - 1, 0 - 1, false, 0 - 1, 0, vec_new(),
                 vec_new(), 0, map_new(), tbld_const_none(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), false, 0);
 }
 
@@ -100,7 +99,6 @@ fn tbld_const_decl(inout b: TBld, name: string, item: int, sty: string) {
     b.cname.push(name);
     b.citem.push(item);
     b.csty.push(sty);
-    b.cok.push(0);
     b.cbad.push(false);
     b.cval.push(0 - 1);
     b.cblk.push(0 - 1);
@@ -750,7 +748,7 @@ fn tbld_member_val(inout b: TBld, inout m: TMod, x: int, name: string) -> int {
 }
 
 fn tbld_const_none() -> TBldConsts {
-    return TBldConsts(false, ConstRefs(vec_new(), vec_new(), vec_new()), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), 0);
+    return TBldConsts(false, ConstRefs(vec_new(), vec_new(), vec_new()), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), 0);
 }
 
 const TBLD_CONST_CHAIN = 16;
@@ -760,11 +758,7 @@ const TBLD_CONST_DEEP = 150000;
 const TBLD_CONST_MANY = 100000;
 
 fn tbld_const_look(inout b: TBld, inout e: Expr, n: int) {
-    if tbld_sty(b, e) == "" { b.cg.open[n] = true; }
-    if e.kind == EX_IDENT {
-        b.cg.nm.push(e.name);
-        if tbld_res(b, e.name) >= 0 { b.cg.reads[n] = true; }
-    }
+    if e.kind == EX_IDENT && tbld_res(b, e.name) >= 0 { b.cg.reads[n] = true; }
     if e.kind == EX_CALL {
         if e.name == "atomic_min" || e.name == "atomic_add" || tbld_call_fn(b, e.name, e.kids.len()) >= 0 { b.cg.busy[n] = true; }
     }
@@ -787,9 +781,25 @@ fn tbld_const_graph(inout b: TBld, inout u: Unit) {
     b.cg.g = const_refs(u, b.citem);
     let outer: bool = b.mscope;
     b.mscope = true;
+    let fx: vec<bool> = vec_new();
     let n: int = 0;
     while n < b.cname.len() {
-        b.cg.open.push(false);
+        fx.push(tbld_has_effect(b, u.items[b.citem[n]].cst));
+        n = n + 1;
+    }
+    n = 0;
+    while n < b.cg.g.order.len() {
+        let i: int = b.cg.g.order[n];
+        let r: int = b.cg.g.ref0[i];
+        while r < b.cg.g.ref0[i + 1] {
+            if fx[b.cg.g.ref[r]] { fx[i] = true; }
+            r = r + 1;
+        }
+        n = n + 1;
+    }
+    b.cg.fx = fx;
+    n = 0;
+    while n < b.cname.len() {
         b.cg.busy.push(false);
         b.cg.split.push(false);
         b.cg.reads.push(false);
@@ -797,11 +807,9 @@ fn tbld_const_graph(inout b: TBld, inout u: Unit) {
         b.cg.len.push(1);
         b.cg.size.push(1);
         b.cg.mark.push(0);
-        b.cg.nm0.push(b.cg.nm.len());
         tbld_const_look(b, u.items[b.citem[n]].cst, n);
         n = n + 1;
     }
-    b.cg.nm0.push(b.cg.nm.len());
     b.mscope = outer;
     let w: int = 0;
     while w < b.cg.g.order.len() {
@@ -810,7 +818,6 @@ fn tbld_const_graph(inout b: TBld, inout u: Unit) {
         let k: int = b.cg.g.ref0[x];
         while k < b.cg.g.ref0[x + 1] {
             let y: int = b.cg.g.ref[k];
-            if b.cg.open[y] { b.cg.open[x] = true; }
             if b.cg.busy[y] { b.cg.busy[x] = true; }
             if b.cg.split[y] { b.cg.split[x] = true; }
             if b.cg.reads[y] { b.cg.reads[x] = true; }
@@ -853,21 +860,6 @@ fn tbld_const_reach(inout b: TBld, ci: int) -> vec<int> {
         }
     }
     return out;
-}
-
-fn tbld_const_hidden(inout b: TBld, ci: int) -> bool {
-    if b.vn == 0 || b.cg.nm0[ci] == b.cg.nm0[ci + 1] { return false; }
-    let all: vec<int> = tbld_const_reach(b, ci);
-    let i: int = 0;
-    while i < all.len() {
-        let k: int = b.cg.nm0[all[i]];
-        while k < b.cg.nm0[all[i] + 1] {
-            if tbld_local(b, b.cg.nm[k]) >= 0 { return true; }
-            k = k + 1;
-        }
-        i = i + 1;
-    }
-    return false;
 }
 
 fn tbld_refs_expr(inout b: TBld, inout e: Expr, inout out: vec<int>) {
@@ -951,83 +943,26 @@ fn tbld_refs_of(inout b: TBld, inout u: Unit, n: int, inout out: vec<int>) {
     tbld_refs_stmts(b, u.items[item].func.body, out);
 }
 
-fn tbld_refs_loop(inout b: TBld, inout u: Unit, n: int, inout seen: vec<int>) -> bool {
-    let way: vec<int> = vec_new();
-    let uses: vec<vec<int>> = vec_new();
-    let at: vec<int> = vec_new();
-    let d: int = 0;
-    let next: int = n;
-    while next >= 0 || d > 0 {
-        if next >= 0 {
-            let out: vec<int> = vec_new();
-            tbld_refs_of(b, u, next, out);
-            seen[next] = 1;
-            if d < way.len() {
-                way[d] = next;
-                uses[d] = out;
-                at[d] = 0;
-            } else {
-                way.push(next);
-                uses.push(out);
-                at.push(0);
-            }
-            d = d + 1;
-            next = 0 - 1;
-        }
-        if at[d - 1] < uses[d - 1].len() {
-            let y: int = uses[d - 1][at[d - 1]];
-            at[d - 1] = at[d - 1] + 1;
-            if seen[y] == 1 { return true; }
-            if seen[y] == 0 { next = y; }
-        } else {
-            d = d - 1;
-            seen[way[d]] = 2;
-        }
-    }
-    return false;
-}
-
-fn tbld_const_scope(inout b: TBld, inout m: TMod, inout u: Unit, ci: int) -> bool {
-    if b.mscope { return true; }
-    tbld_const_graph(b, u);
-    if b.cok[ci] == 0 {
-        if !tbld_const_hidden(b, ci) { return true; }
-        b.cok[ci] = 2;
-        if b.cg.open[ci] || b.cg.loops[ci] { return false; }
-        let b2: TBld = b;
-        let refs: vec<int> = tir_ints(b.cname.len() + b.fname.len(), 0);
-        if tbld_refs_loop(b2, u, ci, refs) { return false; }
-        let m2: TMod = m;
-        b2.mscope = true;
-        b2.cn = 0;
-        b2.errs.clear();
-        let tv: int = tir_ty_void(m2);
-        let f: int = tir_fn_new(m2, "", tv, tir_v0());
-        let v: int = tbld_const_value(b2, m2, u, ci);
-        if v >= 0 && b2.errs.len() == 0 {
-            tir_ret(m2, 0 - 1);
-            let verrs: vec<string> = tir_verify_one(m2, f);
-            if verrs.len() == 0 { b.cok[ci] = 1; }
-        }
-    }
-    return b.cok[ci] == 1;
-}
-
 fn tbld_const_value(inout b: TBld, inout m: TMod, inout u: Unit, ci: int) -> int {
     if b.probe && b.errs.len() > 0 { return 0 - 1; }
     if b.cbad[ci] { return 0 - 1; }
-    let outer: bool = b.mscope;
-    b.mscope = tbld_const_scope(b, m, u, ci);
-    if b.mscope && tbld_const_kept(b, m, ci) {
-        b.mscope = outer;
-        return b.cval[ci];
+    tbld_const_graph(b, u);
+    if b.cn == 0 {
+        b.utop = ci;
+        b.uat = m.cur_src;
     }
+    let outer: bool = b.mscope;
+    b.mscope = true;
     let v: int = 0 - 1;
-    if tbld_const_ok(b, u, ci) {
-        if b.mscope && !b.cg.busy[ci] && (b.cg.len[ci] > TBLD_CONST_CHAIN || b.cg.size[ci] > TBLD_CONST_WIDE) {
-            v = tbld_const_once(b, m, u, ci);
-        } else {
-            v = tbld_const_lower(b, m, u, ci);
+    if tbld_const_kept(b, m, ci) {
+        v = b.cval[ci];
+    } else {
+        if tbld_const_ok(b, u, ci) {
+            if !b.cg.busy[ci] && (b.cg.len[ci] > TBLD_CONST_CHAIN || b.cg.size[ci] > TBLD_CONST_WIDE) {
+                v = tbld_const_once(b, m, u, ci);
+            } else {
+                v = tbld_const_lower(b, m, u, ci);
+            }
         }
     }
     b.mscope = outer;
@@ -1081,30 +1016,16 @@ fn tbld_const_once(inout b: TBld, inout m: TMod, inout u: Unit, ci: int) -> int 
 }
 
 fn tbld_const_ok(inout b: TBld, inout u: Unit, ci: int) -> bool {
-    if b.mscope && b.cg.loops[ci] {
+    if b.cg.loops[ci] {
         tbld_const_loop(b, u, ci);
-        return false;
-    }
-    let k: int = b.cn - 1;
-    while !b.mscope && k >= 0 && b.cstk[k] != ci { k = k - 1; }
-    if !b.mscope && k >= 0 {
-        let way: vec<int> = vec_new();
-        while k < b.cn {
-            way.push(b.cstk[k]);
-            k = k + 1;
-        }
-        tbld_const_ring(b, u, way);
         return false;
     }
     let hd: int = ci;
     if b.cn > 0 { hd = b.cstk[0]; }
     let what: string = "";
-    if b.cn >= TBLD_CONST_NEST {
-        what = "` leads through more than " + int_to_str(TBLD_CONST_NEST) + " other consts";
-        if b.mscope { what = what + " that call functions or skip the right side of `&&` or `||`"; }
-    }
+    if b.cn >= TBLD_CONST_NEST { what = "` leads through more than " + int_to_str(TBLD_CONST_NEST - 1) + " other consts that call functions or skip the right side of `&&` or `||`"; }
     if b.xd > TBLD_CONST_DEEP { what = "` nests more than " + int_to_str(TBLD_CONST_DEEP / 10) + " levels deep, counting the other consts it uses"; }
-    if b.mscope && b.cg.busy[ci] && b.cg.size[ci] >= TBLD_CONST_MANY { what = "` uses other consts that call functions more than " + int_to_str(TBLD_CONST_MANY) + " times"; }
+    if b.cg.busy[ci] && b.cg.size[ci] >= TBLD_CONST_MANY { what = "` uses other consts that call functions more than " + int_to_str(TBLD_CONST_MANY) + " times"; }
     if what == "" { return true; }
     low_put(b.errs, b.citem[hd], u.items[b.citem[hd]].cst.start, "", "error", "const `" + b.cname[hd] + what + ", and each use computes them again; write a function instead");
     return false;
@@ -1169,7 +1090,14 @@ fn tbld_const_ring(inout b: TBld, inout u: Unit, inout ring: vec<int>) {
     }
     let fix: string = "give one of them a value that does not lead back";
     if n == 1 { fix = "write its value without `" + b.cname[top] + "`"; }
+    let was: int = b.errs.len();
     low_put(b.errs, b.citem[top], u.items[b.citem[top]].cst.start, "", "error", "const `" + b.cname[top] + "` refers to itself (" + way + "); " + fix);
+    if b.errs.len() > was {
+        b.errs[was].cname = b.cname[top];
+        b.errs[was].utop = b.cname[b.utop];
+        b.errs[was].uitem = b.cur_item;
+        b.errs[was].uat = b.uat;
+    }
 }
 
 fn tbld_has_effect(inout b: TBld, inout e: Expr) -> bool {
@@ -1179,7 +1107,10 @@ fn tbld_has_effect(inout b: TBld, inout e: Expr) -> bool {
         if tbld_call_fn(b, e.name, e.kids.len()) >= 0 { return true; }
     }
     if e.kind == EX_IDENT {
-        if tbld_local(b, e.name) < 0 && tbld_res(b, e.name) >= 0 { return true; }
+        if tbld_local(b, e.name) >= 0 { return false; }
+        if tbld_res(b, e.name) >= 0 { return true; }
+        let ci: int = tbld_const_at(b, e.name);
+        return ci >= 0 && ci < b.cg.fx.len() && b.cg.fx[ci];
     }
     let i: int = 0;
     while i < e.kids.len() {
@@ -1189,38 +1120,30 @@ fn tbld_has_effect(inout b: TBld, inout e: Expr) -> bool {
     return false;
 }
 
-fn tbld_needs_cf(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr, depth: int, inout seen: vec<int>) -> bool {
+fn tbld_needs_cf(inout b: TBld, inout u: Unit, inout e: Expr) -> bool {
+    tbld_const_graph(b, u);
     if e.kind == EX_BIN && (e.bop == BOP_AND || e.bop == BOP_OR) {
         if tbld_has_effect(b, e.kids[1]) { return true; }
     }
     if e.kind == EX_IDENT && tbld_local(b, e.name) < 0 && tbld_res(b, e.name) < 0 {
         let ci: int = tbld_const_at(b, e.name);
-        if ci >= 0 {
-            let outer: bool = b.mscope;
-            b.mscope = tbld_const_scope(b, m, u, ci);
-            let cf: bool = false;
-            if b.mscope {
-                cf = b.cg.split[ci];
-            } else {
-                if seen.len() == 0 { seen = tir_ints(b.cname.len(), 0); }
-                if seen[ci] == 0 && depth < TBLD_CONST_NEST {
-                    seen[ci] = 1;
-                    cf = tbld_needs_cf(b, m, u, u.items[b.citem[ci]].cst, depth + 1, seen);
-                }
-            }
-            b.mscope = outer;
-            if cf { return true; }
-        }
+        if ci >= 0 && b.cg.split[ci] { return true; }
     }
     let i: int = 0;
     while i < e.kids.len() {
-        if tbld_needs_cf(b, m, u, e.kids[i], depth, seen) { return true; }
+        if tbld_needs_cf(b, u, e.kids[i]) { return true; }
         i = i + 1;
     }
     return false;
 }
 
 fn tbld_expr(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr) -> int {
+    let v: int = tbld_expr_any(b, m, u, e);
+    if v < 0 && b.errs.len() == 0 { tbld_err(b, e.start, "this expression has no value; write a call that returns nothing as a statement of its own"); }
+    return v;
+}
+
+fn tbld_expr_any(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr) -> int {
     let v: int = 0;
     b.xd = b.xd + 10;
     if e.kind == EX_BIN {
@@ -1387,7 +1310,7 @@ fn tbld_unary(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr) -> int
             return ci;
         }
         if tir_ty_is_float(m, t) {
-            let cf: int = tir_const_float(m, t, 0.0 - m.insts[x].flit);
+            let cf: int = tir_const_float(m, t, m.insts[x].flit * (0.0 - 1.0));
             return cf;
         }
     }
@@ -1493,6 +1416,7 @@ fn tbld_binop(inout b: TBld, inout m: TMod, bop: int, x: int, y: int) -> int {
 
 fn tbld_logic(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr, x: int) -> int {
     let is_and: bool = e.bop == BOP_AND;
+    tbld_const_graph(b, u);
     if !tbld_has_effect(b, e.kids[1]) {
         let y: int = tbld_expr(b, m, u, e.kids[1]);
         if x < 0 || y < 0 { return 0 - 1; }

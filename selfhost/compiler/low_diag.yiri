@@ -10,6 +10,10 @@ struct LowDiag {
     part: string,
     sev: string,
     msg: string,
+    cname: string,
+    utop: string,
+    uitem: int,
+    uat: int,
 }
 
 fn low_put(inout ds: vec<LowDiag>, item: int, at: int, part: string, sev: string, msg: string) {
@@ -18,12 +22,11 @@ fn low_put(inout ds: vec<LowDiag>, item: int, at: int, part: string, sev: string
         if ds[i].item == item && ds[i].at == at && ds[i].part == part && ds[i].msg == msg { return; }
         i = i + 1;
     }
-    ds.push(LowDiag(item, at, part, sev, msg));
+    ds.push(LowDiag(item, at, part, sev, msg, "", "", 0 - 1, 0));
 }
 
 fn low_report(path: string, src: string, inout sm: SrcMap, inout u: Unit, inout ds: vec<LowDiag>, inout warns: int) -> int {
     let errs: int = 0;
-    let no_notes: vec<string> = vec_new();
     let mapped: bool = srcmap_items(sm) == u.items.len();
     let fi: vec<int> = vec_new();
     let ats: vec<int> = vec_new();
@@ -62,11 +65,13 @@ fn low_report(path: string, src: string, inout sm: SrcMap, inout u: Unit, inout 
     while n < ord.len() {
         let d: int = ord[n];
         let f: int = fi[d];
+        let notes: vec<string> = vec_new();
+        if ds[d].utop != "" { notes.push(const_use_note(ds[d].cname, ds[d].utop, srcmap_place(sm, path, src, ds[d].uitem, ds[d].uat))); }
         srcmap_turn(sm, f);
         if f >= 0 {
-            emit_diag_at(sm.paths[f], sm.srcs[f], ats[d], 0 - 1, ds[d].sev, ds[d].msg, sm.chains[f], no_notes, sm.at);
+            emit_diag_at(sm.paths[f], sm.srcs[f], ats[d], 0 - 1, ds[d].sev, ds[d].msg, sm.chains[f], notes, sm.at);
         } else {
-            emit_diag_at(path, src, ats[d], 0 - 1, ds[d].sev, ds[d].msg, "", no_notes, sm.at);
+            emit_diag_at(path, src, ats[d], 0 - 1, ds[d].sev, ds[d].msg, "", notes, sm.at);
         }
         if ds[d].sev == "error" { errs = errs + 1; } else { warns = warns + 1; }
         n = n + 1;

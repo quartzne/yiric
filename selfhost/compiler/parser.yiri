@@ -191,6 +191,11 @@ fn removed_ann_msg(name: string) -> string {
 struct Note {
     at: int,
     msg: string,
+    decl: Func,
+}
+
+fn note_of(at: int, msg: string) -> Note {
+    return Note(at, msg, Func("", vec_new(), vec_new(), empty_ty(), false, vec_new()));
 }
 
 struct Item {
@@ -227,7 +232,7 @@ fn nest_msg(what: int) -> string {
     let n: string = int_to_str(NEST_MAX);
     if what == NEST_STMT { return "this statement stands more than " + n + " levels deep, counting every block and every `else if` around it; move an inner part into a function"; }
     if what == NEST_TYPE { return "this type nests more than " + n + " levels deep; put an inner part into a `struct`"; }
-    if what == NEST_CHAIN { return "this expression has more than " + int_to_str(CHAIN_MAX) + " operators in a row; split it, and give each part a name with `let`"; }
+    if what == NEST_CHAIN { return "this expression has more than " + int_to_str(CHAIN_MAX - 1) + " operators in a row; split it, and give each part a name with `let`"; }
     return "this expression nests more than " + n + " levels deep, counting the blocks around it; give an inner part a name with `let`, or move it into a function";
 }
 
@@ -842,10 +847,21 @@ fn parse_stmt(inout p: Parse) -> Stmt {
             let ls = parse_let(p);
             s.init.push(ls);
         } else {
-            parse_error(p, "for-loop needs let");
+            parse_error(p, "a `for` declares its variable: write `for (let i = 0; i < n; i++)`, or use `while`");
+            if !ck(p, TK_SEMI) {
+                parse_expr(p);
+                if eat_aop(p) != 0 { parse_expr(p); }
+            }
+            expect(p, TK_SEMI, "`;`");
         }
         s.e = parse_expr(p);
         expect(p, TK_SEMI, "`;`");
+        if ck(p, TK_RPAREN) {
+            parse_error(p, "a `for` needs a step, as in `for (let i = 0; i < n; i++)`; use `while` for a loop without one");
+            adv(p);
+            s.body = parse_block(p);
+            return s;
+        }
         let st = empty_stmt();
         st.kind = ST_ASSIGN;
         st.start = cur(p).start;
@@ -864,10 +880,12 @@ fn parse_stmt(inout p: Parse) -> Stmt {
                 st.aop = post;
             } else {
                 let op = eat_aop(p);
-                let val = parse_expr(p);
+                if op == 0 {
+                    parse_error(p, "expected `=`, `+=`, `-=`, another assignment, `++` or `--` in the step of a `for`, as in `i += 1`");
+                }
                 st.e = tgt;
-                st.e2 = val;
                 st.aop = op;
+                if op != 0 || !ck(p, TK_RPAREN) { st.e2 = parse_expr(p); }
             }
         }
         s.step.push(st);
@@ -1036,7 +1054,7 @@ fn parse_ann_arg(inout p: Parse) -> Expr {
     let e = lit_from_tok(t);
     if neg {
         e.u = 0 - e.u;
-        e.f = 0.0 - e.f;
+        e.f = e.f * (0.0 - 1.0);
     }
     return e;
 }
@@ -1044,15 +1062,15 @@ fn parse_ann_arg(inout p: Parse) -> Expr {
 fn numthreads_errors(inout args: vec<Expr>) -> vec<Note> {
     let out: vec<Note> = vec_new();
     if args.len() != 3 {
-        out.push(Note(0 - 1, "`@numthreads` takes exactly three arguments, got " + int_to_str(args.len())));
+        out.push(note_of(0 - 1, "`@numthreads` takes exactly three arguments, got " + int_to_str(args.len())));
         return out;
     }
     let i = 0;
     while i < 3 {
         if args[i].litk != LIT_INT && args[i].litk != LIT_UINT {
-            out.push(Note(args[i].start, "`@numthreads` dimensions must be integer literals"));
+            out.push(note_of(args[i].start, "`@numthreads` dimensions must be integer literals"));
         } else {
-            if args[i].u < 1 { out.push(Note(args[i].start, "`@numthreads` dimensions must be positive")); }
+            if args[i].u < 1 { out.push(note_of(args[i].start, "`@numthreads` dimensions must be positive")); }
         }
         i = i + 1;
     }
@@ -1096,7 +1114,7 @@ fn parse_let_notes(inout p: Parse, inout anns: vec<Ann>, name: string) {
     while i < anns.len() {
         let msg: string = ann_dup_msg(anns, i, "`let " + name + "`");
         if anns[i].name == "sort_key" && !p.fwave { msg = "`@sort_key` does nothing in `" + p.fname + "`, which has no `@wavefront`"; }
-        if msg != "" { p.notes.push(Note(anns[i].at, msg)); }
+        if msg != "" { p.notes.push(note_of(anns[i].at, msg)); }
         i = i + 1;
     }
 }
@@ -1106,24 +1124,24 @@ fn parse_decl_notes(inout p: Parse, inout anns: vec<Ann>, what: string, hint: st
     while i < anns.len() {
         let where: string = hint;
         if where == "" { where = "it belongs on " + ann_home(anns[i].name); }
-        p.notes.push(Note(anns[i].at, "`@" + anns[i].name + "` does nothing on " + what + ": " + where));
+        p.notes.push(note_of(anns[i].at, "`@" + anns[i].name + "` does nothing on " + what + ": " + where));
         i = i + 1;
     }
 }
 
-fn parse_fn_notes(inout p: Parse, inout anns: vec<Ann>, kernel: bool, name: string) {
+fn parse_fn_notes(inout notes: vec<Note>, inout anns: vec<Ann>, kernel: bool, name: string) {
     let on: string = "function `" + name + "`";
     let i: int = 0;
     while i < anns.len() {
         let msg: string = ann_dup_msg(anns, i, on);
         if anns[i].name == "numthreads" && !kernel { msg = "`@numthreads` does nothing on " + on + ", which is not a @kernel"; }
         if !is_fn_ann(anns[i].name) { msg = "`@" + anns[i].name + "` does nothing on " + on + ": it belongs on " + ann_home(anns[i].name); }
-        if msg != "" { p.notes.push(Note(anns[i].at, msg)); }
+        if msg != "" && is_known_ann(anns[i].name) { notes.push(note_of(anns[i].at, msg)); }
         i = i + 1;
     }
 }
 
-fn parse_param_notes(inout p: Parse, inout anns: vec<Ann>, kernel: bool, name: string, fname: string) {
+fn parse_param_notes(inout notes: vec<Note>, inout anns: vec<Ann>, kernel: bool, name: string, fname: string) {
     let on: string = "parameter `" + name + "`";
     let i: int = 0;
     while i < anns.len() {
@@ -1133,7 +1151,7 @@ fn parse_param_notes(inout p: Parse, inout anns: vec<Ann>, kernel: bool, name: s
             msg = "`@" + anns[i].name + "` does nothing on " + on + " of `" + fname + "`, which is not a @kernel: the caller passes the value";
             if !is_sv_ann(anns[i].name) { msg = "`@" + anns[i].name + "` does nothing on " + on + ": it belongs on " + ann_home(anns[i].name); }
         }
-        if msg != "" { p.notes.push(Note(anns[i].at, msg)); }
+        if msg != "" && is_known_ann(anns[i].name) { notes.push(note_of(anns[i].at, msg)); }
         i = i + 1;
     }
 }
@@ -1157,7 +1175,7 @@ fn parse_unit_notes(inout u: Unit) {
         let a: int = 0;
         while u.items[i].kind == IT_FN && a < u.items[i].func.anns.len() {
             if u.items[i].func.anns[a].name == idle {
-                u.items[i].notes.push(Note(u.items[i].func.anns[a].at, "`@" + idle + why));
+                u.items[i].notes.push(note_of(u.items[i].func.anns[a].at, "`@" + idle + why));
             }
             a = a + 1;
         }
@@ -1352,13 +1370,14 @@ fn parse_unit_via(path: string, src: string, chain: string, inout errs: int, ino
             }
             if eat(p, TK_SEMI) {
                 parse_decl_notes(p, anns, "the forward declaration of `" + name + "`", "write it on the definition");
+                p.notes.push(Note(at, "", Func(name, vec_new(), params, ret, has_ret, vec_new())));
                 continue;
             }
             let kernel: bool = parse_has_ann(anns, "kernel");
-            parse_fn_notes(p, anns, kernel, name);
+            parse_fn_notes(p.notes, anns, kernel, name);
             let pi: int = 0;
             while pi < panns.len() {
-                parse_param_notes(p, panns[pi], kernel, params[pi].name, name);
+                parse_param_notes(p.notes, panns[pi], kernel, params[pi].name, name);
                 pi = pi + 1;
             }
             p.fname = name;

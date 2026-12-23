@@ -52,7 +52,7 @@ on the target.
 | `cpp/bench/`, `cpp/viewer/` | The benchmark and the viewers for Windows |
 | `cpp/include/` | C++ headers. Only [some of them are installed](compatibility.md#what-is-installed) |
 | `schema/` | The JSON schema of the manifest |
-| `examples/`, `samples/host-plan/` | Example kernels, and a C++ example that reads a manifest |
+| `examples/`, `samples/` | Example kernels, and two C++ examples: one renders a picture, the other only reads a manifest |
 | `lib/` | Kernel libraries to import, and the denoiser |
 | `bench/kernels/` | The kernels of the benchmark. `control/` contains the hand-written HLSL that they are compared with |
 | `tests/`, `cpp/tests/` | Inputs and golden files of the tests, C++ tests |
@@ -157,7 +157,7 @@ compiler stops without writing any shaders.
 Some mistakes in a kernel show up only when the TIR is built or when the kernel is split into stages. Examples are an expression that compares two
 vectors with `==`, and a bounce loop that cannot be split. These errors are also reported with their line and column in the source (`low_diag.yiri`).
 `--check` goes as far as the split into stages, exactly like a compilation. Both call the same function in `lower.yiri`, so they report the same
-errors.
+errors. With `--target hlsl` or `--target dxil`, `--check` goes on until just before the files are written.
 
 ### Optimization
 
@@ -251,9 +251,9 @@ the expression. Names that clash with HLSL reserved words, types or built-in fun
 ```
 
 The layout of structs in HLSL differs from std430. `tir_hlsl_lay.yiri` inserts padding fields `yiri_pad<n>` where they are needed, so that the offsets
-and the `stride` match the manifest. With `--target dxil`, `main.yiri` refuses types for which this is not possible.
-[Host contract](host-contract.md#element-layout-and-stride) says which types these are. Thread group sizes that D3D12 does not accept are refused here
-too.
+and the `stride` match the manifest. With `--target hlsl` and `--target dxil`, `hlsl_new.yiri` refuses resources for which this is not possible. [Host
+contract](host-contract.md#element-layout-and-stride) says which resources these are. Other kernels that D3D12 does not accept, for example because of
+the size of the thread group or because they never end, are refused here too.
 
 `hlsl_new.yiri` writes the files. With `--target hlsl`, it writes all entry points into one file. With `--target dxil`, it writes a temporary HLSL
 file for each entry point, compiles it with `dxc -T cs_6_5 -E <entry> -HV 2021` and deletes it. If the kernel uses `half`, it adds
@@ -267,9 +267,9 @@ The name of the entry point in HLSL is the name of the kernel. If `dxc` does not
 `tir_wave_man.yiri` generates the [manifest](host-contract.md#fields-of-the-manifest). It looks at the TIR before optimization. A resource that the
 kernel names therefore stays in `bindings[]`, even if optimization has removed every access to it.
 
-The manifest file is written before the shaders. If it cannot be written, the compiler exits without leaving any shaders behind. If the compilation
-fails, the manifest with the same prefix is deleted, even one from an earlier compilation. This prevents shaders that a failed compilation has left
-behind from being used together with a manifest.
+The manifest file is written after the shaders. If a file cannot be written, the compiler deletes the shaders and the manifest that it has written in
+this run. If the compilation fails, the manifest with the same prefix is deleted, even one from an earlier compilation. So if there is a manifest, all
+shaders that it lists are there, and shaders that an earlier compilation has left behind are not used together with a wrong manifest.
 
 ### Other files
 

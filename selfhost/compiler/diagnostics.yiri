@@ -222,6 +222,24 @@ fn srcmap_add(inout m: SrcMap, path: string, src: string, n: int, chain: string)
     m.chains.push(chain);
 }
 
+fn srcmap_place(inout m: SrcMap, path: string, inout src: string, i: int, off: int) -> string {
+    let c: DiagPos = diag_pos();
+    let p: string = path;
+    let k: int = srcmap_file(m, i);
+    if k >= 0 {
+        p = m.paths[k];
+        diag_seek(m.srcs[k], off, c);
+    } else {
+        diag_seek(src, off, c);
+    }
+    return p + ":" + int_to_str(c.line) + ":" + int_to_str(c.off - c.bol + 1);
+}
+
+fn const_use_note(name: string, top: string, at: string) -> string {
+    if name == top { return "`" + name + "` is used at " + at; }
+    return "`" + name + "` is used through `" + top + "` at " + at;
+}
+
 fn srcmap_items(inout m: SrcMap) -> int {
     if m.ends.len() == 0 {
         return 0;

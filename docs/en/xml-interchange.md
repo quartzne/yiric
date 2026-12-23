@@ -12,10 +12,9 @@ yiric kernel.yiri --emit-xml kernel.xml -o out/kernel
 yiric kernel.xml --from-xml -o out/kernel
 ```
 
-`--emit-xml` compiles the kernel and also writes the XML. If the source has syntax errors or type errors, no XML is written. The XML is written before
-the shaders. You can therefore also turn a library file without a `@kernel` into XML, but there is no kernel to compile, so the exit code is 1. If you
-combine the option with one that writes no files, such as `--check`, or use it for a [host file](cli.md#host-profile), `yiric` warns and does not
-write the XML.
+`--emit-xml` compiles the kernel and also writes the XML. The XML is written together with the shaders, when the whole compilation has succeeded. So
+if there is an error, no XML is written. For a library file without a `@kernel`, only the XML is written, and the exit code is 0. If you combine the
+option with one that writes no files, such as `--check`, or use it for a [host file](cli.md#host-profile), `yiric` warns and does not write the XML.
 
 `--from-xml` means that the input is XML. You use the other options exactly as you do with a source file. The types and the schedule rules are checked
 in the same way too.
@@ -125,9 +124,11 @@ There is no way to turn XML back into `.yiri` source.
 - Attribute values are enclosed in double or single quotes. There can be spaces on both sides of the `=`.
 - In attribute values, `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;` and character references such as `&#10;` and `&#x0A;` are decoded. Other
   references, such as names defined in a DOCTYPE, are kept as they are written.
-- Comments (`<!-- -->`), CDATA, DOCTYPE, and spaces and text between elements are ignored. You can break and indent lines as you like.
-- Attributes that are not in the tables below are ignored. A tool can use this to store things such as the position of a node. When `yiric` writes the
-  XML again, these attributes are gone, and so are the comments.
+- Comments (`<!-- -->`), CDATA, DOCTYPE and the spaces between elements are ignored. You can break and indent lines as you like. Any other text
+  between elements is an error.
+- Attributes that are not in the tables below are ignored. Elements with a `:` in their name (`<ed:pos x="3" />`) are ignored too, together with the
+  elements in them. Any other element that is not in the tables is an error. A tool can use this to store things such as the position of a node. When
+  `yiric` writes the XML again, these attributes and elements are gone, and so are the comments.
 
 Documents that `xml.etree.ElementTree` in Python writes follow these rules.
 
@@ -143,17 +144,17 @@ In the tables below, `?` marks what is optional, and `*` marks what can occur an
 | `<struct>` | `name` | `<field>`\* | `struct Tap { … }` |
 | `<field>` | `name` | `<type>` | `pos: float2` |
 | `<fn>` | `name` | `<annotation>`\*, `<param>`\*, `<returns>`?, `<body>` | `fn bump(inout x: float) -> float { … }` |
-| `<param>` | `name`, `inout` | `<annotation>`?, `<type>` | `inout x: float`, `@dispatch_id d: uint3` |
+| `<param>` | `name`, `inout`? | `<annotation>`?, `<type>` | `inout x: float`, `@dispatch_id d: uint3` |
 | `<returns>` | | `<type>` | `-> float` |
 | `<body>` | | Statement\* | `{ … }` |
 
-`inout` is `true` or `false`. The order of the `<resource>` elements determines the slot numbers in the manifest, so if you change the order, the
-bindings change too.
+`inout` is `true` or `false`. If it is missing, it is `false`. `name`, `callee` and `key` must be names that you could also write in the source. The
+order of the `<resource>` elements determines the slot numbers in the manifest, so if you change the order, the bindings change too.
 
 ## Types
 
 A type is `<type name="…">`, and its arguments in angle brackets are child `<type>` elements. The storage format of a texture is also written as a
-child. An array is a single name, written exactly as in the source. As in the source, the length is a decimal number of 1 or more.
+child. An array is a single name, written exactly as in the source. The length is a decimal number from 1 to 2147483647. Anything else is an error.
 
 ```xml
 <type name="rwtexture2d">
@@ -205,8 +206,11 @@ An annotation is `<annotation name="…">`. There is no `@` in front of the name
 | `<exprstmt>` | | Expression | `f(x);` |
 
 - `<target>`, `<value>`, `<cond>`, `<selector>` and `<label>` each contain one expression.
-- `<then>`, `<else>` and `<body>` contain statements. `<init>` and `<step>` contain one statement. Any further statement in them is ignored, with a
-  warning.
+- `<then>`, `<else>` and `<body>` contain statements. `<init>` and `<step>` contain one statement or none. All of these elements can be empty, but
+  only `<else>` can be left out.
+- `<step>` must always go on to the `<cond>`. A `<return>` in it is an error, and so is a `<break>` or `<continue>` that belongs to this `<for>`. None
+  of the three can be the statement in `<init>`.
+- A `<let>` needs a `<type>` or an expression. A `<case>` needs a `<label>` or a `<default />`.
 - Stacked labels are several `<label>` elements in one `<case>`. If `default` is among them, add `<default />` too.
 
 ```xml
@@ -300,46 +304,40 @@ suffixes.
 
 ## Errors and warnings when reading
 
-The reader is not an XML validator. Problems that it finds while reading are reported in the same form as problems in a source file, with the line and
-column in the XML file. With `--diag-json`, they also come as JSON.
+XML can say what the source can say, and everything else is an error. The document must be well-formed XML, every element must have the attributes and
+children in the tables, and no other elements can occur. The errors have the same form as errors in a source file, with the line and column in the XML
+file. They are all reported at once, and the exit code is 1. Only where the tags do not match does the reader stop. With `--diag-json`, the errors
+also come as JSON.
 
 ```text
-fill.xml:47:23: warning: unknown <binary> op "pow"; read as "add"
+fill.xml:47:23: error: unknown <binary> op "pow": write one of add, sub, mul, div, mod, eq, ne, lt, le, gt, ge, and, or, bitand, bitor, bitxor, shl, shr
 ```
 
-The following are errors, and the exit code is 1. The messages in the table are given without the position in front.
+The messages in the table are given without the position in front.
 
 | Input | Message |
 |---|---|
-| The `<yiri>` root is missing or not closed. This also happens if a single closing tag inside it is missing | `missing <yiri> root element: put the items between <yiri version="1.0"> and </yiri>` |
-| An expression has too few children | `<binary> needs 2 operand(s), has 1: add the missing expression element(s)` |
-| There is an unknown element where a statement is expected | `unknown statement element <leave>: write one of let, const, assign, …` |
+| A child is missing | `<for> has no <step>: add one, empty if nothing stands there`, `<cond> holds no expression: put one expression element in it`, `<binary> needs 2 operand(s), has 1: add the missing expression element(s)` |
+| There is one child too many | `<step> holds one statement; this one is too many` |
+| There is an element that is not in the tables | `<note> has no place in <fn>, which holds <annotation>, <param>, <returns>, <body>`, `unknown statement element <leave>: write one of let, const, assign, …` |
 | There is an expression where a statement is expected | `<ident> is an expression, not a statement: put it inside <exprstmt>` |
-| A statement lacks an expression that it must have | `<if> has no <cond>: add one with an expression in it`, `<cond> holds no expression: put one expression element in it` |
-| A number is expected, but the value does not start with one | `<lit> value "abc" is not an integer: write digits, as in 16 or 0x10` |
+| There is text between elements | `text between the elements means nothing here: write a value as an element, as in <lit kind="int" value="1" />` |
+| An attribute is missing | `<resource> has no name: write name="..."` |
+| A name could not be written in the source | ``"a b" is not a name: write letters, digits and `_`, …`` |
+| An `op` or a `kind` is not in the set | `unknown <binary> op "pow": write one of add, sub, …` |
+| A value is not written in the form that its `kind` requires | `<lit> value "1.5" is not an integer: write digits, as in 16 or 0x10`, `<lit> value "1" is neither true nor false: write one of the two` |
 | A number does not fit in 64 bits | `<lit> value "1e400" is out of range for a 64-bit float` |
+| The length of an array is not a decimal number from 1 to 2147483647 | ``array length must be a positive integer literal: write `T[N]` with N >= 1, not `float[0]` ``, `array length 2147483648 is too large: …` |
+| A statement in `<step>` leaves the loop | `<return> cannot stand in the <step> of a <for>, which always goes on to the <cond>; leave the loop in the <body> or with the <cond>` |
+| The nesting is deeper than 500 levels. A `<binary>` whose first operand is another `<binary>` does not count as a level | `this expression nests more than 500 levels deep, …`, `this statement stands more than 500 levels deep, …` |
+| A closing tag has a different name or is missing | `</else> closes <then>: write </then>, …`, `not closed at the end of the input: <yiri>` |
+| The `<yiri>` root is missing | `missing <yiri> root element: put the items between <yiri version="1.0"> and </yiri>` |
 
-`<binary>` and `<index>` need at least two children, `<ternary>` at least three, and `<unary>`, `<member>` and `<method>` at least one.
+While the document is read, only three things cause a warning instead: a hexadecimal number with more than 64 bits, `inf` and `nan`, and an annotation
+that does nothing.
 
-In the following cases, the reader prints one line with a warning and continues. The exit code does not change. While you develop a tool, use
-`--deny-warnings`, so that a run with a warning exits with 1.
-
-| Input | How it is read | Message |
-|---|---|---|
-| An `op` that is not in the set | As `add` in `<binary>`, `not` in `<unary>`, `assign` in `<assign>` | `unknown <binary> op "pow"; read as "add"` |
-| A `kind` that is not in the set | As `int` | `unknown literal kind "long"; read as "int"` |
-| There is other text after a number | As the number in front of it | `<lit> value "1.5" is not an integer; read as 1` |
-| The value of a `bool` or an `inout` is neither `true` nor `false` | As `false` | `<lit> value "1" is neither true nor false; read as false` |
-| There is an unknown element instead of an expression in `<let>`, `<return>` or `<exprstmt>` | As if there were no expression | `<note> is not an expression; <return> is read without one` |
-| An attribute value has no quotes | The text in the next double quotes is taken as the value | ``the value of attribute `op` is not in quotes`` |
-| A closing tag has a different name | It closes the innermost open element | `</else> closes <then>` |
-| There is a closing tag although no element is open | It is dropped | `stray </x> ignored` |
-| An element is not closed at the end | It is dropped. If the root is dropped, the error above follows | `not closed at the end of the input, dropped: <yiri>` |
-
-An unknown element at the top level, or among the children of an expression, is ignored without a message.
-
-Wrong names and types are reported by the next step, as ordinary diagnostics. If you misspell the name of an attribute, its value is read as empty,
-and the message can say little about the cause, for example `undefined name`. The position points to the element.
+If the document has no errors, the next step checks names and types, as for a source file, and reports problems as ordinary diagnostics. The position
+points to the element.
 
 ## Example: a change made by a tool
 

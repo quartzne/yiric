@@ -34,11 +34,6 @@
       <type name="int" />
     </field>
   </struct>
-  <struct name="float3">
-    <field name="v">
-      <type name="int" />
-    </field>
-  </struct>
   <const name="START">
     <call callee="lerp">
       <arg>

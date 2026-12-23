@@ -1,0 +1,193 @@
+<yiri version="1.0">
+  <resource name="calls">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <resource name="outu">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="probe">
+    <returns>
+      <type name="bool" />
+    </returns>
+    <body>
+      <exprstmt>
+        <call callee="atomic_add">
+          <arg>
+            <index>
+              <ident name="calls" />
+              <lit kind="int" value="0" />
+            </index>
+          </arg>
+          <arg>
+            <lit kind="uint" value="1" />
+          </arg>
+        </call>
+      </exprstmt>
+      <return>
+        <lit kind="bool" value="true" />
+      </return>
+    </body>
+  </fn>
+  <const name="READY">
+    <call callee="probe">
+    </call>
+  </const>
+  <const name="DEEP">
+    <unary op="not">
+      <ident name="NEAR" />
+    </unary>
+  </const>
+  <const name="NEAR">
+    <ident name="READY" />
+  </const>
+  <const name="FULL">
+    <binary op="gt">
+      <index>
+        <ident name="outu" />
+        <lit kind="int" value="7" />
+      </index>
+      <lit kind="uint" value="3" />
+    </binary>
+  </const>
+  <const name="LIMIT">
+    <lit kind="uint" value="4" />
+  </const>
+  <fn name="conds">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <if>
+        <cond>
+          <binary op="and">
+            <binary op="gt">
+              <member name="x">
+                <ident name="d" />
+              </member>
+              <lit kind="uint" value="5" />
+            </binary>
+            <ident name="READY" />
+          </binary>
+        </cond>
+        <then>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="outu" />
+                <lit kind="int" value="0" />
+              </index>
+            </target>
+            <value>
+              <lit kind="uint" value="1" />
+            </value>
+          </assign>
+        </then>
+      </if>
+      <if>
+        <cond>
+          <binary op="or">
+            <binary op="gt">
+              <member name="x">
+                <ident name="d" />
+              </member>
+              <lit kind="uint" value="5" />
+            </binary>
+            <ident name="DEEP" />
+          </binary>
+        </cond>
+        <then>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="outu" />
+                <lit kind="int" value="1" />
+              </index>
+            </target>
+            <value>
+              <lit kind="uint" value="1" />
+            </value>
+          </assign>
+        </then>
+      </if>
+      <let name="n">
+        <lit kind="uint" value="0" />
+      </let>
+      <while>
+        <cond>
+          <binary op="and">
+            <binary op="lt">
+              <ident name="n" />
+              <member name="x">
+                <ident name="d" />
+              </member>
+            </binary>
+            <ident name="FULL" />
+          </binary>
+        </cond>
+        <body>
+          <assign op="add">
+            <target>
+              <ident name="n" />
+            </target>
+            <value>
+              <lit kind="uint" value="1" />
+            </value>
+          </assign>
+        </body>
+      </while>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outu" />
+            <lit kind="int" value="2" />
+          </index>
+        </target>
+        <value>
+          <ident name="n" />
+        </value>
+      </assign>
+      <if>
+        <cond>
+          <binary op="and">
+            <binary op="gt">
+              <member name="x">
+                <ident name="d" />
+              </member>
+              <lit kind="uint" value="1" />
+            </binary>
+            <binary op="lt">
+              <member name="x">
+                <ident name="d" />
+              </member>
+              <ident name="LIMIT" />
+            </binary>
+          </binary>
+        </cond>
+        <then>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="outu" />
+                <lit kind="int" value="3" />
+              </index>
+            </target>
+            <value>
+              <lit kind="uint" value="1" />
+            </value>
+          </assign>
+        </then>
+      </if>
+    </body>
+  </fn>
+</yiri>

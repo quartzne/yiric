@@ -16,6 +16,18 @@
     "code": 0
   },
   {
+    "name": "typed-const-widen",
+    "code": 0
+  },
+  {
+    "name": "struct-type-names",
+    "code": 0
+  },
+  {
+    "name": "const-short-circuit",
+    "code": 0
+  },
+  {
     "name": "void-calls",
     "code": 0
   },
@@ -405,6 +417,10 @@
   },
   {
     "name": "hlsl-limits",
+    "code": 0
+  },
+  {
+    "name": "scalar-reflect",
     "code": 0
   }
 ]

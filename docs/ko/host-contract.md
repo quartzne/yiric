@@ -21,6 +21,23 @@ yiric kernel.yiri --target dxil -o out/k    # out/k.yiri.json, out/k.<entry>.dxi
 셰이더 파일은 스테이지마다 하나이고, `<entry>`는 매니페스트의 `stages[].entry`입니다. 두 타깃이 출력하는 매니페스트는 같습니다. SPIR-V 모듈의 엔트리
 이름도 `<entry>`입니다. `--spirv-entry-main`을 주면 모듈 안의 이름만 모두 `main`이 되고, 파일 이름과 매니페스트는 그대로입니다.
 
+### 게임에 넣을 파일
+
+커널은 게임을 빌드할 때 컴파일하고, 게임에는 그 결과만 넣으세요. 컴파일러는 넣지 않아도 됩니다.
+
+| 파일 | 게임에 넣나요? |
+|---|---|
+| 매니페스트와 거기 적힌 셰이더(`.spv`나 `.dxil`) | 넣습니다 |
+| `yiri::manifest`, `yiri::runtime_vk`, `yiri::runtime_dx12` | 정적 라이브러리입니다. 링크하면 실행 파일에 들어가므로 따로 넣을 DLL이 없습니다 |
+| `yiric`과 `dxc` | 넣지 않습니다 |
+
+예외는 게임이 직접 커널을 컴파일하는 경우입니다. 모드를 지원하거나 게임을 켜 둔 채 셰이더를 다시 읽는 기능이 그런 예입니다. 그때는 `yiric`도 넣으세요.
+파일 하나이고 설치할 필요가 없습니다. `dxc`는 `--target dxil`을 쓸 때만 필요합니다.
+
+셰이더와 매니페스트에는 라이선스 표기가 필요 없습니다. 프로그램에 이 라이브러리나 `yiric`이 들어 있으면 [`LICENSE`](../../LICENSE)의 내용을 함께
+넣으세요. `yiric`을 넣는다면
+[`NOTICE.md`](../../NOTICE.md)의 내용도 넣으세요.
+
 ## 할 일
 
 커널을 읽을 때 한 번 합니다.
@@ -215,12 +232,13 @@ static_assert(sizeof(Light) == 32);
 배수로 올리고, 블록의 끝도 16의 배수로 올립니다. 그래서 블록 안의 `hit`는 32바이트를, `float` 하나가 들어 있는 구조체는 16바이트를 차지합니다. 상수
 버퍼 안에는 배열을 둘 수 없습니다.
 
-HLSL로 같은 배치를 만들 수 없는 리소스는 `--target dxil`이 거부합니다.
+HLSL이 매니페스트와 다른 위치에 놓는 리소스를 커널이 쓰면 `--target hlsl`과 `--target dxil`이 거부합니다. 위치는 필드마다 비교합니다.
 
-- `buffer<T>`: `T`가 3성분 벡터이거나, `T`에 행렬이 들어 있거나, `half`나 `ray`가 들어 있는 구조체일 때.
-- `constant<T>`: `T`의 필드에 행렬, `half`, `hit`, `ray`, 다른 구조체가 있거나, 위 표의 규칙으로 놓았을 때 필드 사이나 끝에 빈 바이트가 생길 때.
-
-두 타깃을 모두 쓰는 커널에서는 3성분 벡터 뒤에 스칼라를 붙이고, 행렬은 `float4` 여러 개로 넘기세요.
+- `buffer<T>`: `T`가 3성분 벡터일 때(HLSL의 간격은 12바이트입니다), `T`에 `float3x3`이 들어 있을 때(HLSL은 열을 12바이트마다 놓습니다). 구조체의 빈
+  곳은 컴파일러가 채우므로 신경 쓰지 않아도 됩니다.
+- `constant<T>`: 필드의 위치가 달라질 때. HLSL은 필드를 앞의 필드에 이어 붙이고, 16바이트 경계를 넘거나 구조체와 행렬일 때만 다음 16바이트로 옮깁니다.
+  `uint` 바로 뒤의 `float3`와, 마지막 16바이트를 다 채우지 않는 구조체 뒤의 `float`가 그런 예입니다. 필드를 더해 빈 곳을 채우거나 큰 필드를 앞에
+  두세요.
 
 ### 컴파일러가 만든 버퍼
 
@@ -235,7 +253,8 @@ HLSL로 같은 배치를 만들 수 없는 리소스는 `--target dxil`이 거�
 
 - 메모리는 GPU 전용이면 됩니다. 호스트가 읽거나 쓸 일이 없고 어떤 내용을 담을지는 컴파일러가 정합니다.
 - `domain`이 `indirect`인 버퍼는 Vulkan에서 `VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT`가 더 필요합니다.
-- `capacity`가 광선 수보다 작으면 디스패치하지 마세요. 셰이더는 큐가 넘치는지 검사하지 않습니다.
+- `capacity`가 광선 수보다 작으면 디스패치하지 마세요. 셰이더는 큐가 넘치는지 검사하지 않습니다. `domain`이 `queue`인 버퍼가 없는 커널의 `capacity`는
+  아무것도 정하지 않으며, `yiri::plan_kernel`도 보지 않습니다.
 
 ### 바인딩하는 범위
 
@@ -420,7 +439,8 @@ target_compile_features(print_plan PRIVATE cxx_std_20)
   `runtime_dx12`입니다. 타깃이 없으면 `find_package`가 이유를 알려 주며 실패합니다.
 - `find_package(yiri 1.0 …)`처럼 버전을 적으면, 주 버전이 같고 그 버전 이상인 패키지를 받습니다.
 
-[`samples/host-plan`](../../samples/host-plan)이 이 패키지를 쓰는 작은 프로젝트입니다.
+이 패키지를 쓰는 프로젝트가 둘 있습니다. [`samples/render`](../../samples/render/README.ko.md)는 커널을 실행해 그림을 저장하고,
+[`samples/host-plan`](../../samples/host-plan)은 매니페스트만 읽습니다.
 
 ### 프로그램
 
@@ -491,9 +511,9 @@ int main(int argc, char** argv) {
 | `buffers` | 모든 바인딩. 생성 버퍼는 `count`와 `bytes`가 채워져 있습니다. `push`는 `count`가 1이고 `bytes`가 블록의 크기입니다. 나머지 바인딩은 둘 다 0입니다 |
 | `sequence` | 디스패치 순서대로 나열한 스테이지. `indirect`가 `true`면 간접 디스패치이고, 아니면 `groups_x`, `groups_y`, `groups_z`를 씁니다 |
 
-실패하면 `false`를 돌려주고 `err`에 이유를 적습니다. `from_json`이 검사하는 규칙을 어겼을 때, `capacity`가 광선 수보다 작을 때, `extent` 스테이지가
-있는데 너비나 높이가 0일 때, 생성 버퍼의 크기가 64비트를 넘을 때, 그룹 수가 32비트를 넘을 때 실패합니다. 장치의 그룹 수 한도는 검사하지 않으므로
-엔진이 확인해야 합니다.
+실패하면 `false`를 돌려주고 `err`에 이유를 적습니다. `from_json`이 검사하는 규칙을 어겼을 때, 큐가 있는 커널의 `capacity`가 광선 수보다 작을 때,
+`extent` 스테이지가 있는데 너비나 높이가 0일 때, 생성 버퍼의 크기가 64비트를 넘을 때, 그룹 수가 32비트를 넘을 때 실패합니다. 장치의 그룹 수 한도는
+검사하지 않으므로 엔진이 확인해야 합니다.
 
 같은 헤더의 `yiri::find_push(kernel)`은 `push` 바인딩을 찾아 주고, `yiri::image_kind_dims(kind)`는 이미지의 차원(2, 3, 이미지가 아니면 0)을,
 `yiri::image_kind_storage(kind)`는 저장 이미지인지를 알려 줍니다. 프로그램을 빌드하지 않고 계획만 보려면 `yiri plan out/k.yiri.json --rays 2073600`을 쓰세요.
@@ -709,8 +729,9 @@ void record_frame(const yiri::vk::Gpu& gpu, const yiri::vk::StagedKernel& kernel
 `HostResources`에는 커널의 `resource` 이름으로 리소스를 넣습니다. `named`는 `buffer`와 `constant`에, `images`는 텍스처에, `samplers`는 샘플러에
 바인딩됩니다. `ray_count`와 `extent`도 여기에 적습니다. 빠진 이름이 있으면 `build`가 그 이름과 넣을 위치를 알려 주며 실패합니다.
 
-`accel`에는 `tlas`가 바인딩됩니다. Vulkan에서는 `VkAccelerationStructureKHR`, D3D12에서는 TLAS의 GPU 주소입니다. 비워 두면 오류가 아니라, 광선이
-아무것에도 맞지 않는 빈 장면이 됩니다. Vulkan에서는 `nullDescriptor`가 켜져 있어야 비워 둘 수 있습니다.
+`accel`에는 `tlas`가 바인딩됩니다. Vulkan에서는 `VkAccelerationStructureKHR`, D3D12에서는 TLAS의 GPU 주소입니다. 빠뜨려도 오류나 메시지는 나오지 않고,
+광선이 아무것에도 맞지 않는 빈 장면이 됩니다. Vulkan에서는 `nullDescriptor`가 켜져 있어야 비워 둘 수 있습니다. 꺼져 있으면 런타임이 만든 장치에서는
+`build`가 실패하지만, 엔진이 넘긴 장치에서는 이것을 검사하지 않습니다.
 
 엔진이 만든 리소스를 넘길 때는 런타임의 구조체에 다음 필드를 채웁니다.
 

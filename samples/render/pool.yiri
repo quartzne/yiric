@@ -1,0 +1,213 @@
+import layout;
+import optics;
+
+struct Path {
+    throughput: float3,
+    pdf: float,
+    radiance: float3,
+    seed: uint,
+    origin: float3,
+    media: uint,
+    direction: float3,
+}
+
+struct Surface {
+    position: float3,
+    face: float3,
+    normal: float3,
+}
+
+resource scene: accel;
+resource vertices: buffer<Vertex>;
+resource indices: buffer<uint>;
+resource triangle_material: buffer<uint>;
+resource materials: buffer<Material>;
+resource view: constant<View>;
+resource settings: push<Pass>;
+resource accumulated: buffer<float4>;
+
+const MAX_BOUNCE = 24;
+const EPSILON = 0.0001;
+const WATER = 0u;
+const GLASS = 1u;
+const IN_WATER = 1u;
+const IN_GLASS = 2u;
+const DIELECTRIC = 0u;
+const METAL = 1u;
+
+fn environment(d: float3) -> float3 {
+    let sky = lerp(view.horizon, view.zenith, pow(saturate(d.y), view.sky_falloff));
+    let to_sun = saturate(dot(d, view.sun_direction));
+    let glow = 1.0 + view.sun_glow * pow(to_sun, 6.0);
+    return lerp(sky * glow, view.sun_radiance, saturate((to_sun - view.sun_cos) / (1.0 - view.sun_cos)));
+}
+
+fn occluded(origin: float3, d: float3) -> bool {
+    let q = ray_query();
+    q.trace(scene, flags: 4u, mask: 0xFFu, ray_make(origin, 0.0, d, 1000.0));
+    while q.proceed() {
+        if q.candidate_is_nonopaque_triangle() {
+            q.commit_candidate();
+        }
+    }
+    return q.committed();
+}
+
+fn surface_at(h: hit) -> Surface {
+    let a = vertices[indices[h.primitive * 3u]];
+    let b = vertices[indices[h.primitive * 3u + 1u]];
+    let c = vertices[indices[h.primitive * 3u + 2u]];
+    let ab = b.position - a.position;
+    let ac = c.position - a.position;
+    let w = 1.0 - h.bary.x - h.bary.y;
+    return Surface(a.position + ab * h.bary.x + ac * h.bary.y, normalize(cross(ab, ac)),
+        normalize(a.normal * w + b.normal * h.bary.x + c.normal * h.bary.y));
+}
+
+fn tile_color(m: Material, p: float3, face: float3) -> float3 {
+    if m.tile == 0.0 {
+        return m.color;
+    }
+    let uv = (abs(face.y) > 0.5 ? p.xz : (abs(face.x) > 0.5 ? p.zy : p.xy)) / m.tile;
+    let cell = floor(uv) + 4096.0;
+    let edge = min(frac(uv), 1.0 - uv + floor(uv));
+    let shade = float(hash(uint(cell.x) + hash(uint(cell.y))) & 255u) / 255.0;
+    return lerp(m.color, m.accent, shade) * (min(edge.x, edge.y) < 0.025 ? m.joint : 1.0);
+}
+
+fn index_of_refraction(media: uint) -> float {
+    if media >= IN_GLASS {
+        return materials[GLASS].ior;
+    }
+    return media == IN_WATER ? materials[WATER].ior : 1.0;
+}
+
+fn transmittance(media: uint, distance: float) -> float3 {
+    if media == 0u {
+        return float3(1.0);
+    }
+    return exp(-materials[media >= IN_GLASS ? GLASS : WATER].color * distance);
+}
+
+fn cross_or_reflect(inout path: Path, id: uint, entering: bool, position: float3, face: float3, n: float3) {
+    let bit = id == WATER ? IN_WATER : IN_GLASS;
+    let beyond = entering ? path.media | bit : path.media & ~bit;
+    let eta = index_of_refraction(path.media) / index_of_refraction(beyond);
+    let side = -face;
+    if eta != 1.0 {
+        let cos_in = -dot(path.direction, n);
+        let k = 1.0 - eta * eta * (1.0 - cos_in * cos_in);
+        let cos_out = sqrt(max(k, 0.0));
+        if k <= 0.0 || random(path.seed) < fresnel(cos_in, cos_out, eta) {
+            side = face;
+            beyond = path.media;
+            path.direction = turned_to(side, reflect(path.direction, n));
+        } else {
+            path.direction = turned_to(side, path.direction * eta + n * (eta * cos_in - cos_out));
+        }
+        path.pdf = 0.0;
+    }
+    path.media = beyond;
+    path.origin = position + side * EPSILON;
+}
+
+fn reflect_from_metal(inout path: Path, m: Material, position: float3, face: float3, n: float3) {
+    let to_eye = -path.direction;
+    let stretched = normalize(n * dot(n, to_eye) + (to_eye - n * dot(n, to_eye)) * m.roughness);
+    let z = (1.0 - random(path.seed)) * (1.0 + dot(stretched, n)) - dot(stretched, n);
+    let half_way = around(n, z, random(path.seed)) + stretched;
+    let facet = normalize(n * dot(n, half_way) + (half_way - n * dot(n, half_way)) * m.roughness);
+    path.throughput *= m.color + (1.0 - m.color) * pow(1.0 - saturate(dot(facet, to_eye)), 5.0);
+    path.direction = turned_to(face, reflect(path.direction, facet));
+    path.origin = position + face * EPSILON;
+    path.pdf = 0.0;
+}
+
+fn scatter_from_matte(inout path: Path, albedo: float3, position: float3, face: float3, n: float3) {
+    path.origin = position + face * EPSILON;
+    if path.media == 0u {
+        let d = around(view.sun_direction, 1.0 - random(path.seed) * (1.0 - view.sun_cos), random(path.seed));
+        let density = max(dot(n, d), 0.0) / PI;
+        if density > 0.0 && dot(face, d) > 0.0 && !occluded(path.origin, d) {
+            path.radiance += path.throughput * albedo * environment(d) * (density / (density + cone_density(view.sun_cos)));
+        }
+    }
+    let aim = path.media == IN_WATER && largest(path.throughput) <= 1.0 ? 0.5 : 0.0;
+    if random(path.seed) < aim {
+        path.direction = around(view.sun_in_water, 1.0 - random(path.seed) * (1.0 - view.sun_in_water_cos), random(path.seed));
+    } else {
+        path.direction = around(n, sqrt(1.0 - random(path.seed)), random(path.seed));
+    }
+    let density = dot(face, path.direction) > 0.0 ? max(dot(n, path.direction), 0.0) / PI : 0.0;
+    let aimed = dot(path.direction, view.sun_in_water) > view.sun_in_water_cos ? cone_density(view.sun_in_water_cos) : 0.0;
+    path.pdf = lerp(max(dot(n, path.direction), 0.0) / PI, aimed, aim);
+    path.throughput *= density > 0.0 ? albedo * (density / path.pdf) : float3(0.0);
+}
+
+fn camera_path(index: uint) -> Path {
+    let seed = hash(index ^ hash(settings.sample_index));
+    let pixel = float2(float(index % view.width) + random(seed), float(index / view.width) + random(seed));
+    let offset = (pixel - float2(float(view.width), float(view.height)) * 0.5) * view.pixel_angle;
+    let focus = view.eye + (view.forward + view.right * offset.x - view.up * offset.y) * view.focus_distance;
+    let r = view.lens_radius * sqrt(random(seed));
+    let turn = 2.0 * PI * random(seed);
+    let eye = view.eye + view.right * (r * cos(turn)) + view.up * (r * sin(turn));
+    return Path(float3(1.0), 0.0, float3(0.0), seed, eye, 0u, normalize(focus - eye));
+}
+
+@kernel
+@numthreads(128, 1, 1)
+@wavefront(queue: "hits", sort: "material", sort_buckets: 8)
+fn render_pool(@dispatch_id thread: uint3) {
+    let index = thread.x;
+    if index >= view.width * view.height {
+        return;
+    }
+    let path = camera_path(index);
+
+    for (let bounce = 0; bounce < MAX_BOUNCE; bounce += 1) {
+        let q = ray_query();
+        q.trace(scene, flags: 0u, mask: 0xFFu, ray_make(path.origin, 0.0, path.direction, 1000.0));
+        while q.proceed() {
+            if q.candidate_is_nonopaque_triangle() {
+                q.commit_candidate();
+            }
+        }
+
+        if q.committed() {
+            let h = q.committed_hit();
+            @sort_key let id = triangle_material[h.primitive];
+            let m = materials[id];
+            let at = surface_at(h);
+            let entering = dot(at.face, path.direction) < 0.0;
+            let face = entering ? at.face : -at.face;
+            let n = entering ? at.normal : -at.normal;
+            if dot(n, path.direction) > -0.001 {
+                n = face;
+            }
+            path.throughput *= transmittance(path.media, h.t);
+            if m.kind == DIELECTRIC {
+                cross_or_reflect(path, id, entering, at.position, face, n);
+            } else if m.kind == METAL {
+                reflect_from_metal(path, m, at.position, face, n);
+            } else {
+                scatter_from_matte(path, tile_color(m, at.position, face), at.position, face, n);
+            }
+            let survives = bounce < 4 ? 1.0 : min(largest(path.throughput), 1.0);
+            if random(path.seed) >= survives {
+                path.throughput = float3(0.0);
+                break;
+            }
+            path.throughput /= survives;
+        } else {
+            let in_sun = dot(path.direction, view.sun_direction) > view.sun_cos;
+            let light_density = in_sun ? cone_density(view.sun_cos) : 0.0;
+            let weight = path.pdf > 0.0 ? path.pdf / (path.pdf + light_density) : 1.0;
+            path.radiance += path.throughput * environment(path.direction) * weight;
+            path.throughput = float3(0.0);
+            break;
+        }
+    }
+
+    accumulated[index] += float4(path.radiance, largest(path.throughput));
+}

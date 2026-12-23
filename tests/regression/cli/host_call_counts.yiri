@@ -1,0 +1,17 @@
+module t;
+
+fn f(x: int) -> int { return; }
+fn main() -> int {
+    let s = "abc";
+    let v: vec<int> = vec_new();
+    let m: map<int> = map_new();
+    let a = int_to_str();
+    let b = s.byte();
+    v.push();
+    m.set("x");
+    let c = str_slice(s, 1);
+    v.push(s.byte(0) + s.len());
+    m.set("x", v[0]);
+    if m.has("x") { print(s.slice(0, 2) + int_to_str(m.get("x"))); }
+    return f(1);
+}

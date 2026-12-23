@@ -3557,7 +3557,7 @@
     "code": 0,
     "contains": [
       "const_init_warn\\.yiri:2:11: warning: undefined name `nosuch_name`",
-      "const_init_warn\\.yiri:3:16: warning: const `N`: type mismatch: `int` is initialized with `float`",
+      "const_init_warn\\.yiri:3:16: warning: type mismatch: `N` is an `int`, and its value is a `float`",
       "const_init_warn\\.yiri:4:19: warning: const `M`: unknown type `NoSuch`"
     ],
     "excludes": [
@@ -3601,7 +3601,7 @@
     ],
     "code": 0,
     "contains": [
-      "local_const_warn\\.yiri:6:5: warning: `const c: int` is initialized with `float`; the value is converted to `int`",
+      "local_const_warn\\.yiri:6:5: warning: `const c: float` is initialized with `uint`; the value is converted to `float`",
       "local_const_warn\\.yiri:7:5: warning: `const v: float3` is initialized with `float`; the value is converted to `float3`",
       "local_const_warn\\.yiri:8:5: warning: `const w: float` is initialized with `float3`, which does not convert to it; `w` keeps the type `float3`",
       "local_const_warn\\.yiri:9:5: warning: unknown type `NoSuch`; this `const` keeps the type of its initializer"
@@ -3895,7 +3895,9 @@
     "name": "ann_host_file",
     "args": [
       "ann_host_file.yiri",
-      "--check"
+      "--check",
+      "--target",
+      "cpp"
     ],
     "code": 0,
     "contains": [
@@ -3997,14 +3999,14 @@
     ],
     "code": 1,
     "contains": [
-      "sample_receiver_warn\\.yiri:11:13: warning: `\\.sample` reads a texture2d, not a value of type `rwtexture2d<float4>`: a kernel with this call does not compile",
-      "sample_receiver_warn\\.yiri:12:24: warning: the first argument of texture2d\\.sample must be a sampler resource",
-      "sample_receiver_warn\\.yiri:13:13: warning: texture2d\\.sample takes a sampler resource and one coordinate, got 1 argument",
-      "sample_receiver_warn\\.yiri:11:13: error: `\\.sample` reads a `texture2d` or `texture3d` resource named directly",
-      "yiric: 3 error\\(s\\), 3 warning\\(s\\)"
+      "sample_receiver_warn\\.yiri:11:13: error: `\\.sample` reads a `texture2d` or a `texture3d`, not a `rwtexture2d<float4>`; read one texel with `rw\\[p\\]`",
+      "sample_receiver_warn\\.yiri:12:24: error: the first argument of `\\.sample` must be a sampler resource, not a `buffer<float4>`; write `tex\\.sample\\(smp, uv\\)`",
+      "sample_receiver_warn\\.yiri:13:13: error: `\\.sample` takes a sampler resource and one coordinate, got 1 argument\\(s\\); write `tex\\.sample\\(smp, uv\\)`",
+      "yiric: 3 error\\(s\\), 0 warning\\(s\\)"
     ],
     "excludes": [
-      "sample_receiver_warn\\.yiri:14:"
+      "sample_receiver_warn\\.yiri:14:",
+      "warning:"
     ]
   },
   {
@@ -4027,7 +4029,7 @@
     ],
     "code": 0,
     "contains": [
-      "for_init_typed_warn\\.yiri:7:10: warning: type mismatch: `let i: int` in a `for` initializer is initialized with `float`; the value is converted to `int`"
+      "for_init_typed_warn\\.yiri:7:10: warning: type mismatch: `let i: float` in a `for` initializer is initialized with `uint`; the value is converted to `float`"
     ],
     "excludes": [
       "for_init_typed_warn\\.yiri:10:",
@@ -4396,11 +4398,11 @@
     "contains": [
       "loop_merge \\^[0-9]+, continue \\^[0-9]+\n    br \\^[0-9]+",
       "call f32 @probe\\(\\)",
-      "phi bool \\[bool false, \\^[0-9]+\\], \\[%[0-9]+, \\^[0-9]+\\]",
-      "and bool %[0-9]+, %[0-9]+"
+      "phi bool \\[bool false, \\^[0-9]+\\], \\[%[0-9]+, \\^[0-9]+\\][^\n]*\n(.|\n)*phi bool \\[bool false, "
     ],
     "excludes": [
-      "internal compiler error"
+      "internal compiler error",
+      "and bool"
     ]
   },
   {
@@ -4616,6 +4618,8 @@
     "args": [
       "host_uniform_varying.yiri",
       "--check",
+      "--target",
+      "cpp",
       "--deny-warnings"
     ],
     "code": 1,
@@ -4916,7 +4920,7 @@
     ],
     "code": 0,
     "contains": [
-      "ray_struct\\.yiri:1:8: warning: struct `ray` has the name of the builtin type[^\n]*: rename the struct"
+      "ray_struct\\.yiri:1:8: warning: struct `ray` has the name of a built-in type[^\n]*; rename the struct"
     ]
   },
   {
@@ -5129,20 +5133,140 @@
     ]
   },
   {
-    "name": "const_scope_unresolved_tir",
+    "name": "const_scope_unresolved",
     "args": [
       "const_scope_unresolved.yiri",
+      "--check",
+      "--diag-json"
+    ],
+    "code": 1,
+    "contains": [
+      "const_scope_unresolved\\.yiri:6:15: error: undefined name `only_local`\r?\n  `LOOSE` is used at [^\n]*const_scope_unresolved\\.yiri:24:15",
+      "const_scope_unresolved\\.yiri:7:21: error: undefined name `no_such_name`\r?\n  `BROKEN` is used through `VIA` at [^\n]*const_scope_unresolved\\.yiri:26:15",
+      "\"message\":\"undefined name `only_local`\",\"notes\":\\[\"`LOOSE` is used at ",
+      "const_scope_unresolved\\.yiri:11:21: error: invalid swizzle `xw` on a `float3`",
+      "const_scope_unresolved\\.yiri:13:22: error: unknown field `value`",
+      "const_scope_unresolved\\.yiri:15:20: error: undefined name `d`",
+      "const_scope_unresolved\\.yiri:16:14: warning: undefined name `nobody`",
+      "yiric: 5 error\\(s\\), 1 warning\\(s\\)"
+    ]
+  },
+  {
+    "name": "const_scope_ring",
+    "args": [
+      "const_scope_ring.yiri",
+      "--check"
+    ],
+    "code": 1,
+    "contains": [
+      "const_scope_ring\\.yiri:4:11: error: const `A` refers to itself \\(`A` -> `B` -> `A`\\)[^\n]*\r?\n  `A` is used at [^\n]*const_scope_ring\\.yiri:12:15\r?\nyiric: 1 error\\(s\\), 0 warning\\(s\\)"
+    ]
+  },
+  {
+    "name": "const_scope_call",
+    "args": [
+      "const_scope_call.yiri",
+      "--check"
+    ],
+    "code": 1,
+    "contains": [
+      "const_scope_call\\.yiri:4:11: error: recursion is not allowed in kernels: const `J` calls `twice`, which leads back to `J` \\(`J` -> `twice` -> `K` -> `J`\\)"
+    ]
+  },
+  {
+    "name": "for_step_operator_host",
+    "args": [
+      "for_step_operator_host.yiri",
+      "--target",
+      "cpp"
+    ],
+    "code": 1,
+    "no_output": true,
+    "contains": [
+      "for_step_operator_host\\.yiri:5:30: error: expected `=`, `\\+=`, `-=`, another assignment, `\\+\\+` or `--` in the step of a `for`"
+    ]
+  },
+  {
+    "name": "typed_const_cut_host",
+    "args": [
+      "typed_const_cut_host.yiri",
+      "--check"
+    ],
+    "code": 1,
+    "contains": [
+      "typed_const_cut_host\\.yiri:2:16: error: type mismatch: `N` is an `int`, and its value is a `float`",
+      "yiric: 1 error\\(s\\)"
+    ]
+  },
+  {
+    "name": "forward_declaration_same",
+    "args": [
+      "forward_declaration_same.yiri",
+      "--check",
+      "--deny-warnings"
+    ],
+    "code": 0,
+    "excludes": [
+      "warning",
+      "error"
+    ]
+  },
+  {
+    "name": "const_bool_mix",
+    "args": [
+      "const_bool_mix.yiri",
       "--emit-tir",
       "--opt",
       "1"
     ],
     "code": 0,
     "contains": [
-      "const_scope_unresolved\\.yiri:6:15: warning: undefined name `only_local`",
-      "const_scope_unresolved\\.yiri:9:21: warning: undefined name `no_such_name`",
-      "store %[0-9]+, i32 200 [^\n]*\n[^\n]*\n[^\n]*store %[0-9]+, i32 8 [^\n]*\n[^\n]*\n[^\n]*store %[0-9]+, i32 10 [^\n]*\n[^\n]*\n[^\n]*store %[0-9]+, i32 6 ",
-      "store %[0-9]+, f32 7\\.0 [^\n]*\n[^\n]*\n[^\n]*store %[0-9]+, f32 9\\.0 ",
-      "store %[0-9]+, i32 11 [^\n]*\n[^\n]*\n[^\n]*store %[0-9]+, i32 12 "
+      "const_bool_mix\\.yiri:1:15: warning: cannot apply arithmetic to these types: a `bool` \\* a `float`",
+      "store %[0-9]+, f32 2\\.5 "
+    ],
+    "excludes": [
+      "error",
+      "i32 2 "
+    ]
+  },
+  {
+    "name": "check_kernel_in_host_file",
+    "args": [
+      "ann_host_file.yiri",
+      "--check"
+    ],
+    "code": 2,
+    "contains": [
+      "ann_host_file\\.yiri:1:1: error: the `module` line makes this a host file, which compiles to C\\+\\+ only, not to spirv; remove the line to compile the kernel `k`"
+    ]
+  },
+  {
+    "name": "string_not_utf8",
+    "args": [
+      "string_not_utf8.yiri",
+      "--check"
+    ],
+    "code": 1,
+    "contains": [
+      "string_not_utf8\\.yiri:7:19: error: this string is not UTF-8 \\(byte 255\\); save the file as UTF-8",
+      "yiric: 1 error\\(s\\)"
+    ]
+  },
+  {
+    "name": "host_call_counts",
+    "args": [
+      "host_call_counts.yiri",
+      "--check"
+    ],
+    "code": 1,
+    "contains": [
+      "host_call_counts\\.yiri:3:23: error: `f` returns an `int`, but this `return` gives no value; write the value after it",
+      "host_call_counts\\.yiri:8:13: error: function `int_to_str` takes 1 argument, got 0",
+      "host_call_counts\\.yiri:9:13: error: `\\.byte` takes 1 argument\\(s\\), got 0",
+      "host_call_counts\\.yiri:10:5: error: `\\.push` takes 1 argument\\(s\\), got 0",
+      "host_call_counts\\.yiri:11:5: error: `\\.set` takes 2 argument\\(s\\), got 1",
+      "host_call_counts\\.yiri:12:13: error: function `str_slice` takes 3 arguments, got 2",
+      "yiric: 6 error\\(s\\)"
     ]
   },
   {
@@ -5206,7 +5330,7 @@
     ],
     "code": 0,
     "contains": [
-      "store %[0-9]+, i32 12 [^\n]*\n[^\n]*\n[^\n]*store %[0-9]+, i32 33 [^\n]*\n[^\n]*\n[^\n]*store %[0-9]+, i32 1 [^\n]*\n[^\n]*\n[^\n]*store %[0-9]+, i32 6 ",
+      "store %[0-9]+, i32 33 [^\n]*\n[^\n]*\n[^\n]*store %[0-9]+, i32 1 ",
       "loop_merge [^\n]*\n    br \\^"
     ],
     "excludes": [
@@ -5411,21 +5535,15 @@
     ]
   },
   {
-    "name": "const_wide_refs_tir",
+    "name": "const_wide_refs",
     "args": [
       "const_wide_refs.yiri",
-      "--emit-tir",
-      "--opt",
-      "1"
+      "--check"
     ],
-    "code": 0,
+    "code": 1,
     "timeout": 60,
     "contains": [
-      "store %[0-9]+, i32 10 "
-    ],
-    "excludes": [
-      "warning",
-      "error"
+      "const_wide_refs\\.yiri:3:11: error: const `A` refers to itself \\(`A` -> `B` -> `A`\\)"
     ]
   },
   {
@@ -5524,12 +5642,9 @@
     "code": 1,
     "timeout": 20,
     "contains": [
-      "yiri:4:17: warning: invalid swizzle `qq`",
-      "yiri:4:29: warning: invalid swizzle `qq`",
       "yiri:4:17: error: invalid swizzle `qq` on a `float2`",
       "yiri:4:29: error: invalid swizzle `qq` on a `float2`",
-      "yiri:10:11: error: const `P` refers to itself \\(`P` -> `Q` -> `P`\\)",
-      "yiric: 3 error\\(s\\), 2 warning\\(s\\)"
+      "yiric: 2 error\\(s\\), 0 warning\\(s\\)"
     ],
     "excludes": [
       "recursion is not allowed"
@@ -6308,7 +6423,7 @@
       "xml_bad_numbers\\.xml:5:43: error: <lit> value \"\" is not an integer",
       "xml_bad_numbers\\.xml:6:19: error: <lit> has no value: write value=\"\\.\\.\\.\" with digits",
       "xml_bad_numbers\\.xml:7:42: error: <lit> value \"99999999999999999999\" is out of range: it does not fit in 64 bits",
-      "xml_bad_numbers\\.xml:8:44: error: <lit> value \"one\" is not a number: write it as in 0\\.5 or 1e-3",
+      "xml_bad_numbers\\.xml:8:44: error: <lit> value \"one\" is not a number: write a number, as in 0\\.5 or 1e-3",
       "xml_bad_numbers\\.xml:9:44: error: <lit> value \"1e999\" is out of range for a 64-bit float",
       "xml_bad_numbers\\.xml:10:44: error: <lit> value \"1\\.8e308\" is out of range",
       "xml_bad_numbers\\.xml:11:44: error: <lit> value \"0x1p1024\" is out of range",
@@ -6375,7 +6490,7 @@
     "contains": [
       "xml_part_numbers\\.xml:9:140: error: <lit> value \"3001\\.5\" is not an integer: write digits, as in 16 or 0x10",
       "xml_part_numbers\\.xml:10:140: error: <lit> value \"3002abc\" is not an integer: write digits, as in 16 or 0x10",
-      "xml_part_numbers\\.xml:11:142: error: <lit> value \"3003\\.5 m\" is not a number: write it as in 0\\.5 or 1e-3",
+      "xml_part_numbers\\.xml:11:142: error: <lit> value \"3003\\.5 m\" is not a number: write a number, as in 0\\.5 or 1e-3",
       "xml_part_numbers\\.xml:12:140: warning: <lit> value \"0x10000000000000BBC\" does not fit in 64 bits[;] its low 64 bits are used",
       "yiric: 3 error\\(s\\), 1 warning\\(s\\)"
     ],
@@ -6770,7 +6885,7 @@
     "code": 1,
     "timeout": 60,
     "contains": [
-      "const_self\\.yiri:4:12: error: const `UP` refers to itself \\(`UP` -> `UP`\\)[;] write its value without `UP`\r?\n[^\n]*const_self\\.yiri:5:14: error: const `NEXT` refers to itself \\(`NEXT` -> `NEXT`\\)[;] write its value without `NEXT`\r?\n[^\n]*const_self\\.yiri:6:14: error: const `BOTH` refers to itself \\(`BOTH` -> `BOTH`\\)[;] write its value without `BOTH`\r?\n[^\n]*const_self\\.yiri:7:14: error: const `LEFT` refers to itself \\(`LEFT` -> `RIGHT` -> `LEFT`\\)[;] give one of them a value that does not lead back\r?\n[^\n]*const_self\\.yiri:10:16: error: const `SHARED` refers to itself \\(`SHARED` -> `ONE_WAY` -> `SHARED`\\)[;] give one of them a value that does not lead back\r?\n[^\n]*const_self\\.yiri:13:12: error: const `L0` refers to itself \\(`L0` -> `L1` -> `L2` -> `L3` -> `L4` -> `L5` -> `L6` -> `L7` -> `L8` -> `L9` -> `L10` -> `L11` -> `L12` -> `L13` -> `L14` -> `L15` -> `L16` -> `L17` -> `L18` -> `L19` -> `L0`\\)[;] give one of them a value that does not lead back\r?\nyiric: 6 error\\(s\\), 0 warning\\(s\\)"
+      "const_self\\.yiri:4:12: error: const `UP` refers to itself \\(`UP` -> `UP`\\)[;] write its value without `UP`\r?\n[^\n]*\r?\n[^\n]*const_self\\.yiri:5:14: error: const `NEXT` refers to itself \\(`NEXT` -> `NEXT`\\)[;] write its value without `NEXT`\r?\n[^\n]*\r?\n[^\n]*const_self\\.yiri:6:14: error: const `BOTH` refers to itself \\(`BOTH` -> `BOTH`\\)[;] write its value without `BOTH`\r?\n[^\n]*\r?\n[^\n]*const_self\\.yiri:7:14: error: const `LEFT` refers to itself \\(`LEFT` -> `RIGHT` -> `LEFT`\\)[;] give one of them a value that does not lead back\r?\n[^\n]*\r?\n[^\n]*const_self\\.yiri:10:16: error: const `SHARED` refers to itself \\(`SHARED` -> `ONE_WAY` -> `SHARED`\\)[;] give one of them a value that does not lead back\r?\n[^\n]*\r?\n[^\n]*const_self\\.yiri:13:12: error: const `L0` refers to itself \\(`L0` -> `L1` -> `L2` -> `L3` -> `L4` -> `L5` -> `L6` -> `L7` -> `L8` -> `L9` -> `L10` -> `L11` -> `L12` -> `L13` -> `L14` -> `L15` -> `L16` -> `L17` -> `L18` -> `L19` -> `L0`\\)[;] give one of them a value that does not lead back\r?\n[^\n]*\r?\nyiric: 6 error\\(s\\), 0 warning\\(s\\)"
     ]
   },
   {
@@ -6802,7 +6917,7 @@
     "code": 1,
     "timeout": 60,
     "contains": [
-      "const_self\\.xml:8:5: error: const `UP` refers to itself \\(`UP` -> `UP`\\)[;] write its value without `UP`\r?\nyiric: 1 error\\(s\\), 0 warning\\(s\\)"
+      "const_self\\.xml:8:5: error: const `UP` refers to itself \\(`UP` -> `UP`\\)[;] write its value without `UP`\r?\n[^\n]*\r?\nyiric: 1 error\\(s\\), 0 warning\\(s\\)"
     ],
     "no_output": true
   },
@@ -6820,7 +6935,6 @@
       "store %[0-9]+, i32 24 ",
       "store %[0-9]+, i32 1 ",
       "store %[0-9]+, i32 41 ",
-      "store %[0-9]+, i32 119 ",
       "store %[0-9]+, i32 19 ",
       "store %[0-9]+, i32 45 "
     ],
@@ -7550,7 +7664,7 @@
     "timeout": 20,
     "no_output": true,
     "contains": [
-      "const_self_members\\.yiri:2:12: error: const `UP` refers to itself \\(`UP` -> `UP`\\)[;] write its value without `UP`\r?\nyiric: 1 error\\(s\\), 0 warning\\(s\\)"
+      "const_self_members\\.yiri:2:12: error: const `UP` refers to itself \\(`UP` -> `UP`\\)[;] write its value without `UP`\r?\n[^\n]*\r?\nyiric: 1 error\\(s\\), 0 warning\\(s\\)"
     ]
   },
   {
@@ -8341,6 +8455,467 @@
     ],
     "outputs": [
       ".k.spv"
+    ]
+  },
+  {
+    "name": "hlsl_typed_literal",
+    "args": [
+      "hlsl_typed_literal.yiri",
+      "--target",
+      "hlsl",
+      "--emit-hlsl",
+      "--opt",
+      "1"
+    ],
+    "code": 0,
+    "contains": [
+      "\\(int\\(_[0-9]+\\) - \\(int\\(1\\) << _[0-9]+\\)\\)",
+      "float\\(\\(int\\(-8\\) >> _[0-9]+\\)\\)",
+      "\\? int\\(1\\) : 2\\) << _[0-9]+",
+      "_[0-9]+ \\+ 1\\)",
+      "o\\[6\\] << 3\\)"
+    ],
+    "excludes": [
+      "\\(1 << ",
+      "\\? 1 : 2"
+    ],
+    "outputs": [
+      ".hlsl"
+    ]
+  },
+  {
+    "name": "hlsl_typed_literal_opt0",
+    "args": [
+      "hlsl_typed_literal.yiri",
+      "--target",
+      "hlsl",
+      "--emit-hlsl",
+      "--opt",
+      "0"
+    ],
+    "code": 0,
+    "contains": [
+      "\\(int\\(id\\.x\\) - \\(int\\(1\\) << pc\\.level\\)\\)",
+      "\\? int\\(1\\) : 2\\) << pc\\.level",
+      "\\(int\\(65535\\) \\* 65537\\)",
+      "o\\[4\\] \\+ 1\\)",
+      "o\\[6\\] << 3\\)"
+    ],
+    "excludes": [
+      "\\(1 << pc",
+      "\\? 1 : 2"
+    ],
+    "outputs": [
+      ".hlsl"
+    ]
+  },
+  {
+    "name": "hlsl_nan_compare_opt0",
+    "args": [
+      "hlsl_nan_compare.yiri",
+      "--target",
+      "hlsl",
+      "--emit-hlsl",
+      "--opt",
+      "0"
+    ],
+    "code": 0,
+    "contains": [
+      "if \\(isnan\\([_x0-9]+\\)\\)",
+      "\\(!isnan\\([_v0-9]+\\)\\)",
+      " != f\\[5\\]",
+      " >= n\\[2\\]"
+    ],
+    "excludes": [
+      "x != x"
+    ],
+    "outputs": [
+      ".hlsl"
+    ]
+  },
+  {
+    "name": "hlsl_nan_compare_opt1",
+    "args": [
+      "hlsl_nan_compare.yiri",
+      "--target",
+      "hlsl",
+      "--emit-hlsl",
+      "--opt",
+      "1"
+    ],
+    "code": 0,
+    "contains": [
+      "if \\(isnan\\(_1\\)\\)",
+      "if \\(isnan\\(_[02-9]+\\)\\)",
+      " != f\\[5\\]",
+      " >= n\\[2\\]"
+    ],
+    "excludes": [
+      "isnan\\(_9",
+      "(_[0-9]+) [!=]= \\1"
+    ],
+    "outputs": [
+      ".hlsl"
+    ]
+  },
+  {
+    "name": "negative_zero_spirv",
+    "args": [
+      "negative_zero.yiri",
+      "--emit-spvasm"
+    ],
+    "code": 0,
+    "contains": [
+      "OpConstant %1 -0\n",
+      "OpConstant %1 0\n",
+      "OpConstant %1 -1\\.5\n"
+    ],
+    "outputs": [
+      ".k.spv"
+    ]
+  },
+  {
+    "name": "negative_zero_hlsl",
+    "args": [
+      "negative_zero.yiri",
+      "--target",
+      "hlsl",
+      "--emit-hlsl"
+    ],
+    "code": 0,
+    "contains": [
+      "f\\[0\\] = \\(-0\\.0f\\)[;]",
+      "atan2\\(\\(-0\\.0f\\), ",
+      "f\\[6\\] = 0\\.0f[;]"
+    ],
+    "outputs": [
+      ".hlsl"
+    ]
+  },
+  {
+    "name": "sort_buckets_256_hlsl",
+    "args": [
+      "sort_buckets_256.yiri",
+      "--target",
+      "hlsl"
+    ],
+    "code": 1,
+    "contains": [
+      "sort_buckets_256\\.yiri:11:26: error: `sort_buckets: 256` of `path_trace` is more than the queue holds with Direct3D 12, which takes at most 255; use fewer buckets, or `--target spirv`"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "sort_buckets_256_check_dxil",
+    "args": [
+      "sort_buckets_256.yiri",
+      "--target",
+      "dxil",
+      "--check"
+    ],
+    "code": 1,
+    "contains": [
+      "sort_buckets_256\\.yiri:11:26: error: `sort_buckets: 256` of `path_trace` is more than the queue holds with Direct3D 12, which takes at most 255; use fewer buckets, or `--target spirv`"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "sort_buckets_256_mega",
+    "args": [
+      "sort_buckets_256.yiri",
+      "--target",
+      "hlsl",
+      "--schedule",
+      "megakernel"
+    ],
+    "code": 0,
+    "excludes": [
+      "error"
+    ],
+    "outputs": [
+      ".hlsl"
+    ]
+  },
+  {
+    "name": "sort_buckets_256_spirv",
+    "args": [
+      "sort_buckets_256.yiri"
+    ],
+    "code": 0,
+    "excludes": [
+      "error"
+    ],
+    "outputs": [
+      ".yiri.json"
+    ]
+  },
+  {
+    "name": "sort_buckets_255_hlsl",
+    "args": [
+      "sort_buckets_255.yiri",
+      "--target",
+      "hlsl"
+    ],
+    "code": 0,
+    "excludes": [
+      "error"
+    ],
+    "outputs": [
+      ".hlsl"
+    ]
+  },
+  {
+    "name": "hlsl_void_field_idle",
+    "args": [
+      "hlsl_void_field_idle.yiri",
+      "--target",
+      "hlsl",
+      "--opt",
+      "0",
+      "--emit-hlsl"
+    ],
+    "code": 0,
+    "contains": [
+      "struct Mark\n\\{\n    float at;\n    uint id;\n\\};"
+    ],
+    "excludes": [
+      "void gap"
+    ],
+    "outputs": [
+      ".hlsl"
+    ]
+  },
+  {
+    "name": "duplicate_names_warn",
+    "args": [
+      "duplicate_names.yiri",
+      "--emit-tir",
+      "--opt",
+      "1"
+    ],
+    "code": 0,
+    "contains": [
+      "duplicate_names\\.yiri:1:41: warning: duplicate field `gain` in struct `Cell`: the first one counts",
+      "duplicate_names\\.yiri:8:28: warning: duplicate parameter `x` of `later`: the last one counts",
+      "duplicate_names\\.yiri:13:40: warning: duplicate parameter `id` of `k`: the last one counts",
+      "store %[0-9]+, u32 3 ",
+      "load u32x3 @group_id"
+    ],
+    "excludes": [
+      "error",
+      "load u32x3 @dispatch_id"
+    ]
+  },
+  {
+    "name": "duplicate_names_deny",
+    "args": [
+      "duplicate_names.yiri",
+      "--check",
+      "--deny-warnings"
+    ],
+    "code": 1,
+    "contains": [
+      "yiric: 0 error\\(s\\), 3 warning\\(s\\)"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "rq_shadow_inner_warn",
+    "args": [
+      "rq_shadow_inner.yiri",
+      "--check"
+    ],
+    "code": 0,
+    "contains": [
+      "rq_shadow_inner\\.yiri:15:8: warning: ray query `q` is used before `trace`: the `trace` was on another `q` in an inner block"
+    ]
+  },
+  {
+    "name": "ternary_first_arm_warn",
+    "args": [
+      "ternary_first_arm.yiri",
+      "--check"
+    ],
+    "code": 0,
+    "contains": [
+      "ternary_first_arm\\.yiri:8:13: warning: `\\?:` has the type of its first arm, `int`: when the second arm \\(`float`\\) is chosen its value is converted to `int`"
+    ],
+    "excludes": [
+      "ternary_first_arm\\.yiri:9:",
+      "error"
+    ]
+  },
+  {
+    "name": "rq_arguments_warn",
+    "args": [
+      "rq_arguments.yiri"
+    ],
+    "code": 0,
+    "contains": [
+      "rq_arguments\\.yiri:16:21: warning: `\\.proceed\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it",
+      "rq_arguments\\.yiri:17:46: warning: `\\.candidate_is_nonopaque_triangle\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it",
+      "rq_arguments\\.yiri:18:32: warning: `\\.commit_candidate\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it",
+      "rq_arguments\\.yiri:22:20: warning: `\\.committed\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it",
+      "rq_arguments\\.yiri:23:29: warning: `\\.committed_hit\\(\\)` takes no arguments: what stands in the parentheses is ignored, not even computed[;] remove it"
+    ]
+  },
+  {
+    "name": "from_xml_idle_annotations",
+    "args": [
+      "xml_idle_annotations.xml",
+      "--from-xml",
+      "--check"
+    ],
+    "code": 0,
+    "contains": [
+      "xml_idle_annotations\\.xml:4:5: warning: `@numthreads` does nothing on function `twice`, which is not a @kernel",
+      "xml_idle_annotations\\.xml:5:5: warning: `@host` does nothing in a kernel file[;] remove it",
+      "xml_idle_annotations\\.xml:6:5: warning: `@group_index` does nothing on parameter `x` of `twice`, which is not a @kernel",
+      "xml_idle_annotations\\.xml:13:5: warning: duplicate `@numthreads` on function `k`: the first one counts"
+    ],
+    "excludes": [
+      "error"
+    ]
+  },
+  {
+    "name": "from_xml_init_checked",
+    "args": [
+      "xml_init_checked.xml",
+      "--from-xml"
+    ],
+    "code": 1,
+    "contains": [
+      "xml_init_checked\\.xml:10:15: error: type mismatch: `i` is an `int`, and the value is a `float`",
+      "xml_init_checked\\.xml:16:51: error: `cross` takes two 3-component vectors, not `float2`"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "from_xml_init_kept",
+    "args": [
+      "xml_init_kept.xml",
+      "--from-xml",
+      "--deny-warnings"
+    ],
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "outputs": [
+      ".k.spv"
+    ]
+  },
+  {
+    "name": "from_xml_type_name_tail",
+    "args": [
+      "xml_type_name_tail.xml",
+      "--from-xml",
+      "--check"
+    ],
+    "code": 1,
+    "contains": [
+      "xml_type_name_tail\\.xml:[0-9]+:[0-9]+: error: \"float\\[3\\]x\" is not the name of a type: nothing follows the length of an array"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "bounce_rounds_too_many",
+    "args": [
+      "bounce_rounds_too_many.yiri"
+    ],
+    "code": 0,
+    "contains": [
+      "bounce_rounds_too_many\\.yiri:17:[0-9]+: warning: the bounce loop of `path_trace` runs up to 2147483647 rounds, and the plan of the host lists every dispatch of every round, at most 1048576"
+    ],
+    "manifest_contains": [
+      "\"bounces\": 2147483647"
+    ]
+  },
+  {
+    "name": "bounce_rounds_beyond_u32",
+    "args": [
+      "bounce_rounds_beyond_u32.yiri"
+    ],
+    "code": 1,
+    "contains": [
+      "bounce_rounds_beyond_u32\\.yiri:17:[0-9]+: error: the bounce loop of `path_trace` runs 4294967296 rounds, more than a manifest can hold: give it a smaller bound"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "bounce_rounds_beyond_u32_mega",
+    "args": [
+      "bounce_rounds_beyond_u32.yiri",
+      "--schedule",
+      "megakernel"
+    ],
+    "code": 0,
+    "excludes": [
+      "error"
+    ]
+  },
+  {
+    "name": "bounce_rounds_most",
+    "args": [
+      "bounce_rounds_most.yiri",
+      "--deny-warnings"
+    ],
+    "code": 0,
+    "excludes": [
+      "warning"
+    ]
+  },
+  {
+    "name": "struct_nest_256",
+    "args": [
+      "struct_nest_256.yiri"
+    ],
+    "code": 1,
+    "contains": [
+      "struct_nest_256\\.yiri:256:8: error: struct `S255` holds structs nested more than 255 deep, which no shader can; put the inner fields into one struct"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "struct_nest_255",
+    "args": [
+      "struct_nest_255.yiri"
+    ],
+    "code": 0,
+    "excludes": [
+      "error"
+    ],
+    "outputs": [
+      ".k.spv"
+    ]
+  },
+  {
+    "name": "element_4gb",
+    "args": [
+      "element_4gb.yiri",
+      "--check"
+    ],
+    "code": 1,
+    "contains": [
+      "element_4gb\\.yiri:2:10: error: one element of `s` takes 4 GB or more, and no device binds that much; split `S` over several elements"
+    ],
+    "no_output": true
+  },
+  {
+    "name": "element_under_4gb",
+    "args": [
+      "element_under_4gb.yiri"
+    ],
+    "code": 0,
+    "excludes": [
+      "error"
+    ],
+    "outputs": [
+      ".k.spv"
+    ],
+    "manifest_contains": [
+      "\"stride\": 4294967292"
     ]
   }
 ]

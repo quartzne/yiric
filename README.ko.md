@@ -17,6 +17,13 @@
 어떤 순서로 디스패치할지를 담은 JSON 매니페스트도 함께 나옵니다. 자기 엔진이나 렌더러에서 컴퓨트 셰이더의 ray query로 광선을 쏘는 그래픽스 프로그래머를
 위한 언어입니다.
 
+![타일을 붙인 수영장에 유리 구, 금색 구, 주황색 구가 반쯤 물에 잠겨 있고, 가장자리에는 흰 구와 물이 담긴 유리잔이 있는 그림](docs/assets/render.png)
+
+yiri로 쓴 경로 추적기 [`pool.yiri`](samples/render/pool.yiri)가 그린 그림입니다. 직접 그려 보는 방법과 원리는
+[`samples/render`](samples/render/README.ko.md)의 안내에 있습니다. 픽셀마다 표본을 많이 쓸수록 노이즈가 줄어듭니다.
+
+![같은 부분을 픽셀당 표본 1, 16, 256, 4,096개로 그린 그림](docs/assets/render-samples.png)
+
 ## 커널 하나
 
 ```yiri
@@ -178,6 +185,8 @@ wavefront로 바꾸는 방법까지 보여 줍니다.
 
 ## 엔진에서 쓰기
 
+게임에는 컴파일된 셰이더와 매니페스트를 넣습니다. 컴파일러는 넣지 않아도 됩니다([게임에 넣을 파일](docs/ko/host-contract.md#게임에-넣을-파일)).
+
 매니페스트에는 커널마다 디스패치할 스테이지와 바인딩할 리소스가 적혀 있습니다. 다음은 `out/wf.yiri.json`의 `stages`와 `bindings`에서 한 줄씩 옮긴
 것입니다.
 
@@ -221,8 +230,9 @@ target_link_libraries(engine PRIVATE yiri::manifest)
 ```
 
 Vulkan과 D3D12의 참조 런타임(`yiri::runtime_vk`, `yiri::runtime_dx12`)은 할당부터 디스패치와 배리어까지 직접 하는 라이브러리입니다. 엔진의 장치와
-커맨드 버퍼를 넘겨받아 쓸 수 있습니다. 엔진이 지켜야 하는 모든 규칙은 [호스트 계약](docs/ko/host-contract.md)에, 작은 예는
-[`samples/host-plan`](samples/host-plan)에 있습니다.
+커맨드 버퍼를 넘겨받아 쓸 수 있습니다. 엔진이 지켜야 하는 모든 규칙은 [호스트 계약](docs/ko/host-contract.md)에 있습니다.
+[`samples/render`](samples/render/README.ko.md)는 커널을 Vulkan에서 실행해 그림을 저장하는 완전한 예이고,
+[`samples/host-plan`](samples/host-plan)은 매니페스트만 읽는 작은 예입니다.
 
 ## 문서
 
@@ -252,3 +262,6 @@ Vulkan과 D3D12의 참조 런타임(`yiri::runtime_vk`, `yiri::runtime_dx12`)은
 ## 라이선스
 
 [BSD 3-Clause](LICENSE). Copyright (c) 2026, quartzne.
+
+yiri로 컴파일한 셰이더와 매니페스트는 만든 사람의 것이고, yiri의 라이선스 표기가 필요 없습니다. 정렬이나 큐처럼 컴파일러가 셰이더에 더한 코드도
+마찬가지입니다.

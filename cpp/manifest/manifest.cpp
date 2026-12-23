@@ -385,6 +385,8 @@ bool KernelManifest::validate(std::string& err) const {
   return true;
 }
 
+static constexpr uint64_t kMaxPlannedDispatches = 1048576;
+
 bool plan_kernel(const KernelManifest& k, const HostRequest& req, HostPlan& out, std::string& err) {
   if (!k.validate(err)) return false;
   const uint64_t cap = k.capacity.value_or(req.ray_count);
@@ -434,6 +436,13 @@ bool plan_kernel(const KernelManifest& k, const HostRequest& req, HostPlan& out,
     p.buffers.push_back(std::move(pb));
   }
   const uint32_t bounce_n = req.bounces ? req.bounces : k.bounces.value_or(1);
+  const uint64_t per_bounce = std::count_if(k.stages.begin(), k.stages.end(), [](const StageInfo& s) { return s.per_bounce; });
+  if (per_bounce != 0 && bounce_n > kMaxPlannedDispatches / per_bounce) {
+    err = "kernel `" + k.name + "`: " + std::to_string(bounce_n) + " bounces are " +
+          std::to_string(bounce_n * per_bounce) + " dispatches, and a plan holds at most " +
+          std::to_string(kMaxPlannedDispatches) + ": ask for fewer bounces, or give the bounce loop a smaller bound";
+    return false;
+  }
   const auto names = k.frame_order(bounce_n);
   for (const auto& name : names) {
     const StageInfo* st = nullptr;

@@ -1,0 +1,171 @@
+<yiri version="1.0">
+  <const name="ONE">
+    <type name="float" />
+    <lit kind="int" value="1" />
+  </const>
+  <const name="MINUS">
+    <type name="float" />
+    <unary op="neg">
+      <lit kind="int" value="3" />
+    </unary>
+  </const>
+  <const name="COUNT">
+    <lit kind="int" value="7" />
+  </const>
+  <const name="RATIO">
+    <type name="float" />
+    <ident name="COUNT" />
+  </const>
+  <const name="SPLAT">
+    <type name="float3" />
+    <lit kind="float" value="0.5" />
+  </const>
+  <const name="HALF">
+    <type name="half" />
+    <lit kind="float" value="0.25" />
+  </const>
+  <const name="BITS">
+    <type name="uint" />
+    <lit kind="int" value="5" />
+  </const>
+  <resource name="outf">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <fn name="widen">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <const name="L">
+        <type name="float" />
+        <lit kind="int" value="2" />
+      </const>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <binary op="add">
+                <binary op="add">
+                  <binary op="add">
+                    <binary op="add">
+                      <ident name="ONE" />
+                      <ident name="MINUS" />
+                    </binary>
+                    <ident name="RATIO" />
+                  </binary>
+                  <member name="y">
+                    <ident name="SPLAT" />
+                  </member>
+                </binary>
+                <call callee="float">
+                  <arg>
+                    <ident name="HALF" />
+                  </arg>
+                </call>
+              </binary>
+              <call callee="float">
+                <arg>
+                  <ident name="BITS" />
+                </arg>
+              </call>
+            </binary>
+            <ident name="L" />
+          </binary>
+        </value>
+      </assign>
+      <for>
+        <init>
+          <let name="x">
+            <type name="float" />
+            <lit kind="int" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="x" />
+            <lit kind="float" value="3.0" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="x" />
+            </target>
+            <value>
+              <lit kind="float" value="1.0" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="outf" />
+                <lit kind="int" value="1" />
+              </index>
+            </target>
+            <value>
+              <ident name="x" />
+            </value>
+          </assign>
+        </body>
+      </for>
+      <for>
+        <init>
+          <let name="u">
+            <type name="uint" />
+            <lit kind="int" value="2" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="u" />
+            <lit kind="uint" value="5" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="u" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="outf" />
+                <ident name="u" />
+              </index>
+            </target>
+            <value>
+              <call callee="float">
+                <arg>
+                  <ident name="u" />
+                </arg>
+              </call>
+            </value>
+          </assign>
+        </body>
+      </for>
+    </body>
+  </fn>
+</yiri>

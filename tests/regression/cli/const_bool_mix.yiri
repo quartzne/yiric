@@ -1,0 +1,7 @@
+const SCALE = true * 2.5;
+
+resource outf: buffer<float>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) { outf[0] = float(SCALE); }

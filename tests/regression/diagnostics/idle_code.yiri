@@ -1,0 +1,19 @@
+struct Cell { a: half, b: half }
+
+enum Mode { A, B, }
+
+resource outf: buffer<float>;
+resource cells: buffer<Cell>;
+
+fn wide(h: half) -> float { return float(h); }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outf[0] == 1.0;
+    outf[0] + 1.0;
+    outf[1] = wide(70000);
+    cells[0] = Cell(65520, 1.0e6);
+    wide(2) == 2.0;
+    cells[1] = Cell(65504, 0.5);
+}

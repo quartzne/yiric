@@ -347,6 +347,35 @@ fn lex_mark(path: string, inout src: string, chain: string, inout errs: int) -> 
     return at;
 }
 
+fn lex_not_utf8(inout src: string, from: int, to: int) -> int {
+    let i: int = from;
+    while i < to {
+        let c: int = src.byte(i);
+        let n: int = 0;
+        let lo: int = 128;
+        let hi: int = 191;
+        if c < 128 { n = 1; }
+        if c >= 194 && c <= 223 { n = 2; }
+        if c >= 224 && c <= 239 { n = 3; }
+        if c >= 240 && c <= 244 { n = 4; }
+        if c == 224 { lo = 160; }
+        if c == 237 { hi = 159; }
+        if c == 240 { lo = 144; }
+        if c == 244 { hi = 143; }
+        if n == 0 || i + n > to { return i; }
+        let k: int = 1;
+        while k < n {
+            let d: int = src.byte(i + k);
+            if d < lo || d > hi { return i; }
+            lo = 128;
+            hi = 191;
+            k = k + 1;
+        }
+        i = i + n;
+    }
+    return 0 - 1;
+}
+
 fn lex_via(src: string, path: string, chain: string, inout errs: int, inout warns: int) -> vec<Tok> {
     let seen: DiagPos = diag_pos();
     let toks: vec<Tok> = vec_new();
@@ -517,6 +546,12 @@ fn lex_via(src: string, path: string, chain: string, inout errs: int, inout warn
                 pos = pos + 1;
             } else {
                 lex_warn(path, src, start, pos, "unterminated string literal: it ends at the end of the line", chain, warns, seen);
+            }
+            let odd: int = lex_not_utf8(src, start, pos);
+            if odd >= 0 {
+                let no_notes_s: vec<string> = vec_new();
+                emit_diag_at(path, src, start, pos, "error", "this string is not UTF-8 (byte " + int_to_str(src.byte(odd)) + "); save the file as UTF-8", chain, no_notes_s, seen);
+                errs = errs + 1;
             }
             let t = mk_tok(TK_STR, start, pos);
             t.text = value;

@@ -1,0 +1,4 @@
+module t;
+const N: int = 2.5;
+const M: float = 3;
+fn main() -> int { return N; }

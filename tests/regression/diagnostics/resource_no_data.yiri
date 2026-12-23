@@ -1,0 +1,21 @@
+struct Empty { }
+struct Pair { a: Empty, b: Empty }
+struct Nest { p: Pair, many: Empty[3] }
+struct Some { e: Empty, gain: float }
+struct Row { gain: float, slots: Empty[2] }
+
+resource some: buffer<Some>;
+resource e: buffer<Empty>;
+resource n: buffer<Nest>;
+resource idle: constant<Empty>;
+resource rows: buffer<Row>;
+resource outu: buffer<uint>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outu[0] = e.len();
+    n[0] = n[1];
+    outu[2] = rows.len();
+    outu[1] = uint(some[1].gain);
+}

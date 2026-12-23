@@ -119,6 +119,9 @@ Result<Pipeline> Pipeline::create(const Gpu& gpu, std::span<const uint32_t> spir
   if (std::string missing = detail::missing_support(spirv, gpu.shader_support, gpu.device_name); !missing.empty()) {
     return Result<Pipeline>::err(std::move(missing));
   }
+  if (std::string big = detail::group_problem(spirv, gpu.limits, gpu.device_name); !big.empty()) {
+    return Result<Pipeline>::err(std::move(big));
+  }
   auto slot_of = [&bindings](uint32_t i) {
     return bindings[i].slot == ~0u ? i : bindings[i].slot;
   };

@@ -30,7 +30,7 @@ These options determine the output.
 
 | Option | Meaning |
 |---|---|
-| `-o`, `--output <path>` | The prefix of the output files. Without this option, they are written next to the input file and take its name. The rules are in [Output files](#output-files) |
+| `-o`, `--output <path>` | The prefix of the output files. Without this option, they are written next to the input file and take its name. Only the output of `--target cpp` goes to the current directory. The rules are in [Output files](#output-files) |
 | `-t`, `--target <name>` | `spirv` (default), `dxil`, `hlsl` or `cpp`. See [Targets](#targets) |
 | `--schedule <name>` | `auto` (default) follows the `@wavefront` of each kernel. `megakernel` ignores it and compiles each kernel to one entry point |
 | `--spirv-entry-main` | Uses the name `main` for every entry point inside the SPIR-V modules. The file names and the manifest stay the same. Use it for engines that require the entry point to be named `main`, such as Godot. It has no effect on other targets |
@@ -90,14 +90,18 @@ It is an error to give `--target` or `--schedule` twice. For the other options, 
 `--target dxil` looks for `dxc` in the environment variable `YIRI_DXC`, in `PATH` and in `Bin` (or `bin`) below `VULKAN_SDK`, in that order.
 `yiri doctor` shows which one is found and whether it can compile. The Vulkan SDK for Windows includes `dxc`.
 
-`--target dxil` refuses kernels that cannot be used on D3D12. The message gives the position and the name. The following is refused:
+`--target hlsl` and `--target dxil` refuse kernels that cannot be used on D3D12. The message gives the position and the name. Declarations that the
+kernel does not use and functions that it does not call do not matter. The following is refused:
 
-- Resources whose memory layout would differ from the `stride` in the manifest, for example `buffer<float3>`. All the rules are in
-  [Host contract](host-contract.md#element-layout-and-stride).
+- Resources that HLSL would lay out differently from the manifest, for example `buffer<float3>`. All the rules are in [Host
+  contract](host-contract.md#element-layout-and-stride).
 - `@numthreads` with more than 1024 threads, or with z above 64.
-
-`--target hlsl` does not check these two things. If you take the HLSL and compile it yourself, compile the same kernel once with `--target dxil` as a
-check.
+- A `buffer<T>` in which one element is larger than 2048 bytes.
+- `.sample` on an integer texture.
+- A kernel that never ends. This is a kernel in which every path leads to a loop whose condition is always true and that contains no `break` and no
+  `return`.
+- A kernel whose blocks are nested more than 256 levels deep in HLSL. The blocks of the functions that it calls count too, and so does every
+  `else if`.
 
 If the name of a resource, a struct, a field or a function is an HLSL reserved word (such as `sample` or `pass`), `yiric` changes the name only inside
 the HLSL, and warns. Names that clash with an HLSL type or built-in function are changed without a warning. The names in the manifest stay the same.
@@ -132,17 +136,22 @@ kernel, and one manifest lists them all.
 | `out/k` | `out/k` | `out/k.yiri.json` |
 | `out/k.spv` | `out/k` | `out/k.yiri.json` |
 | `out/v1.2` | `out/v1` | `out/v1.yiri.json`. There is a warning, because the part that was cut off is not `spv`, `dxil`, `hlsl`, `json`, `yiri` or `xml` |
-| `out/` | `out/` | `out/.yiri.json`. If you give only a directory, you get files whose names start with a dot |
+| `out/` | `out/` | `out/.yiri.json`. If you give only a directory, you get files whose names start with a dot, and a warning |
 
 - If the output directory does not exist, it is created, including any missing parent directories. If this fails, `yiric` prints
   `yiric: cannot create directory …` and exits with 1.
 - If a file cannot be written, `yiric` prints `yiric: cannot write <path>` and exits with 1. A file that is incomplete because the disk is full is
   deleted.
-- The manifest is written before the shaders. If the manifest cannot be written, no shaders are written either. If a shader cannot be written, the
-  manifest is deleted.
-- For every shader, HLSL, XML and C++ file that it writes, `yiric` prints `yiric: wrote <path>`. It does not print this for the manifest.
-- If compiling fails, the old manifest with the same prefix is deleted. It is not deleted if the run ends before the source is read (an unknown option
-  or value, an input file that does not exist) or if the target does not fit the file (`cpp` for a kernel, a shader target for a host file).
+- The files are written in this order: shaders, manifest, XML. If one of them cannot be written, or if `dxc` refuses a shader, `yiric` deletes the
+  shaders and the manifest that this run has written, and exits with 1. So if there is a manifest, the shaders that it lists are there too.
+- When everything has been written, `yiric` prints `yiric: wrote <path>` for every shader, HLSL, XML and C++ file. It does not print this for the
+  manifest.
+- An output never replaces a source. If an output has the name of the source or of an imported file, or if `--emit-xml` names another output of the
+  same run, `yiric` exits with 2. `--from-xml k.xml --emit-xml k.xml` is allowed and rewrites the file.
+- If the text for standard output, such as that of `--emit-spvasm`, cannot be written completely, `yiric` exits with 1. The shaders and the manifest
+  have already been written at that point.
+- If compiling fails, the old manifest with the same prefix is deleted. A run that exits with 2 because of the command line deletes nothing, and
+  neither does a run whose input file does not exist.
 - Old shader files are not deleted. If you compile again with the same prefix and a different schedule, the files for the entry points of the previous
   schedule remain. A host reads only the entry points that are listed in the manifest.
 
@@ -190,12 +199,16 @@ yiric: 1 error(s), 0 warning(s)
 - A problem in an imported file is reported with the path of that file and the position in it. With `--from-xml`, line and column refer to the XML
   file.
 - A problem that does not belong to a particular place is reported without a position. Examples are `yiric: cannot read kernel.yiri` and
-  `yiric: no @kernel entry point to compile`.
+  `yiric: no @kernel entry point to compile in lib.yiri`.
 - Errors in the step that generates code, after names and types have been checked (code-generation errors), have the same form and also give a
   position. Comparing two vectors with `==` is such an error.
-- If `dxc` rejects a shader with `--target dxil`, its messages appear unchanged. This happens with a `.sample` on an integer texture, for example. The
-  position in such a message refers to the HLSL file `<prefix>.<entry>.hlsl`, which `yiric` writes temporarily and then deletes. Add `--emit-hlsl` to
-  see that HLSL.
+- `yiric` takes at most 49,999 operators in a row in one expression, although the message says 50000. A chain of module constants can have any length,
+  but it ends at 400 if the constants call your functions or if `&&` or `||` skips its right side in them. The
+  [Language reference](language.md#limits) lists all limits.
+- If `dxc` rejects a shader with `--target dxil`, its messages appear unchanged. Examples are a loop that never ends, but only for some inputs, and a
+  statement that stores the result of dividing an integer by 0. `yiric` adds a warning with the position in the source for each place that may be the
+  cause. The position in the messages of `dxc` refers to the HLSL file `<prefix>.<entry>.hlsl`, which `yiric` writes temporarily and then deletes. Add
+  `--emit-hlsl` to see that HLSL.
 - An error that contains the words `internal compiler error` is a bug in the compiler, not in the source. Open an issue and attach the source.
 
 ### Warnings
@@ -205,8 +218,8 @@ This applies to compiling as well as to `--check`, `--dump-types`, `--emit-tir` 
 
 | Form | What it reports |
 |---|---|
-| `<file>:<line>:<col>: warning: …` | Problems in the source: an unclosed comment or an unknown escape, names, types and the rules for kernels, a number of bounces that cannot be counted, problems in the XML that `--from-xml` reads |
-| `yiric: warning: …` | Notes about the command line and about names: the part cut off from the value of `-o`, an `--emit-xml` that has no effect, `--emit-spvasm`, `--emit-hlsl` or `--spirv-entry-main` for a host file, names that are HLSL reserved words |
+| `<file>:<line>:<col>: warning: …` | Problems in the source: an unclosed comment or an unknown escape, names, types and the rules for kernels, a number of bounces that cannot be counted, numbers in XML that are too large, infinite or not a number, places that may be the reason why `dxc` refuses a shader |
+| `yiric: warning: …` | Notes about the command line and about names: the part cut off from the value of `-o`, an `-o` that names only a directory, an `--emit-xml` that has no effect, `--emit-spvasm`, `--emit-hlsl` or `--spirv-entry-main` for a host file, names that are HLSL reserved words |
 
 Do not ignore the warning that the bounces of a wavefront kernel cannot be counted (``the number of rounds of `…`'s bounce loop cannot be counted``).
 It means that `bounces` in the manifest can differ from the number of iterations of the loop in the kernel, and that the result can therefore differ
@@ -217,8 +230,9 @@ from that of the megakernel. In automated builds, guard against it with `--deny-
 For a file with a kernel, `--check` finds the same errors and warnings in the source as compiling with `--target spirv`. If it exits with 0, the file
 compiles to SPIR-V with the same options. The following shows up only when you compile:
 
-- Errors and warnings that occur only with `--target dxil` and `hlsl`: memory layouts and thread group sizes that D3D12 cannot use, names that HLSL
-  cannot use, and errors from `dxc`.
+- Errors from `dxc`. If you add `--target hlsl` or `--target dxil`, `--check` also finds the errors and warnings that occur only with that target, but
+  it does not run `dxc`.
+- A kernel so large that its SPIR-V needs more than 4194303 ids.
 - A missing `@kernel`. This is why you can also use `--check` on library files, which are meant to be imported. In a library, it checks only names and
   types. Code-generation errors in the library appear when you check a kernel that imports it.
 
@@ -231,7 +245,7 @@ Check it through a kernel that imports it.
 |---:|---|
 | 0 | Success. Also 0 if there are only warnings |
 | 1 | A problem in the source or the environment: syntax, imports, types, code-generation errors, warnings with `--deny-warnings`, a file without `@kernel`, a refusal by `--target dxil` or `hlsl`, a missing or failing `dxc`, files that cannot be read or written |
-| 2 | A problem with the command line: an unknown option or value, a missing value, no input file, `--emit-spvasm` or `--emit-hlsl` with a target they do not fit, `--target cpp` for a kernel, another target for a host file |
+| 2 | A problem with the command line: an unknown option or value, a missing or empty value (`-o ""`), no input file, an output that would replace a source or another output, `--emit-spvasm` or `--emit-hlsl` with a target they do not fit, `--target cpp` for a kernel, another target for a host file |
 
 ### Host profile
 
@@ -414,14 +428,18 @@ possible, for example because the ray count is greater than `capacity` or becaus
 This command compiles the `*.yiri` files that are directly in the directory, one after the other, sorted by name. It does not look into
 subdirectories.
 
-- Here, `-o` is an output directory and not a prefix. For each file, `<outdir>/<file name without extension>` is passed to `yiric` as its
-  [`-o`](#output-files). Without `-o`, the output is written next to the sources. Only the `.cpp` of a host file goes to the current directory.
-- Other options are passed to `yiric` for every file. For a host file, `--target cpp` is passed instead of the target you gave.
+- Here, `-o` is an output directory and not a prefix. The outputs of each file get the prefix `<outdir>/<file name without .yiri>`, so `tone.v1.yiri`
+  is written to `<outdir>/tone.v1.*`. Without `-o`, the output is written next to the sources. Only the `.cpp` of a host file goes to the current
+  directory.
+- Other options are passed to `yiric` for every file. For a host file, `--target cpp` is passed instead of the target you gave. `--emit-xml` names one
+  file, so you can use it only if there is just one source to write as XML.
 - A library that another file in the same directory imports is skipped, and `yiri` prints `yiri: skipping <file>: a library imported by <file>`. The
-  library is included when the importing file is compiled. If you give an option that works without `@kernel`, such as `--check`, libraries are not
-  skipped. In that case, a [library](#what---check-does-not-see) that cannot be checked on its own fails.
-- If a file fails, the remaining files are still compiled, and the exit code is that of the last file that failed. If there are no `.yiri` files, the
-  command exits with 2.
+  library is included when the importing file is compiled. The same is true with `--check`, so the answer is the same as when compiling, and errors in
+  the library appear when the importing file is checked. If you give an option that works with a library alone, such as `--dump-types`, `--emit-tir`
+  or `--emit-xml`, libraries are not skipped.
+- A library that no file in the directory imports is processed on its own. `--check` accepts it, but compiling it fails, because it has no `@kernel`.
+- If a file fails, the remaining files are still compiled, and the exit code is that of the last file that failed. The last line names the files that
+  failed: `yiri: 1 of 3 files failed: …`. `yiri check` with several files does the same. If there are no `.yiri` files, the command exits with 2.
 
 ### Exit codes
 

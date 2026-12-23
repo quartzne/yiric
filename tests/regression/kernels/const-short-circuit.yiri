@@ -1,0 +1,24 @@
+resource calls: buffer<uint>;
+resource outu: buffer<uint>;
+
+fn probe() -> bool {
+    atomic_add(calls[0], 1u);
+    return true;
+}
+
+const READY = probe();
+const DEEP = !NEAR;
+const NEAR = READY;
+const FULL = outu[7] > 3u;
+const LIMIT = 4u;
+
+@kernel
+@numthreads(8, 1, 1)
+fn conds(@dispatch_id d: uint3) {
+    if d.x > 5u && READY { outu[0] = 1u; }
+    if d.x > 5u || DEEP { outu[1] = 1u; }
+    let n = 0u;
+    while n < d.x && FULL { n += 1u; }
+    outu[2] = n;
+    if d.x > 1u && d.x < LIMIT { outu[3] = 1u; }
+}

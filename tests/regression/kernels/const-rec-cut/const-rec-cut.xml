@@ -65,35 +65,6 @@
       </return>
     </body>
   </fn>
-  <const name="K">
-    <binary op="mul">
-      <ident name="J" />
-      <lit kind="int" value="2" />
-    </binary>
-  </const>
-  <const name="J">
-    <call callee="twice">
-      <arg>
-        <lit kind="int" value="3" />
-      </arg>
-    </call>
-  </const>
-  <fn name="twice">
-    <param name="J" inout="false">
-      <type name="int" />
-    </param>
-    <returns>
-      <type name="int" />
-    </returns>
-    <body>
-      <return>
-        <binary op="add">
-          <ident name="J" />
-          <ident name="K" />
-        </binary>
-      </return>
-    </body>
-  </fn>
   <const name="N">
     <call callee="count">
       <arg>
@@ -253,41 +224,12 @@
           </index>
         </target>
         <value>
-          <call callee="twice">
-            <arg>
-              <lit kind="int" value="4" />
-            </arg>
-          </call>
-        </value>
-      </assign>
-      <assign op="assign">
-        <target>
           <index>
-            <ident name="outi" />
-            <lit kind="int" value="1" />
+            <ident name="src" />
+            <member name="x">
+              <ident name="d" />
+            </member>
           </index>
-        </target>
-        <value>
-          <ident name="K" />
-        </value>
-      </assign>
-      <let name="J">
-        <index>
-          <ident name="src" />
-          <member name="x">
-            <ident name="d" />
-          </member>
-        </index>
-      </let>
-      <assign op="assign">
-        <target>
-          <index>
-            <ident name="outi" />
-            <lit kind="int" value="2" />
-          </index>
-        </target>
-        <value>
-          <ident name="K" />
         </value>
       </assign>
       <assign op="assign">

@@ -1,0 +1,22 @@
+resource outf: buffer<float>;
+
+fn same(x: float) -> float;
+fn tell(i: uint);
+fn mix(x: int) -> int;
+fn bump(x: float);
+fn lost(x: float) -> float;
+fn odd(x: nope) -> float;
+
+fn mix(x: float, y: float) -> float { return same(x) + y; }
+fn bump(inout x: float) { x += 1.0; }
+fn same(value: float) -> float { return value * 2.0; }
+fn tell(i: uint) -> void { outf[i] = 1.0; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let v = mix(1.0, 2.0);
+    bump(v);
+    outf[0] = v;
+    tell(1u);
+}

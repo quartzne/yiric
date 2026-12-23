@@ -1,0 +1,20 @@
+import fwdlib;
+
+resource outf: buffer<float>;
+
+fn later(x: float, inout y: float) -> float;
+fn scaled(x: float) -> float;
+fn first(x: float) -> float { return x; }
+fn first(x: float) -> float;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let y = 1.0;
+    outf[0] = later(first(2.0), y) + scaled(y);
+}
+
+fn later(x: float, inout y: float) -> float {
+    y = x;
+    return x + 1.0;
+}

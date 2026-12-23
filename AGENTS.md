@@ -35,7 +35,7 @@ what to allocate, bind and dispatch. `yiri` is the toolchain command (install, c
 | `cpp/include/` | headers. Installed: `yiri/manifest.hpp`, `runtime.hpp`, `runtime_vk.hpp`, `runtime_dx12.hpp`, `image_formats.inc`. The rest is internal |
 | `cpp/bench/`, `cpp/viewer/`, `cpp/vm/`, `cpp/tests/` | GPU benchmark, viewers, interpreter for the compiler's own source, C++ tests |
 | `bench/kernels/` | kernels of the benchmark, with hand-written HLSL in `control/` |
-| `examples/`, `lib/`, `samples/host-plan/` | example kernels; kernels and modules to copy; a small host that uses the installed package |
+| `examples/`, `lib/`, `samples/` | example kernels; kernels and modules to copy; two hosts that use the installed package (`render` writes a picture, `host-plan` only reads a manifest) |
 | `schema/` | JSON schema of the manifest |
 | `cmake/`, `scripts/`, `tools/` | build modules and test drivers; helper scripts; checks in JavaScript, the VS Code extension |
 | `tests/conformance/`, `tests/regression/` | test cases with goldens. The version in the path is only a name |
@@ -182,7 +182,7 @@ are not installed.
 
 - an error for a source that compiled, even a source that makes no sense. Give a warning instead.
 - another meaning for a source that compiled. This includes a new keyword, another result type, another order of evaluation, and a new constructor
-  such as `half(…)`, because constructors win over a user's function. A new built-in function is no break: there the user's function wins.
+  such as `half(…)`, because constructors win over a user's function. A new built-in function is no break: there the user's function or struct wins.
 - a removed or renamed flag, value, file, field, header, function or CMake target; another exit code; a new required field in the manifest.
 - another slot number for a resource.
 

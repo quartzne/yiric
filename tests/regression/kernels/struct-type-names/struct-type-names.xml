@@ -1,0 +1,226 @@
+<yiri version="1.0">
+  <struct name="double">
+    <field name="hi">
+      <type name="float" />
+    </field>
+    <field name="lo">
+      <type name="float" />
+    </field>
+  </struct>
+  <struct name="half2">
+    <field name="x">
+      <type name="half" />
+    </field>
+    <field name="y">
+      <type name="half" />
+    </field>
+  </struct>
+  <struct name="buffer">
+    <field name="size">
+      <type name="uint" />
+    </field>
+    <field name="gain">
+      <type name="float" />
+    </field>
+  </struct>
+  <struct name="hit">
+    <field name="t">
+      <type name="float" />
+    </field>
+    <field name="normal">
+      <type name="float3" />
+    </field>
+  </struct>
+  <resource name="data">
+    <type name="buffer">
+      <type name="double" />
+    </type>
+  </resource>
+  <resource name="pairs">
+    <type name="buffer">
+      <type name="half2" />
+    </type>
+  </resource>
+  <resource name="sizes">
+    <type name="buffer">
+      <type name="buffer" />
+    </type>
+  </resource>
+  <resource name="outf">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <fn name="surface">
+    <param name="t" inout="false">
+      <type name="float" />
+    </param>
+    <returns>
+      <type name="hit" />
+    </returns>
+    <body>
+      <return>
+        <call callee="hit">
+          <arg>
+            <ident name="t" />
+          </arg>
+          <arg>
+            <call callee="float3">
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="1.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.5" />
+              </arg>
+            </call>
+          </arg>
+        </call>
+      </return>
+    </body>
+  </fn>
+  <fn name="names">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="a">
+        <index>
+          <ident name="data" />
+          <member name="x">
+            <ident name="d" />
+          </member>
+        </index>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="data" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <call callee="double">
+            <arg>
+              <binary op="add">
+                <member name="hi">
+                  <ident name="a" />
+                </member>
+                <member name="lo">
+                  <ident name="a" />
+                </member>
+              </binary>
+            </arg>
+            <arg>
+              <lit kind="float" value="0.5" />
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <let name="p">
+        <index>
+          <ident name="pairs" />
+          <lit kind="int" value="0" />
+        </index>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <call callee="float">
+              <arg>
+                <member name="x">
+                  <ident name="p" />
+                </member>
+              </arg>
+            </call>
+            <call callee="float">
+              <arg>
+                <member name="y">
+                  <ident name="p" />
+                </member>
+              </arg>
+            </call>
+          </binary>
+        </value>
+      </assign>
+      <let name="b">
+        <index>
+          <ident name="sizes" />
+          <lit kind="int" value="0" />
+        </index>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="sizes" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <call callee="buffer">
+            <arg>
+              <binary op="add">
+                <member name="size">
+                  <ident name="b" />
+                </member>
+                <lit kind="uint" value="1" />
+              </binary>
+            </arg>
+            <arg>
+              <binary op="mul">
+                <member name="gain">
+                  <ident name="b" />
+                </member>
+                <lit kind="float" value="2.0" />
+              </binary>
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <let name="h">
+        <call callee="surface">
+          <arg>
+            <member name="hi">
+              <ident name="a" />
+            </member>
+          </arg>
+        </call>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <member name="t">
+              <ident name="h" />
+            </member>
+            <member name="z">
+              <member name="normal">
+                <ident name="h" />
+              </member>
+            </member>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

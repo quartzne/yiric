@@ -1,0 +1,40 @@
+const PI = 3.14159265;
+
+fn hash(x: uint) -> uint {
+    let s = x * 747796405u + 2891336453u;
+    let w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
+    return (w >> 22u) ^ w;
+}
+
+fn random(inout seed: uint) -> float {
+    seed = seed + 2654435769u;
+    return float(hash(seed) >> 8u) / 16777216.0;
+}
+
+fn largest(c: float3) -> float {
+    return max(c.x, max(c.y, c.z));
+}
+
+fn around(axis: float3, z: float, turn: float) -> float3 {
+    let r = sqrt(max(1.0 - z * z, 0.0));
+    let s = axis.z >= 0.0 ? 1.0 : -1.0;
+    let a = -1.0 / (s + axis.z);
+    let b = axis.x * axis.y * a;
+    let t = float3(1.0 + s * axis.x * axis.x * a, s * b, -s * axis.x);
+    let u = float3(b, s + axis.y * axis.y * a, -axis.y);
+    return normalize(t * (r * cos(2.0 * PI * turn)) + u * (r * sin(2.0 * PI * turn)) + axis * z);
+}
+
+fn cone_density(cos_edge: float) -> float {
+    return 1.0 / (2.0 * PI * (1.0 - cos_edge));
+}
+
+fn fresnel(cos_in: float, cos_out: float, eta: float) -> float {
+    let s = (eta * cos_in - cos_out) / (eta * cos_in + cos_out);
+    let p = (cos_in - eta * cos_out) / (cos_in + eta * cos_out);
+    return 0.5 * (s * s + p * p);
+}
+
+fn turned_to(side: float3, d: float3) -> float3 {
+    return normalize(d - side * (2.0 * min(dot(d, side), 0.0)));
+}

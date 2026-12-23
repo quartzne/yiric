@@ -352,9 +352,9 @@ if(EXISTS "${HINT}")
     COMMAND "${YIRIC}" "${HINT}" --target dxil -o "${OUT_DIR}/hint/k"
     RESULT_VARIABLE RC OUTPUT_VARIABLE SOUT ERROR_VARIABLE SERR)
   if(NOT RC EQUAL 1
-     OR NOT SERR MATCHES "dxc_refuses_second\\.yiri:13:15: warning: nothing leaves this loop"
-     OR NOT SERR MATCHES "dxc_refuses_second\\.yiri:16:11: warning: the condition that ends this loop does not change in it"
-     OR NOT SERR MATCHES "dxc_refuses_second\\.yiri:17:14: warning: this divides an integer by 0"
+     OR NOT SERR MATCHES "dxc_refuses_second\\.yiri:11:15: warning: nothing leaves this loop"
+     OR NOT SERR MATCHES "dxc_refuses_second\\.yiri:14:11: warning: the condition that ends this loop does not change in it"
+     OR NOT SERR MATCHES "dxc_refuses_second\\.yiri:15:14: warning: this divides an integer by 0"
      OR NOT SERR MATCHES "dxc failed for entry `waits` of [^\n]*dxc_refuses_second\\.yiri")
     list(APPEND FAILS "dxc_refuses_second.yiri: exit code ${RC}, or no place in the source\n${SOUT}${SERR}")
   endif()

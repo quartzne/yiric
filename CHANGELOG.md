@@ -25,11 +25,13 @@ This is the first public release, with language v1, manifest schema 1 and XML in
 - Writes SPIR-V 1.6 without external tools. For DXIL it generates HLSL and compiles it with `dxc`. You can also get only the HLSL.
 - Splits `@wavefront` kernels into three stages (`sort: "none"`) or nine (`sort: "material"`). With `--schedule megakernel` it compiles the same
   source to a single shader.
-- In both SPIR-V and DXIL, the memory layout of buffer elements matches the `stride` in the manifest. `--target dxil` refuses element types for which
-  this is not possible.
+- In both SPIR-V and DXIL, the memory layout of buffer elements matches the `stride` in the manifest. `--target hlsl` and `--target dxil` refuse
+  resources for which this is not possible, and other kernels that D3D12 does not accept, with the position in the source.
 - Reports errors in the source as `file:line:col`, including those in imported files. With `--diag-json`, it also reports them as JSON.
-- With `--check`, it finds the same errors as compiling a kernel to SPIR-V, without writing any files.
-- Writes the AST as XML and reads it back.
+- With `--check`, it finds the same errors as compiling a kernel to SPIR-V, without writing any files. If you add `--target hlsl` or `--target dxil`,
+  it also finds what that target refuses.
+- If a compilation fails, no shader, manifest or XML of that run is left behind.
+- Writes the AST as XML and reads it back. In the XML it reports everything that the source could not say as an error, with the position.
 - The compiler is written in yiri. The build compiles it with a small compiler written in C++ and then checks that the result compiles itself to the
   same C++ again.
 
@@ -68,8 +70,8 @@ This is the first public release, with language v1, manifest schema 1 and XML in
 - `yiri_bench`: a comparison with hand-written HLSL, and a comparison of the times and outputs of the two schedules. With `--view` it downloads the
   Sponza scene, renders it and writes a BMP.
 - The tests compare the SPIR-V, the manifest and the XML that the compiler writes with stored results, byte for byte, and check the diagnostics and
-  the command line. If the tools are present, every kernel in the repository is validated with `spirv-val` and `dxc`. CI runs on Ubuntu (GCC, Clang)
-  and Windows (MSVC).
+  the command line. If the tools are present, every kernel in the repository is validated with `spirv-val` and `dxc`. CI runs on Ubuntu (GCC, Clang),
+  Windows (MSVC) and macOS (Clang).
 
 ### Known limitations
 

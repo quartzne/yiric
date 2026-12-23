@@ -18,6 +18,7 @@ yiriがどのようなものかは、リポジトリの[README](../../README.ja.
 |---|---|
 | マニフェストを読み込み、バッファを作ってバインドし、ディスパッチする | [ホスト契約](host-contract.md) |
 | `yiri::manifest`をリンクした小さなプログラムを見る | [`samples/host-plan`](../../samples/host-plan) |
+| カーネルをVulkanで実行して画像を保存する完全なプログラムを見る | [`samples/render`](../../samples/render/README.ja.md) |
 | マニフェストをプログラムで検査する | [`schema/yiri-manifest-v1.schema.json`](../../schema/yiri-manifest-v1.schema.json) |
 | GPUが止まった原因や、デバイスを失った原因を探す | [GPUが止まるとき、デバイスを失うとき](gpu-tracking.md) |
 | 新しいバージョンに変えてもよいかどうかを判断する | [バージョンと互換性](compatibility.md) |

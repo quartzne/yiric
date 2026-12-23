@@ -1277,14 +1277,3 @@ fn tir_verify_src(inout m: TMod, inout at: vec<int>) -> vec<string> {
     tir_at_fill(at, errs.len());
     return errs;
 }
-
-fn tir_verify_one(inout m: TMod, f: int) -> vec<string> {
-    let errs: vec<string> = vec_new();
-    let num: vec<int> = tir_ints(m.insts.len(), 0 - 1);
-    let pos: vec<int> = tir_ints(m.insts.len(), 0 - 1);
-    let bnum: vec<int> = tir_ints(m.blks.len(), 0 - 1);
-    let at: vec<int> = vec_new();
-    tir_verify_module(m, errs, num);
-    tir_verify_fn(m, f, num, bnum, pos, errs, at);
-    return errs;
-}

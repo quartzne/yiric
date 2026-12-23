@@ -101,6 +101,7 @@ fn thy_scalar_bytes(inout m: TMod, t: int) -> int {
 
 fn thy_dxc_align(inout m: TMod, t: int) -> int {
     let k: int = tir_ty_kind(m, t);
+    if k == TTY_VOID { return 1; }
     if k == TTY_VEC { return thy_scalar_bytes(m, tir_ty_elem(m, t)); }
     if k == TTY_MAT { return thy_scalar_bytes(m, tir_ty_elem(m, tir_ty_elem(m, t))); }
     if k == TTY_ARRAY { return thy_dxc_align(m, tir_ty_elem(m, t)); }
@@ -119,6 +120,7 @@ fn thy_dxc_align(inout m: TMod, t: int) -> int {
 
 fn thy_dxc_size(inout m: TMod, t: int, inout marks: vec<bool>) -> int {
     let k: int = tir_ty_kind(m, t);
+    if k == TTY_VOID { return 0; }
     if k == TTY_VEC { return thy_scalar_bytes(m, tir_ty_elem(m, t)) * tir_ty_len(m, t); }
     if k == TTY_MAT {
         let col: int = tir_ty_elem(m, t);

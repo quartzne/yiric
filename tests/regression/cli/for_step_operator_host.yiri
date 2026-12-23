@@ -1,0 +1,7 @@
+module t;
+
+fn count() -> int {
+    let n = 0;
+    for (let i = 0; i < 4; i 1) { n = n + 1; }
+    return n;
+}

@@ -66,9 +66,10 @@ fn hlsl_dxc_exe() -> string {
     return "";
 }
 
-fn hlsl_errors(inout m: TMod, inout u: Unit, inout errs: vec<LowDiag>, inout samples: vec<LowDiag>) {
+fn hlsl_errors(inout m: TMod, inout u: Unit, force_mega: bool, inout errs: vec<LowDiag>, inout samples: vec<LowDiag>) {
     hlsl_layout_errors(m, u, errs);
     hlsl_group_errors(u, errs);
+    if !force_mega { hlsl_bucket_errors(u, errs); }
     let ends: vec<int> = tir_ints(m.fns.len(), 0);
     let seen: vec<bool> = thl_bools(m.blks.len());
     let f: int = 0;
@@ -370,6 +371,26 @@ fn hlsl_group_errors(inout u: Unit, inout errs: vec<LowDiag>) {
     }
 }
 
+fn hlsl_bucket_errors(inout u: Unit, inout errs: vec<LowDiag>) {
+    let i: int = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_FN && tw_is_wave(u.items[i].func) && tw_is_material(u.items[i].func) {
+            let n: int = tw_ann_int(u.items[i].func, "sort_buckets", 8);
+            if n > 255 {
+                let an: int = tw_fn_ann(u.items[i].func, "wavefront");
+                let at: int = u.items[i].at;
+                let a: int = 0;
+                while a < u.items[i].func.anns[an].args.len() {
+                    if u.items[i].func.anns[an].args[a].key == "sort_buckets" { at = u.items[i].func.anns[an].args[a].start; }
+                    a = a + 1;
+                }
+                low_put(errs, i, at, "", "error", "`sort_buckets: " + int_to_str(n) + "` of `" + u.items[i].func.name + "` is more than the queue holds with Direct3D 12, which takes at most 255; use fewer buckets, or `--target spirv`");
+            }
+        }
+        i = i + 1;
+    }
+}
+
 fn hlsl_walk(inout m: TMod, from: int, end: int, inout seen: vec<bool>) -> bool {
     let out: bool = false;
     let todo: vec<int> = tir_v1(from);
@@ -469,7 +490,7 @@ fn hlsl_new_backend_w(inout x: LowCtx, inout u: Unit, ents: vec<string>, dir: st
     if low_stop(x, u, errs, ws) { return 1; }
     let bad: vec<LowDiag> = vec_new();
     let samples: vec<LowDiag> = vec_new();
-    hlsl_errors(m, u, bad, samples);
+    hlsl_errors(m, u, force_mega, bad, samples);
     let hcfg: TOptCfg = ocfg;
     if hcfg.level > 0 || hcfg.contract_off {
         tir_opt_run(m, hcfg);

@@ -22,6 +22,23 @@ There is one shader file per stage, and `<entry>` is `stages[].entry` in the man
 SPIR-V module is also called `<entry>`. With `--spirv-entry-main`, the names inside all modules become `main`, but the file names and the manifest
 stay the same.
 
+### What to ship
+
+Compile the kernels when you build your game, and ship only the results. The game does not need the compiler.
+
+| File | In the game? |
+|---|---|
+| The manifest and the shaders that it names (`.spv` or `.dxil`) | Yes |
+| `yiri::manifest`, `yiri::runtime_vk`, `yiri::runtime_dx12` | They are static libraries. If you link one, it becomes part of your executable, so there is no DLL to add |
+| `yiric` and `dxc` | No |
+
+The exception is a game that compiles kernels itself. Support for mods and reloading a shader while the game runs are examples. In that case, ship
+`yiric` too. It is a single file and needs no installation. `dxc` is needed only for `--target dxil`.
+
+The shaders and the manifest need no license notice. If your program contains one of these libraries or `yiric`, include the text of
+[`LICENSE`](../../LICENSE) with it. If you ship `yiric`, include
+[`NOTICE.md`](../../NOTICE.md) as well.
+
 ## What to do
 
 Do this once, when you load a kernel:
@@ -220,13 +237,14 @@ A `constant<T>` is laid out as std140, and `stride` is the number of bytes of th
 size and the alignment of nested structs and of `hit` are rounded up to a multiple of 16, and so is the end of the block. In a block, a `hit`
 therefore takes 32 bytes, and a struct with a single `float` takes 16 bytes. A constant buffer cannot contain arrays.
 
-`--target dxil` refuses resources for which HLSL cannot produce the same layout:
+`--target hlsl` and `--target dxil` refuse a resource that the kernel uses if HLSL places it differently from the manifest. The places are compared
+field by field.
 
-- `buffer<T>`: when `T` is a 3-component vector, when `T` contains a matrix, or when `T` is a struct that contains `half` or `ray`.
-- `constant<T>`: when a field of `T` is a matrix, `half`, `hit`, `ray` or another struct, or when the rules of the table above leave empty bytes
-  between fields or at the end.
-
-In a kernel for both targets, add a scalar after every 3-component vector, and pass a matrix as several `float4`.
+- `buffer<T>`: when `T` is a 3-component vector (its stride in HLSL is 12 bytes), or when `T` contains a `float3x3` (HLSL places its columns 12 bytes
+  apart). You do not have to care about gaps in a struct, because the compiler fills them.
+- `constant<T>`: when a field is in a different place. HLSL puts each field directly after the previous one. It moves a field to the next multiple of
+  16 bytes only if the field would cross that boundary, or if it is a struct or a matrix. Examples are a `float3` directly after a `uint`, and a
+  `float` after a struct that does not fill its last 16 bytes. Add fields that fill the gap, or put the large fields first.
 
 ### Generated buffers
 
@@ -241,7 +259,8 @@ The compiler declares the buffers with `"generated": true`, and the host allocat
 
 - GPU-only memory is enough. The host never has to read or write these buffers. Their contents belong to the compiler.
 - On Vulkan, the buffer whose `domain` is `indirect` also needs `VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT`.
-- If `capacity` is smaller than the ray count, do not dispatch. The shaders do not check whether the queue overflows.
+- If `capacity` is smaller than the ray count, do not dispatch. The shaders do not check whether the queue overflows. In a kernel that has no buffer
+  whose `domain` is `queue`, `capacity` has no effect, and `yiri::plan_kernel` does not look at it either.
 
 ### The range to bind
 
@@ -438,7 +457,8 @@ target_compile_features(print_plan PRIVATE cxx_std_20)
   `runtime_vk` and `runtime_dx12`. If the target is missing, `find_package` fails and gives the reason.
 - If you give a version, as in `find_package(yiri 1.0 …)`, CMake accepts a package of the same major version that is at least that version.
 
-[`samples/host-plan`](../../samples/host-plan) is a small project that uses this package.
+Two projects use this package: [`samples/render`](../../samples/render/README.md), which runs a kernel and writes a picture, and
+[`samples/host-plan`](../../samples/host-plan), which only reads a manifest.
 
 ### Program
 
@@ -509,10 +529,10 @@ The engine fills in `HostRequest`.
 | `buffers` | All bindings. For generated buffers, `count` and `bytes` are filled in. For `push`, `count` is 1 and `bytes` is the size of the block. For the other bindings, both are 0 |
 | `sequence` | The stages in dispatch order. If `indirect` is `true`, the dispatch is indirect. Otherwise, use `groups_x`, `groups_y`, `groups_z` |
 
-If `plan_kernel` fails, it returns `false` and writes the reason to `err`. This happens when a rule that `from_json` checks is broken, when `capacity`
-is smaller than the ray count, or when there is an `extent` stage and the width or the height is 0. It also happens when the size of a generated
-buffer exceeds 64 bits, or when a group count exceeds 32 bits. It does not look at the device's limit for the group count, so the engine has to check
-this.
+If `plan_kernel` fails, it returns `false` and writes the reason to `err`. This happens when a rule that `from_json` checks is broken, when a kernel
+has a queue and its `capacity` is smaller than the ray count, or when there is an `extent` stage and the width or the height is 0. It also happens
+when the size of a generated buffer exceeds 64 bits, or when a group count exceeds 32 bits. It does not look at the device's limit for the group
+count, so the engine has to check this.
 
 In the same header, `yiri::find_push(kernel)` finds the `push` binding, `yiri::image_kind_dims(kind)` gives the dimension of an image (2, 3, or 0 if
 it is not an image), and `yiri::image_kind_storage(kind)` tells you whether it is a storage image. To see only the plan, without building a program,
@@ -731,8 +751,9 @@ You put the resources into `HostResources` under their `resource` names in the k
 textures and `samplers` to samplers. `ray_count` and `extent` also go here. If a name is missing, `build` fails and tells you the name and the place
 where it belongs.
 
-`tlas` is bound to `accel`. On Vulkan it is a `VkAccelerationStructureKHR`, on D3D12 the GPU address of the TLAS. If you leave it empty, this is not
-an error: you get an empty scene in which no ray hits anything. On Vulkan, this works only if `nullDescriptor` is enabled.
+`tlas` is bound to `accel`. On Vulkan it is a `VkAccelerationStructureKHR`, on D3D12 the GPU address of the TLAS. If you forget it, there is neither
+an error nor a message: you get an empty scene in which no ray hits anything. On Vulkan, this works only if `nullDescriptor` is enabled. Without it,
+`build` fails on a device that the runtime has created, but on your engine's device it does not check this.
 
 To pass resources that the engine has created, fill in the following fields in the structs of the runtime:
 

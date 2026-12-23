@@ -1,0 +1,15 @@
+struct P { level: uint, pad: uint, }
+resource pc: push<P>;
+resource o: buffer<int>;
+resource f: buffer<float>;
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    o[0] = clamp(int(id.x) - (1 << pc.level), 0, 5);
+    let x = -8;
+    f[0] = float(x >> pc.level);
+    o[1] = (id.x > 2u ? 1 : 2) << pc.level;
+    o[2] = (65535 * 65537 + o[4]) / 2;
+    o[3] = o[4] + 1;
+    o[5] = o[6] << 3;
+}

@@ -19,6 +19,7 @@ pick the documents you need.
 |---|---|
 | read the manifest, create the buffers, bind them and dispatch | [Host contract](host-contract.md) |
 | see a small program that links `yiri::manifest` | [`samples/host-plan`](../../samples/host-plan) |
+| see a complete program that runs a kernel on Vulkan and writes a picture | [`samples/render`](../../samples/render/README.md) |
 | validate manifests automatically | [`schema/yiri-manifest-v1.schema.json`](../../schema/yiri-manifest-v1.schema.json) |
 | find out why the GPU hangs or the device is lost | [When the GPU hangs or the device is lost](gpu-tracking.md) |
 | decide whether you can move to a new version | [Versions and compatibility](compatibility.md) |

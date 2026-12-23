@@ -109,6 +109,30 @@ inline std::string missing_support(std::span<const uint32_t> spirv, const Shader
   return missing;
 }
 
+inline std::string group_problem(std::span<const uint32_t> spirv, const VkPhysicalDeviceLimits& limits,
+                                 const std::string& device) {
+  size_t i = 5;
+  while (i < spirv.size()) {
+    const size_t words = spirv[i] >> 16;
+    const uint32_t op = spirv[i] & 0xffffu;
+    if (words == 0 || i + words > spirv.size() || (op >= 19 && op <= 54)) break;
+    if (op == 16 && words == 6 && spirv[i + 2] == 17) {
+      const uint32_t n[3] = {spirv[i + 3], spirv[i + 4], spirv[i + 5]};
+      const uint32_t* most = limits.maxComputeWorkGroupSize;
+      const uint32_t all = limits.maxComputeWorkGroupInvocations;
+      const auto size = [](const uint32_t* v) {
+        return std::to_string(v[0]) + " x " + std::to_string(v[1]) + " x " + std::to_string(v[2]);
+      };
+      const bool axes = n[0] <= most[0] && n[1] <= most[1] && n[2] <= most[2];
+      if (!axes || (n[0] != 0 && n[1] != 0 && uint64_t{n[0]} * n[1] > all / (n[2] ? n[2] : 1)))
+        return "the shader has thread groups of " + size(n) + ", and " + device + " takes at most " + size(most) +
+               " and " + std::to_string(all) + " threads in one group; use a smaller @numthreads";
+    }
+    i += words;
+  }
+  return {};
+}
+
 inline std::string format_name(VkFormat format) {
 #define YIRI_IMAGE_FORMAT(name, vk, dx) if (format == VK_FORMAT_##vk) return "`" #name "`";
 #include "yiri/image_formats.inc"

@@ -5,7 +5,7 @@ set(YIRI_COND_GATES
   spv_selftest_val tir_spv_selftest_val new_backend_val new_backend_nocontract
   tir_hlsl_selftest_dxc new_backend_dxil
   runtime_host external_device gpu_trace gpu_guard
-  gpu_guard_validated gpu_trace_validated external_device_validated texture3d
+  gpu_guard_validated gpu_trace_validated external_device_validated texture3d render_sample
   runtime_host_dx12 push_sets small_dispatch
   dx12_wave-continue dx12_wave-continue-sort
   dx12_wave-continue-carried dx12_wave-continue-carried-sort dx12_wave-step-effect

@@ -4,8 +4,6 @@ resource outf: buffer<float>;
 struct Item { value: float }
 
 const LOOSE = only_local * 2;
-const RING_A = RING_B * 2;
-const RING_B = RING_A;
 const BROKEN: int = no_such_name;
 const VIA = BROKEN * 2;
 const GOOD = N * 2;
@@ -13,20 +11,17 @@ const N = 3;
 const SWZ: float2 = V.xw;
 const V = float3(1.0);
 const FIELD: float = W.value;
-const W = float3(1.0);
-const VIA_SEL = SEL;
-const SEL = COND ? 1 : 2;
-const COND = int3(1, 0, 1);
-const VIA_PICK = PICK;
-const PICK = PICK ? PICK : PICK;
+const W = Item2(1.0);
+const HALF = float(d.x) * 0.5;
+const IDLE = nobody + 1;
+
+struct Item2 { other: float }
 
 @kernel
 @numthreads(1, 1, 1)
 fn k(@dispatch_id d: uint3) {
     let only_local = 100;
     outi[0] = LOOSE;
-    let RING_B = 4;
-    outi[1] = RING_A;
     let BROKEN = 5;
     outi[2] = VIA;
     let N = 1000;
@@ -35,8 +30,6 @@ fn k(@dispatch_id d: uint3) {
     outf[0] = SWZ.y;
     let W = Item(9.0);
     outf[1] = FIELD;
-    let SEL = 11;
-    outi[4] = VIA_SEL;
-    let PICK = 12;
-    outi[5] = VIA_PICK;
+    outf[2] = HALF;
+    let nobody = 1;
 }

@@ -1,0 +1,18 @@
+const ONE: float = 1;
+const MINUS: float = -3;
+const COUNT = 7;
+const RATIO: float = COUNT;
+const SPLAT: float3 = 0.5;
+const HALF: half = 0.25;
+const BITS: uint = 5;
+
+resource outf: buffer<float>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn widen(@dispatch_id d: uint3) {
+    const L: float = 2;
+    outf[0] = ONE + MINUS + RATIO + SPLAT.y + float(HALF) + float(BITS) + L;
+    for (let x: float = 0; x < 3.0; x += 1.0) { outf[1] = x; }
+    for (let u: uint = 2; u < 5u; u++) { outf[u] = float(u); }
+}

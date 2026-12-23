@@ -43,9 +43,9 @@ the results as underlines and in the Problems panel. You can also start this you
 - Errors without a position are shown on the first line of the file.
 - When you close a file, the diagnostics that came from checking this file are removed.
 
-In a file with a kernel, you see all the errors that compiling to SPIR-V would give. Errors that occur only with `--target dxil` and `hlsl`, and
-errors from `dxc`, appear only when you compile. In a library without `@kernel`, only names and types are checked. Code-generation errors in the
-library appear when a kernel that imports it is checked.
+In a file with a kernel, you see all the errors that compiling to SPIR-V would give. The extension does not show errors that occur only with
+`--target dxil` and `hlsl`. To find these, run `yiric <file> --check --target dxil` in a terminal. Errors from `dxc` appear only when you compile. In
+a library without `@kernel`, only names and types are checked. Code-generation errors in the library appear when a kernel that imports it is checked.
 
 ## Settings
 

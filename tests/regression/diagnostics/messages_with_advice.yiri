@@ -1,0 +1,21 @@
+struct Cell { gain: float, on: bool }
+resource outf: buffer<float>;
+resource cells: buffer<Cell>;
+resource sky: texture2d<float4>;
+
+fn lift(x: float) -> float { return x + 1.0; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let c = cells[0];
+    outf[0] = lift(1.0, 2.0);
+    outf[1] = clamp(2.0);
+    outf[2] = sky[id.xy].x;
+    outf[3] = outf.load(0);
+    outf[4] = c.z;
+    outf[5] = outf.push(1.0);
+    outf[6] = float(id.w);
+    if c.on == 1 { outf[7] = 1.0; }
+    outf[8] = c * 2.0;
+}

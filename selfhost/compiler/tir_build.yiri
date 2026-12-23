@@ -120,6 +120,10 @@ fn tbld_declare_fn(inout b: TBld, inout m: TMod, inout u: Unit, item: int) {
             }
             if tir_ty_kind(m, ret) == TTY_RAY_QUERY {
                 low_put(b.errs, item, u.items[item].func.ret.start, "", "error", "the result of `" + name + "` cannot be a `ray_query`: " + sema_rq_copy());
+            } else {
+                if ret != tv && tir_ty_opaque(m, ret) {
+                    low_put(b.errs, item, u.items[item].func.ret.start, "", "error", "the result of `" + name + "` cannot be " + tir_ty_a(m, ret) + ": " + tbld_no_copy_msg(m, ret));
+                }
             }
         }
         let p: int = 0;
@@ -131,7 +135,7 @@ fn tbld_declare_fn(inout b: TBld, inout m: TMod, inout u: Unit, item: int) {
                 low_put(b.errs, item, 0 - 1, pn, "error", "parameter `" + pn + "` of `" + name + "` " + tbld_no_ty_msg(m, u.items[item].func.params[p].ty));
                 pt = tir_ty_i32(m);
             }
-            if !u.items[item].func.params[p].is_inout {
+            if !u.items[item].func.params[p].is_inout || tir_ty_kind(m, pt) != TTY_RAY_QUERY {
                 let why: string = tbld_no_copy_msg(m, pt);
                 if why != "" { low_put(b.errs, item, 0 - 1, pn, "error", "parameter `" + pn + "` of `" + name + "` cannot be " + tir_ty_a(m, pt) + ": " + why); }
             }
@@ -347,7 +351,7 @@ fn tbld_stmt(inout b: TBld, inout m: TMod, inout u: Unit, inout st: Stmt) {
         return;
     }
     if st.kind == ST_EXPR {
-        if st.e.kind != 0 { tbld_expr(b, m, u, st.e); }
+        if st.e.kind != 0 { tbld_expr_any(b, m, u, st.e); }
         return;
     }
     if st.kind == ST_SWITCH || st.kind == ST_DO {
@@ -501,8 +505,7 @@ fn tbld_loop(inout b: TBld, inout m: TMod, inout u: Unit, inout st: Stmt) {
     let bh: int = tir_block(m);
     tir_br(m, bh);
     tir_set_block(m, bh);
-    let seen: vec<int> = vec_new();
-    let cf: bool = tbld_needs_cf(b, m, u, st.e, 0, seen);
+    let cf: bool = tbld_needs_cf(b, u, st.e);
     let bcond: int = bh;
     if cf {
         bcond = tir_block(m);

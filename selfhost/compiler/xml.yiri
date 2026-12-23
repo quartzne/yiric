@@ -746,11 +746,11 @@ fn x_float_value(inout r: XRead, inout n: XNode) -> float {
         if nd == 0 {
             let w: string = ascii_lower(s.slice(i, s.len()));
             if !starts_with(w, "inf") && !starts_with(w, "nan") {
-                x_no_number(r, n, "a number", "it as in 0.5 or 1e-3");
+                x_no_number(r, n, "a number", "a number, as in 0.5 or 1e-3");
                 return 0.0;
             }
             if !xml_special_ends(w) {
-                x_no_number(r, n, "a number", "it as in 0.5 or 1e-3");
+                x_no_number(r, n, "a number", "a number, as in 0.5 or 1e-3");
                 return 0.0;
             }
             return parse_float(s);
@@ -767,7 +767,7 @@ fn x_float_value(inout r: XRead, inout n: XNode) -> float {
         }
         v = parse_float(s.slice(from, i));
     }
-    if !xml_num_ends(s, i, 102) { x_no_number(r, n, "a number", "it as in 0.5 or 1e-3"); }
+    if !xml_num_ends(s, i, 102) { x_no_number(r, n, "a number", "a number, as in 0.5 or 1e-3"); }
     return v;
 }
 
@@ -1297,6 +1297,15 @@ fn x_check_type(inout r: XRead, inout n: XNode, key: string, s: string) {
         return;
     }
     if !x_name(r, n, key, s.slice(0, e)) { return; }
+    let k: int = e;
+    while k < s.len() && s.byte(k) == 91 {
+        while k < s.len() && s.byte(k) != 93 { k = k + 1; }
+        if k < s.len() { k = k + 1; }
+    }
+    if k < s.len() {
+        x_diag_attr(r, n, key, "error", "\"" + s + "\" is not the name of a type: nothing follows the length of an array, as in float[3]");
+        return;
+    }
     if n.tag == "array" && e == s.len() {
         x_diag_attr(r, n, key, "error", "<array> type \"" + s + "\" has no length: write it as in float[3]");
     }
@@ -1797,6 +1806,18 @@ fn x_item(inout r: XRead, inout n: XNode) -> Item {
             if n.kids[i].tag == "body" { it.func.body = x_block(r, n.kids[i]); }
             i = i + 1;
         }
+        let kernel: bool = parse_has_ann(it.func.anns, "kernel");
+        parse_fn_notes(it.notes, it.func.anns, kernel, it.name);
+        i = 0;
+        while i < it.func.params.len() {
+            if it.func.params[i].ann != "" {
+                let one: vec<Ann> = vec_new();
+                let none: vec<Expr> = vec_new();
+                one.push(Ann(it.func.params[i].ann, none, it.func.params[i].at));
+                parse_param_notes(it.notes, one, kernel, it.func.params[i].name, it.name);
+            }
+            i = i + 1;
+        }
         return it;
     }
     return it;
@@ -1827,7 +1848,9 @@ fn from_xml(path: string, src: string, inout errs: int, inout warns: int) -> Uni
     }
     errs = r.errs;
     warns = warns + r.warns;
-    return Unit("", vec_new(), items, false, vec_new(), 0);
+    let u: Unit = Unit("", vec_new(), items, false, vec_new(), 0);
+    parse_unit_notes(u);
+    return u;
 }
 
 fn x_array_len(t: string) -> int {

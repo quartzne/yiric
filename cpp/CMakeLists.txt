@@ -361,6 +361,27 @@ set_tests_properties(host_plan_sample_bad_count host_plan_sample_bad_width PROPE
 yiri_asan_test(host_plan_sample_bad_count)
 yiri_asan_test(host_plan_sample_bad_width)
 
+add_executable(yiri_render_png_test tests/render_png_test.cpp ${CMAKE_SOURCE_DIR}/samples/render/image.cpp)
+yiri_apply_asan(yiri_render_png_test)
+add_test(NAME render_sample_png COMMAND yiri_render_png_test)
+yiri_asan_test(render_sample_png)
+if(TARGET yiric)
+  add_test(NAME render_sample_kernel COMMAND ${CMAKE_COMMAND}
+    -D YIRIC=$<TARGET_FILE:yiric> -D SRC=${CMAKE_SOURCE_DIR}/samples/render/pool.yiri
+    -D OUT_DIR=${CMAKE_BINARY_DIR}/render-sample/check -P ${CMAKE_SOURCE_DIR}/cmake/YiriRenderSampleCheck.cmake)
+  yiri_asan_test(render_sample_kernel)
+endif()
+if(TARGET yiri_runtime_vk AND TARGET yiric)
+  add_subdirectory(${CMAKE_SOURCE_DIR}/samples/render ${CMAKE_BINARY_DIR}/render-sample)
+  yiri_apply_asan(yiri_render)
+  yiri_set_bin_dir(yiri_render)
+  add_test(NAME render_sample COMMAND ${CMAKE_COMMAND}
+    -D RENDER=$<TARGET_FILE:yiri_render> -D OUT_DIR=${CMAKE_BINARY_DIR}/render-sample/runtime
+    -P ${CMAKE_SOURCE_DIR}/cmake/YiriRenderSampleCheck.cmake)
+  set_tests_properties(render_sample PROPERTIES LABELS "runtime" SKIP_REGULAR_EXPRESSION "YIRI_RUNTIME_SKIP")
+  yiri_asan_test(render_sample)
+endif()
+
 if(NOT YIRI_ASAN AND NOT YIRI_UBSAN)
   if(TARGET yiri_runtime_vk)
     set(_pkg_vk 1)
@@ -430,6 +451,8 @@ if(TARGET yiric)
   yiri_manager_test(failures_say_so CASE failures_say_so)
   yiri_manager_test(plan_capacity CASE plan_capacity
     SRC_DIR ${CMAKE_SOURCE_DIR}/tests/regression/schedule)
+  yiri_manager_test(plan_bounces CASE plan_bounces
+    JSON ${CMAKE_SOURCE_DIR}/tests/conformance/kernels/examples/wavefront-sort/wavefront-sort.yiri.json)
   yiri_manager_test(compile_dir_flags CASE compile_dir_flags
     SRC_DIR ${CMAKE_SOURCE_DIR}/tests/regression/yiri-cli/compile-dir)
   yiri_manager_test(forward_args CASE forward_args)
@@ -449,6 +472,7 @@ if(TARGET yiric)
     SRC ${CMAKE_SOURCE_DIR}/tests/regression/cli/ok_kernel.yiri
     JSON ${CMAKE_SOURCE_DIR}/samples/host-plan/fixture.yiri.json)
   yiri_manager_test(install_over_running CASE install_over_running)
+  yiri_manager_test(install_foreign_env CASE install_foreign_env)
   yiri_manager_test(unknown_command CASE unknown_command
     SRC ${CMAKE_SOURCE_DIR}/tests/regression/cli/ok_kernel.yiri)
   yiri_manager_test(source_inspect CASE source_inspect

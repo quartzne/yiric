@@ -18,6 +18,13 @@ kernel runs as one shader or is split into several stages. The compiler does the
 together with a JSON manifest that tells the engine what to bind and in what order to dispatch. yiri is for graphics programmers who trace rays with ray
 queries in compute shaders, in their own engine or renderer.
 
+![A glass sphere, a golden sphere and an orange sphere stand half under water in a tiled pool. A white sphere and a glass of water stand on the edge.](docs/assets/render.png)
+
+This picture was rendered by [`pool.yiri`](samples/render/pool.yiri), a path tracer written in yiri. The guide of
+[`samples/render`](samples/render/README.md) shows how to render it yourself and explains how it works. The more samples per pixel, the less noise:
+
+![The same part of the picture with 1, 16, 256 and 4,096 samples per pixel](docs/assets/render-samples.png)
+
 ## A kernel
 
 ```yiri
@@ -187,6 +194,8 @@ one by one and goes on to switch a kernel to the wavefront schedule.
 
 ## Use from an engine
 
+A game ships the compiled shaders and the manifest. It does not need the compiler ([What to ship](docs/en/host-contract.md#what-to-ship)).
+
 For each kernel, the manifest lists the stages to dispatch and the resources to bind. Here is one line from `stages` and one from `bindings` in
 `out/wf.yiri.json`:
 
@@ -233,7 +242,8 @@ target_link_libraries(engine PRIVATE yiri::manifest)
 
 The reference runtimes for Vulkan and D3D12 (`yiri::runtime_vk`, `yiri::runtime_dx12`) are libraries that do all of it themselves, from allocation to
 dispatches and barriers. They can use your engine's device and command buffer. All the rules that an engine has to follow are in
-[Host contract](docs/en/host-contract.md), and a small example is in [`samples/host-plan`](samples/host-plan).
+[Host contract](docs/en/host-contract.md). [`samples/render`](samples/render/README.md) is a complete example that runs a kernel on Vulkan and writes a
+picture, and [`samples/host-plan`](samples/host-plan) is a small one that only reads a manifest.
 
 ## Documentation
 
@@ -264,3 +274,6 @@ dispatches and barriers. They can use your engine's device and command buffer. A
 ## License
 
 [BSD 3-Clause](LICENSE). Copyright (c) 2026, quartzne.
+
+The shaders and manifests that you compile with yiri belong to you, and they do not need yiri's license notice. The same goes for the code that the
+compiler adds to them, such as sorting and queues.

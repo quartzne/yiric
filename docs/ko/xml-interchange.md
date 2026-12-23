@@ -11,9 +11,9 @@ yiric kernel.yiri --emit-xml kernel.xml -o out/kernel
 yiric kernel.xml --from-xml -o out/kernel
 ```
 
-`--emit-xml`을 주면 컴파일하면서 XML도 씁니다. 문법이나 타입의 오류가 있는 소스에서는 XML이 나오지 않습니다. XML은 셰이더보다 먼저 나옵니다. 그래서
-`@kernel`이 없는 라이브러리 파일도 XML로 바꿀 수 있지만, 컴파일할 커널이 없으므로 종료 코드는 1입니다. `--check`처럼 파일을 쓰지 않는 옵션과 함께
-주거나 [호스트 프로파일](cli.md#호스트-프로파일) 파일에 주면 경고만 하고 XML을 쓰지 않습니다.
+`--emit-xml`을 주면 컴파일하면서 XML도 씁니다. XML은 컴파일이 끝까지 되었을 때 셰이더와 함께 나오므로, 오류가 있으면 나오지 않습니다. `@kernel`이 없는
+라이브러리 파일이면 XML만 쓰고 0으로 끝납니다. `--check`처럼 파일을 쓰지 않는 옵션과 함께 주거나 [호스트 프로파일](cli.md#호스트-프로파일) 파일에 주면
+경고만 하고 XML을 쓰지 않습니다.
 
 `--from-xml`은 입력이 XML이라는 뜻입니다. 다른 옵션은 소스를 줄 때와 똑같이 씁니다. 타입 검사와 스케줄 규칙의 검사도 똑같이 거칩니다.
 
@@ -121,8 +121,10 @@ XML을 `.yiri` 소스로 되돌리는 기능은 없습니다.
 - 속성값은 큰따옴표나 작은따옴표로 감쌉니다. `=` 양쪽에 공백이 있어도 됩니다.
 - 속성값에서 `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`와 `&#10;`, `&#x0A;` 같은 문자 참조를 풉니다. DOCTYPE에서 정의한 이름 같은 다른 참조는 글자
   그대로 남습니다.
-- 주석(`<!-- -->`), CDATA, DOCTYPE, 요소 사이의 공백과 텍스트는 무시합니다. 줄바꿈과 들여쓰기는 마음대로 해도 됩니다.
-- 아래 표에 없는 속성은 무시합니다. 그래서 도구가 노드의 위치 같은 것을 적어 둘 수 있지만, `yiric`이 다시 쓴 XML에는 주석과 마찬가지로 남지 않습니다.
+- 주석(`<!-- -->`), CDATA, DOCTYPE, 요소 사이의 공백은 무시합니다. 줄바꿈과 들여쓰기는 마음대로 해도 됩니다. 공백이 아닌 텍스트가 요소 사이에 있으면
+  오류입니다.
+- 아래 표에 없는 속성은 무시합니다. 이름에 `:`이 들어 있는 요소(`<ed:pos x="3" />`)도 그 안의 요소까지 무시합니다. 표에 없는 다른 요소는 오류입니다.
+  그래서 도구가 노드의 위치 같은 것을 적어 둘 수 있습니다. `yiric`이 다시 쓴 XML에는 이런 속성과 요소가 주석과 마찬가지로 남지 않습니다.
 
 Python의 `xml.etree.ElementTree`가 쓰는 문서는 이 규칙에 맞습니다.
 
@@ -138,15 +140,17 @@ Python의 `xml.etree.ElementTree`가 쓰는 문서는 이 규칙에 맞습니다
 | `<struct>` | `name` | `<field>`* | `struct Tap { … }` |
 | `<field>` | `name` | `<type>` | `pos: float2` |
 | `<fn>` | `name` | `<annotation>`\*, `<param>`\*, `<returns>`?, `<body>` | `fn bump(inout x: float) -> float { … }` |
-| `<param>` | `name`, `inout` | `<annotation>`?, `<type>` | `inout x: float`, `@dispatch_id d: uint3` |
+| `<param>` | `name`, `inout`? | `<annotation>`?, `<type>` | `inout x: float`, `@dispatch_id d: uint3` |
 | `<returns>` | | `<type>` | `-> float` |
 | `<body>` | | 문장* | `{ … }` |
 
-`inout`은 `true`나 `false`입니다. `<resource>`의 순서가 매니페스트의 슬롯 번호를 정하므로 순서를 바꾸면 바인딩도 바뀝니다.
+`inout`은 `true`나 `false`이고, 없으면 `false`입니다. `name`, `callee`, `key`는 소스에도 쓸 수 있는 이름이어야 합니다. `<resource>`의 순서가
+매니페스트의 슬롯 번호를 정하므로 순서를 바꾸면 바인딩도 바뀝니다.
 
 ## 타입
 
-타입은 `<type name="…">`이고, 꺾쇠 안의 인자는 자식 `<type>`입니다. 텍스처의 저장 형식도 자식 하나로 씁니다. 배열은 소스에 쓰는 그대로 이름 하나로 나타냅니다. 길이는 소스와 같이 1 이상의 10진수입니다.
+타입은 `<type name="…">`이고, 꺾쇠 안의 인자는 자식 `<type>`입니다. 텍스처의 저장 형식도 자식 하나로 씁니다. 배열은 소스에 쓰는 그대로 이름 하나로
+나타냅니다. 길이는 1 이상 2147483647 이하의 10진수입니다. 아니면 오류입니다.
 
 ```xml
 <type name="rwtexture2d">
@@ -198,7 +202,11 @@ Python의 `xml.etree.ElementTree`가 쓰는 문서는 이 규칙에 맞습니다
 | `<exprstmt>` | | 식 | `f(x);` |
 
 - `<target>`, `<value>`, `<cond>`, `<selector>`, `<label>`은 식 하나를 담습니다.
-- `<then>`, `<else>`, `<body>`는 문장을 담습니다. `<init>`과 `<step>`은 문장 하나를 담습니다. 둘째부터는 무시하고 경고합니다.
+- `<then>`, `<else>`, `<body>`는 문장을 담습니다. `<init>`과 `<step>`은 문장 하나를 담거나 비어 있습니다. 이 요소들은 모두 비어 있어도 되지만, 빠져도
+  되는 것은 `<else>`뿐입니다.
+- `<step>`은 항상 `<cond>`로 돌아가야 합니다. 그 안에 `<return>`이나 그 `<for>`의 `<break>`, `<continue>`가 있으면 오류입니다. 이 셋은 `<init>`의
+  문장으로도 쓸 수 없습니다.
+- `<let>`에는 `<type>`이나 식이 있어야 합니다. `<case>`에는 `<label>`이나 `<default />`가 있어야 합니다.
 - 붙여 쓴 라벨은 한 `<case>` 안에 `<label>`을 여러 개 써서 나타냅니다. `default`가 붙어 있으면 `<default />`도 넣습니다.
 
 ```xml
@@ -291,46 +299,37 @@ Python의 `xml.etree.ElementTree`가 쓰는 문서는 이 규칙에 맞습니다
 
 ## 읽을 때의 오류와 경고
 
-읽는 쪽은 XML 검증기가 아닙니다. 읽으면서 찾은 문제는 소스의 문제와 같은 형식으로, XML 파일의 줄과 칸을 붙여 나옵니다. `--diag-json`을 주면 JSON으로도
-나옵니다.
+XML은 소스가 말할 수 있는 것을 말하고, 그 밖의 것은 오류입니다. 올바른 XML이어야 하고, 요소마다 표의 속성과 자식이 있어야 하며, 표에 없는 요소는 올 수
+없습니다. 오류는 소스의 오류와 같은 형식으로, XML 파일의 줄과 칸을 붙여 한 번에 모두 나오고, 종료 코드는 1입니다. 태그가 맞물리지 않을 때만 그
+위치에서 읽기를 그칩니다. `--diag-json`을 주면 JSON으로도 나옵니다.
 
 ```text
-fill.xml:47:23: warning: unknown <binary> op "pow"; read as "add"
+fill.xml:47:23: error: unknown <binary> op "pow": write one of add, sub, mul, div, mod, eq, ne, lt, le, gt, ge, and, or, bitand, bitor, bitxor, shl, shr
 ```
 
-다음은 오류이고 종료 코드가 1입니다. 표의 메시지에서는 앞의 위치를 뺐습니다.
+표의 메시지에서는 앞의 위치를 뺐습니다.
 
 | 입력 | 메시지 |
 |---|---|
-| `<yiri>` 루트가 없거나 닫히지 않았습니다. 안쪽의 닫는 태그 하나가 빠져도 마찬가지입니다 | `missing <yiri> root element: put the items between <yiri version="1.0"> and </yiri>` |
-| 식의 자식이 모자랍니다 | `<binary> needs 2 operand(s), has 1: add the missing expression element(s)` |
-| 문장이 올 곳에 모르는 요소가 있습니다 | `unknown statement element <leave>: write one of let, const, assign, …` |
+| 자식이 빠졌습니다 | `<for> has no <step>: add one, empty if nothing stands there`, `<cond> holds no expression: put one expression element in it`, `<binary> needs 2 operand(s), has 1: add the missing expression element(s)` |
+| 자식이 하나 더 있습니다 | `<step> holds one statement; this one is too many` |
+| 표에 없는 요소가 있습니다 | `<note> has no place in <fn>, which holds <annotation>, <param>, <returns>, <body>`, `unknown statement element <leave>: write one of let, const, assign, …` |
 | 문장이 올 곳에 식이 있습니다 | `<ident> is an expression, not a statement: put it inside <exprstmt>` |
-| 문장에 있어야 하는 식이 없습니다 | `<if> has no <cond>: add one with an expression in it`, `<cond> holds no expression: put one expression element in it` |
-| 수를 쓸 곳의 값이 수로 시작하지 않습니다 | `<lit> value "abc" is not an integer: write digits, as in 16 or 0x10` |
+| 요소 사이에 텍스트가 있습니다 | `text between the elements means nothing here: write a value as an element, as in <lit kind="int" value="1" />` |
+| 속성이 빠졌습니다 | `<resource> has no name: write name="..."` |
+| 소스에 쓸 수 없는 이름입니다 | ``"a b" is not a name: write letters, digits and `_`, …`` |
+| 집합에 없는 `op`나 `kind`입니다 | `unknown <binary> op "pow": write one of add, sub, …` |
+| 값이 `kind`에 맞는 표기가 아닙니다 | `<lit> value "1.5" is not an integer: write digits, as in 16 or 0x10`, `<lit> value "1" is neither true nor false: write one of the two` |
 | 수가 64비트에 들어가지 않습니다 | `<lit> value "1e400" is out of range for a 64-bit float` |
+| 배열의 길이가 1 이상 2147483647 이하의 10진수가 아닙니다 | ``array length must be a positive integer literal: write `T[N]` with N >= 1, not `float[0]` ``, `array length 2147483648 is too large: …` |
+| `<step>` 안의 문장이 루프를 떠납니다 | `<return> cannot stand in the <step> of a <for>, which always goes on to the <cond>; leave the loop in the <body> or with the <cond>` |
+| 중첩이 500단계보다 깊습니다. 첫 피연산자가 다시 `<binary>`인 것은 단계로 세지 않습니다 | `this expression nests more than 500 levels deep, …`, `this statement stands more than 500 levels deep, …` |
+| 닫는 태그의 이름이 다르거나 닫는 태그가 빠졌습니다 | `</else> closes <then>: write </then>, …`, `not closed at the end of the input: <yiri>` |
+| `<yiri>` 루트가 없습니다 | `missing <yiri> root element: put the items between <yiri version="1.0"> and </yiri>` |
 
-자식은 `<binary>`와 `<index>`가 2개, `<ternary>`가 3개, `<unary>`와 `<member>`, `<method>`가 1개는 있어야 합니다.
+읽을 때 오류가 아니라 경고가 나오는 것은 세 가지입니다. 64비트를 넘는 16진수, `inf`와 `nan`, 아무 일도 하지 않는 어노테이션입니다.
 
-다음은 경고 한 줄을 출력하고 계속 읽습니다. 종료 코드는 바뀌지 않습니다. 도구를 만드는 동안에는 `--deny-warnings`를 주어 경고가 있으면 1로 끝나게
-하세요.
-
-| 입력 | 읽는 방법 | 메시지 |
-|---|---|---|
-| 집합에 없는 `op` | `<binary>`는 `add`, `<unary>`는 `not`, `<assign>`은 `assign`으로 | `unknown <binary> op "pow"; read as "add"` |
-| 집합에 없는 `kind` | `int`로 | `unknown literal kind "long"; read as "int"` |
-| 수 뒤에 다른 글자가 있습니다 | 앞의 수로 | `<lit> value "1.5" is not an integer; read as 1` |
-| `bool`의 값이나 `inout`이 `true`도 `false`도 아닙니다 | `false`로 | `<lit> value "1" is neither true nor false; read as false` |
-| `<let>`, `<return>`, `<exprstmt>`에 식 대신 모르는 요소가 있습니다 | 식이 없는 것으로 | `<note> is not an expression; <return> is read without one` |
-| 속성값에 따옴표가 없습니다 | 그다음 큰따옴표 안의 텍스트를 값으로 | ``the value of attribute `op` is not in quotes`` |
-| 닫는 태그의 이름이 다릅니다 | 가장 안쪽의 열린 요소를 닫습니다 | `</else> closes <then>` |
-| 열린 요소가 없는데 닫는 태그가 있습니다 | 버립니다 | `stray </x> ignored` |
-| 끝날 때까지 닫히지 않은 요소가 있습니다 | 그 요소를 버립니다. 루트를 버리면 위의 오류가 이어집니다 | `not closed at the end of the input, dropped: <yiri>` |
-
-최상위나 식의 자식 위치에 있는 모르는 요소는 메시지 없이 무시합니다.
-
-이름이나 타입이 틀린 것은 그다음 단계에서 보통의 진단으로 나옵니다. 속성 이름을 잘못 쓰면 값이 빈 것으로 읽혀, `undefined name`처럼 원인과 동떨어진
-메시지가 나올 수 있습니다. 위치는 그 요소를 가리킵니다.
+문서에 오류가 없으면 다음 단계에서 소스와 똑같이 이름과 타입을 검사하고, 문제는 보통의 진단으로 나옵니다. 위치는 그 요소를 가리킵니다.
 
 ## 도구에서 고치는 예
 

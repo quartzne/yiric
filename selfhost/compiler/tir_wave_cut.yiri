@@ -317,6 +317,8 @@ fn tw_ann_arg(inout f: Func, key: string, fallback: string) -> string {
     return fallback;
 }
 
+const TW_PLAN_MAX = 1048576;
+
 fn tw_ann_int(inout f: Func, key: string, fallback: int) -> int {
     let ai: int = tw_fn_ann(f, "wavefront");
     if ai < 0 { return fallback; }
@@ -1303,6 +1305,15 @@ fn tw_shape(inout m: TMod, inout sl: TWSlice) {
             from = "1, the least it can be";
         }
         tw_warn(sl, lsrc, "the number of rounds of `" + f + "`'s bounce loop cannot be counted, so the manifest's `bounces` is " + from + ": the stages run that many rounds without testing the condition, which can differ from the megakernel; " + shape_note + "do not change `" + iv + "` in its body");
+    }
+    if sl.bounces > 4294967295 {
+        tw_err(sl, lsrc, "the bounce loop of `" + f + "` runs " + int_to_str(sl.bounces) + " rounds, more than a manifest can hold: give it a smaller bound");
+        return;
+    }
+    let per: int = 1;
+    if sl.material { per = 7; }
+    if sl.bounces * per > TW_PLAN_MAX {
+        tw_warn(sl, lsrc, "the bounce loop of `" + f + "` runs up to " + int_to_str(sl.bounces) + " rounds, and the plan of the host lists every dispatch of every round, at most " + int_to_str(TW_PLAN_MAX) + ": give the loop a smaller bound, or let the host ask for fewer bounces");
     }
     sl.body = tw_body_start(m, sl.lh);
     if sl.body < 0 {

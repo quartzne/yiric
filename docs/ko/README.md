@@ -19,6 +19,7 @@ yiri가 무엇인지는 저장소의 [README](../../README.ko.md)에서 설명�
 |---|---|
 | 매니페스트를 읽어 버퍼를 만들고, 바인딩하고, 디스패치합니다 | [호스트 계약](host-contract.md) |
 | `yiri::manifest`를 링크한 작은 프로그램을 봅니다 | [`samples/host-plan`](../../samples/host-plan) |
+| 커널을 Vulkan에서 실행해 그림을 저장하는 완전한 프로그램을 봅니다 | [`samples/render`](../../samples/render/README.ko.md) |
 | 매니페스트를 기계로 검사합니다 | [`schema/yiri-manifest-v1.schema.json`](../../schema/yiri-manifest-v1.schema.json) |
 | GPU가 멈추거나 장치를 잃은 원인을 찾습니다 | [GPU가 멈추거나 장치를 잃을 때](gpu-tracking.md) |
 | 새 버전으로 바꿔도 되는지 판단합니다 | [버전과 호환](compatibility.md) |

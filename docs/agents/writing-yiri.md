@@ -4,8 +4,8 @@ This is for a coding agent that has to write or change a `.yiri` kernel and has 
 compiles as it stands; blocks with a `// ...` line are fragments. Quoted messages are what `yiric` prints, with `…` where a name or the rest of the
 sentence was cut.
 
-yiri looks like HLSL written with `fn` and `let`. Do not rely on that: section 13 lists programs that compile and mean something else than they would
-in HLSL. Read it before you write arithmetic with pixel coordinates.
+yiri looks like HLSL written with `fn` and `let`. Do not rely on that: a real number never becomes an integer by itself (section 6), and section 13
+lists programs that compile and mean something else than they would in HLSL. Read both before you write arithmetic with pixel coordinates.
 
 The full reference is [docs/en/language.md](../en/language.md). What an engine does with the result is in
 [docs/en/host-contract.md](../en/host-contract.md).
@@ -44,8 +44,8 @@ build, and output belongs below `build/`, which git ignores.
 | command | what it proves |
 |---|---|
 | `yiric k.yiri -o out/k --deny-warnings` | the whole compiler accepts it. **Use this as your gate** |
-| `yiric k.yiri --check --deny-warnings` | the same errors and warnings as above, without writing files. Of a library (no `@kernel`) only the syntax and the types |
-| `yiric k.yiri -o out/k --target dxil` | dxc accepts it, and D3D12 can lay out its resources and take its thread group. Needs dxc |
+| `yiric k.yiri --check --deny-warnings` | the same errors and warnings as above, without writing files. With `--target dxil` also what D3D12 refuses, without dxc. Of a library (no `@kernel`) only the syntax and the types |
+| `yiric k.yiri -o out/k --target dxil` | D3D12 takes it (section 4), and dxc accepts it. Needs dxc |
 | `yiric k.yiri -o out/k --schedule megakernel` | a `@wavefront` kernel also compiles as one shader (section 9) |
 | `spirv-val --target-env vulkan1.3 out/k.<entry>.spv` | the SPIR-V is valid |
 
@@ -183,13 +183,14 @@ and a `@wavefront` kernel cannot keep a `half` between stages. Use `float` unles
 | place | accepted besides the same type |
 |---|---|
 | `let x: T = e;`, `x = e;`, array elements | `int` ↔ `uint`, and an integer **literal** where `T` is `float` or `half` |
-| `x += e;` and the like | whatever `x + e` accepts (section 6), if its type may be assigned to `x`. `f += n` works for a `float` `f` and an `int` `n`, `n += f` does not. `v += 0.5` with `v: uint3` compiles and truncates |
+| `x += e;` and the like | whatever `x + e` accepts (section 6), if its type may be assigned to `x`. `f += n` works for a `float` `f` and an `int` `n`; `n += f` and `v += 0.5` with `v: uint3` do not |
 | `return e;` | `int` ↔ `uint` only. `return 1;` in a function that returns `float` is an error |
-| a function argument | any number to any number (`float` to `int` truncates without a warning; an `inout` argument is converted in both directions). Vectors must match exactly |
-| a field in a struct constructor, an argument of `ray_make` | any number; for a vector field also a scalar (it repeats) or a vector of the same size |
-| `const x: T = e;` | the same as the row above, with a warning if `e` is not already allowed by the first row |
+| a function argument | any number to any number, but never `float` or `half` to `int` or `uint`: write `f(int(x))`. An `inout` argument is converted in both directions, so an `int` variable does not fit a `float` parameter. Vectors must match exactly |
+| a field in a struct constructor, an argument of `ray_make` | any number, but never a real one for an integer; for a vector field also a scalar (it repeats) or a vector of the same size. A field also takes a `bool` for a number and a number for a `bool` |
+| `const x: T = e;`, the `let` of a `for` | any number, **even a real one for an integer, which is cut**; a `const` also takes a scalar or a vector of the same size for a vector. A warning if `e` is not already allowed by the first row |
 | a condition of `if`, `while`, `for`, `do`, `?:` | any number: true if not 0 |
-| the index of a buffer | any scalar. What is not `int` or `uint` becomes `uint` |
+| the index of a buffer, an array or a vector | `int` or `uint`: write `buf[uint(x)]` |
+| the coordinates of a texture | nothing: exactly the types of section 4 |
 
 `-1` is not a literal but a negation, so `let x: float = -1;` is an error. Write `-1.0`. Where the table does not say so, vectors do not convert by
 themselves: from `uint3` to `int3` write `int3(v)`.
@@ -263,21 +264,23 @@ fn read_everything(@dispatch_id p: uint3) {
 **Buffer layout** is std430: a 3-component vector is 12 bytes, aligned to 16; a struct is padded to its largest alignment. The manifest gives the size
 of an element as `stride`. A `constant<S>` is laid out as std140.
 
-**If the kernel must also run on D3D12**, `--target dxil` refuses:
+**If the kernel must also run on D3D12**, `--target hlsl` and `--target dxil` refuse (`--check --target dxil` says it without dxc):
 
 - `buffer<float3>`, `buffer<int3>`, `buffer<uint3>`: use `float4`, or put the vector into a struct.
-- a matrix anywhere in a `buffer` or a `constant`.
-- a struct with a `half` or a `ray` in a `buffer`.
-- a `half`, `hit`, `ray` or struct as a field of a `constant`.
-- a `constant<S>` with a hole: follow each `float3` directly with a scalar, start a `float2` at a multiple of 8, and fill the end to a multiple of the
-  largest alignment (16 if there is a 3- or 4-component vector, 8 if there is only a 2-component one). `Camera` above does this. Structs in a `buffer`
-  need no such care; the compiler pads them.
+- `float3x3` in a `buffer`: use three `float3` fields.
+- a field of a `constant` that HLSL puts elsewhere: a `float3` right after one scalar, a scalar after a struct that does not fill its last 16 bytes.
+  Put wide fields first or fill the gap. `Camera` above does this. Structs in a `buffer` need no such care; the compiler pads them.
+- an element of a `buffer` above 2048 bytes, `.sample` on an integer texture.
+- a kernel that never ends: every way through it leads to a loop such as `while true` without `break` or `return`. An endless loop that only some
+  inputs reach is refused by dxc. For SPIR-V both compile without a word and hang the GPU.
 - a thread group of more than 1024 threads, or with more than 64 in `z`.
+- blocks nested more than 256 deep in the HLSL, those of called functions and each `else if` included.
 
 **Kernels.** `@kernel` and `@numthreads(x, y, z)` (three positive integer literals) are required, a return type is not allowed. The parameters are
-system values: `@dispatch_id`, `@group_id`, `@group_thread_id` (`uint3`) and `@group_index` (`uint`). With `y` or `z` above 1 the host dispatches over
-width × height, otherwise over a ray count. A file may hold several kernels; they share the resources and get one entry each in the manifest. Do not
-call a kernel from another function.
+system values: `@dispatch_id`, `@group_id`, `@group_thread_id` (`uint3`) and `@group_index` (`uint`). They cannot be `inout`. With `y` or `z` above 1
+the host dispatches over width × height, otherwise over a ray count. A file may hold several kernels; they share the resources and get one entry each
+in the manifest. Their names must differ in more than upper and lower case, because each names a shader file. Do not call a kernel from another
+function.
 
 **Functions** return with `-> T`, or nothing. Parameters are copies and can be assigned; `inout x: T` writes back, and the call looks the same:
 `f(x)`. An `inout` argument may be a variable, a field, a swizzle, an element of an array or a buffer, a texel of a `rwtexture`. No overloading,
@@ -305,13 +308,14 @@ needs its parentheses.
 | operands of `+ - * / % & \| ^` | the result is |
 |---|---|
 | the same type | that type |
-| a vector and a scalar | **the vector's type**: `uint2 + 0.5` is `uint2` |
+| a vector and a scalar | the vector's type. `uint2 + 0.5` is an error |
 | two vectors of the same size | the type of the **left** one |
 | `float` and another scalar | `float` |
-| `int`, `uint`, `half` mixed | the type of the **left** one: `1 - h` with a `half` is `int` |
+| `int`, `uint`, `half` mixed | the type of the **left** one. `n - h` with an `int` `n` is an error, `1 - h` is `half` |
 
-The operation itself runs in the wider type (`int` < `uint` < `half` < `float`); then the result is converted to the type above, which truncates.
-**Convert integer vectors first:** `float2(pixel.xy) + 0.5`.
+The operation itself runs in the wider type (`int` < `uint` < `half` < `float`); then the result is converted to the type above. A real number never
+becomes an integer by itself: where the type above is an integer and one operand is not, it is an error. **Convert integer vectors first:**
+`float2(pixel.xy) + 0.5`.
 
 - `<<` and `>>` have the type of the left operand; the amount counts modulo 32. `>>` keeps the sign of an `int`.
 - Integers wrap at 32 bits. `/` truncates toward zero, `%` has the sign of the left operand. Division by zero gives an undefined value. `%` works on
@@ -322,7 +326,9 @@ The operation itself runs in the wider type (`int` < `uint` < `half` < `float`);
 - `a && b` and `a || b` skip `b` when `b` calls a function of yours or a method, reads a resource or does an atomic operation, so
   `i < buf.len() && buf[i] > 0.0` is safe. A wave function in `b` always runs. `c ? a : b` **always evaluates both sides**.
 - `int` against `uint` compares as `uint`: `-1 < 1u` is false.
-- `c ? a : b` has the type of `a`. The condition is a scalar, or a number vector of the width of `a` and `b`, which then selects per component.
+- `c ? a : b` has the type of `a`; `b` is converted unless that would cut it, and an integer literal beside a real number is real: `c ? 1 : 0.5` is
+  `float`. A `bool` beside a number is an error. The condition is a scalar, or a number vector of the width of `a` and `b`, which then selects per
+  component.
 - Swizzles use `xyzw` or `rgba`, not mixed, up to 4 letters, also on the left side: `v.xy = v.yx;`.
 - An argument may carry a name (`flags: 0u`). It must be the name of the parameter at that place, or it is an error: names do not reorder arguments.
   The names of the built-ins stand in section 7; `trace` has `scene`, `flags`, `mask`, `r`, and `.sample` has `s`, `uv` (`uvw` in 3D). The components
@@ -349,10 +355,10 @@ This is the whole list. `F` is `float`, `half` or a float vector; `N` is any num
 | `ray_make(origin: float3, tmin: float, dir: float3, tmax: float) -> ray` `ray_query() -> ray_query` | section 8 |
 
 **The result has the type of the first argument.** The other arguments widen to it: `max(v, 0.0)`, `lerp(a3, b3, t)`, `clamp(v, 0.0, 1.0)` work. Put
-the vector or the `float` first: `max(0.0, v)` does not compile, and `max(0, x)`, `pow(2, x)` and `lerp(0, 1, t)` give an `int`. A `uint` argument to
-a float function comes back as `uint`: write `sqrt(float(n))`.
+the vector first: `max(0.0, v)` does not compile. An integer literal in the first place becomes real beside a real number, so `max(0, x)`, `pow(2, x)`
+and `lerp(0, 1, t)` are real. Another integer there is an error if the result would be cut: write `sqrt(float(n))`. A `bool` is an error everywhere.
 
-A function of yours with the name of a built-in is called instead of it, in imported files too. Give it another name.
+A function or a struct of yours with the name of a built-in wins over it, in imported files too. Give it another name.
 
 Functions that do not exist, and what to write instead:
 
@@ -386,8 +392,9 @@ if q.committed() {
 }
 ```
 
-Write it in exactly this order. Keep `q` a `let` of the function that traces: no copy, no field, no array element, no parameter. To share code, put
-the whole query into a function that returns what you need. `q.trace` may be called again on the same `q`. The other methods take no arguments.
+Write it in exactly this order. Keep `q` a `let` of the function that traces: no copy, no field, no array element, no parameter, no return value. To
+share code, put the whole query into a function that returns what you need. `q.trace` may be called again on the same `q`. The other methods take no
+arguments; one is an error.
 
 - `h.t: float`, `h.primitive: uint` (triangle index), `h.instance: uint` (index of the instance, not its custom id), `h.bary: float2` (weights of
   vertices 1 and 2; vertex 0 has `1.0 - h.bary.x - h.bary.y`). There is no normal, material or geometry index: fetch them from your own buffers.
@@ -419,7 +426,7 @@ fn trace_paths(@dispatch_id dtid: uint3) {
 | `sort: "material"` | nine stages; hits are sorted by `@sort_key` before shading. Use it when shading is expensive and differs between hits |
 | `sort_buckets: N` | 1 to 1024, default 8. A key goes to bucket `key % N`. Give the number of different keys. Only with `sort: "material"` |
 | `queue: "…"` | a name for the queue. It chooses nothing |
-| `capacity: N` | queue size. Leave it out: the host then uses the ray count, and planning fails if it is smaller than that |
+| `capacity: N` | queue size, only with `sort: "material"`. Leave it out: the host then uses the ray count, and planning fails if it is smaller than that |
 
 The kernel must have this shape:
 
@@ -450,7 +457,8 @@ All three mean the same in the megakernel.
 - Everything that is still needed after a cut is stored in memory for every ray. Keep it small: read constants where they are used, do not carry
   arrays. The state cannot hold a `half`, a struct with a `ray` field, or an array of 3-component vectors, matrices, `ray` or `hit`.
 - The stages skip threads beyond the ray count. The megakernel does not, so keep the check if you compile both.
-- No other kernel may have the name of a stage (`<kernel>_init` …), and no resource the name of a generated buffer (`yiri_<kernel>_state` …).
+- No other kernel may have the name of a stage (`<kernel>_init` …), not even in other letter case, and no resource the name of a generated buffer
+  (`yiri_<kernel>_state` …).
 - Check the manifest: `"schedule": "wavefront"` and the expected `"bounces"`.
 
 ## 10. Threads and memory
@@ -499,6 +507,7 @@ again until it exits with 0. After a syntax error the parser continues and repor
 | `for-loop needs let` | `for (i = 0; …)` | `for (let i = 0; …)` |
 | ``undefined name `…` `` | a function that does not exist (`step`, `mul`, `round`), `half(x)`, `float3x3(…)`, a missing `resource` | section 7 |
 | `type mismatch` | a variable `int` or a negated literal where `float` is expected, a scalar for a vector, `int3` for `uint3`, a scalar as the first argument of a built-in or the first arm of `?:` where a vector is expected | convert: `float(n)`, `-1.0`, `float3(s)` |
+| `… which would cut the fraction; …`, `… would be cut; …` | a real number where the result or the parameter is an integer: `pixel.xy + 0.5`, `sqrt(n)`, `c ? n : 0.5`, `f(1.5)` | convert first, as the message says |
 | `return type mismatch` | `return 0;` in a function that returns `float` | `return 0.0;` |
 | `argument type mismatch` | a vector of another type or size | convert it |
 | ``argument 2 of `…` is named `…`, not `…`: …`` | names in another order than the parameters, or a wrong name | the declared order, or no names |
@@ -507,7 +516,10 @@ again until it exits with 0. After a syntax error the parser continues and repor
 | ``` `&&` and `\|\|` need bool operands ``` | a number used as a condition | compare it |
 | ``` `float3` takes one argument or components adding to 3 ``` | wrong number of components | count them |
 | ``` `…` is not assignable ``` | writing to a `const` or to a resource without an index | use a `let` |
-| ``duplicate name `…` `` | declared twice in a block; overloading; the same name in an imported file | rename |
+| ``` `…` returns nothing, so its call has no value; … ``` | `let x = f();`, `if f() { … }` with an `f` that has no `->` | call it as a statement |
+| ``an index into `…` must be an int or uint scalar, not `float`; …`` | `buf[x]` with a real number or a `bool` | `buf[uint(x)]` |
+| ``` `.sample` on a `texture2d` takes a `float2` coordinate, not a `uint2`: … ``` | a pixel number where a coordinate from 0 to 1 belongs | `t.load(id.xy)`, or `(float2(id.xy) + 0.5) / float2(t.size())` |
+| ``duplicate name `…` ``, ``duplicate field `…` …``, ``duplicate parameter `…` …`` | declared twice in a block; overloading; the same name in an imported file; two fields `pad` | rename |
 | ``` `t0` is reserved: … ``` | a name of `t` and digits | rename |
 | `resource type must be …` | `rwbuffer<…>`, `StructuredBuffer<…>` | section 4 |
 | ``unknown annotation `@…`: …`` | a misspelled name, `@groupshared` | the message lists the names that fit there |
@@ -528,16 +540,20 @@ again until it exits with 0. After a syntax error the parser continues and repor
 | ``` `cross` takes two 3-component vectors, not `float4`; … ``` | `cross(a4, b4)` | `cross(a4.xyz, b4.xyz)` |
 | ``` `…` is a resource, not a value: … ``` | a resource stored in a `let` or returned | use its name |
 | ``parameter `…` of `…` cannot be a `buffer<float>`: a resource cannot be copied; …`` | a resource as a parameter | use its name in the function |
-| ``a 2D texture is addressed with an `int2` or `uint2`, not a `uint3`; …`` | a `rwtexture2d` indexed with `uint3` | `t[id.xy]` |
+| ``a 2D texture is addressed with an `int2` or `uint2`, not a `uint3`; …`` | a `rwtexture2d` indexed with `uint3` or with real numbers | `t[id.xy]`, `t[int2(p)]` |
 | ``cannot assign to `…`: only the host writes a `constant<T>`; …`` | writing to `constant<S>` or `push<S>` | it is read-only |
 | ``` `…` is a `constant<…>` resource, which is read one field at a time, … ``` | `let c = camera;` | read its fields |
 | ``` `…` has 2 field(s), but the call gives 1; … ``` | an incomplete struct constructor | give every field |
 | ``` `…` returns a `float`, but this `return` gives no value; … ``` | `return;` in a function with a result | return a value |
-| `yiric: no @kernel entry point to compile` | you compiled a library | compile the file that imports it |
+| `yiric: no @kernel entry point to compile in …` | you compiled a library | compile the file that imports it |
 | ``` `…` is an HLSL reserved word, and the name of a kernel is … ```, ``kernel `…` has the name of an HLSL builtin that its own HLSL uses, …`` | with `--target hlsl`: a kernel called `sample`, `pass`, `linear` …, or a kernel `normalize` that calls `normalize` | rename the kernel |
 | ``the `module` line makes this a host file, …``, `this is a host file (…), …` | a `module` line, or an `enum` and no `@kernel` | remove it |
-| ``the elements of `…` are laid out differently in DXIL …`` | a layout D3D12 cannot take | section 4 |
-| ``… is a group of 2048 threads, and Direct3D 12 takes at most 1024, …`` | a thread group too large for `--target dxil` | a smaller group |
+| ``the elements of `…` are 12 bytes apart in HLSL and 16 in the manifest, …``, ``` `…` is at byte 4 in HLSL and at byte 16 in the layout of the manifest, … ```, ``the columns of the matrix `…` are 12 bytes apart in HLSL …`` | a layout D3D12 cannot take | section 4 |
+| ``one element of `…` takes 2052 bytes, and Direct3D 12 takes at most 2048; …`` | a large struct in a `buffer`, with `--target hlsl` or `dxil` | several buffers |
+| ``… is a group of 2048 threads, and Direct3D 12 takes at most 1024, …`` | a thread group too large for `--target hlsl` or `dxil` | a smaller group |
+| `this loop never ends: …`, `yiric: dxc failed for entry …` with the warning `nothing leaves this loop, …` | `while true` without a way out, with `--target hlsl` or `dxil` | `break` or `return`, on every path |
+| ``kernel `Blur` differs from kernel `blur` only in the case of its letters, …`` | the names of two kernels, or of a kernel and a stage | rename one |
+| ``kernel `…` makes more than 100000 calls, …`` | functions that call functions many times over: every call puts a copy into the shader | a loop, or fewer calls |
 | ``` `@wavefront` needs a bounce loop, and `…` has none: … ``` | no trace in the bounce loop, or it is inside a function | trace in the loop |
 | ``the number of rounds of `…`'s bounce loop must be known when the kernel is compiled; …`` | the loop head | section 9, rule 2 |
 | ``the bounce loop of `…` traces more than one ray at its top level, …`` | a second `q.trace` beside the first | put it into a function or into the hit branch |
@@ -555,15 +571,9 @@ A library file that uses a resource by name does not pass `--check` on its own; 
 
 | you write | what happens | write |
 |---|---|---|
-| `(pixel.xy + 0.5) / float2(size)` | the sum is `uint2`, the quotient too: always 0 | `(float2(pixel.xy) + 0.5) / float2(size)` |
-| `n * 0.5` or `0.5 * n` with `n: int3` | the result is `int3`, truncated | `float3(n) * 0.5` |
-| `max(0, x)` `pow(2, x)` `lerp(0, 1, t)` | the first argument is `int`, so the result is `int` | `max(x, 0.0)` `pow(2.0, x)` `lerp(0.0, 1.0, t)` |
-| `sqrt(n)` with `n: uint` | a whole number | `sqrt(float(n))` |
-| `1 - h` with `h: half` | `int` | `one - h` with `let one: half = 1;` |
-| `c ? 1 : 0.5` | `int`; 0.5 becomes 0. A warning | `c ? 1.0 : 0.5` |
+| `const N: int = 2.5;` `for (let i: int = 0.5; …)` | the number is cut. A warning | `int(…)` where you mean it |
 | `i < n ? b[i] : 0.0` | `b[i]` is read even if `i` is out of range | an `if` |
-| your own `fn lerp(…)` | called instead of the built-in, also by imported files | another name |
-| `f(1.75)` with `f(i: int)` | 1, without a warning | `f(int(x))` where you mean it |
+| your own `fn lerp(…)` or `struct lerp` | used instead of the built-in, also by imported files | another name |
 | a function with a result that can reach its end | an undefined value. A warning | return on every path |
 | `if near { q.trace(…); }`, then `q.committed()` | undefined where the trace did not run | read `q` in the same branch |
 | `a[i]` with `i` out of range, also negative | the last element | check `i` |
@@ -571,11 +581,8 @@ A library file that uses a resource by name does not pass `--check` on its own; 
 | `p % n` with a negative `int` `p` | negative or 0, not a wrapped index | `(p + n) % n` while `p >= -n` |
 | `i < n` with `i: int` below 0 and `n: uint` | compared as `uint`: false | `i < int(n)` |
 | `0xFFFFFFFF`, `3000000000` | `int`, a negative number. A warning for the decimal one | add `u` |
-| `wave_active_sum(x > 1.0)` | a `bool`, not a count | `wave_active_sum(x > 1.0 ? 1u : 0u)` |
 | `c.x = 1.0;` on a `const` vector | changes it, with a warning | use a `let` |
-| `.sample` on `texture2d<uint>` | compiles for SPIR-V with a warning, dxc refuses it | `.load` |
-| `t.sample(s, pixel.xy)` on a `texture2d` | pixel numbers are taken as coordinates from 0 to 1 | `t.sample(s, (float2(pixel.xy) + 0.5) / float2(t.size()))` |
-| `image[p]` with `p: float2` on a `rwtexture2d` | truncated to a texel | `image[uint2(p)]` where you mean it |
+| `.sample` on `texture2d<uint>` | compiles for SPIR-V with a warning; `--target hlsl` and `dxil` refuse it | `.load` |
 | `break;` in a `switch` in a loop | the loop goes on | a flag, or `return` |
 
 ## 14. Complete kernels
@@ -942,6 +949,6 @@ fn ambient_occlusion(@dispatch_id point: uint3) {
 2. `spirv-val --target-env vulkan1.3` accepts every `.spv`.
 3. If D3D12 matters: `--target dxil` works.
 4. For a `@wavefront` kernel: the manifest says `"schedule": "wavefront"` with the right `"bounces"`, and `--schedule megakernel` compiles too.
-5. You went through section 13 once for every line that mixes integers and floats.
+5. You went through section 13 once.
 6. Threads outside the image or the ray count return early, and every buffer index is in range.
 7. New resources are appended, not inserted, if a host already binds this kernel by slot.

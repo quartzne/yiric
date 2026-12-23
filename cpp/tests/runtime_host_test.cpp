@@ -94,6 +94,32 @@ std::vector<uint32_t> module_with(std::vector<uint32_t> caps, uint32_t version =
   return w;
 }
 
+void a_group_that_the_device_cannot_hold_is_refused() {
+  VkPhysicalDeviceLimits limits{};
+  limits.maxComputeWorkGroupInvocations = 1024;
+  limits.maxComputeWorkGroupSize[0] = 1024;
+  limits.maxComputeWorkGroupSize[1] = 1024;
+  limits.maxComputeWorkGroupSize[2] = 64;
+  const auto problem = [&](uint32_t x, uint32_t y, uint32_t z) {
+    std::vector<uint32_t> w = module_with({1});
+    w.insert(w.end(), {(5u << 16) | 15u, 5, 1, 0x6b, 0});
+    w.insert(w.end(), {(6u << 16) | 16u, 1, 17, x, y, z});
+    w.insert(w.end(), {(2u << 16) | 19u, 2});
+    return yiri::vk::detail::group_problem(w, limits, "GPU X");
+  };
+  CHECK(problem(64, 1, 1).empty());
+  CHECK(problem(1024, 1, 1).empty());
+  CHECK(problem(16, 16, 4).empty());
+  CHECK(contains(problem(2048, 1, 1), "2048 x 1 x 1") && contains(problem(2048, 1, 1), "GPU X"));
+  CHECK(contains(problem(1, 1, 65), "1024 x 1024 x 64"));
+  CHECK(contains(problem(64, 32, 1), "1024 threads"));
+  CHECK(!problem(1024, 1024, 64).empty());
+  CHECK(!problem(0xffffffffu, 0xffffffffu, 0xffffffffu).empty());
+  std::vector<uint32_t> cut = module_with({1});
+  cut.insert(cut.end(), {(6u << 16) | 16u, 1, 17, 9999});
+  CHECK(yiri::vk::detail::group_problem(cut, limits, "GPU X").empty());
+}
+
 void a_shader_that_the_device_cannot_run_is_refused() {
   using yiri::vk::ShaderSupport;
   const ShaderSupport all;
@@ -205,6 +231,7 @@ int main() {
   group_counts_do_not_wrap();
   kernels_get_the_features_the_device_offers();
   a_shader_that_the_device_cannot_run_is_refused();
+  a_group_that_the_device_cannot_hold_is_refused();
   the_support_is_what_the_device_says();
   a_broken_shader_file_is_an_error();
   the_trace_hint_fits_the_situation();

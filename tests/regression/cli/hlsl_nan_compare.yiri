@@ -1,0 +1,13 @@
+resource f: buffer<float>;
+resource n: buffer<int>;
+fn is_number(v: float) -> bool { return v == v; }
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let x = f[1];
+    if x != x { f[2] = 0.0; }
+    if !is_number(f[3]) { f[4] = 0.0; }
+    let i = n[1];
+    if x != f[5] { f[6] = 0.0; }
+    if i >= n[2] { n[3] = i; }
+}

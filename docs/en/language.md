@@ -101,7 +101,7 @@ dispatch the kernel.
 If you know HLSL, these are the differences that you run into first:
 
 - The ternary operator always evaluates both sides. Use `if` for a range check ([The ternary operator](#the-ternary-operator)).
-- When types are mixed, the result has the type of the left operand or of the first argument. `min(0, x)` is an integer
+- A floating-point number never becomes an integer implicitly. `id.xy + 0.5` is an error, so write `float2(id.xy) + 0.5`
   ([Types in arithmetic](#types-in-arithmetic), [Arguments of different types](#arguments-of-different-types)).
 - Where a `float` is expected, you can write `1` but not `-1` ([Type conversion](#type-conversion)).
 - There is no matrix product. `*` on matrices multiplies component by component ([Matrices](#matrices)).
@@ -115,8 +115,9 @@ If you know HLSL, these are the differences that you run into first:
 `//` starts a comment that runs to the end of the line. `/* … */` is a comment up to the closing `*/`. Comments with `/* */` do not nest. If the `*/`
 is missing, the rest of the file is a comment, and the compiler warns.
 
-Outside comments and strings, only ASCII characters are allowed. Any other character is an `unexpected character` error. A BOM at the start of the
-file is an error too. Spaces and line breaks separate tokens and have no other meaning.
+Outside comments and strings, only ASCII characters are allowed. A name with any other character is an `is not a name` error, reported once per name.
+Symbols and invisible spaces are `unexpected character` and `unexpected invisible character` errors. Save the file as UTF-8 without a BOM. If it
+starts with a BOM, or if text outside comments is not UTF-8, an error says so. Spaces and line breaks separate tokens and have no other meaning.
 
 ### Names
 
@@ -130,9 +131,12 @@ A name starts with an ASCII letter or `_`, followed by ASCII letters, digits and
   `YiriWorkItem_<kernel>`.
 - The names of types and built-in functions (`buffer`, `ray`, `hit`, `min` …) are not keywords, so you can use them as variable names.
 - If you declare a **function** with the name of a built-in function, your function is called instead of the built-in one. This includes declarations
-  and calls in imported files. A call whose number of arguments fits only the built-in function goes to the built-in function. The name of a type that
-  has a constructor (`float` `int` `uint` `bool`, the vectors, `ray_query`) is always the constructor. A function with such a name is never called,
-  and the compiler warns. The name of a kernel does not hide a built-in function.
+  and calls in imported files. A call whose number of arguments fits only the built-in function goes to the built-in function. The same is true for a
+  **struct**: if you declare `struct reflect { … }`, a call `reflect(…)` with as many values as the struct has fields creates that struct. The name of
+  a type that has a constructor (`float` `int` `uint` `bool`, the vectors, `ray_query`) is always the constructor. A function with such a name is
+  never called, and the compiler warns. The name of a kernel does not hide a built-in function.
+- The name of a kernel becomes a part of the name of its shader file. Two kernels whose names differ only in upper and lower case are therefore an
+  error. A kernel whose name differs only in this way from a stage that `@wavefront` generates (`<kernel>_init` …) is an error too.
 - `--target hlsl` reports an error if the name of a kernel is an HLSL reserved word or type (`linear`, `sample`, `pass` …), or if a kernel uses the
   HLSL built-in function of the same name. The reason is that the name of the entry point cannot be changed in that file. `--target dxil` compiles
   such a kernel. For other declarations, only the name inside the HLSL is changed (with a warning if it is a reserved word), and the manifest keeps
@@ -217,8 +221,9 @@ There are `float3x3` and `float4x4`, but you can do little with them. You can us
 them from buffers and write them to buffers, and apply `+ - * /` component by component to two matrices of the same type. **`*` is not the matrix
 product. It multiplies component by component.**
 
-There is no constructor, no element access (`m[0]`), no matrix-vector product, no product with a scalar, no remainder `%`, no negation `-m` and no
-comparison. If you need a transform, store the rows as `float4` and multiply with `dot`.
+There are no matrices of other sizes (`float2x2`, `float3x4` …). As the type of a field, a parameter or a buffer element, they are errors. There is no
+constructor, no element access (`m[0]`), no matrix-vector product, no product with a scalar, no remainder `%`, no negation `-m` and no comparison. If
+you need a transform, store the rows as `float4` and multiply with `dot`.
 
 ```yiri
 struct Transform {
@@ -328,19 +333,21 @@ These are the places where values are converted implicitly, and what each place 
 |---|---|---|
 | `let x: T = e;`, `x = e;`, elements in an array constructor | The same type; conversion between `int` and `uint`; an integer literal where `float` or `half` is expected | Error |
 | `return e;` | The same type; conversion between `int` and `uint`. Integer literals are not converted either, so `return 1;` in a `float` function is an error | Error |
-| Compound assignment such as `x += e;` | If the type of `x + e` can be assigned to `x`, or if `e` is an integer literal | Error |
-| Argument of a function | The same type; conversion between all numeric scalars (`int` `uint` `float` `half`). With `inout`, the value is also converted on its way back | Error |
-| Argument of a struct constructor or of `ray_make` | Scalar to scalar, scalar to vector, vector to vector of the same width | Code-generation error |
+| Compound assignment such as `x += e;` | If `x + e` is allowed ([Types in arithmetic](#types-in-arithmetic)) and its type can be assigned to `x` | Error |
+| Argument of a function | The same type; conversion between numeric scalars, but not from a floating-point number to an integer. With `inout`, the same rule applies to the value on its way back, so an `int` variable cannot be passed to a `float` parameter | Error |
+| Value in a struct constructor | Scalar to scalar (`bool` too), scalar to vector, vector to vector of the same width, but not a floating-point number to an integer | Error |
+| Argument of `ray_make` | Numeric scalar to numeric scalar, scalar to vector, vector to vector of the same width. `bool` is not accepted | Error |
 | `const` with a type | Numeric scalar to numeric scalar, scalar to vector, vector to vector of the same width. Conversions that an assignment does not allow cause a warning | See [Constants](#constants) |
 | Condition of `if`, `while`, `for`, `do` | `bool` and numeric scalars (true if not 0) | Code-generation error |
-| Index of a buffer | A scalar. If it is neither `int` nor `uint`, it is converted to `uint` | Code-generation error |
+| Index of a buffer, an array or a vector | An `int` or `uint` scalar | Error. Write `buf[uint(x)]` |
+| Coordinates of a texture | The type in the table of [Textures](#textures) | Error |
 
 Three points need care:
 
-- **Only integer literals become floating-point numbers implicitly.** `let a: float = 1;` works, but `let a: float = -1;` is an error, because `-1` is
-  not a literal but an expression. Write `-1.0`. The `N` of `const N = 3;` is not a literal either.
-- **Function arguments and struct constructors silently truncate a floating-point number where an integer is expected.** If you pass 2.7 to an `int`
-  parameter, it becomes 2.
+- **In a `let` and in an assignment, only integer literals become floating-point numbers implicitly.** `let a: float = 1;` works, but
+  `let a: float = -1;` is an error, because `-1` is not a literal but an expression. Write `-1.0`. The `N` of `const N = 3;` is not a literal either.
+- **A floating-point number never becomes an integer implicitly.** To drop the fraction, write `int(x)` or `uint(x)`. The exceptions are a `const`
+  with a type and the `let` of a `for`, and there the compiler warns.
 - An assignment does not convert the component type of a vector. `let p: int2 = id.xy;` is an error. Write `int2(id.xy)`.
 
 ### Memory layout
@@ -368,13 +375,13 @@ A scalar fits into the 4 bytes after a 3-component vector. `{ pos: float3, id: u
 `constant<T>` is laid out as std140. This is the same as above, except that the size and the alignment of nested structs, of `hit` and of the whole
 block are rounded up to a multiple of 16. A `hit` therefore takes 32 bytes.
 
-If the kernel is also meant for D3D12, there are more restrictions. `--target dxil` refuses declarations whose layout in DXIL would differ from the
-table above.
+If the kernel is also meant for D3D12, there are more restrictions. `--target hlsl` and `--target dxil` refuse a resource that the kernel uses if its
+layout in HLSL would differ from the table above.
 
-- `buffer<T>`: when `T` is a 3-component vector or a matrix, or when `T` is a struct that contains a matrix, `half` or `ray`.
-- `constant<T>`: when there is a hole between fields or at the end, or when a field is a matrix, `half`, a struct, `hit` or `ray`. Put one scalar
-  after a `float3`, and fill the end with fields up to a multiple of the largest alignment. A struct in which every field is a `float4` is never
-  refused.
+- `buffer<T>`: when `T` is a 3-component vector, or when `T` contains a `float3x3`.
+- `constant<T>`: when HLSL puts a field in a different place. Examples are a `float3` directly after a `uint`, and a `float` after a struct that does
+  not fill its last 16 bytes. Put the large fields first, or add fields that fill the gap. The whole rule is in
+  [host-contract.md](host-contract.md#element-layout-and-stride).
 
 ## Declarations
 
@@ -435,9 +442,11 @@ kernel does not use is left out of the manifest for that kernel, and the numbers
 **A resource is not a value.** You cannot store it in a variable or pass it to a function (code-generation error). Inside a function, use it directly
 by its name.
 
-**Buffers.** There is no separate type for read-only buffers. Unlike an array index, a buffer index is not clamped. A negative constant index
-(`buf[-1]`) is an error, but apart from that, reading or writing out of range is undefined, so compare the index with `buf.len()` first. `buf.len()`
-is the number of elements that fit into the bound buffer, and its type is `uint`. If the element is a struct, you can read and write a single field.
+**Buffers.** There is no separate type for read-only buffers. A type that cannot be an element is an error where the buffer is declared, even if you
+never use the buffer: a name that is not declared, a matrix that does not exist such as `float2x2`, a `sampler` or another buffer, or a `ray_query`.
+The index is an `int` or `uint` scalar. Unlike an array index, it is not clamped. A negative constant index (`buf[-1]`) is an error, but apart from
+that, reading or writing out of range is undefined, so compare the index with `buf.len()` first. `buf.len()` is the number of elements that fit into
+the bound buffer, and its type is `uint`. If the element is a struct, you can read and write a single field.
 
 **`constant<T>` and `push<T>`.** You can only read them field by field. Using the resource as a whole, as in `let c = camera;`, or assigning to a
 field is a code-generation error. If a field of a `constant<T>` is a struct, you can read that field as a whole.
@@ -481,8 +490,8 @@ does not belong to the field at its position is an error. The names of [function
 
 A field can be a scalar, a vector, a matrix, an array, another struct, `ray` or `hit`. A `ray_query` or a resource as a field is an error. A struct
 cannot contain itself either. Containing itself through another struct or an array is also an error, reported at that field. To refer to another value
-of the same type, keep the values in a buffer and store an index. Field names must be unique. There are no methods and no default values, and structs
-cannot be compared (error).
+of the same type, keep the values in a buffer and store an index. Field names must be unique. If two are the same, the second one is an error, so name
+the fields that only fill gaps `pad0`, `pad1` and so on. There are no methods and no default values, and structs cannot be compared (error).
 
 If you declare a struct named `ray` or `hit`, it is used in place of the built-in type. The compiler warns, because the generated code is wrong if the
 fields differ.
@@ -516,9 +525,10 @@ If a constant is declared with a type and the initializer has a different one, t
 | Between a number and `bool`: `const B: bool = 1;` | Converted, with a warning | Warning. The constant has the type of the initializer |
 | No conversion possible: `const X: float = float3(1.0);` | Warning. Using the constant is a code-generation error | Warning. The constant has the type of the initializer |
 
-Most mistakes in the initializer of a module `const` cause only a warning, for example an unknown name or an index out of range. If you use a constant
-with an unknown name in it, the kernel does not compile. Using a constant whose initializer refers to the constant itself is an error, even if the
-reference goes through other constants.
+Some mistakes in the initializer of a module `const` give a wrong value: an index out of range, a floating-point number that would be cut to an
+integer, a constructor with the wrong number of components, a swizzle with a component that the vector does not have. They are errors if a kernel uses
+the constant and warnings if none does. An unknown name only causes a warning. If you use a constant with an unknown name in it, the kernel does not
+compile. Using a constant whose initializer refers to the constant itself is an error, even if the reference goes through other constants.
 
 The value of a `half` constant is the nearest `half`. With `const H: half = 50001;`, `float(H)` is 50016.
 
@@ -549,8 +559,9 @@ fn test(@dispatch_id id: uint3) {
 ```
 
 - The return type is written as `-> type`. If the function returns nothing, leave it out (`-> void` is accepted too). A call to such a function can
-  only be a statement.
-- Parameters are passed by value. If the function changes a parameter, nothing changes for the caller. Parameter names must be unique.
+  only be a statement. Using it as a value (`x = float4(f());`, `if f() { … }`) is an error.
+- Parameters are passed by value. If the function changes a parameter, nothing changes for the caller. Parameter names must be unique (if two are the
+  same, the second one is an error).
 - You can name the arguments of a call: `schlick(cosine: a, f0: 0.04)`. A name must be that of the parameter at its position (otherwise it is an
   error), and names do not change the order. You can also name only some of the arguments. For built-in functions and methods, use the names in the
   tables of [Built-in functions](#built-in-functions). The values in the constructor of a vector or an array and the first argument of an atomic
@@ -588,9 +599,10 @@ fn show_ids(
 A function marked `@kernel` is the entry point of a shader. The following rules apply to kernels, and breaking one is an error:
 
 - It must have `@numthreads(x, y, z)`: three integer literals of 1 or more, whose product fits in 32 bits. The compiler does not check whether they
-  exceed the limits of the device. However, `--target dxil` refuses a kernel that exceeds the limits of D3D12 ([Limits](#limits)).
+  exceed the limits of the device. However, `--target hlsl` and `--target dxil` refuse a kernel that exceeds the limits of D3D12
+  ([Limits](#limits)).
 - It has no return type.
-- Every parameter must have a system-value annotation. A kernel without parameters is allowed.
+- Every parameter must have a system-value annotation, and it cannot be `inout`. A kernel without parameters is allowed.
 
 | Annotation | Type | HLSL | GLSL |
 |---|---|---|---|
@@ -640,7 +652,8 @@ Any other annotation there is an error, and so is an annotation on any other sta
 There is `=`, and there are the compound assignments `+=` `-=` `*=` `/=` `%=` `&=` `|=` `^=` `<<=` `>>=`. The left side is a variable, a field, a
 swizzle, an element of an array or a component of a vector, a buffer element, or a texel of a read-write texture.
 
-`i++;` `++i;` `i--;` `--i;` are short for `i += 1;` and `i -= 1;`. They also work for floating-point numbers and vectors.
+`x op= e` follows the same rules as `x op e`. `i++;` `++i;` `i--;` `--i;` are short for `i += 1;` and `i -= 1;`. They also work for floating-point
+numbers and vectors, but not for `bool` (error).
 
 Assignments and `++` are statements, not expressions. `a = b = 1;`, `if (a = 1)` and `x = i++;` are errors. `+=` on a buffer element consists of three
 operations: it reads, adds and writes. If several threads do this to the same element, some of the additions are lost. Use
@@ -709,7 +722,8 @@ switch kind {
 - The selector is an `int` or `uint` scalar and is evaluated only once. Any other type is an error.
 - A `case` takes only an integer literal, an integer literal with one `-` in front, or the name of a module `const` that holds such a value. The name
   can have one `-` in front too. Arithmetic and local constants are errors.
-- The value of a label must fit the type of the selector. For a `uint`, `case -1:` is an error.
+- The value of a label must fit the type of the selector. For a `uint`, `case -1:` is an error. A hexadecimal number is taken as a bit pattern, so for
+  an `int`, `case 0xFFFFFFFF:` is -1. A name stands for the value of its constant.
 - Two labels with the same value, two `default` labels, and a `switch` with neither a `case` nor a `default` are errors. `default` is optional and can
   stand anywhere. Without a `default`, no case runs if no label matches.
 - **There is no fallthrough.** The last statement of a case must be `break;`, `continue;` or `return`, or an `if … else …` in which both sides end
@@ -758,8 +772,9 @@ Bitwise operators bind less tightly than comparisons, so use parentheses. `flags
 | Other scalars (a mix of `int`, `uint`, `half`) | The type of the **left** operand |
 
 The computation uses the wider of the two component types (`int` < `uint` < `half` < `float`), and the result is converted to the type in the table.
-Mixing vectors of different widths is a code-generation error. There is no arithmetic on `bool` (error). Matrices allow only `+ - * /` between two of
-the same type, component by component.
+**If the type in the table is an integer and one operand is a floating-point number, it is an error.** An integer literal becomes a `half` next to a
+`half` (`2 * h`). Mixing vectors of different widths is a code-generation error. There is no arithmetic on `bool` (error). Matrices allow only
+`+ - * /` between two of the same type, component by component.
 
 The row for a vector and a scalar, and the rows with a word in bold, differ from C and HLSL. If you mix types, you get results like these:
 
@@ -767,8 +782,8 @@ The row for a vector and a scalar, and the rows with a word in bold, differ from
 |---|---|---|
 | `1 + 2u` | `int` | 3 |
 | `2u + 1` | `uint` | 3 |
-| `0.5 * int3(1, 2, 3)` | `int3` | 0, 1, 1 |
-| `int3(1, 2, 3) + float3(0.5)` | `int3` | 1, 2, 3 |
+| `0.5 * int3(1, 2, 3)` | Error | Write `0.5 * float3(v)` |
+| `int3(1, 2, 3) + float3(0.5)` | Error | Write `float3(v) + float3(0.5)` |
 | `float3(0.5) + int3(1, 2, 3)` | `float3` | 1.5, 2.5, 3.5 |
 | `(0 - 1 + 0u) / 2` | `int` | 0. In C and HLSL it is 2147483647 |
 
@@ -804,8 +819,10 @@ take part in the sum, whatever `c` is.
 buffer reads, both elements are read. Even `i < n ? buf[i] : 0.0`, meant as a range check, reads out of range. If only one side may be evaluated, use
 `if`.
 
-The result has the type of `a`. `c ? 1 : 2.5` is an `int`, and it is 2 if `b` is selected. If `a` is `int` or `uint` and `b` is `float` or `half`, the
-compiler warns. If `a` is a scalar and `b` is a vector, it is a code-generation error.
+`a` and `b` have one type. If both are numbers, `b` is converted to the type of `a`, and a scalar after a vector is used for every component. An
+integer literal on either side takes the floating-point type of the other side, so `c ? 1 : 2.5` is a `float`. If a floating-point number would still
+be cut to an integer (`c ? n : 2.5`, `c ? id.xy : uv`), it is an error. A `bool` next to a number, vectors of different widths, and a scalar `a` with
+a vector `b` are errors too.
 
 The condition is a `bool` or a numeric scalar. If the condition is a vector of integers or floating-point numbers, and `a` and `b` are vectors of the
 same width, each component is selected separately: `a` where the component is not 0.
@@ -882,11 +899,12 @@ Passing a vector or an integer is an error.
 - **The result has the type of the first argument** (`length` and `dot` always give a `float`).
 - If the first argument is a vector, the others are vectors of the same width or scalars. A scalar is used for every component: `max(v, 0.0)`,
   `lerp(a, b, 0.5)`. A scalar as the first argument with a vector after it is a code-generation error. For `dot`, either argument can be the scalar.
-- The computation uses the widest type among the arguments, and the result is converted to the type of the first one. So **an integer literal as the
-  first argument truncates the result to an integer.** `clamp(5, 0, 2.5)` is 2, and `min(0, x)` is an `int` even if `x` is a floating-point number.
-  Write `min(0.0, x)`.
-- If you pass an integer to a function that takes `F`, the function computes in `float`, and the result is converted back to an integer. `sqrt(2)` is
-  1 and `sin(1)` is 0. There is no diagnostic.
+- The computation uses the widest type among the arguments, and the result is converted to the type of the first one. **If the result would be cut to
+  an integer, it is an error.** Examples are `min(n, 0.5)`, `sqrt(n)` and `max(-1, x)`. Write `sqrt(float(n))`.
+- An integer literal becomes a floating-point number, even as the first argument, if another argument is a floating-point number or if the function
+  takes `F`. `sqrt(2)` is 1.414, and `min(0, x)` has the type of `x`.
+- `floor`, `ceil`, `frac`, `saturate`, `lerp`, `cross` and `reflect` give an integer if all arguments are integers, literals included. None of the
+  functions above takes a `bool` (error).
 - If you mix `int` and `uint` in `min`, `max` or `clamp`, they are compared as `uint`. `min(-1, 1u)` is 1.
 
 ### Constructors and other functions
@@ -964,8 +982,8 @@ fn shadow(@dispatch_id id: uint3) {
 ```
 
 You create a ray query with `let q = ray_query();`. `let q: ray_query;` does the same. A ray query is always a local variable. You cannot copy it,
-assign it, pass it to a function by value, or put it into a struct or an array. If you want to move the tracing into a function, create the ray query
-in that function and return only the result, like `occluded` above.
+assign it, pass it to a function by value, return it from a function, or put it into a struct or an array (error). If you want to move the tracing
+into a function, create the ray query in that function and return only the result, like `occluded` above.
 
 | Method | What it does |
 |---|---|
@@ -976,10 +994,11 @@ in that function and return only the result, like `occluded` above.
 | `q.committed() -> bool` | Whether there is an accepted triangle hit. Call it after `proceed` has returned false |
 | `q.committed_hit() -> hit` | The closest hit. If `committed()` is false, the value is undefined |
 
-- Calling another method before `trace` is an error. Calling `trace` again starts from the beginning with a new ray.
+- Calling another method before `trace` is an error. Tracing a ray query of the same name in an inner block does not trace the outer one. Calling
+  `trace` again starts from the beginning with a new ray.
 - The arguments of `trace` are positional. Their names are `scene`, `flags`, `mask` and `r` (`ray` also works in place of `r`), and you can leave them
   out. A name in the wrong position is an error, so a call with `flags:` and `mask:` swapped does not compile.
-- The other methods take no arguments.
+- The other methods take no arguments (writing one is an error). A floating-point number or a `bool` for `flags` or `mask` is an error too.
 - An opaque triangle does not appear as a candidate. It becomes a hit directly. If the whole scene is opaque, `while q.proceed() { }` is enough.
 - There is no method that reads the distance or the triangle index of a candidate. You can therefore only accept all non-opaque triangles or reject
   all of them. You cannot decide for each one separately, as you would for an alpha test.
@@ -1026,7 +1045,7 @@ fn resolve(@dispatch_id id: uint3) {
 
 - **`.sample`** reads a filtered value at coordinates from 0 to 1. The sampler that the host has created decides how to filter and what happens at the
   edges. A compute shader has no derivatives, so it always reads mip 0. Integer textures cannot be filtered; use `.load` for them. On an integer 3D
-  texture, `.sample` is an error. On an integer 2D texture, the compiler warns and `--target dxil` refuses it.
+  texture, `.sample` is an error. On an integer 2D texture, the compiler warns, and `--target hlsl` and `--target dxil` refuse it.
 - **`.load`** reads the texel at integer coordinates from mip 0, without filtering.
 - **`t[p]`** is a texel of a read-write texture. Assignment, compound assignment and assignment to a single component (`img[p].x = 1.0;`) work.
   Compound assignment and assignment to a component read the texel, change it and write it back. On a 2D texture, `img[id]` with a `uint3` is a
@@ -1036,9 +1055,8 @@ fn resolve(@dispatch_id id: uint3) {
   first.
 - Indexing a `texture2d` and using `.load` on a `rwtexture2d` are errors. A 2D `.sample` with a wrong number of arguments or a wrong sampler causes a
   warning and a code-generation error.
-- For 2D textures, there is not always a diagnostic when the type of the coordinates is not the one in the table. If you pass the pixel index `id.xy`
-  to `.sample`, or floating-point numbers to `t[p]`, the kernel compiles but addresses the wrong place. Convert the coordinates to the type in the
-  table.
+- It is an error if the type of the coordinates is not the one in the table. To read by pixel index, use `.load(id.xy)`, not `.sample`. To select a
+  texel with floating-point numbers, convert them, as in `img[int2(p)]`.
 
 The element type `T` is `float`, `int`, `uint` or a vector of these. Any other type (`half`, `bool`, matrices, structs) is an error. To store 16-bit
 values, write a storage format, as in `texture2d<float, r16_float>`.
@@ -1214,7 +1232,7 @@ table (the only exception is a negative `capacity`, which causes a warning and i
 |---|---|---|---|
 | `sort` | `"none"` or `"material"` | `"none"` | Whether the hits are sorted before shading |
 | `sort_buckets` | 1 to 1024 | 8 | Number of sort buckets. Hits with the same `key % sort_buckets` are grouped together. With `sort: "none"` it is not used and causes a warning |
-| `capacity` | Integer of 1 or more | Ray count | Number of items that fit into the hit queue. If it is smaller than the ray count, `yiri::plan_kernel` refuses it. With `sort: "none"` there is no queue, and it causes a warning |
+| `capacity` | Integer of 1 or more | Ray count | Number of items that fit into the hit queue. If it is smaller than the ray count, `yiri::plan_kernel` refuses it. With `sort: "none"` there is no queue, so it has no effect and causes a warning |
 | `queue` | String | `"hits"` | Name of the queue in the manifest. It has nothing to do with sorting |
 
 Set `sort_buckets` to the number of different keys. If there are more keys than buckets, a bucket mixes several materials, and sorting helps less. If
@@ -1263,8 +1281,8 @@ The stages of a wavefront kernel do not test the condition of the bounce loop. T
 `for (let i = 0; i < N; i += 1)`. The compiler can count a `for` that follows these rules:
 
 - The start value, the condition and the increment use only `i` and constants. A constant is an integer literal, a module constant, or an integer
-  expression made of these. The expression can use operators (except `~`), `?:`, `min`, `max`, `int(…)` and `uint(…)`. Floating-point numbers, other
-  functions and local variables are not allowed.
+  expression made of these. The expression can use operators, `?:`, `min`, `max`, `int(…)` and `uint(…)`. Floating-point numbers, other functions and
+  local variables are not allowed.
 - The condition uses `<` `<=` `>` `>=` or `!=`, and the increment is an assignment such as `i += K`, `i++`, `i -= K` or `i *= K`.
 - If `i` is an `int`, no `uint` is mixed in.
 - The body does not change `i`.
@@ -1463,13 +1481,24 @@ These are the differences from kernels:
 
 ## Limits
 
-| What | Limit |
-|---|---|
-| `push<T>` | 128 bytes, one per file |
-| `sort_buckets` | 1024 |
-| Length of an array | 2147483647. In practice, GPU memory and the driver set a lower limit |
-| `@numthreads` | It is an error if the product of the three exceeds 32 bits. The compiler does not check the limits of the device. Vulkan guarantees 128, 128 and 64 for the three axes and a product of 128 on every device. D3D12 allows a `z` of up to 64 and a product of up to 1024, and `--target dxil` refuses more |
-| Group count of a dispatch | Not checked by the compiler. The limit of D3D12 and the value that Vulkan guarantees are 65535 per axis |
+| What | Limit | Beyond it |
+|---|---|---|
+| Length of an array | 2147483647. In practice, GPU memory and the driver set a lower limit | Error |
+| Elements in one array constructor | 65532 with `--target spirv` | Error. Use two arrays, or read the values from a `buffer` |
+| Size of one element of a `buffer<T>` | 2048 bytes with `--target hlsl` and `dxil` | Error |
+| `push<T>` | 128 bytes, one per file | Error |
+| Chain of module constants that use each other | None. Only a chain of constants that call your functions, or in which `&&` or `\|\|` skips its right side, ends at 400 | Error |
+| `@numthreads` | The product of the three must fit in 32 bits. With `--target hlsl` and `dxil`, `z` is at most 64 and the product at most 1024 | Error. The compiler does not check the limits of the device. Vulkan guarantees 128, 128 and 64 for the three axes and a product of 128 on every device |
+| Group count of a dispatch | 65535 per axis. This is the limit of D3D12 and the value that Vulkan guarantees | The compiler does not check it |
+| Nesting in the source | 500 levels. From the body of the function on, every block and every `else if` counts as one level. In the expression inside them, every pair of parentheses, argument, index, field, unary operator and value of `?:` counts as one more. Types can also be nested 500 levels deep | Error |
+| Blocks nested in a kernel | 1000 levels, counted through the functions that it calls. With `--target hlsl` and `dxil`, 256 levels of braces in the HLSL, in which the body of the kernel and every `else if` count too | Error |
+| Operators in a row in one expression | 49999. A row such as `a + b + c + …` is one level of nesting, however long it is | Error |
+| Calls that a kernel makes | 100000. A call inside a function counts again for every place that calls the function. A call in a loop counts once. For a module constant that calls functions, the limit is the same | Error. Compiling gets slow long before that |
+| Functions with an early `return` that call each other in a chain | None | From a few hundred functions on, compiling takes very long |
+| `sort_buckets` | 1024 | Error |
+
+The following limits are so high that you will hardly ever meet them. Beyond them, there is an error too: 65535 characters in a name, 16383 fields in
+a struct, 255 parameters in a function, 16383 labels in a `switch`, and 5000 files in a chain in which each file imports the next.
 
 Shaders are written as SPIR-V 1.6 for Vulkan 1.3 and as DXIL for shader model 6.5. The following need additional device features:
 
@@ -1508,10 +1537,9 @@ The following compiles, but it is better not to leave it as it is. The table giv
 | Warning | What it means and what to do |
 |---|---|
 | `` `@uniform` binding has a varying initializer `` | The value can differ from lane to lane. Remove `@uniform` or change the expression |
-| `` `?:` has the type of its first arm `` | The second value is a floating-point number and is truncated to an integer. Write the first value as a floating-point number |
 | `the value is converted to` | The written type and the type of the initializer differ, so the value changes. Write the initializer in the written type |
 | `keeps the type` | The type written on a `const` in a function has been ignored |
-| `type mismatch`, `undefined name`, `unknown type`, `is out of range`, `is negative` | As a warning, this means that a module constant is declared incorrectly. Do not use the constant until you have corrected it |
+| `type mismatch`, `undefined name`, `unknown type`, `is out of range`, `is negative`, `would be cut`, `invalid swizzle` | As a warning, this means that a module constant is declared incorrectly. If a kernel uses it, the warning usually becomes an error. Do not use the constant until you have corrected it |
 | `does not fit`, `is too large for` | A literal is outside the range of its type and becomes another value or infinity. Add `u` or change the value |
 | `can reach its end without a` | A function with a return value can end without a `return`. The result is then undefined, so put a `return` at the end |
 | ``changes a `const` `` | A field or a component of a constant is being changed. Use `let` |
@@ -1520,7 +1548,6 @@ The following compiles, but it is better not to leave it as it is. The table giv
 | `has the name of the builtin type` | A struct named `ray` or `hit` is used in place of the built-in type |
 | `texels cannot be filtered` | `.sample` is used on an integer texture. Read it with `.load` |
 | `a kernel with this call does not compile`, `` write `tex.sample(smp, uv)` ``, ``a `let` cannot hold a resource`` | `.sample` or a resource is used incorrectly. The compilation then fails |
-| ``is used before `trace` `` | As a warning, this means that only a ray query of the same name in an inner block has been traced |
 | `may not be traced in the stage of` | There is a path on which a ray query that was traced in another stage is read |
 | `cannot be counted` | `bounces` can differ from the number of iterations in the megakernel |
 | `never runs` | The condition of the bounce loop is false from the start, so the body does not run |

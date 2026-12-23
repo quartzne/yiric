@@ -375,6 +375,7 @@ fn crec_odd(inout u: Unit) -> bool {
     let i: int = 0;
     while i < u.items.len() {
         if u.items[i].kind == IT_RES && crec_odd_elem(u.items[i].ty) { return true; }
+        if u.items[i].kind == IT_STRUCT && u.items[i].fields.len() == 0 { return true; }
         let j: int = 0;
         while u.items[i].kind == IT_STRUCT && j < u.items[i].fields.len() {
             if u.items[i].fields[j].ty.name == "void" { return true; }
@@ -383,6 +384,62 @@ fn crec_odd(inout u: Unit) -> bool {
         i = i + 1;
     }
     return false;
+}
+
+fn crec_no_data(inout u: Unit) -> vec<bool> {
+    let none: vec<bool> = vec_new();
+    let i: int = 0;
+    while i < u.items.len() {
+        none.push(u.items[i].kind == IT_STRUCT);
+        i = i + 1;
+    }
+    let more: bool = true;
+    while more {
+        more = false;
+        i = 0;
+        while i < u.items.len() {
+            let j: int = 0;
+            while none[i] && j < u.items[i].fields.len() {
+                let n: string = sema_value_struct(type_str(u.items[i].fields[j].ty), false);
+                let k: int = 0 - 1;
+                if n != "" { k = find_item(u, IT_STRUCT, n); }
+                if k < 0 || !none[k] {
+                    none[i] = false;
+                    more = true;
+                }
+                j = j + 1;
+            }
+            i = i + 1;
+        }
+    }
+    return none;
+}
+
+fn crec_empty_elem(inout u: Unit, inout none: vec<bool>, inout t: TypeN) -> bool {
+    if (t.name != "buffer" && t.name != "constant") || t.args.len() != 1 { return false; }
+    let n: string = sema_value_struct(type_str(t.args[0]), false);
+    if n == "" { return false; }
+    let k: int = find_item(u, IT_STRUCT, n);
+    return k >= 0 && none[k];
+}
+
+fn crec_zero_array(inout u: Unit, inout none: vec<bool>, k: int, inout seen: vec<bool>) -> string {
+    if seen[k] { return ""; }
+    seen[k] = true;
+    let j: int = 0;
+    while j < u.items[k].fields.len() {
+        let t: string = type_str(u.items[k].fields[j].ty);
+        let n: string = sema_value_struct(t, false);
+        let f: int = 0 - 1;
+        if n != "" { f = find_item(u, IT_STRUCT, n); }
+        if f >= 0 && none[f] && is_arr_ty(t) { return "the field `" + u.items[k].fields[j].name + "` of `" + u.items[k].name + "` is an array of `" + n + "`"; }
+        if f >= 0 {
+            let deep: string = crec_zero_array(u, none, f, seen);
+            if deep != "" { return deep; }
+        }
+        j = j + 1;
+    }
+    return "";
 }
 
 fn crec_mark(inout m: TMod, v: int, inout tys: vec<bool>, inout globals: vec<int>) {
@@ -408,7 +465,7 @@ fn crec_mark(inout m: TMod, v: int, inout tys: vec<bool>, inout globals: vec<int
     }
 }
 
-fn crec_odd_errors(path: string, src: string, inout sm: SrcMap, inout u: Unit, inout m: TMod, inout cs: CRecCalls, hlsl: bool, built: bool) -> int {
+fn crec_odd_errors(path: string, src: string, inout sm: SrcMap, inout u: Unit, inout m: TMod, inout cs: CRecCalls, hlsl: bool, built: bool, inout warns: int) -> int {
     if !crec_odd(u) { return 0; }
     let tys: vec<bool> = crec_falses(m.tys.len());
     let globals: vec<int> = vec_new();
@@ -439,7 +496,35 @@ fn crec_odd_errors(path: string, src: string, inout sm: SrcMap, inout u: Unit, i
     }
     let n: int = 0;
     let it: int = 0;
+    let none: vec<bool> = crec_no_data(u);
     while it < u.items.len() {
+        let used: bool = false;
+        let q: int = 0;
+        while u.items[it].kind == IT_RES && !used && q < globals.len() {
+            used = m.insts[globals[q]].name == u.items[it].name;
+            q = q + 1;
+        }
+        if used && u.items[it].ty.name == "buffer" && u.items[it].ty.args.len() == 1 && !crec_empty_elem(u, none, u.items[it].ty) {
+            let se: int = find_item(u, IT_STRUCT, sema_value_struct(type_str(u.items[it].ty.args[0]), false));
+            let part: string = "";
+            let seen: vec<bool> = crec_falses(u.items.len());
+            if se >= 0 { part = crec_zero_array(u, none, se, seen); }
+            if part != "" {
+                crec_say(path, src, sm, u, it, u.items[it].at, "error", "resource `" + u.items[it].name + "` is a `" + type_str(u.items[it].ty) + "`, and " + part + ", which holds no data; give that struct a field or remove the array");
+                n = n + 1;
+            }
+        }
+        if u.items[it].kind == IT_RES && crec_empty_elem(u, none, u.items[it].ty) {
+            let what: string = "resource `" + u.items[it].name + "` is a `" + type_str(u.items[it].ty) + "`, and `" + type_str(u.items[it].ty.args[0]) + "` holds no data";
+            if used {
+                crec_say(path, src, sm, u, it, u.items[it].at, "error", what + ", so there is nothing to bind; give the struct a field");
+                n = n + 1;
+            }
+            if !used && built {
+                crec_say(path, src, sm, u, it, u.items[it].at, "warning", what + ", so no kernel can use it; give the struct a field");
+                warns = warns + 1;
+            }
+        }
         if u.items[it].kind == IT_STRUCT {
             let t: int = 0 - 1;
             if built { t = tir_ty_struct_find(m, u.items[it].name); }
@@ -514,10 +599,10 @@ fn crec_check(path: string, src: string, inout sm: SrcMap, inout u: Unit, lenien
         i = i + 1;
     }
     if !built {
-        r.errs = r.errs + crec_odd_errors(path, src, sm, u, m, cs, cfg.hlsl, false);
+        r.errs = r.errs + crec_odd_errors(path, src, sm, u, m, cs, cfg.hlsl, false, r.warns);
         return;
     }
-    r.errs = crec_fn_errors(path, src, sm, u, m, cs) + crec_const_errors(path, src, sm, u, b, m, cs) + crec_odd_errors(path, src, sm, u, m, cs, cfg.hlsl, true);
+    r.errs = crec_fn_errors(path, src, sm, u, m, cs) + crec_const_errors(path, src, sm, u, b, m, cs) + crec_odd_errors(path, src, sm, u, m, cs, cfg.hlsl, true, r.warns);
 }
 
 fn crec_const_errors(path: string, src: string, inout sm: SrcMap, inout u: Unit, inout b: TBld, inout m: TMod, inout cs: CRecCalls) -> int {
@@ -546,7 +631,7 @@ fn crec_const_errors(path: string, src: string, inout sm: SrcMap, inout u: Unit,
                 let back: int = crec_back(b, m, cs, ci, g, up);
                 if back >= 0 {
                     let way: string = crec_way_text(b, m, cs, ci, g, back, up);
-                    crec_say(path, src, sm, u, sema_item_index(u, IT_CONST, b.cname[ci]), m.insts[back].src, "error", sema_rec_text("const `" + b.cname[ci] + "`", m.fns[g].name, b.cname[ci], way));
+                    crec_say(path, src, sm, u, sema_item_index(u, IT_CONST, b.cname[ci]), m.insts[back].src, "error", sema_rec_text("const `" + b.cname[ci] + "`", m.fns[g].name, b.cname[ci], way) + "; write a function that takes the value as an argument");
                     n = n + 1;
                 }
             }

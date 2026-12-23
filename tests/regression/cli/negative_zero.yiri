@@ -1,0 +1,11 @@
+const EDGE = -0.0;
+resource f: buffer<float>;
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    f[0] = -0.0;
+    f[1] = f[4] / EDGE;
+    f[2] = atan2(-0.0, f[5]);
+    f[3] = -1.5;
+    f[6] = 0.0;
+}

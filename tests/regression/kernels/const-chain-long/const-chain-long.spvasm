@@ -2,7 +2,7 @@
 ; SPIR-V
 ; Version: 1.6
 ; Generator: Khronos; 0
-; Bound: 85
+; Bound: 82
 ; Schema: 0
                OpCapability Shader
                OpMemoryModel Logical GLSL450
@@ -48,8 +48,6 @@
          %77 = OpConstant %1 6
          %79 = OpConstant %1 19
          %81 = OpConstant %1 45
-         %82 = OpConstant %1 7
-         %84 = OpConstant %1 119
          %11 = OpFunction %23 None %24
          %12 = OpLabel
          %25 = OpLoad %8 %10
@@ -126,7 +124,5 @@
                OpStore %80 %81
                OpBranch %22
          %22 = OpLabel
-         %83 = OpAccessChain %26 %5 %27 %82
-               OpStore %83 %84
                OpReturn
                OpFunctionEnd

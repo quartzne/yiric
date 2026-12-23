@@ -1,0 +1,13 @@
+struct float3 { a: uint, b: uint }
+struct half { a: uint }
+struct sampler { a: uint }
+struct ray_query { a: uint }
+struct double { hi: float, lo: float }
+
+resource data: buffer<float3>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    data[1] = data[0] * 2.0;
+}

@@ -628,6 +628,10 @@ fn main() -> int {
     }
     if check_only {
         if host {
+            if target != "cpp" && kernel_entries(unit, true).len() > 0 {
+                host_target_error(input, src, unit, target);
+                return 2;
+            }
             let hierr = 0;
             let hsm: SrcMap = srcmap_from(pwarn);
             let hlibs = load_imports(unit, input, src, hierr, hsm);
@@ -1328,7 +1332,7 @@ fn new_backend_wave_cfg(flag: string, sflag: string, say: bool) -> TWCfg {
         while k < er.len() {
             let d: int = er.byte(k);
             if d < 48 || d > 57 { ok = false; }
-            n = n * 10 + d - 48;
+            if ok { n = n * 10 + d - 48; }
             k = k + 1;
         }
         if ok && n <= 64 {

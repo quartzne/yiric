@@ -1,0 +1,13 @@
+resource outi: buffer<int>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let n = 0;
+    for (let i = 0; i < 4; i 9) { n += 1; }
+    for (let i = 0; i < 4; i) { n += 1; }
+    for (let i = 0; i < 4; i = i + 1) { n += 1; }
+    for (let i = 0; i < 4; i += 1) { n += 1; }
+    for (let i = 0; i < 4; --i) { n += 1; }
+    outi[0] = n;
+}

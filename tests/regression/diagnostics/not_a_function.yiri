@@ -1,0 +1,14 @@
+resource outf: buffer<float>;
+resource sky: texture2d<float4>;
+const GAIN = 2.0;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let i = id.x;
+    outf[0] = float(id(0));
+    outf[1] = outf(i);
+    outf[2] = GAIN(1.0);
+    outf[3] = sky(id.xy).x;
+    outf[4] = nowhere(1.0);
+}

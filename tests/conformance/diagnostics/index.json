@@ -47,7 +47,7 @@
   {
     "name": "wrong_arity",
     "code": 1,
-    "contains": ["takes 1 arguments"]
+    "contains": ["takes 1 argument"]
   },
   {
     "name": "assign_const",

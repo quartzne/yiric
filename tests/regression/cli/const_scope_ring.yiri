@@ -1,0 +1,13 @@
+resource outf: buffer<float>;
+resource outi: buffer<int>;
+
+const A = B + 1.0;
+const B = A + 1.0;
+const IDLE = OTHER; const OTHER = IDLE;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let B = 5.0;
+    outf[0] = A;
+}
