@@ -123,6 +123,7 @@ cmake --build build --config Release
 ctest --test-dir build -C Release -LE runtime --output-on-failure
 ```
 
+- このリポジトリはSHA-256のオブジェクト形式を使っています。クローンにはGit 2.30以降が必要で、SHA-1を使うリポジトリのサブモジュールにはできません。
 - コンパイラだけを使う場合は、`cmake --build build --config Release --target yiri`で`yiric`と`yiri`だけをビルドします。
 - `yiric`、`yiri`、`yiri_bench`は、`build/`の直下にできます。
 - `-LE runtime`は、GPUが必要なテストを除外します。ray queryに対応したGPUがあれば、このオプションを付けずに実行します。

@@ -35,12 +35,11 @@ std::string quote(const std::string& s) {
   return out;
 }
 
-const json::Json* get(const std::unordered_map<std::string, json::Json>& o, const char* key) {
-  auto it = o.find(key);
-  return it == o.end() ? nullptr : &it->second;
+const json::Json* get(const json::Json::Members& o, const char* key) {
+  return o.find(key);
 }
 
-bool parse_numthreads(const std::unordered_map<std::string, json::Json>& obj,
+bool parse_numthreads(const json::Json::Members& obj,
                       std::array<uint32_t, 3>& out, std::string& err) {
   auto* nt = get(obj, "numthreads");
   if (!nt) {
@@ -65,7 +64,7 @@ bool parse_numthreads(const std::unordered_map<std::string, json::Json>& obj,
   return true;
 }
 
-bool opt_str(const std::unordered_map<std::string, json::Json>& obj, const char* key,
+bool opt_str(const json::Json::Members& obj, const char* key,
              std::optional<std::string>& out, std::string& err) {
   auto* v = get(obj, key);
   if (!v) {
@@ -78,7 +77,7 @@ bool opt_str(const std::unordered_map<std::string, json::Json>& obj, const char*
   return true;
 }
 
-bool opt_u32(const std::unordered_map<std::string, json::Json>& obj, const char* key,
+bool opt_u32(const json::Json::Members& obj, const char* key,
              std::optional<uint32_t>& out, std::string& err) {
   auto* v = get(obj, key);
   if (!v) {
@@ -91,7 +90,7 @@ bool opt_u32(const std::unordered_map<std::string, json::Json>& obj, const char*
   return true;
 }
 
-bool opt_u64(const std::unordered_map<std::string, json::Json>& obj, const char* key,
+bool opt_u64(const json::Json::Members& obj, const char* key,
              std::optional<uint64_t>& out, std::string& err) {
   auto* v = get(obj, key);
   if (!v) {
@@ -104,7 +103,7 @@ bool opt_u64(const std::unordered_map<std::string, json::Json>& obj, const char*
   return true;
 }
 
-bool opt_bool(const std::unordered_map<std::string, json::Json>& obj, const char* key, bool def,
+bool opt_bool(const json::Json::Members& obj, const char* key, bool def,
               bool& out, std::string& err) {
   auto* v = get(obj, key);
   if (!v) {
@@ -115,7 +114,7 @@ bool opt_bool(const std::unordered_map<std::string, json::Json>& obj, const char
 }
 
 bool parse_kernel(const json::Json& v, KernelManifest& k, std::string& err) {
-  const std::unordered_map<std::string, json::Json>* obj = nullptr;
+  const json::Json::Members* obj = nullptr;
   if (!v.as_object(obj, err)) return false;
 
   auto* name_v = get(*obj, "name");
@@ -152,7 +151,7 @@ bool parse_kernel(const json::Json& v, KernelManifest& k, std::string& err) {
   if (!stages_v->as_array(stages, err)) return false;
   k.stages.clear();
   for (auto& st : *stages) {
-    const std::unordered_map<std::string, json::Json>* so = nullptr;
+    const json::Json::Members* so = nullptr;
     if (!st.as_object(so, err)) return false;
     auto* entry_v = get(*so, "entry");
     if (!entry_v) {
@@ -181,7 +180,7 @@ bool parse_kernel(const json::Json& v, KernelManifest& k, std::string& err) {
   if (!bindings_v->as_array(bindings, err)) return false;
   k.bindings.clear();
   for (auto& b : *bindings) {
-    const std::unordered_map<std::string, json::Json>* bo = nullptr;
+    const json::Json::Members* bo = nullptr;
     if (!b.as_object(bo, err)) return false;
     BindingInfo bi;
     if (auto* slot = get(*bo, "slot")) {
@@ -554,7 +553,7 @@ std::string Manifest::to_json() const {
 bool Manifest::from_json(const std::string& text, Manifest& out, std::string& err) {
   json::Json root;
   if (!json::parse(text, root, err)) return false;
-  const std::unordered_map<std::string, json::Json>* obj = nullptr;
+  const json::Json::Members* obj = nullptr;
   if (!root.as_object(obj, err)) return false;
   auto* schema_v = get(*obj, "schema");
   if (!schema_v) {

@@ -146,6 +146,7 @@ cmake --build build --config Release
 ctest --test-dir build -C Release -LE runtime --output-on-failure
 ```
 
+- The repository uses the SHA-256 object format. Cloning it needs Git 2.30 or later, and it cannot be a submodule of a repository that uses SHA-1.
 - If you only need the compiler, `cmake --build build --config Release --target yiri` builds `yiric` and `yiri` and nothing else.
 - `yiric`, `yiri` and `yiri_bench` are placed directly in `build/`.
 - `-LE runtime` leaves out the tests that need a GPU. If you have a GPU that supports ray queries, run the tests without this option.

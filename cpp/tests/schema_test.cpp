@@ -36,8 +36,7 @@ static fs::path repo_root() {
 }
 
 static const Json* field(const Json& o, const std::string& key) {
-  const auto it = o.o.find(key);
-  return it == o.o.end() ? nullptr : &it->second;
+  return o.o.find(key);
 }
 
 static bool same(const Json& a, const Json& b) {
@@ -56,7 +55,8 @@ static bool is_type(const Json& v, const std::string& type) {
 }
 
 static std::string violation(const Json& root, const Json& rule, const Json& v, const std::string& at) {
-  for (const auto& [word, arg] : rule.o) {
+  for (const auto& [word, arg_at] : rule.o.index) {
+    const Json& arg = rule.o.values[arg_at];
     if (word == "$schema" || word == "$id" || word == "$defs" || word == "title" || word == "description") {
       continue;
     } else if (word == "$ref") {
@@ -76,12 +76,12 @@ static std::string violation(const Json& root, const Json& rule, const Json& v, 
       for (const auto& name : arg.a)
         if (v.kind == Kind::Object && !field(v, name.s)) return at + ": lacks " + name.s;
     } else if (word == "properties") {
-      for (const auto& [name, sub] : arg.o)
+      for (const auto& [name, sub] : arg.o.index)
         if (const Json* x = v.kind == Kind::Object ? field(v, name) : nullptr)
-          if (auto e = violation(root, sub, *x, at + "." + name); !e.empty()) return e;
+          if (auto e = violation(root, arg.o.values[sub], *x, at + "." + name); !e.empty()) return e;
     } else if (word == "additionalProperties" && arg.kind == Kind::Bool) {
       const Json* known = field(rule, "properties");
-      for (const auto& [name, x] : v.o)
+      for (const auto& [name, x] : v.o.index)
         if (!arg.b && !(known && field(*known, name))) return at + ": may not have " + name;
     } else if (word == "items") {
       for (size_t i = 0; i < v.a.size(); i++)

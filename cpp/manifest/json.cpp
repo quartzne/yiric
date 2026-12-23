@@ -295,7 +295,7 @@ bool Parser::parse_object(Json& out, std::string& e) {
     if (!expect(':', e)) return false;
     Json value;
     if (!parse_value(value, e)) return false;
-    obj.o.insert_or_assign(std::move(key), std::move(value));
+    obj.o.set(std::move(key), std::move(value));
     skip_ws();
     auto c = peek();
     if (c == static_cast<unsigned char>(',')) {

@@ -1,20 +1,41 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace yiri::json {
 
 struct Json {
   enum class Kind { Null, Bool, Number, String, Array, Object };
+
+  struct Members {
+    std::unordered_map<std::string, std::size_t> index;
+    std::vector<Json> values;
+
+    const Json* find(const std::string& key) const {
+      const auto it = index.find(key);
+      return it == index.end() ? nullptr : &values[it->second];
+    }
+    void set(std::string key, Json value) {
+      const auto [it, added] = index.try_emplace(std::move(key), values.size());
+      if (added) {
+        values.push_back(std::move(value));
+      } else {
+        values[it->second] = std::move(value);
+      }
+    }
+  };
+
   Kind kind = Kind::Null;
   bool b = false;
   uint64_t n = 0;
   std::string not_u64;
   std::string s;
   std::vector<Json> a;
-  std::unordered_map<std::string, Json> o;
+  Members o;
 
   static Json null() { return {}; }
   static Json boolean(bool v) {
@@ -36,7 +57,7 @@ struct Json {
     return j;
   }
 
-  bool as_object(const std::unordered_map<std::string, Json>*& out, std::string& err) const {
+  bool as_object(const Members*& out, std::string& err) const {
     if (kind != Kind::Object) {
       err = "expected JSON object";
       return false;
