@@ -1,0 +1,138 @@
+<yiri version="1.0">
+  <const name="LIB_BIAS">
+    <lit kind="uint" value="7" />
+  </const>
+  <struct name="Pair">
+    <field name="lo">
+      <type name="uint" />
+    </field>
+    <field name="hi">
+      <type name="uint" />
+    </field>
+  </struct>
+  <fn name="lib_mix">
+    <param name="x" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <let name="s">
+        <binary op="add">
+          <binary op="mul">
+            <ident name="x" />
+            <lit kind="uint" value="747796405" />
+          </binary>
+          <lit kind="uint" value="2891336453" />
+        </binary>
+      </let>
+      <return>
+        <binary op="add">
+          <binary op="bitxor">
+            <binary op="shr">
+              <ident name="s" />
+              <lit kind="uint" value="15" />
+            </binary>
+            <ident name="s" />
+          </binary>
+          <ident name="LIB_BIAS" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="lib_pair">
+    <param name="x" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="Pair" />
+    </returns>
+    <body>
+      <return>
+        <call callee="Pair">
+          <arg>
+            <call callee="lib_mix">
+              <arg>
+                <ident name="x" />
+              </arg>
+            </call>
+          </arg>
+          <arg>
+            <call callee="lib_mix">
+              <arg>
+                <binary op="add">
+                  <ident name="x" />
+                  <lit kind="uint" value="1" />
+                </binary>
+              </arg>
+            </call>
+          </arg>
+        </call>
+      </return>
+    </body>
+  </fn>
+  <resource name="out_a">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <resource name="out_b">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="mix_pairs">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="p">
+        <call callee="lib_pair">
+          <arg>
+            <member name="x">
+              <ident name="dtid" />
+            </member>
+          </arg>
+        </call>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out_a" />
+            <member name="x">
+              <ident name="dtid" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <member name="lo">
+            <ident name="p" />
+          </member>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out_b" />
+            <member name="x">
+              <ident name="dtid" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <member name="hi">
+            <ident name="p" />
+          </member>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

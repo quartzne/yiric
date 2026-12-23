@@ -1,0 +1,17 @@
+resource out_buf: buffer<uint>;
+
+@kernel
+fn no_size(@dispatch_id id: uint3) { }
+
+@kernel
+@numthreads(1, 1, 1)
+fn returns(@dispatch_id id: uint3) -> float { return 1.0; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn params(bare: uint3, @uniform named: uint3, @group_index wide: uint3) { }
+
+@kernel
+@numthreads(8, 8, 1)
+@wavefront(queue: "hits", sort: "material")
+fn flat(@dispatch_id id: uint3) { out_buf[id.x] = 1u; }

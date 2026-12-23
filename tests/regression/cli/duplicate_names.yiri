@@ -1,0 +1,17 @@
+struct Cell { gain: float, count: uint, gain: uint }
+struct Other { gain: float, count: uint }
+
+resource others: buffer<Other>;
+resource out_f: buffer<float>;
+resource out_u: buffer<uint>;
+
+fn later(x: uint, y: uint, x: uint) -> uint { return x; }
+fn plain(x: uint, y: uint, out_u: uint) -> uint { return x + y + out_u; }
+
+@kernel
+@numthreads(4, 1, 1)
+fn k(@dispatch_id id: uint3, @group_id id: uint3) {
+    out_f[0] = others[0].gain;
+    out_u[0] = later(1u, 2u, 3u);
+    out_u[1] = plain(id.x, 5u, 6u);
+}

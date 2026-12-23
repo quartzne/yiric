@@ -1,0 +1,11 @@
+import declposlib;
+
+resource pass: push<LibPass>;
+resource out_buf: buffer<float>;
+
+fn shared_name() -> float { return 2.0; }
+
+@kernel
+fn k(@dispatch_id id: uint3) {
+    out_buf[id.x] = pass.gain;
+}

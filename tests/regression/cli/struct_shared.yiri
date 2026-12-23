@@ -1,0 +1,32 @@
+struct Leaf {
+    value: float,
+    next: uint,
+}
+
+struct Pair {
+    a: Leaf,
+    b: Leaf,
+}
+
+struct Block {
+    pair: Pair,
+    more: Pair[2],
+    first: Leaf,
+}
+
+resource blocks: buffer<Block>;
+resource nodes: buffer<Leaf>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let b = blocks[d.x];
+    let at = b.first.next;
+    for (let i = 0; i < 4; i++) {
+        b.first.value += nodes[at].value;
+        at = nodes[at].next;
+    }
+    b.more[1].b = b.first;
+    b.pair.a.value = b.more[0].a.value;
+    blocks[d.x] = b;
+}

@@ -1,0 +1,53 @@
+resource outf: buffer<float>;
+resource outv: buffer<float4>;
+resource outi: buffer<int>;
+
+const NEAR: half = 50001;
+const TIE_DOWN: half = 2049;
+const TIE_UP: half = 2051;
+const TENTH: half = 0.1;
+const MAX: half = 65519;
+const OVER: half = 65520;
+const UNDER: half = -65520.0;
+const TINY: half = 1e-8;
+const NEG_TINY: half = -1e-8;
+const ZERO: half = -0.0;
+const SUB: half = 6e-8;
+const SUB2: half = 1e-5;
+const SUM = TIE_DOWN * 2.0;
+const TABLE = float[3](float(NEAR), float(OVER), 1.0);
+
+@kernel
+@numthreads(1, 1, 1)
+fn read(@dispatch_id id: uint3) {
+    outf[0] = float(NEAR);
+    outf[1] = float(TIE_DOWN);
+    outf[2] = float(TIE_UP);
+    outf[3] = float(TENTH);
+    outf[4] = float(MAX);
+    outf[5] = float(OVER);
+    outf[6] = float(UNDER);
+    outf[7] = float(TINY);
+    outf[8] = float(NEG_TINY);
+    outf[9] = float(ZERO);
+    outf[10] = float(SUB);
+    outf[11] = float(SUB2);
+    outf[12] = SUM;
+    outf[13] = TABLE[id.x];
+    outv[0] = float4(NEAR, TIE_DOWN, TENTH, 1.0);
+    outv[1] = float4(TIE_DOWN);
+    outv[2] = float4(1.0, 2.0, 4.0, 8.0) * TIE_UP;
+
+    if float(NEAR) > 50010.0 { outi[0] = 1; } else { outi[0] = 2; }
+    if NEAR > 50010.0 { outi[1] = 1; } else { outi[1] = 2; }
+    if bool(TINY) { outi[2] = 1; } else { outi[2] = 2; }
+    if bool(SUB) { outi[3] = 1; } else { outi[3] = 2; }
+    outi[4] = TINY ? 1 : 2;
+    outi[5] = int(float(TIE_DOWN));
+
+    let l: half = 2049;
+    const c: half = 0.1;
+    let t = half[2](50001, 2049);
+    outf[14] = float(l) + float(c);
+    outf[15] = float(t[id.y]) + float(t[0]);
+}

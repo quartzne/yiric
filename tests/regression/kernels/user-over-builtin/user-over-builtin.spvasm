@@ -1,0 +1,169 @@
+; entry shade
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 79
+; Schema: 0
+               OpCapability Shader
+         %51 = OpExtInstImport "GLSL.std.450"
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %14 "shade" %5 %10 %13
+               OpExecutionMode %14 LocalSize 8 1 1
+               OpName %3 "buffer<f32>"
+               OpName %5 "out_f"
+               OpName %8 "buffer<u32>"
+               OpName %10 "calls"
+               OpName %13 "dispatch_id"
+               OpName %14 "shade"
+               OpDecorate %2 ArrayStride 4
+               OpDecorate %3 Block
+               OpMemberDecorate %3 0 Offset 0
+               OpDecorate %5 Binding 0
+               OpDecorate %5 DescriptorSet 0
+               OpDecorate %7 ArrayStride 4
+               OpDecorate %8 Block
+               OpMemberDecorate %8 0 Offset 0
+               OpDecorate %10 Binding 1
+               OpDecorate %10 DescriptorSet 0
+               OpDecorate %13 BuiltIn GlobalInvocationId
+          %1 = OpTypeFloat 32
+          %2 = OpTypeRuntimeArray %1
+          %3 = OpTypeStruct %2
+          %4 = OpTypePointer StorageBuffer %3
+          %5 = OpVariable %4 StorageBuffer
+          %6 = OpTypeInt 32 0
+          %7 = OpTypeRuntimeArray %6
+          %8 = OpTypeStruct %7
+          %9 = OpTypePointer StorageBuffer %8
+         %10 = OpVariable %9 StorageBuffer
+         %11 = OpTypeVector %6 3
+         %12 = OpTypePointer Input %11
+         %13 = OpVariable %12 Input
+         %20 = OpTypeVoid
+         %21 = OpTypeFunction %20
+         %24 = OpTypePointer StorageBuffer %1
+         %25 = OpTypeInt 32 1
+         %26 = OpConstant %25 0
+         %29 = OpTypePointer StorageBuffer %6
+         %32 = OpConstant %6 1
+         %34 = OpConstant %1 42
+         %37 = OpConstant %1 43
+         %39 = OpConstant %1 1
+         %40 = OpTypeBool
+         %44 = OpConstant %1 50
+         %46 = OpConstantFalse %40
+         %50 = OpConstant %1 2
+         %53 = OpConstant %1 3
+         %56 = OpConstant %1 4
+         %60 = OpConstant %1 0
+         %62 = OpConstant %1 100
+         %67 = OpConstant %25 1
+         %70 = OpConstant %6 5
+         %73 = OpConstant %6 7
+         %14 = OpFunction %20 None %21
+         %15 = OpLabel
+         %22 = OpLoad %11 %13
+         %23 = OpCompositeExtract %6 %22 0
+         %27 = OpAccessChain %24 %5 %26 %23
+         %28 = OpLoad %1 %27
+         %30 = OpAccessChain %29 %10 %26 %26
+         %31 = OpLoad %6 %30
+         %33 = OpIAdd %6 %31 %32
+               OpStore %30 %33
+         %35 = OpFAdd %1 %28 %34
+         %36 = OpIAdd %6 %33 %32
+               OpStore %30 %36
+         %38 = OpFMul %1 %35 %37
+         %41 = OpFOrdGreaterThan %40 %28 %39
+               OpSelectionMerge %17 None
+               OpBranchConditional %41 %16 %17
+         %16 = OpLabel
+         %42 = OpLoad %6 %30
+         %43 = OpIAdd %6 %42 %32
+               OpStore %30 %43
+         %45 = OpFOrdGreaterThan %40 %35 %44
+               OpBranch %17
+         %17 = OpLabel
+         %47 = OpPhi %40 %46 %15 %45 %16
+               OpSelectionMerge %19 None
+               OpBranchConditional %47 %18 %19
+         %18 = OpLabel
+         %48 = OpFAdd %1 %38 %39
+               OpBranch %19
+         %19 = OpLabel
+         %49 = OpPhi %1 %38 %17 %48 %18
+         %52 = OpExtInst %1 %51 FMin %28 %50
+         %54 = OpExtInst %1 %51 FMin %52 %53
+         %55 = OpFAdd %1 %54 %39
+         %57 = OpExtInst %1 %51 FMin %28 %56
+         %58 = OpFAdd %1 %55 %57
+         %59 = OpFAdd %1 %49 %58
+         %61 = OpFSub %1 %60 %59
+         %63 = OpFOrdGreaterThan %40 %59 %62
+         %64 = OpSelect %1 %63 %62 %59
+         %65 = OpFSub %1 %61 %59
+         %66 = OpConvertFToU %6 %65
+         %68 = OpAccessChain %29 %10 %26 %67
+         %69 = OpLoad %6 %68
+         %71 = OpIAdd %6 %69 %70
+         %72 = OpIAdd %6 %66 %71
+         %74 = OpIAdd %6 %72 %73
+         %75 = OpExtInst %1 %51 FClamp %28 %60 %39
+         %76 = OpFAdd %1 %64 %75
+         %77 = OpConvertUToF %1 %74
+         %78 = OpFAdd %1 %76 %77
+               OpStore %27 %78
+               OpReturn
+               OpFunctionEnd
+; entry wave_active_sum
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 28
+; Schema: 0
+               OpCapability Shader
+               OpCapability GroupNonUniform
+               OpCapability GroupNonUniformArithmetic
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %10 "wave_active_sum" %5 %9
+               OpExecutionMode %10 LocalSize 8 1 1
+               OpName %3 "buffer<f32>"
+               OpName %5 "out_f"
+               OpName %9 "dispatch_id"
+               OpName %10 "wave_active_sum"
+               OpDecorate %2 ArrayStride 4
+               OpDecorate %3 Block
+               OpMemberDecorate %3 0 Offset 0
+               OpDecorate %5 Binding 0
+               OpDecorate %5 DescriptorSet 0
+               OpDecorate %9 BuiltIn GlobalInvocationId
+          %1 = OpTypeFloat 32
+          %2 = OpTypeRuntimeArray %1
+          %3 = OpTypeStruct %2
+          %4 = OpTypePointer StorageBuffer %3
+          %5 = OpVariable %4 StorageBuffer
+          %6 = OpTypeInt 32 0
+          %7 = OpTypeVector %6 3
+          %8 = OpTypePointer Input %7
+          %9 = OpVariable %8 Input
+         %12 = OpTypeVoid
+         %13 = OpTypeFunction %12
+         %16 = OpTypePointer StorageBuffer %1
+         %17 = OpTypeInt 32 1
+         %18 = OpConstant %17 0
+         %21 = OpConstant %6 3
+         %23 = OpConstant %1 3
+         %10 = OpFunction %12 None %13
+         %11 = OpLabel
+         %14 = OpLoad %7 %9
+         %15 = OpCompositeExtract %6 %14 0
+         %19 = OpAccessChain %16 %5 %18 %15
+         %20 = OpLoad %1 %19
+         %22 = OpGroupNonUniformFAdd %1 %21 Reduce %20
+         %24 = OpFSub %1 %23 %22
+         %25 = OpConvertFToU %6 %24
+         %26 = OpConvertUToF %1 %25
+         %27 = OpFAdd %1 %22 %26
+               OpStore %19 %27
+               OpReturn
+               OpFunctionEnd

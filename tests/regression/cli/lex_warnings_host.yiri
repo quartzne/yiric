@@ -1,0 +1,13 @@
+module lexwarn;
+
+fn main() -> int {
+    let a: int = 0x;
+    let b: float = 1e-;
+    let c: string = "quote\" and backslash\\ are escapes";
+    let d: string = "tab\q";
+    let e: string = "line\
+continued";
+    let f: string = "abc
+    ;
+    return a;
+}

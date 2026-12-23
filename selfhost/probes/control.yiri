@@ -1,0 +1,132 @@
+module control_probe;
+
+const MODE_A = 3;
+const MODE_B = -7;
+const BIG: uint = 4000000000;
+
+fn classify(x: int) -> int {
+    switch x {
+        case 0:
+            return 100;
+        case 1:
+        case 2:
+            return 200;
+        case MODE_A:
+            return 300;
+        case MODE_B:
+        case -8:
+            return 400;
+        default:
+            return 900;
+    }
+}
+
+fn nested_break(x: int, c: bool) -> int {
+    let r = 0;
+    switch x {
+        case 1:
+            if c {
+                r = 11;
+                break;
+            }
+            r = 12;
+            break;
+        default:
+            r = 19;
+            break;
+    }
+    return r + 1000;
+}
+
+fn loop_mix() -> int {
+    let s = 0;
+    for (let k = 0; k < 10; k++) {
+        switch k % 4 {
+            case 0:
+                continue;
+            case 1:
+                s += 10;
+                break;
+            case 2:
+                if k > 5 { break; }
+                s += 100;
+                break;
+            default:
+                s += 1000;
+                break;
+        }
+        s += 1;
+    }
+    return s;
+}
+
+fn nested_switch(a: int, b: int) -> int {
+    let r = 0;
+    switch a {
+        case 1:
+            switch b {
+                case 1:
+                    r = 11;
+                    break;
+                default:
+                    r = 10;
+                    break;
+            }
+            r += 100;
+            break;
+        default:
+            r = 1;
+            break;
+    }
+    return r;
+}
+
+fn unsigned_sel(u: uint) -> int {
+    switch u {
+        case 0u:
+            return 1;
+        case BIG:
+            return 2;
+        case 4294967295u:
+            return 3;
+        default:
+            return 4;
+    }
+}
+
+fn do_once() -> int {
+    let n = 0;
+    do {
+        n += 1;
+    } while false;
+    return n;
+}
+
+fn do_mix() -> int {
+    let i = 0;
+    let s = 0;
+    do {
+        i += 1;
+        if i % 3 == 0 { continue; }
+        if i > 7 { break; }
+        s += i;
+    } while i < 20;
+    return s * 100 + i;
+}
+
+fn main() -> int {
+    let i = -9;
+    let line = "";
+    while i <= 4 {
+        if line != "" { line = line + " "; }
+        line = line + int_to_str(classify(i));
+        i += 1;
+    }
+    print(line + "\n");
+    print(int_to_str(nested_break(1, true)) + " " + int_to_str(nested_break(1, false)) + " " + int_to_str(nested_break(5, true)) + "\n");
+    print(int_to_str(loop_mix()) + "\n");
+    print(int_to_str(nested_switch(1, 1)) + " " + int_to_str(nested_switch(1, 2)) + " " + int_to_str(nested_switch(2, 1)) + "\n");
+    print(int_to_str(unsigned_sel(0u)) + " " + int_to_str(unsigned_sel(4000000000u)) + " " + int_to_str(unsigned_sel(4294967295u)) + " " + int_to_str(unsigned_sel(5u)) + "\n");
+    print(int_to_str(do_once()) + " " + int_to_str(do_mix()) + "\n");
+    return 0;
+}

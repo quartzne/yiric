@@ -1,0 +1,17 @@
+struct A {
+    x: float,
+}
+
+struct B {
+    y: uint,
+}
+
+resource first: push<A>;
+resource second: push<B>;
+resource out_buf: buffer<float>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_buf[d.x] = first.x + float(second.y);
+}

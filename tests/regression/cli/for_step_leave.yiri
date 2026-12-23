@@ -1,0 +1,22 @@
+resource b: buffer<uint>;
+
+fn probe(x: uint) -> bool {
+    b[9] = x;
+    return x > 2u;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let hot = false;
+    let i = 0u;
+    for (let c = 0u; c < 9u; hot = c > 1u && probe(c)) {
+        i += 1u;
+        if d.x > 3u { break; } else { return; }
+    }
+    for (let c = 0u; c < 9u; c += 7u) {
+        i += 1u;
+        break;
+    }
+    b[d.x] = i + (hot ? 1u : 0u);
+}

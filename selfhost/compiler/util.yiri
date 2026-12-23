@@ -1,0 +1,313 @@
+module util;
+
+fn is_space(c: int) -> bool {
+    return c == 32 || c == 9 || c == 10 || c == 13;
+}
+
+fn is_digit(c: int) -> bool {
+    return c >= 48 && c <= 57;
+}
+
+fn is_hex(c: int) -> bool {
+    return is_digit(c) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102);
+}
+
+fn is_alpha(c: int) -> bool {
+    return (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 95;
+}
+
+fn is_alnum(c: int) -> bool {
+    return is_alpha(c) || is_digit(c);
+}
+
+fn hex_val(c: int) -> int {
+    if is_digit(c) {
+        return c - 48;
+    }
+    if c >= 97 {
+        return c - 97 + 10;
+    }
+    return c - 65 + 10;
+}
+
+fn starts_with(s: string, p: string) -> bool {
+    if p.len() > s.len() {
+        return false;
+    }
+    let i = 0;
+    while i < p.len() {
+        if s.byte(i) != p.byte(i) {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}
+
+fn quote_json(s: string) -> string {
+    let o = "\"";
+    let i = 0;
+    while i < s.len() {
+        let c = s.byte(i);
+        if c == 34 {
+            o = o + "\\\"";
+        } else {
+            if c == 92 {
+                o = o + "\\\\";
+            } else {
+                if c == 10 {
+                    o = o + "\\n";
+                } else {
+                    o = o + str_from_byte(c);
+                }
+            }
+        }
+        i = i + 1;
+    }
+    return o + "\"";
+}
+
+fn quote_cpp_str(s: string) -> string {
+    return quote_json(s);
+}
+
+fn float_lit(v: float) -> string {
+    let s: string = float_to_str(v);
+    let i = 0;
+    let has_dot = false;
+    let has_e = false;
+    while i < s.len() {
+        let c = s.byte(i);
+        if c == 46 { has_dot = true; }
+        if c == 101 || c == 69 { has_e = true; }
+        i = i + 1;
+    }
+    if !has_dot && !has_e { return s + ".0"; }
+    return s;
+}
+
+fn float_lit_rt(v: float) -> string {
+    let s: string = float_lit(v);
+    if v != v { return s; }
+    let neg: bool = false;
+    let i: int = 0;
+    if s.len() > 0 && s.byte(0) == 45 {
+        neg = true;
+        i = 1;
+    }
+    if i >= s.len() || s.byte(i) < 48 || s.byte(i) > 57 { return s; }
+    let ds: string = "";
+    let pt: int = 0 - 1;
+    let ex: int = 0;
+    while i < s.len() {
+        let c: int = s.byte(i);
+        if c == 46 {
+            pt = ds.len();
+        } else {
+            if c == 101 || c == 69 {
+                ex = parse_int(s.slice(i + 1, s.len()));
+                i = s.len();
+            } else {
+                ds = ds + str_from_byte(c);
+            }
+        }
+        i = i + 1;
+    }
+    if pt < 0 { pt = ds.len(); }
+    let q: int = pt - ds.len() + ex;
+    while ds.len() > 1 && ds.byte(0) == 48 { ds = ds.slice(1, ds.len()); }
+    let n15: int = parse_int(ds);
+    let nd: int = ds.len();
+    while nd > 15 {
+        n15 = n15 / 10;
+        q = q + 1;
+        nd = nd - 1;
+    }
+    if float_txt_fits(v, n15, q) {
+        if parse_float(s) == v { return s; }
+    }
+    while nd < 15 {
+        n15 = n15 * 10;
+        q = q - 1;
+        nd = nd + 1;
+    }
+    let p: int = 16;
+    while p <= 17 {
+        let scale: int = 10;
+        let half: int = 6;
+        if p == 17 {
+            scale = 100;
+            half = 60;
+        }
+        let base: int = n15 * scale;
+        let qp: int = q - (p - 15);
+        let j: int = 0;
+        while j <= half {
+            let k: int = 0;
+            while k < 2 {
+                let d: int = j;
+                if k == 1 { d = 0 - j; }
+                if k == 0 || j != 0 {
+                    let cand: int = base + d;
+                    let txt: string = int_to_str(cand) + "e" + int_to_str(qp);
+                    if neg { txt = "-" + txt; }
+                    if float_txt_fits(v, cand, qp) {
+                        if parse_float(txt) == v { return float_lit_g(neg, cand, qp, p); }
+                    }
+                }
+                k = k + 1;
+            }
+            j = j + 1;
+        }
+        p = p + 1;
+    }
+    return s;
+}
+
+fn float_txt_fits(v: float, n: int, q: int) -> bool {
+    let m: int = n;
+    let nd: int = int_to_str(n).len();
+    let e10: int = nd - 1 + q;
+    if n == 0 || (e10 < 308 && e10 > 0 - 308) { return true; }
+    while nd < 17 {
+        m = m * 10;
+        nd = nd + 1;
+    }
+    if e10 >= 308 { return e10 == 308 && m <= 17976931348623157; }
+    if e10 == 0 - 308 && m >= 22250738585072014 { return true; }
+    let mn: float = 1.0;
+    let i: int = 0;
+    while i < 1022 {
+        mn = mn / 2.0;
+        i = i + 1;
+    }
+    return v < mn && 0.0 - v < mn;
+}
+
+fn float_lit_g(neg: bool, n0: int, q0: int, p: int) -> string {
+    let n: int = n0;
+    let q: int = q0;
+    while n != 0 && n % 10 == 0 {
+        n = n / 10;
+        q = q + 1;
+    }
+    let d: string = int_to_str(n);
+    let nd: int = d.len();
+    let e10: int = nd - 1 + q;
+    let o: string = "";
+    if e10 < 0 - 4 || e10 >= p {
+        o = d.slice(0, 1);
+        if nd > 1 { o = o + "." + d.slice(1, nd); }
+        let es: string = "+";
+        let ea: int = e10;
+        if e10 < 0 {
+            es = "-";
+            ea = 0 - e10;
+        }
+        let et: string = int_to_str(ea);
+        if et.len() < 2 { et = "0" + et; }
+        o = o + "e" + es + et;
+    } else {
+        if e10 >= 0 {
+            if nd <= e10 + 1 {
+                o = d;
+                let z: int = nd;
+                while z < e10 + 1 {
+                    o = o + "0";
+                    z = z + 1;
+                }
+            } else {
+                o = d.slice(0, e10 + 1) + "." + d.slice(e10 + 1, nd);
+            }
+        } else {
+            o = "0.";
+            let z: int = 0;
+            while z < 0 - e10 - 1 {
+                o = o + "0";
+                z = z + 1;
+            }
+            o = o + d;
+        }
+    }
+    let has_dot: bool = false;
+    let has_e: bool = false;
+    let i: int = 0;
+    while i < o.len() {
+        if o.byte(i) == 46 { has_dot = true; }
+        if o.byte(i) == 101 { has_e = true; }
+        i = i + 1;
+    }
+    if !has_dot && !has_e { o = o + ".0"; }
+    if neg { o = "-" + o; }
+    return o;
+}
+
+fn dir_list_split(raw: string, colon_sep: bool, drive: bool) -> vec<string> {
+    let out: vec<string> = vec_new();
+    let cur: string = "";
+    let i: int = 0;
+    while i < raw.len() {
+        let c: int = raw.byte(i);
+        let cut: bool = c == 59 || (c == 58 && colon_sep);
+        if cut && c == 58 && drive && i + 1 < raw.len() && dir_is_drive(cur) { cut = false; }
+        if cut {
+            if cur != "" { out.push(cur); }
+            cur = "";
+        } else {
+            cur = cur + str_from_byte(c);
+        }
+        i = i + 1;
+    }
+    if cur != "" { out.push(cur); }
+    return out;
+}
+
+fn dir_is_drive(cur: string) -> bool {
+    let s: string = cur;
+    if s.len() == 2 && s.byte(0) == 34 { s = s.slice(1, 2); }
+    if s.len() != 1 { return false; }
+    let c: int = s.byte(0);
+    return (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+}
+
+fn iabs(v: int) -> int {
+    if v < 0 {
+        return 0 - v;
+    }
+    return v;
+}
+
+fn join_dot(a: string, b: string) -> string {
+    return a + "." + b;
+}
+
+fn out_parent_ready(path: string) -> bool {
+    let i = path.len() - 1;
+    while i > 0 {
+        let c = path.byte(i);
+        if c == 47 || c == 92 {
+            break;
+        }
+        i = i - 1;
+    }
+    if i <= 0 {
+        return true;
+    }
+    let dir = path.slice(0, i);
+    if make_dirs(dir) {
+        return true;
+    }
+    eprint("yiric: cannot create directory " + dir + " for " + path + "\n");
+    return false;
+}
+
+fn write_output(path: string, data: string) -> bool {
+    if !out_parent_ready(path) {
+        return false;
+    }
+    if !try_write_file(path, data) {
+        eprint("yiric: cannot write " + path + "\n");
+        return false;
+    }
+    return true;
+}

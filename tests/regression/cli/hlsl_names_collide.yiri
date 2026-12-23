@@ -1,0 +1,36 @@
+struct Texture3D {
+    x: float,
+}
+
+struct Texture2D {
+    a: float,
+}
+
+struct Texture2D_yiri {
+    b: float,
+}
+
+struct P {
+    s: float,
+}
+
+resource tex3s: buffer<Texture3D>;
+resource t2a: buffer<Texture2D>;
+resource t2b: buffer<Texture2D_yiri>;
+resource vol: texture3d<float4>;
+resource yiri_in_dispatch_id: buffer<uint>;
+resource yiri_buf_stride: buffer<uint>;
+resource params: push<P>;
+
+fn yiri_push_P(v: float) -> float {
+    return v * 2.0;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn hn(@dispatch_id d: uint3) {
+    tex3s[d.x].x = vol.load(uint3(d.x, 0u, 0u)).x;
+    t2a[d.x].a = yiri_push_P(params.s);
+    t2b[d.x].b = 1.0;
+    yiri_in_dispatch_id[d.x] = yiri_buf_stride.len();
+}

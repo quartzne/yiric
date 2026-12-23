@@ -1,0 +1,8 @@
+struct Link {
+    id: uint,
+    next: Link,
+}
+
+fn link_id(l: Link) -> uint {
+    return l.id;
+}

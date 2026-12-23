@@ -1,0 +1,10 @@
+struct Node {
+    kids: Node[2],
+    v: float,
+}
+resource result: buffer<float>;
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    result[d.x] = 0.0;
+}

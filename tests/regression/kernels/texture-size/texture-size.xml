@@ -1,0 +1,214 @@
+<yiri version="1.0">
+  <resource name="src">
+    <type name="texture2d">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="samp">
+    <type name="sampler" />
+  </resource>
+  <resource name="mask">
+    <type name="texture2d">
+      <type name="uint" />
+      <type name="r16_uint" />
+    </type>
+  </resource>
+  <resource name="dst">
+    <type name="rwtexture2d">
+      <type name="float4" />
+      <type name="rgba16_float" />
+    </type>
+  </resource>
+  <fn name="texture_size">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="id" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="out_size">
+        <method name="size">
+          <recv>
+            <ident name="dst" />
+          </recv>
+        </method>
+      </let>
+      <if>
+        <cond>
+          <binary op="or">
+            <binary op="ge">
+              <member name="x">
+                <ident name="id" />
+              </member>
+              <member name="x">
+                <ident name="out_size" />
+              </member>
+            </binary>
+            <binary op="ge">
+              <member name="y">
+                <ident name="id" />
+              </member>
+              <member name="y">
+                <ident name="out_size" />
+              </member>
+            </binary>
+          </binary>
+        </cond>
+        <then>
+          <return />
+        </then>
+      </if>
+      <let name="uv">
+        <binary op="div">
+          <binary op="add">
+            <call callee="float2">
+              <arg>
+                <member name="xy">
+                  <ident name="id" />
+                </member>
+              </arg>
+            </call>
+            <call callee="float2">
+              <arg>
+                <lit kind="float" value="0.5" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.5" />
+              </arg>
+            </call>
+          </binary>
+          <call callee="float2">
+            <arg>
+              <ident name="out_size" />
+            </arg>
+          </call>
+        </binary>
+      </let>
+      <let name="c">
+        <method name="sample">
+          <recv>
+            <ident name="src" />
+          </recv>
+          <arg>
+            <ident name="samp" />
+          </arg>
+          <arg>
+            <ident name="uv" />
+          </arg>
+        </method>
+      </let>
+      <let name="ms">
+        <method name="size">
+          <recv>
+            <ident name="mask" />
+          </recv>
+        </method>
+      </let>
+      <let name="m">
+        <method name="load">
+          <recv>
+            <ident name="mask" />
+          </recv>
+          <arg>
+            <call callee="uint2">
+              <arg>
+                <call callee="min">
+                  <arg>
+                    <member name="x">
+                      <ident name="id" />
+                    </member>
+                  </arg>
+                  <arg>
+                    <binary op="sub">
+                      <member name="x">
+                        <ident name="ms" />
+                      </member>
+                      <lit kind="uint" value="1" />
+                    </binary>
+                  </arg>
+                </call>
+              </arg>
+              <arg>
+                <call callee="min">
+                  <arg>
+                    <member name="y">
+                      <ident name="id" />
+                    </member>
+                  </arg>
+                  <arg>
+                    <binary op="sub">
+                      <member name="y">
+                        <ident name="ms" />
+                      </member>
+                      <lit kind="uint" value="1" />
+                    </binary>
+                  </arg>
+                </call>
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </let>
+      <let name="s">
+        <method name="size">
+          <recv>
+            <ident name="src" />
+          </recv>
+        </method>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="dst" />
+            <member name="xy">
+              <ident name="id" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="mul">
+              <ident name="c" />
+              <call callee="float">
+                <arg>
+                  <ident name="m" />
+                </arg>
+              </call>
+            </binary>
+            <call callee="float4">
+              <arg>
+                <call callee="float">
+                  <arg>
+                    <member name="x">
+                      <ident name="s" />
+                    </member>
+                  </arg>
+                </call>
+              </arg>
+              <arg>
+                <call callee="float">
+                  <arg>
+                    <member name="y">
+                      <ident name="s" />
+                    </member>
+                  </arg>
+                </call>
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+            </call>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

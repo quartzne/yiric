@@ -1,0 +1,27 @@
+struct Step {
+    mul: float,
+    add: float,
+    width: uint,
+    seed: uint,
+}
+
+resource src: buffer<float>;
+resource dst: buffer<float>;
+resource src_img: rwtexture2d<float4, rgba32_float>;
+resource dst_img: rwtexture2d<float4, rgba32_float>;
+resource params: push<Step>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn pingpong(@dispatch_id d: uint3) {
+    let i = d.x;
+    let x = src[i];
+    dst[i] = x * params.mul + params.add;
+    let c = uint2(i % params.width, i / params.width);
+    let prev = float4(x, x + 1.0, x + 2.0, x + 3.0);
+    if params.seed == 0u {
+        prev = src_img[c];
+    }
+    let a = params.add;
+    dst_img[c] = prev * params.mul + float4(a, a, a, a);
+}

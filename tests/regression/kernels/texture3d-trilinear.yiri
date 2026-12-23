@@ -1,0 +1,44 @@
+resource grid: buffer<float4>;
+resource vol: texture3d<float4>;
+resource samp: sampler;
+resource probes: buffer<float4>;
+resource hand: buffer<float4>;
+resource hw: buffer<float4>;
+
+fn voxel(c: int3, n: uint3) -> float4 {
+    let x = clamp(c.x, 0, int(n.x) - 1);
+    let y = clamp(c.y, 0, int(n.y) - 1);
+    let z = clamp(c.z, 0, int(n.z) - 1);
+    return grid[uint(x) + uint(y) * n.x + uint(z) * n.x * n.y];
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn texture3d_trilinear(@dispatch_id id: uint3) {
+    let i = id.x;
+    if i >= probes.len() {
+        return;
+    }
+    let p = probes[i].xyz;
+    let n = vol.size();
+    let t = p * float3(n) - float3(0.5, 0.5, 0.5);
+    let b = floor(t);
+    let f = t - b;
+    let c = int3(b);
+    let c000 = voxel(c, n);
+    let c100 = voxel(c + int3(1, 0, 0), n);
+    let c010 = voxel(c + int3(0, 1, 0), n);
+    let c110 = voxel(c + int3(1, 1, 0), n);
+    let c001 = voxel(c + int3(0, 0, 1), n);
+    let c101 = voxel(c + int3(1, 0, 1), n);
+    let c011 = voxel(c + int3(0, 1, 1), n);
+    let c111 = voxel(c + int3(1, 1, 1), n);
+    let x00 = lerp(c000, c100, f.x);
+    let x10 = lerp(c010, c110, f.x);
+    let x01 = lerp(c001, c101, f.x);
+    let x11 = lerp(c011, c111, f.x);
+    let y0 = lerp(x00, x10, f.y);
+    let y1 = lerp(x01, x11, f.y);
+    hand[i] = lerp(y0, y1, f.z);
+    hw[i] = vol.sample(samp, p);
+}

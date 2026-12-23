@@ -1,0 +1,5 @@
+import cyc_root;
+
+fn cyc_one() -> uint {
+    return 1u;
+}

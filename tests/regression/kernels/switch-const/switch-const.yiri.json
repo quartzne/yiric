@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "switch_const",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "switch_const", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "outp", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

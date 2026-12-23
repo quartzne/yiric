@@ -1,0 +1,112 @@
+<yiri version="1.0">
+  <resource name="src">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <resource name="outp">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="weight">
+    <param name="w" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <let name="x">
+        <lit kind="uint" value="5" />
+      </let>
+      <switch>
+        <selector>
+          <ident name="w" />
+        </selector>
+        <case>
+          <label>
+            <lit kind="uint" value="1" />
+          </label>
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="x" />
+              </target>
+              <value>
+                <lit kind="uint" value="2" />
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+        <case>
+          <label>
+            <lit kind="uint" value="2" />
+          </label>
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="x" />
+              </target>
+              <value>
+                <lit kind="uint" value="3" />
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+        <case>
+          <default />
+          <body>
+            <return>
+              <lit kind="uint" value="1" />
+            </return>
+          </body>
+        </case>
+      </switch>
+      <return>
+        <binary op="mul">
+          <ident name="x" />
+          <lit kind="uint" value="3" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="switch_default_return">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <member name="x">
+              <ident name="dtid" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <call callee="weight">
+            <arg>
+              <index>
+                <ident name="src" />
+                <member name="x">
+                  <ident name="dtid" />
+                </member>
+              </index>
+            </arg>
+          </call>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

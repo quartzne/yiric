@@ -1,0 +1,63 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+resource material_ids: buffer<uint>;
+
+const MAX_BOUNCE = 5;
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits", sort: "material", sort_buckets: 4)
+fn path_trace(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let pos = origins[idx].xyz;
+    let dir = float3(0.0, 1.0, 0.0);
+    let sum = 0u;
+    let hits = 0u;
+    let near = true;
+
+    for (let bounce = 0u; bounce < MAX_BOUNCE; bounce++) {
+        sum = sum * 3u + bounce;
+        if near {
+            if bounce == 1u && idx % 5u == 2u {
+                continue;
+            }
+            let q = ray_query();
+            q.trace(scene, flags: 0u, mask: 0xFFu, ray_make(pos, 0.001, dir, 1000.0));
+            while q.proceed() {
+                if q.candidate_is_nonopaque_triangle() {
+                    q.commit_candidate();
+                }
+            }
+            if q.committed() {
+                let h = q.committed_hit();
+                @sort_key let mat = material_ids[h.primitive];
+                hits += 1u;
+                switch mat % 5u {
+                    case 0u:
+                    case 3u:
+                        dir = dir * -1.0;
+                        continue;
+                    case 1u:
+                        if bounce > 2u { continue; }
+                        break;
+                    default:
+                        pos = pos + dir * (h.t + 0.25);
+                        break;
+                }
+                if mat == 7u { break; }
+            } else {
+                if hits == 0u && bounce < 2u {
+                    dir = dir * -1.0;
+                    continue;
+                }
+                sum += 100u;
+                near = bounce < 3u;
+            }
+            if sum % 2u == 0u { continue; }
+            hits += 10u;
+        }
+    }
+
+    radiance[idx] = float4(float(sum % 65536u), float(hits), pos.y, 1.0);
+}

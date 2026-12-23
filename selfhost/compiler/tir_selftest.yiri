@@ -1,0 +1,811 @@
+module tir_selftest;
+
+import util;
+import tir;
+import tir_verify;
+import tir_dump;
+
+fn tir_st_names2(a: string, b: string) -> vec<string> {
+    let out: vec<string> = vec_new();
+    out.push(a);
+    out.push(b);
+    return out;
+}
+
+fn tir_st_types(inout o: string) {
+    let m: TMod = tir_new();
+    let tf: int = tir_ty_f32(m);
+    let tu: int = tir_ty_u32(m);
+    let tf3: int = tir_ty_vec(m, tf, 3);
+    let pair: int = tir_ty_struct(m, "Pair", tir_v2(tf3, tu), tir_st_names2("v", "k"));
+    let cam: int = tir_ty_struct(m, "Cam", tir_v2(tf3, tf), tir_st_names2("eye", "scale"));
+    str_push(o, "== sema types (Pair, Cam registered)\n");
+    let ss: vec<string> = vec_new();
+    ss.push("float3");
+    ss.push("uint");
+    ss.push("half");
+    ss.push("int2");
+    ss.push("uint4");
+    ss.push("float3x3");
+    ss.push("float4x4");
+    ss.push("Pair");
+    ss.push("buffer<Pair>");
+    ss.push("buffer<uint>");
+    ss.push("texture2d<float4>");
+    ss.push("texture2d<uint, r16_uint>");
+    ss.push("rwtexture2d<float, r8_unorm>");
+    ss.push("constant<Cam>");
+    ss.push("ray");
+    ss.push("hit");
+    ss.push("ray_query");
+    ss.push("sampler");
+    ss.push("accel");
+    ss.push("void");
+    ss.push("<error>");
+    ss.push("");
+    ss.push("string");
+    ss.push("vec<int>");
+    ss.push("constant<float>");
+    ss.push("texture2d<float, r9_bogus>");
+    ss.push("Missing");
+    ss.push("intx");
+    let i: int = 0;
+    while i < ss.len() {
+        let t: int = tir_ty_from_sema(m, ss[i]);
+        let shown: string = "none";
+        if t >= 0 { shown = tir_ty_str(m, t); }
+        str_push(o, "`" + ss[i] + "` -> " + shown + "\n");
+        i = i + 1;
+    }
+    let again: int = tir_ty_from_sema(m, "buffer<Pair>");
+    let first: int = tir_ty_buffer(m, pair);
+    if again == first && tir_ty_from_sema(m, "constant<Cam>") == tir_ty_constant(m, cam) {
+        str_push(o, "interned: yes\n");
+    } else {
+        str_push(o, "interned: NO\n");
+    }
+}
+
+fn tir_st_straight(inout m: TMod) {
+    let ti: int = tir_ty_i32(m);
+    let tf: int = tir_ty_f32(m);
+    let f: int = tir_fn_new(m, "straight", ti, tir_v2(ti, ti));
+    let a: int = tir_fn_param(m, f, 0);
+    let b: int = tir_fn_param(m, f, 1);
+    tir_set_name(m, a, "a");
+    tir_set_name(m, b, "b");
+    let c3: int = tir_const_i32(m, 3);
+    let c2: int = tir_const_i32(m, 2);
+    let half: int = tir_const_f32(m, 0.5);
+    let one: int = tir_const_u32(m, 1);
+    tir_set_src(m, 100);
+    let s: int = tir_bin(m, TOP_ADD, a, b);
+    tir_set_name(m, s, "s");
+    tir_set_src(m, 108);
+    let p: int = tir_bin(m, TOP_MUL, s, c3);
+    tir_set_src(m, 0 - 1);
+    let h: int = tir_bin(m, TOP_DIV, a, c2);
+    let r: int = tir_bin(m, TOP_SUB, p, h);
+    let fa: int = tir_convert(m, tf, a);
+    let fh: int = tir_bin(m, TOP_MUL, fa, half);
+    let back: int = tir_convert(m, ti, fh);
+    let x: int = tir_bin(m, TOP_XOR, r, back);
+    let sh: int = tir_bin(m, TOP_SHL, x, one);
+    let ng: int = tir_un(m, TOP_NEG, sh);
+    tir_ret(m, ng);
+}
+
+fn tir_st_abs_diff(inout m: TMod) {
+    let tf: int = tir_ty_f32(m);
+    let f: int = tir_fn_new(m, "abs_diff", tf, tir_v2(tf, tf));
+    let a: int = tir_fn_param(m, f, 0);
+    let b: int = tir_fn_param(m, f, 1);
+    tir_set_name(m, a, "a");
+    tir_set_name(m, b, "b");
+    let bt: int = tir_block(m);
+    let be: int = tir_block(m);
+    let bm: int = tir_block(m);
+    let c: int = tir_bin(m, TOP_GT, a, b);
+    tir_selection_merge(m, bm);
+    tir_br_cond(m, c, bt, be);
+    tir_set_block(m, bt);
+    let d1: int = tir_bin(m, TOP_SUB, a, b);
+    tir_br(m, bm);
+    tir_set_block(m, be);
+    let d2: int = tir_bin(m, TOP_SUB, b, a);
+    tir_br(m, bm);
+    tir_set_block(m, bm);
+    let d: int = tir_phi(m, tf);
+    tir_set_name(m, d, "d");
+    tir_phi_add(m, d, d1, bt);
+    tir_phi_add(m, d, d2, be);
+    tir_ret(m, d);
+}
+
+fn tir_st_loop_sum(inout m: TMod) {
+    let tu: int = tir_ty_u32(m);
+    let f: int = tir_fn_new(m, "loop_sum", tu, tir_v1(tu));
+    let n: int = tir_fn_param(m, f, 0);
+    tir_set_name(m, n, "n");
+    let e0: int = tir_cur_block(m);
+    let bh: int = tir_block(m);
+    let bb: int = tir_block(m);
+    let bbrk: int = tir_block(m);
+    let ba1: int = tir_block(m);
+    let bodd: int = tir_block(m);
+    let ba2: int = tir_block(m);
+    let bc: int = tir_block(m);
+    let bx: int = tir_block(m);
+    let zero: int = tir_const_u32(m, 0);
+    let one: int = tir_const_u32(m, 1);
+    let seven: int = tir_const_u32(m, 7);
+    let hundred: int = tir_const_u32(m, 100);
+    tir_br(m, bh);
+    tir_set_block(m, bh);
+    let i: int = tir_phi(m, tu);
+    tir_set_name(m, i, "i");
+    let sum: int = tir_phi(m, tu);
+    tir_set_name(m, sum, "sum");
+    tir_phi_add(m, i, zero, e0);
+    tir_phi_add(m, sum, zero, e0);
+    let cond: int = tir_bin(m, TOP_LT, i, n);
+    tir_loop_merge(m, bx, bc);
+    tir_br_cond(m, cond, bb, bx);
+    tir_set_block(m, bb);
+    let c7: int = tir_bin(m, TOP_EQ, i, seven);
+    tir_selection_merge(m, ba1);
+    tir_br_cond(m, c7, bbrk, ba1);
+    tir_set_block(m, bbrk);
+    let sb: int = tir_bin(m, TOP_ADD, sum, hundred);
+    tir_br(m, bx);
+    tir_set_block(m, ba1);
+    let lo: int = tir_bin(m, TOP_AND, i, one);
+    let odd: int = tir_bin(m, TOP_EQ, lo, one);
+    tir_selection_merge(m, ba2);
+    tir_br_cond(m, odd, bodd, ba2);
+    tir_set_block(m, bodd);
+    let i1: int = tir_bin(m, TOP_ADD, i, one);
+    tir_br(m, bc);
+    tir_set_block(m, ba2);
+    let s2: int = tir_bin(m, TOP_ADD, sum, i);
+    let i2: int = tir_bin(m, TOP_ADD, i, one);
+    tir_br(m, bc);
+    tir_set_block(m, bc);
+    let inx: int = tir_phi(m, tu);
+    tir_phi_add(m, inx, i1, bodd);
+    tir_phi_add(m, inx, i2, ba2);
+    let snx: int = tir_phi(m, tu);
+    tir_phi_add(m, snx, sum, bodd);
+    tir_phi_add(m, snx, s2, ba2);
+    tir_br(m, bh);
+    tir_phi_add(m, i, inx, bc);
+    tir_phi_add(m, sum, snx, bc);
+    tir_set_block(m, bx);
+    let rv: int = tir_phi(m, tu);
+    tir_phi_add(m, rv, sum, bh);
+    tir_phi_add(m, rv, sb, bbrk);
+    tir_ret(m, rv);
+}
+
+fn tir_st_struct_vec(inout m: TMod, pair: int) {
+    let tf: int = tir_ty_f32(m);
+    let tf3: int = tir_ty_vec(m, tf, 3);
+    let tf4: int = tir_ty_vec(m, tf, 4);
+    let f: int = tir_fn_new(m, "struct_vec", tf4, tir_v2(pair, tf));
+    let p: int = tir_fn_param(m, f, 0);
+    let s: int = tir_fn_param(m, f, 1);
+    tir_set_name(m, p, "p");
+    tir_set_name(m, s, "s");
+    let five: int = tir_const_u32(m, 5);
+    let v: int = tir_extract(m, p, 0);
+    let ss: int = tir_splat(m, tf3, s);
+    let w: int = tir_bin(m, TOP_MUL, v, ss);
+    tir_set_name(m, w, "w");
+    let d: int = tir_builtin(m, "dot", tf, tir_v2(v, w));
+    let sw: int = tir_swizzle(m, w, "zyx");
+    let q: int = tir_insert(m, p, 1, five);
+    let k: int = tir_extract(m, q, 1);
+    let kf: int = tir_convert(m, tf, k);
+    let xy: int = tir_swizzle(m, sw, "xy");
+    let r: int = tir_construct(m, tf4, tir_v3(xy, kf, d));
+    let nr: int = tir_builtin(m, "normalize", tf4, tir_v1(r));
+    tir_ret(m, nr);
+}
+
+fn tir_st_locals(inout m: TMod, pair: int) {
+    let tf: int = tir_ty_f32(m);
+    let tu: int = tir_ty_u32(m);
+    let tf3: int = tir_ty_vec(m, tf, 3);
+    let tarr: int = tir_ty_array(m, tf, 4);
+    let f: int = tir_fn_new(m, "locals", tf, tir_v1(tu));
+    let i: int = tir_fn_param(m, f, 0);
+    tir_set_name(m, i, "i");
+    let pv: int = tir_var(m, pair, "pv");
+    let arr: int = tir_var(m, tarr, "arr");
+    let c1: int = tir_const_f32(m, 1.0);
+    let c2: int = tir_const_f32(m, 2.0);
+    let c3: int = tir_const_f32(m, 3.0);
+    let v123: int = tir_const_composite(m, tf3, tir_v3(c1, c2, c3));
+    let i0: int = tir_const_i32(m, 0);
+    let i1: int = tir_const_i32(m, 1);
+    let c5: int = tir_const_f32(m, 5.0);
+    let c15: int = tir_const_f32(m, 1.5);
+    let f0: int = tir_access_field(m, pv, 0);
+    tir_store(m, f0, v123);
+    let fk: int = tir_access_field(m, pv, 1);
+    tir_store(m, fk, i);
+    let py: int = tir_access(m, pv, tir_v2(i0, i1));
+    tir_store(m, py, c5);
+    let ai: int = tir_access(m, arr, tir_v1(i));
+    tir_store(m, ai, c15);
+    let bnext: int = tir_block(m);
+    tir_br(m, bnext);
+    tir_set_block(m, bnext);
+    let tmp: int = tir_var(m, tf, "tmp");
+    let whole: int = tir_load(m, pv);
+    let k: int = tir_extract(m, whole, 1);
+    let kf: int = tir_convert(m, tf, k);
+    tir_store(m, tmp, kf);
+    let la: int = tir_load(m, ai);
+    let ly: int = tir_load(m, py);
+    let s1: int = tir_bin(m, TOP_ADD, la, ly);
+    let lt: int = tir_load(m, tmp);
+    let s2: int = tir_bin(m, TOP_ADD, s1, lt);
+    tir_ret(m, s2);
+}
+
+fn tir_st_kernel(inout m: TMod, pair: int, cam: int) {
+    let tv: int = tir_ty_void(m);
+    let tu: int = tir_ty_u32(m);
+    let tf: int = tir_ty_f32(m);
+    let tu3: int = tir_ty_vec(m, tu, 3);
+    let tf2: int = tir_ty_vec(m, tf, 2);
+    let tf3: int = tir_ty_vec(m, tf, 3);
+    let tf4: int = tir_ty_vec(m, tf, 4);
+    let rayt: int = tir_ty_ray(m);
+    let hitt: int = tir_ty_hit(m);
+    let rqt: int = tir_ty_ray_query(m);
+    let bpair: int = tir_ty_buffer(m, pair);
+    let bu: int = tir_ty_buffer(m, tu);
+    let tex4: int = tir_ty_tex2d(m, tf4, TFMT_NONE);
+    let rw4: int = tir_ty_rwtex2d(m, tf4, TFMT_RGBA8_UNORM);
+    let smt: int = tir_ty_sampler(m);
+    let camt: int = tir_ty_constant(m, cam);
+    let act: int = tir_ty_accel(m);
+    let gid: int = tir_global_input(m, "gid", tu3, TBI_GLOBAL_INVOCATION_ID);
+    let pairs: int = tir_global_res(m, "pairs", bpair, 0, 0);
+    let counter: int = tir_global_res(m, "counter", bu, 0, 1);
+    let albedo: int = tir_global_res(m, "albedo", tex4, 0, 2);
+    let samp: int = tir_global_res(m, "samp", smt, 0, 3);
+    let target: int = tir_global_res(m, "target", rw4, 0, 4);
+    let camg: int = tir_global_res(m, "cam", camt, 0, 5);
+    let scene: int = tir_global_res(m, "scene", act, 0, 6);
+    let zero: int = tir_const_u32(m, 0);
+    let one: int = tir_const_u32(m, 1);
+    let two: int = tir_const_u32(m, 2);
+    let mask: int = tir_const_u32(m, 255);
+    let fzero: int = tir_const_f32(m, 0.0);
+    let tmin: int = tir_const_f32(m, 0.125);
+    let tmax: int = tir_const_f32(m, 1000.0);
+    let dir: int = tir_const_composite(m, tf3, tir_v3(fzero, fzero, tir_const_f32(m, 1.0)));
+    let uv: int = tir_const_composite(m, tf2, tir_v2(tir_const_f32(m, 0.5), tir_const_f32(m, 0.25)));
+    let f: int = tir_fn_new(m, "main", tv, tir_v0());
+    tir_fn_kernel(m, f, 8, 8, 1);
+    let rh: int = tir_block(m);
+    let rb: int = tir_block(m);
+    let rcf: int = tir_block(m);
+    let rm: int = tir_block(m);
+    let rc: int = tir_block(m);
+    let rx: int = tir_block(m);
+    let g: int = tir_load(m, gid);
+    tir_set_name(m, g, "id");
+    let x: int = tir_extract(m, g, 0);
+    let e: int = tir_res_elem(m, pairs, x);
+    let ek: int = tir_access_field(m, e, 1);
+    let x2: int = tir_bin(m, TOP_MUL, x, two);
+    tir_store(m, ek, x2);
+    let lane: int = tir_builtin(m, "wave_lane", tu, tir_v0());
+    let ws: int = tir_builtin(m, "wave_active_sum", tu, tir_v1(lane));
+    let c0: int = tir_res_elem(m, counter, zero);
+    let old: int = tir_atomic(m, TATOM_ADD, c0, ws);
+    tir_set_name(m, old, "old");
+    let cp: int = tir_res_elem(m, camg, 0 - 1);
+    let eyep: int = tir_access_field(m, cp, 0);
+    let eye: int = tir_load(m, eyep);
+    let r: int = tir_construct(m, rayt, tir_v4(eye, tmin, dir, tmax));
+    tir_set_name(m, r, "r");
+    let q: int = tir_var(m, rqt, "q");
+    let acc: int = tir_load(m, scene);
+    let ro: int = tir_extract(m, r, 0);
+    let rt0: int = tir_extract(m, r, 1);
+    let rd: int = tir_extract(m, r, 2);
+    let rt1: int = tir_extract(m, r, 3);
+    tir_rq_init(m, q, acc, zero, mask, ro, rt0, rd, rt1);
+    tir_br(m, rh);
+    tir_set_block(m, rh);
+    let pr: int = tir_rq_proceed(m, q);
+    tir_loop_merge(m, rx, rc);
+    tir_br_cond(m, pr, rb, rx);
+    tir_set_block(m, rb);
+    let ct: int = tir_rq_get(m, TRQ_TYPE, false, q);
+    let tri: int = tir_bin(m, TOP_EQ, ct, zero);
+    tir_selection_merge(m, rm);
+    tir_br_cond(m, tri, rcf, rm);
+    tir_set_block(m, rcf);
+    tir_rq_confirm(m, q);
+    tir_br(m, rm);
+    tir_set_block(m, rm);
+    tir_br(m, rc);
+    tir_set_block(m, rc);
+    tir_br(m, rh);
+    tir_set_block(m, rx);
+    let cs: int = tir_rq_get(m, TRQ_TYPE, true, q);
+    let hit: int = tir_bin(m, TOP_EQ, cs, one);
+    let ht: int = tir_rq_get(m, TRQ_T, true, q);
+    let hp: int = tir_rq_get(m, TRQ_PRIM, true, q);
+    let hi: int = tir_rq_get(m, TRQ_INST, true, q);
+    let hb: int = tir_rq_get(m, TRQ_BARY, true, q);
+    let h: int = tir_construct(m, hitt, tir_v4(ht, hp, hi, hb));
+    tir_set_name(m, h, "h");
+    let t: int = tir_extract(m, h, 0);
+    let tt: int = tir_select(m, hit, t, fzero);
+    let tex: int = tir_load(m, albedo);
+    let smp: int = tir_load(m, samp);
+    let col: int = tir_img_sample(m, tex, smp, uv, fzero);
+    let xy: int = tir_swizzle(m, g, "xy");
+    let fetched: int = tir_img_fetch(m, tex, xy);
+    let both: int = tir_bin(m, TOP_ADD, col, fetched);
+    let tsp: int = tir_splat(m, tf4, tt);
+    let outc: int = tir_bin(m, TOP_MUL, both, tsp);
+    let img: int = tir_load(m, target);
+    tir_img_write(m, img, xy, outc);
+    tir_ret(m, 0 - 1);
+}
+
+fn tir_st_unsorted(inout m: TMod) -> int {
+    let tv: int = tir_ty_void(m);
+    let tb: int = tir_ty_bool(m);
+    let f: int = tir_fn_new(m, "unsorted", tv, tir_v1(tb));
+    let c: int = tir_fn_param(m, f, 0);
+    tir_set_name(m, c, "c");
+    let bh: int = tir_block(m);
+    let bx: int = tir_block(m);
+    let bc: int = tir_block(m);
+    let bb: int = tir_block(m);
+    tir_br(m, bh);
+    tir_set_block(m, bh);
+    tir_loop_merge(m, bx, bc);
+    tir_br_cond(m, c, bb, bx);
+    tir_set_block(m, bb);
+    tir_br(m, bc);
+    tir_set_block(m, bc);
+    tir_br(m, bh);
+    tir_set_block(m, bx);
+    tir_ret(m, 0 - 1);
+    return f;
+}
+
+fn tir_st_blk_list(inout v: vec<int>) -> string {
+    let o: string = "";
+    let i: int = 0;
+    while i < v.len() {
+        str_push(o, " ^" + int_to_str(v[i]));
+        i = i + 1;
+    }
+    return o;
+}
+
+fn tir_st_cfg(inout m: TMod, f: int, inout o: string) {
+    let c: TCfg = tir_cfg(m, f);
+    str_push(o, "cfg " + m.fns[f].name + "\n");
+    let k: int = 0;
+    while k < c.nb {
+        str_push(o, "  ^" + int_to_str(k) + " preds");
+        let j: int = 0;
+        while j < c.pn[k] {
+            str_push(o, " ^" + int_to_str(c.pred[c.pp0[k] + j]));
+            j = j + 1;
+        }
+        if c.idom[k] >= 0 {
+            str_push(o, " idom ^" + int_to_str(c.idom[k]) + "\n");
+        } else {
+            str_push(o, " unreachable\n");
+        }
+        k = k + 1;
+    }
+    str_push(o, "  rpo" + tir_st_blk_list(c.rpo) + "\n");
+    if c.nb > 3 {
+        let d1: bool = tir_cfg_dominates(c, 1, c.nb - 1);
+        let d2: bool = tir_cfg_dominates(c, 2, c.nb - 1);
+        let s1: string = "no";
+        let s2: string = "no";
+        if d1 { s1 = "yes"; }
+        if d2 { s2 = "yes"; }
+        str_push(o, "  ^1 dominates ^" + int_to_str(c.nb - 1) + ": " + s1 + ", ^2 dominates ^" + int_to_str(c.nb - 1) + ": " + s2 + "\n");
+    }
+}
+
+fn tir_st_good(inout o: string) -> int {
+    let m: TMod = tir_new();
+    let tf: int = tir_ty_f32(m);
+    let tu: int = tir_ty_u32(m);
+    let tf3: int = tir_ty_vec(m, tf, 3);
+    let pair: int = tir_ty_struct(m, "Pair", tir_v2(tf3, tu), tir_st_names2("v", "k"));
+    let cam: int = tir_ty_struct(m, "Cam", tir_v2(tf3, tf), tir_st_names2("eye", "scale"));
+    tir_st_straight(m);
+    tir_st_abs_diff(m);
+    tir_st_loop_sum(m);
+    tir_st_struct_vec(m, pair);
+    tir_st_locals(m, pair);
+    tir_st_kernel(m, pair, cam);
+    let fu: int = tir_st_unsorted(m);
+    str_push(o, "== module\n");
+    str_push(o, tir_dump(m));
+    str_push(o, "== cfg\n");
+    tir_st_cfg(m, tir_fn_find(m, "loop_sum"), o);
+    tir_st_cfg(m, tir_fn_find(m, "main"), o);
+    str_push(o, "== sort_rpo\n");
+    tir_fn_sort_rpo(m, fu);
+    str_push(o, tir_dump_fn(m, fu));
+    str_push(o, "== verify\n");
+    let errs: vec<string> = tir_verify(m);
+    let i: int = 0;
+    while i < errs.len() {
+        str_push(o, errs[i] + "\n");
+        i = i + 1;
+    }
+    str_push(o, "good module: " + int_to_str(errs.len()) + " error(s)\n");
+    return errs.len();
+}
+
+fn tir_st_bad(inout o: string) -> int {
+    let m: TMod = tir_new();
+    let ti: int = tir_ty_i32(m);
+    let tf: int = tir_ty_f32(m);
+    let tv: int = tir_ty_void(m);
+    let zero: int = tir_const_i32(m, 0);
+    let one: int = tir_const_i32(m, 1);
+    let f1: int = tir_fn_new(m, "bad_flow", ti, tir_v1(ti));
+    let a: int = tir_fn_param(m, f1, 0);
+    tir_set_name(m, a, "a");
+    let bt: int = tir_block(m);
+    let be: int = tir_block(m);
+    let bm: int = tir_block(m);
+    let bdead: int = tir_block(m);
+    let c: int = tir_bin(m, TOP_LT, a, zero);
+    tir_selection_merge(m, bm);
+    tir_br_cond(m, c, bt, be);
+    tir_set_block(m, bt);
+    let x: int = tir_bin(m, TOP_ADD, a, one);
+    tir_set_name(m, x, "x");
+    tir_br(m, bm);
+    tir_set_block(m, be);
+    let y: int = tir_bin(m, TOP_SUB, a, one);
+    tir_set_name(m, y, "y");
+    tir_br(m, bm);
+    tir_set_block(m, bm);
+    let r: int = tir_phi(m, ti);
+    tir_set_name(m, r, "r");
+    tir_phi_add(m, r, x, bt);
+    let z: int = tir_bin(m, TOP_ADD, x, y);
+    tir_ret(m, z);
+    tir_set_block(m, bdead);
+    tir_bin(m, TOP_ADD, a, a);
+    let f2: int = tir_fn_new(m, "bad_types", ti, tir_v2(ti, tf));
+    let p: int = tir_fn_param(m, f2, 0);
+    let q: int = tir_fn_param(m, f2, 1);
+    tir_set_name(m, p, "a");
+    tir_set_name(m, q, "b");
+    let b1: int = tir_block(m);
+    let b2: int = tir_block(m);
+    tir_bin(m, TOP_ADD, p, q);
+    tir_store(m, p, q);
+    tir_br_cond(m, p, b1, b2);
+    tir_set_block(m, b1);
+    tir_ret(m, q);
+    tir_set_block(m, b2);
+    tir_unreachable(m);
+    tir_fn_new(m, "bad_loop", tv, tir_v0());
+    let lh: int = tir_block(m);
+    let lx: int = tir_block(m);
+    tir_br(m, lh);
+    tir_set_block(m, lh);
+    tir_loop_merge(m, lx, lx);
+    tir_br(m, lx);
+    tir_set_block(m, lx);
+    tir_ret(m, 0 - 1);
+    tir_fn_new(m, "bad_refs", tv, tir_v0());
+    let ok: int = tir_block(m);
+    let yes: int = tir_const_bool(m, true);
+    tir_selection_merge(m, bt);
+    tir_br_cond(m, yes, ok, bt);
+    tir_set_block(m, ok);
+    tir_bin(m, TOP_ADD, x, x);
+    tir_ret(m, 0 - 1);
+    let tb: int = tir_ty_bool(m);
+    let f5: int = tir_fn_new(m, "bad_shape", tv, tir_v1(tb));
+    let sc: int = tir_fn_param(m, f5, 0);
+    tir_set_name(m, sc, "c");
+    let sh: int = tir_block(m);
+    let sb1: int = tir_block(m);
+    let sb2: int = tir_block(m);
+    let scn: int = tir_block(m);
+    let sx: int = tir_block(m);
+    tir_br(m, sh);
+    tir_set_block(m, sh);
+    tir_loop_merge(m, sx, scn);
+    tir_br_cond(m, sc, sb1, sb2);
+    tir_set_block(m, sb1);
+    tir_selection_merge(m, scn);
+    tir_br(m, scn);
+    tir_set_block(m, sb2);
+    tir_br(m, scn);
+    tir_set_block(m, scn);
+    tir_br(m, sh);
+    tir_set_block(m, sx);
+    tir_ret(m, 0 - 1);
+    tir_fn_new(m, "bad_entry", tv, tir_v0());
+    let eb: int = tir_block(m);
+    let e0: int = tir_fn_entry(m, tir_fn_find(m, "bad_entry"));
+    tir_br(m, eb);
+    tir_set_block(m, eb);
+    tir_br(m, e0);
+    str_push(o, "== bad module\n");
+    str_push(o, tir_dump(m));
+    str_push(o, "== verify bad module\n");
+    let errs: vec<string> = tir_verify(m);
+    let i: int = 0;
+    while i < errs.len() {
+        str_push(o, errs[i] + "\n");
+        i = i + 1;
+    }
+    str_push(o, "bad module: " + int_to_str(errs.len()) + " error(s)\n");
+    return errs.len();
+}
+
+fn tir_st_diamond(inout m: TMod, name: string) -> vec<int> {
+    let ti: int = tir_ty_i32(m);
+    let f: int = tir_fn_new(m, name, ti, tir_v1(ti));
+    let a: int = tir_fn_param(m, f, 0);
+    tir_set_name(m, a, "a");
+    let bt: int = tir_block(m);
+    let be: int = tir_block(m);
+    let bm: int = tir_block(m);
+    let c: int = tir_bin(m, TOP_LT, a, tir_const_i32(m, 0));
+    tir_selection_merge(m, bm);
+    tir_br_cond(m, c, bt, be);
+    tir_set_block(m, bt);
+    let x: int = tir_bin(m, TOP_ADD, a, tir_const_i32(m, 1));
+    tir_set_name(m, x, "x");
+    tir_br(m, bm);
+    tir_set_block(m, be);
+    tir_br(m, bm);
+    tir_set_block(m, bm);
+    let out: vec<int> = vec_new();
+    out.push(f);
+    out.push(a);
+    out.push(bt);
+    out.push(be);
+    out.push(bm);
+    out.push(x);
+    return out;
+}
+
+fn tir_st_bad_switch_phi(inout o: string) -> int {
+    let m: TMod = tir_new();
+    let ti: int = tir_ty_i32(m);
+    let tf: int = tir_ty_f32(m);
+    let tv: int = tir_ty_void(m);
+    let zero: int = tir_const_i32(m, 0);
+    let f0: int = tir_fn_new(m, "sw_ok", tv, tir_v1(ti));
+    let s0: int = tir_fn_param(m, f0, 0);
+    tir_set_name(m, s0, "s");
+    let k1: int = tir_block(m);
+    let k2: int = tir_block(m);
+    let kd: int = tir_block(m);
+    let km: int = tir_block(m);
+    tir_selection_merge(m, km);
+    tir_switch(m, s0, kd, tir_v2(1, 2), tir_v2(k1, k2));
+    tir_set_block(m, k1);
+    tir_br(m, km);
+    tir_set_block(m, k2);
+    tir_br(m, km);
+    tir_set_block(m, kd);
+    tir_br(m, km);
+    tir_set_block(m, km);
+    tir_ret(m, 0 - 1);
+    let f1: int = tir_fn_new(m, "sw_dup", tv, tir_v1(ti));
+    let s1: int = tir_fn_param(m, f1, 0);
+    tir_set_name(m, s1, "s");
+    let d1: int = tir_block(m);
+    let m1: int = tir_block(m);
+    tir_selection_merge(m, m1);
+    tir_switch(m, s1, d1, tir_v2(3, 3), tir_v2(d1, k1));
+    tir_set_block(m, d1);
+    tir_br(m, m1);
+    tir_set_block(m, m1);
+    tir_ret(m, 0 - 1);
+    tir_fn_new(m, "sw_dead", tv, tir_v0());
+    let dd: int = tir_block(m);
+    let dx: int = tir_block(m);
+    tir_ret(m, 0 - 1);
+    tir_set_block(m, dd);
+    tir_switch(m, zero, dx, tir_v0(), tir_v0());
+    tir_set_block(m, dx);
+    tir_ret(m, 0 - 1);
+    let f3: int = tir_fn_new(m, "sw_nohdr", tv, tir_v1(ti));
+    let s3: int = tir_fn_param(m, f3, 0);
+    tir_set_name(m, s3, "s");
+    let n1: int = tir_block(m);
+    let nm: int = tir_block(m);
+    tir_switch(m, s3, nm, tir_v1(1), tir_v1(n1));
+    tir_set_block(m, n1);
+    tir_br(m, nm);
+    tir_set_block(m, nm);
+    tir_ret(m, 0 - 1);
+    let f4: int = tir_fn_new(m, "sw_fall", tv, tir_v1(ti));
+    let s4: int = tir_fn_param(m, f4, 0);
+    tir_set_name(m, s4, "s");
+    let g1: int = tir_block(m);
+    let g2: int = tir_block(m);
+    let gm: int = tir_block(m);
+    tir_selection_merge(m, gm);
+    tir_switch(m, s4, gm, tir_v2(1, 2), tir_v2(g1, g2));
+    tir_set_block(m, g1);
+    tir_br(m, g2);
+    tir_set_block(m, g2);
+    tir_br(m, gm);
+    tir_set_block(m, gm);
+    tir_ret(m, 0 - 1);
+    let pd: vec<int> = tir_st_diamond(m, "phi_dom");
+    let r1: int = tir_phi(m, ti);
+    tir_phi_add(m, r1, pd[5], pd[2]);
+    tir_phi_add(m, r1, pd[5], pd[3]);
+    tir_ret(m, r1);
+    let pp: vec<int> = tir_st_diamond(m, "phi_pred");
+    let r2: int = tir_phi(m, ti);
+    tir_phi_add(m, r2, pp[5], pp[2]);
+    tir_phi_add(m, r2, pp[1], tir_fn_entry(m, pp[0]));
+    tir_ret(m, r2);
+    let pt: vec<int> = tir_st_diamond(m, "phi_two");
+    let r3: int = tir_phi(m, ti);
+    tir_phi_add(m, r3, pt[1], pt[2]);
+    tir_phi_add(m, r3, pt[1], pt[2]);
+    tir_ret(m, r3);
+    let py: vec<int> = tir_st_diamond(m, "phi_ty");
+    let r4: int = tir_phi(m, ti);
+    tir_phi_add(m, r4, py[1], py[3]);
+    tir_phi_add(m, r4, tir_const_f32(m, 1.0), py[2]);
+    tir_ret(m, r4);
+    tir_fn_new(m, "ops_extra", tv, tir_v0());
+    let ob: int = tir_block(m);
+    let ov: int = tir_var(m, ti, "v");
+    let bv: int = tir_var(m, tir_ty_buffer(m, ti), "bv");
+    let ld: int = tir_load(m, ov);
+    tir_push_op(m, ld, ov);
+    tir_res_elem(m, bv, zero);
+    let br: int = tir_br(m, ob);
+    tir_push_op(m, br, zero);
+    tir_set_block(m, ob);
+    tir_ret(m, 0 - 1);
+    str_push(o, "== bad switch/phi module\n");
+    str_push(o, tir_dump(m));
+    str_push(o, "== verify bad switch/phi module\n");
+    let errs: vec<string> = tir_verify(m);
+    let i: int = 0;
+    while i < errs.len() {
+        str_push(o, errs[i] + "\n");
+        i = i + 1;
+    }
+    str_push(o, "bad switch/phi module: " + int_to_str(errs.len()) + " error(s)\n");
+    return errs.len();
+}
+
+fn tir_st_bad_table(inout o: string) -> int {
+    let m: TMod = tir_new();
+    let ti: int = tir_ty_i32(m);
+    let tv: int = tir_ty_void(m);
+    let f: int = tir_fn_new(m, "sw_table", tv, tir_v1(ti));
+    let s: int = tir_fn_param(m, f, 0);
+    tir_set_name(m, s, "s");
+    let c1: int = tir_block(m);
+    let mg: int = tir_block(m);
+    tir_selection_merge(m, mg);
+    let sw: int = tir_switch(m, s, mg, tir_v1(1), tir_v1(c1));
+    m.insts[sw].c = m.ops.len() + 1000;
+    tir_set_block(m, c1);
+    tir_br(m, mg);
+    tir_set_block(m, mg);
+    tir_ret(m, 0 - 1);
+    str_push(o, "== verify corrupt switch table\n");
+    let errs: vec<string> = tir_verify(m);
+    let i: int = 0;
+    while i < errs.len() {
+        str_push(o, errs[i] + "\n");
+        i = i + 1;
+    }
+    str_push(o, "corrupt switch table: " + int_to_str(errs.len()) + " error(s)\n");
+    return errs.len();
+}
+
+fn tir_st_open_loop(inout m: TMod, name: string, reach: bool) -> vec<int> {
+    let tv: int = tir_ty_void(m);
+    let f: int = tir_fn_new(m, name, tv, tir_v1(tir_ty_bool(m)));
+    let c: int = tir_fn_param(m, f, 0);
+    tir_set_name(m, c, "c");
+    let bh: int = tir_block(m);
+    let bb: int = tir_block(m);
+    let bc: int = tir_block(m);
+    let bx: int = tir_block(m);
+    tir_br(m, bh);
+    tir_set_block(m, bh);
+    tir_loop_merge(m, bx, bc);
+    tir_br(m, bb);
+    tir_set_block(m, bb);
+    if reach { tir_br_cond(m, c, bc, bx); } else { tir_br(m, bx); }
+    tir_set_block(m, bx);
+    tir_ret(m, 0 - 1);
+    tir_set_block(m, bc);
+    return tir_v3(bh, bc, bx);
+}
+
+fn tir_st_back_edges(inout o: string) -> int {
+    let m: TMod = tir_new();
+    tir_st_open_loop(m, "step_ends", true);
+    tir_unreachable(m);
+    tir_st_open_loop(m, "step_spins", true);
+    let sh: int = tir_block(m);
+    let sc: int = tir_block(m);
+    let sx: int = tir_block(m);
+    tir_br(m, sh);
+    tir_set_block(m, sh);
+    tir_loop_merge(m, sx, sc);
+    tir_br(m, sc);
+    tir_set_block(m, sc);
+    tir_br(m, sh);
+    tir_set_block(m, sx);
+    tir_unreachable(m);
+    let e: vec<int> = tir_st_open_loop(m, "lost_exit", true);
+    tir_br(m, e[2]);
+    tir_st_open_loop(m, "lost_ret", true);
+    tir_ret(m, 0 - 1);
+    let d: vec<int> = tir_st_open_loop(m, "dead_cond", false);
+    tir_br_cond(m, tir_fn_param(m, tir_fn_find(m, "dead_cond"), 0), d[0], d[2]);
+    let x: vec<int> = tir_st_open_loop(m, "lost_dead_exit", true);
+    tir_br(m, x[2]);
+    m.insts[m.blks[x[2]].last].op = TOP_UNREACHABLE;
+    tir_st_open_loop(m, "dead_stop", false);
+    tir_unreachable(m);
+    str_push(o, "== verify back edges\n");
+    let errs: vec<string> = tir_verify(m);
+    let i: int = 0;
+    while i < errs.len() {
+        str_push(o, errs[i] + "\n");
+        i = i + 1;
+    }
+    str_push(o, "back edges: " + int_to_str(errs.len()) + " error(s)\n");
+    return errs.len();
+}
+
+fn tir_selftest() -> int {
+    let o: string = "";
+    tir_st_types(o);
+    let good: int = tir_st_good(o);
+    let bad: int = tir_st_bad(o);
+    let bad2: int = tir_st_bad_switch_phi(o);
+    let bad3: int = tir_st_bad_table(o);
+    let bad4: int = tir_st_back_edges(o);
+    if good != 0 {
+        str_push(o, "tir-selftest: FAILED (the good module does not verify)\n");
+        print(o);
+        return 1;
+    }
+    if bad == 0 || bad2 == 0 || bad3 == 0 || bad4 == 0 {
+        str_push(o, "tir-selftest: FAILED (the verifier accepted a bad module)\n");
+        print(o);
+        return 1;
+    }
+    str_push(o, "tir-selftest: ok\n");
+    print(o);
+    return 0;
+}

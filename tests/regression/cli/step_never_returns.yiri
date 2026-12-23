@@ -1,0 +1,16 @@
+resource b: buffer<uint>;
+
+fn spin(x: uint) -> uint {
+    while true { b[9] = x; }
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let r = 0u;
+    for (let c = d.y; c < 4u; c += spin(c)) {
+        r += 2u;
+        if b[d.x] > c { break; }
+    }
+    b[d.x] = r;
+}

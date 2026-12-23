@@ -1,0 +1,26 @@
+resource o: buffer<uint>;
+
+const STOP = true;
+
+@kernel
+@numthreads(1, 1, 1)
+fn ka(@dispatch_id d: uint3) {
+    let n = 6u;
+    do {
+        n += d.x;
+        if STOP { break; }
+    } while false;
+    let k = 4u;
+    k += 1u;
+    let tab = uint[4](k, 2u, 1u, 7u);
+    o[d.x] = n + tab[d.y];
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn kb(@dispatch_id d: uint3) {
+    let k = 5u;
+    k += 1u;
+    let tab = uint[4](k, 2u, 1u, 7u);
+    o[d.x] = tab[d.y];
+}

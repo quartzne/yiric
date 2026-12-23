@@ -1,0 +1,7 @@
+const LIB_BIAS = 7u;
+
+fn lib_mix(x: uint) -> uint {
+    return x + LIB_BIAS;
+}
+
+nonsense

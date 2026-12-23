@@ -1,0 +1,40 @@
+resource keys: buffer<uint>;
+resource outp: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn switch_grouped(@dispatch_id dtid: uint3) {
+    let i = dtid.x;
+    let key = keys[i];
+    let c = float4(0.0, 0.0, 0.0, 1.0);
+    switch key % 8u {
+        case 0u:
+        case 1u:
+        case 2u:
+            c = float4(1.0, 0.0, 0.0, 1.0);
+            break;
+        case 3u:
+        default:
+            c = float4(0.0, 1.0, 0.0, 1.0);
+            break;
+        case 6u:
+        case 7u:
+            c.z = 1.0;
+            break;
+    }
+    let lvl = int(key) - 4;
+    let s = 1.0;
+    switch lvl {
+        case -4:
+        case -3:
+            s = 0.5;
+            break;
+        case 0:
+        case 1:
+            s = 2.0;
+            break;
+        default:
+            break;
+    }
+    outp[i] = c * s;
+}

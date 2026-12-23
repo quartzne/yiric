@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "layout",
+      "schedule": "megakernel",
+      "numthreads": [8, 8, 1],
+      "stages": [
+        { "entry": "layout", "dispatch": "extent", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "camera", "kind": "constant", "stride": 32, "generated": false },
+        { "slot": 1, "name": "out_buf", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "frame", "kind": "push", "stride": 96, "generated": false }
+      ]
+    }
+  ]
+}

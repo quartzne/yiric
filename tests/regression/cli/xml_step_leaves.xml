@@ -1,0 +1,65 @@
+<yiri version="1.0">
+  <resource name="b"><type name="buffer"><type name="uint" /></type></resource>
+  <fn name="count">
+    <param name="n" inout="false"><type name="uint" /></param>
+    <returns><type name="uint" /></returns>
+    <body>
+      <let name="i"><lit kind="uint" value="0" /></let>
+      <for>
+        <init />
+        <cond><binary op="lt"><ident name="i" /><ident name="n" /></binary></cond>
+        <step>
+          <if>
+            <cond><binary op="gt"><index><ident name="b" /><ident name="i" /></index><lit kind="uint" value="3" /></binary></cond>
+            <then><return><ident name="i" /></return></then>
+            <else><assign op="add"><target><ident name="i" /></target><value><lit kind="uint" value="1" /></value></assign></else>
+          </if>
+        </step>
+        <body />
+      </for>
+      <return><ident name="n" /></return>
+    </body>
+  </fn>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads"><arg kind="int" value="1" /><arg kind="int" value="1" /><arg kind="int" value="1" /></annotation>
+    <param name="d" inout="false"><annotation name="dispatch_id" /><type name="uint3" /></param>
+    <body>
+      <let name="i"><call callee="count"><arg><lit kind="uint" value="9" /></arg></call></let>
+      <for>
+        <init><return /></init>
+        <cond><binary op="lt"><ident name="i" /><lit kind="uint" value="9" /></binary></cond>
+        <step>
+          <switch>
+            <selector><ident name="i" /></selector>
+            <case><label><lit kind="uint" value="0" /></label><body><continue /></body></case>
+            <case><default /><body><assign op="add"><target><ident name="i" /></target><value><lit kind="uint" value="1" /></value></assign><break /></body></case>
+          </switch>
+        </step>
+        <body />
+      </for>
+      <for>
+        <init />
+        <cond><binary op="lt"><ident name="i" /><lit kind="uint" value="20" /></binary></cond>
+        <step>
+          <while>
+            <cond><binary op="lt"><ident name="i" /><lit kind="uint" value="30" /></binary></cond>
+            <body>
+              <assign op="add"><target><ident name="i" /></target><value><lit kind="uint" value="1" /></value></assign>
+              <if><cond><binary op="gt"><ident name="i" /><lit kind="uint" value="25" /></binary></cond><then><return /></then></if>
+              <if><cond><binary op="gt"><ident name="i" /><lit kind="uint" value="24" /></binary></cond><then><break /></then></if>
+            </body>
+          </while>
+        </step>
+        <body />
+      </for>
+      <for>
+        <init />
+        <cond><binary op="lt"><ident name="i" /><lit kind="uint" value="40" /></binary></cond>
+        <step><break /></step>
+        <body><assign op="add"><target><ident name="i" /></target><value><lit kind="uint" value="1" /></value></assign></body>
+      </for>
+      <assign op="assign"><target><index><ident name="b" /><lit kind="uint" value="0" /></index></target><value><ident name="i" /></value></assign>
+    </body>
+  </fn>
+</yiri>

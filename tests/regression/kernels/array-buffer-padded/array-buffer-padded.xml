@@ -1,0 +1,345 @@
+<yiri version="1.0">
+  <struct name="Probe">
+    <field name="id">
+      <type name="uint" />
+    </field>
+    <field name="v">
+      <type name="float3" />
+    </field>
+    <field name="m">
+      <type name="float" />
+    </field>
+  </struct>
+  <struct name="Inner">
+    <field name="w">
+      <type name="float4[2]" />
+    </field>
+    <field name="k">
+      <type name="uint" />
+    </field>
+  </struct>
+  <struct name="Slab">
+    <field name="tag">
+      <type name="uint" />
+    </field>
+    <field name="probes">
+      <type name="Probe[3]" />
+    </field>
+    <field name="tail">
+      <type name="float3" />
+    </field>
+    <field name="pairs">
+      <type name="uint2[2]" />
+    </field>
+    <field name="inner">
+      <type name="Inner" />
+    </field>
+  </struct>
+  <resource name="slabs">
+    <type name="buffer">
+      <type name="Slab" />
+    </type>
+  </resource>
+  <resource name="result">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <fn name="padded_arrays">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="d" />
+        </member>
+      </let>
+      <let name="k">
+        <binary op="mod">
+          <ident name="i" />
+          <lit kind="uint" value="3" />
+        </binary>
+      </let>
+      <assign op="assign">
+        <target>
+          <member name="id">
+            <index>
+              <member name="probes">
+                <index>
+                  <ident name="slabs" />
+                  <ident name="i" />
+                </index>
+              </member>
+              <ident name="k" />
+            </index>
+          </member>
+        </target>
+        <value>
+          <ident name="i" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <member name="v">
+            <index>
+              <member name="probes">
+                <index>
+                  <ident name="slabs" />
+                  <ident name="i" />
+                </index>
+              </member>
+              <ident name="k" />
+            </index>
+          </member>
+        </target>
+        <value>
+          <member name="tail">
+            <index>
+              <ident name="slabs" />
+              <ident name="i" />
+            </index>
+          </member>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <member name="m">
+            <index>
+              <member name="probes">
+                <index>
+                  <ident name="slabs" />
+                  <ident name="i" />
+                </index>
+              </member>
+              <lit kind="int" value="2" />
+            </index>
+          </member>
+        </target>
+        <value>
+          <lit kind="float" value="2.0" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <member name="y">
+            <index>
+              <member name="pairs">
+                <index>
+                  <ident name="slabs" />
+                  <ident name="i" />
+                </index>
+              </member>
+              <binary op="mod">
+                <ident name="i" />
+                <lit kind="uint" value="2" />
+              </binary>
+            </index>
+          </member>
+        </target>
+        <value>
+          <ident name="k" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <index>
+              <member name="w">
+                <member name="inner">
+                  <index>
+                    <ident name="slabs" />
+                    <ident name="i" />
+                  </index>
+                </member>
+              </member>
+              <lit kind="int" value="1" />
+            </index>
+            <ident name="k" />
+          </index>
+        </target>
+        <value>
+          <lit kind="float" value="1.0" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <member name="k">
+            <member name="inner">
+              <index>
+                <ident name="slabs" />
+                <ident name="i" />
+              </index>
+            </member>
+          </member>
+        </target>
+        <value>
+          <lit kind="uint" value="7" />
+        </value>
+      </assign>
+      <let name="p">
+        <type name="Probe" />
+        <index>
+          <member name="probes">
+            <index>
+              <ident name="slabs" />
+              <ident name="i" />
+            </index>
+          </member>
+          <lit kind="int" value="1" />
+        </index>
+      </let>
+      <let name="all">
+        <member name="probes">
+          <index>
+            <ident name="slabs" />
+            <ident name="i" />
+          </index>
+        </member>
+      </let>
+      <let name="fresh">
+        <type name="Probe[3]" />
+      </let>
+      <for>
+        <init>
+          <let name="t">
+            <lit kind="uint" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="t" />
+            <lit kind="uint" value="3" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="t" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="assign">
+            <target>
+              <member name="id">
+                <index>
+                  <ident name="fresh" />
+                  <ident name="t" />
+                </index>
+              </member>
+            </target>
+            <value>
+              <binary op="add">
+                <ident name="i" />
+                <ident name="t" />
+              </binary>
+            </value>
+          </assign>
+          <assign op="assign">
+            <target>
+              <member name="m">
+                <index>
+                  <ident name="fresh" />
+                  <ident name="t" />
+                </index>
+              </member>
+            </target>
+            <value>
+              <call callee="float">
+                <arg>
+                  <ident name="t" />
+                </arg>
+              </call>
+            </value>
+          </assign>
+        </body>
+      </for>
+      <assign op="assign">
+        <target>
+          <member name="probes">
+            <index>
+              <ident name="slabs" />
+              <ident name="i" />
+            </index>
+          </member>
+        </target>
+        <value>
+          <ident name="fresh" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <member name="probes">
+            <index>
+              <ident name="slabs" />
+              <ident name="i" />
+            </index>
+          </member>
+        </target>
+        <value>
+          <ident name="all" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="result" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <binary op="add">
+                <member name="x">
+                  <member name="v">
+                    <ident name="p" />
+                  </member>
+                </member>
+                <member name="m">
+                  <index>
+                    <ident name="all" />
+                    <ident name="k" />
+                  </index>
+                </member>
+              </binary>
+              <call callee="float">
+                <arg>
+                  <member name="tag">
+                    <index>
+                      <ident name="slabs" />
+                      <ident name="i" />
+                    </index>
+                  </member>
+                </arg>
+              </call>
+            </binary>
+            <call callee="float">
+              <arg>
+                <member name="k">
+                  <member name="inner">
+                    <index>
+                      <ident name="slabs" />
+                      <ident name="i" />
+                    </index>
+                  </member>
+                </member>
+              </arg>
+            </call>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

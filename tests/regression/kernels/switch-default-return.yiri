@@ -1,0 +1,23 @@
+resource src: buffer<uint>;
+resource outp: buffer<uint>;
+
+fn weight(w: uint) -> uint {
+    let x = 5u;
+    switch w {
+        case 1u:
+            x = 2u;
+            break;
+        case 2u:
+            x = 3u;
+            break;
+        default:
+            return 1u;
+    }
+    return x * 3u;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn switch_default_return(@dispatch_id dtid: uint3) {
+    outp[dtid.x] = weight(src[dtid.x]);
+}

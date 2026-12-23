@@ -1,0 +1,1049 @@
+module spv;
+
+import spv_ops;
+
+const SPV_SEC_CAPABILITY = 0;
+const SPV_SEC_EXTENSION = 1;
+const SPV_SEC_EXT_IMPORT = 2;
+const SPV_SEC_MEMORY_MODEL = 3;
+const SPV_SEC_ENTRY_POINT = 4;
+const SPV_SEC_EXEC_MODE = 5;
+const SPV_SEC_DEBUG = 6;
+const SPV_SEC_NAME = 7;
+const SPV_SEC_ANNOT = 8;
+const SPV_SEC_GLOBAL = 9;
+const SPV_SEC_FUNC = 10;
+const SPV_SEC_FN_HEAD = 11;
+const SPV_SEC_FN_VAR = 12;
+const SPV_SEC_FN_BODY = 13;
+const SPV_SEC_COUNT = 14;
+
+const SPVK_CONT = 0;
+const SPVK_OP = 1;
+const SPVK_ID = 2;
+const SPVK_RESULT = 3;
+const SPVK_LIT = 4;
+const SPVK_INT = 5;
+const SPVK_FLOAT = 6;
+const SPVK_HALF = 7;
+const SPVK_STR = 8;
+const SPVK_GLSL = 9;
+
+struct SpvMod {
+    bound: int,
+    words: vec<vec<int>>,
+    kinds: vec<vec<int>>,
+    open_sec: int,
+    open_at: int,
+    keys: map<int>,
+    fn_labels: int,
+}
+
+struct SpvArgs {
+    w: vec<int>,
+    k: vec<int>,
+}
+
+fn spv_module() -> SpvMod {
+    let words: vec<vec<int>> = vec_new();
+    let kinds: vec<vec<int>> = vec_new();
+    let i: int = 0;
+    while i < SPV_SEC_COUNT {
+        let e: vec<int> = vec_new();
+        words.push(e);
+        kinds.push(e);
+        i = i + 1;
+    }
+    let keys: map<int> = map_new();
+    return SpvMod(1, words, kinds, 0 - 1, 0 - 1, keys, 0 - 1);
+}
+
+fn spv_new_id(inout m: SpvMod) -> int {
+    let r: int = m.bound;
+    m.bound = m.bound + 1;
+    return r;
+}
+
+fn spv_push(inout v: vec<int>, w: int) {
+    v.push(w);
+}
+
+fn spv_open(inout m: SpvMod, sec: int, op: int) {
+    m.open_sec = sec;
+    m.open_at = m.words[sec].len();
+    spv_push(m.words[sec], 65536 + op);
+    spv_push(m.kinds[sec], SPVK_OP);
+}
+
+fn spv_arg(inout m: SpvMod, w: int, kind: int) {
+    let s: int = m.open_sec;
+    if s < 0 {
+        fail("spv: operand with no open instruction");
+    }
+    let at: int = m.open_at;
+    let hdr: int = m.words[s][at];
+    let n: int = hdr / 65536;
+    if at + n != m.words[s].len() {
+        fail("spv: operand for " + spv_op_name(hdr % 65536) + ", which is no longer the last instruction of its section");
+    }
+    if n >= 65535 {
+        fail("spv: instruction longer than 65535 words");
+    }
+    spv_push(m.words[s], u32_wrap(w));
+    spv_push(m.kinds[s], kind);
+    m.words[s][at] = hdr + 65536;
+}
+
+fn spv_save(inout m: SpvMod) -> int {
+    if m.open_sec < 0 { return 0 - 1; }
+    return m.open_sec * 4294967296 + m.open_at;
+}
+
+fn spv_restore(inout m: SpvMod, saved: int) {
+    if saved < 0 {
+        m.open_sec = 0 - 1;
+        m.open_at = 0 - 1;
+        return;
+    }
+    m.open_sec = saved / 4294967296;
+    m.open_at = saved % 4294967296;
+}
+
+fn spv_op(inout m: SpvMod, sec: int, op: int) {
+    if sec < 0 || sec >= SPV_SEC_FUNC {
+        fail("spv: spv_op takes a module section (SPV_SEC_CAPABILITY .. SPV_SEC_GLOBAL); function code goes through spv_code");
+    }
+    spv_open(m, sec, op);
+}
+
+fn spv_arg_id(inout m: SpvMod, id: int) {
+    spv_arg(m, id, SPVK_ID);
+}
+
+fn spv_arg_res(inout m: SpvMod, rid: int) -> int {
+    let r: int = rid;
+    if r == 0 { r = spv_new_id(m); }
+    spv_arg(m, r, SPVK_RESULT);
+    return r;
+}
+
+fn spv_arg_lit(inout m: SpvMod, v: int) {
+    spv_arg(m, v, SPVK_LIT);
+}
+
+fn spv_arg_int(inout m: SpvMod, v: int) {
+    spv_arg(m, v, SPVK_INT);
+}
+
+fn spv_arg_f32(inout m: SpvMod, x: float) {
+    let bits: int = f32_bits(x);
+    spv_arg(m, bits, SPVK_FLOAT);
+}
+
+fn spv_arg_enum(inout m: SpvMod, kind: int, v: int) {
+    spv_arg(m, v, kind);
+}
+
+fn spv_arg_word(inout m: SpvMod, w: int, kind: int) {
+    spv_arg(m, w, kind);
+}
+
+fn spv_arg_str(inout m: SpvMod, s: string) {
+    let n: int = s.len();
+    let i: int = 0;
+    let kind: int = SPVK_STR;
+    while i <= n {
+        let w: int = 0;
+        let mul: int = 1;
+        let k: int = 0;
+        while k < 4 {
+            w = w + s.byte(i + k) * mul;
+            mul = mul * 256;
+            k = k + 1;
+        }
+        spv_arg(m, w, kind);
+        kind = SPVK_CONT;
+        i = i + 4;
+    }
+}
+
+fn spv_args() -> SpvArgs {
+    let w: vec<int> = vec_new();
+    let k: vec<int> = vec_new();
+    return SpvArgs(w, k);
+}
+
+fn spv_args_word(inout a: SpvArgs, w: int, kind: int) {
+    a.w.push(u32_wrap(w));
+    a.k.push(kind);
+}
+
+fn spv_args_id(inout a: SpvArgs, id: int) {
+    spv_args_word(a, id, SPVK_ID);
+}
+
+fn spv_args_lit(inout a: SpvArgs, v: int) {
+    spv_args_word(a, v, SPVK_LIT);
+}
+
+fn spv_args_enum(inout a: SpvArgs, kind: int, v: int) {
+    spv_args_word(a, v, kind);
+}
+
+fn spv_global_new(inout m: SpvMod, op: int, rty: int, a: SpvArgs) -> int {
+    let sv: int = spv_save(m);
+    spv_open(m, SPV_SEC_GLOBAL, op);
+    if rty != 0 { spv_arg_id(m, rty); }
+    let r: int = spv_arg_res(m, 0);
+    let i: int = 0;
+    while i < a.w.len() {
+        spv_arg(m, a.w[i], a.k[i]);
+        i = i + 1;
+    }
+    spv_restore(m, sv);
+    return r;
+}
+
+fn spv_dedup(inout m: SpvMod, op: int, rty: int, a: SpvArgs) -> int {
+    let key: string = int_to_str(op) + " " + int_to_str(rty);
+    let i: int = 0;
+    while i < a.w.len() {
+        str_push(key, " ");
+        str_push(key, int_to_str(a.w[i]));
+        i = i + 1;
+    }
+    if m.keys.has(key) {
+        let old: int = m.keys.get(key);
+        return old;
+    }
+    let r: int = spv_global_new(m, op, rty, a);
+    m.keys.set(key, r);
+    return r;
+}
+
+fn spv_capability(inout m: SpvMod, cap: int) {
+    let key: string = "cap " + int_to_str(cap);
+    if m.keys.has(key) { return; }
+    m.keys.set(key, 0);
+    let sv: int = spv_save(m);
+    spv_open(m, SPV_SEC_CAPABILITY, SpvOpCapability);
+    spv_arg_enum(m, SPVK_CAPABILITY, cap);
+    spv_restore(m, sv);
+}
+
+fn spv_extension(inout m: SpvMod, name: string) {
+    let key: string = "ext " + name;
+    if m.keys.has(key) { return; }
+    m.keys.set(key, 0);
+    let sv: int = spv_save(m);
+    spv_open(m, SPV_SEC_EXTENSION, SpvOpExtension);
+    spv_arg_str(m, name);
+    spv_restore(m, sv);
+}
+
+fn spv_glsl_import(inout m: SpvMod) -> int {
+    if m.keys.has("glsl") {
+        let old: int = m.keys.get("glsl");
+        return old;
+    }
+    let sv: int = spv_save(m);
+    spv_open(m, SPV_SEC_EXT_IMPORT, SpvOpExtInstImport);
+    let r: int = spv_arg_res(m, 0);
+    spv_arg_str(m, "GLSL.std.450");
+    spv_restore(m, sv);
+    m.keys.set("glsl", r);
+    return r;
+}
+
+fn spv_memory_model(inout m: SpvMod, addressing: int, model: int) {
+    if m.keys.has("memory model") {
+        fail("spv: OpMemoryModel written twice");
+    }
+    m.keys.set("memory model", 0);
+    let sv: int = spv_save(m);
+    spv_open(m, SPV_SEC_MEMORY_MODEL, SpvOpMemoryModel);
+    spv_arg_enum(m, SPVK_ADDRESSING_MODEL, addressing);
+    spv_arg_enum(m, SPVK_MEMORY_MODEL, model);
+    spv_restore(m, sv);
+}
+
+fn spv_entry_point(inout m: SpvMod, model: int, fn_id: int, name: string) {
+    spv_open(m, SPV_SEC_ENTRY_POINT, SpvOpEntryPoint);
+    spv_arg_enum(m, SPVK_EXECUTION_MODEL, model);
+    spv_arg_id(m, fn_id);
+    spv_arg_str(m, name);
+}
+
+fn spv_exec_mode(inout m: SpvMod, fn_id: int, mode: int) {
+    spv_open(m, SPV_SEC_EXEC_MODE, SpvOpExecutionMode);
+    spv_arg_id(m, fn_id);
+    spv_arg_enum(m, SPVK_EXECUTION_MODE, mode);
+}
+
+fn spv_local_size(inout m: SpvMod, fn_id: int, x: int, y: int, z: int) {
+    let sv: int = spv_save(m);
+    spv_exec_mode(m, fn_id, SpvExecutionModeLocalSize);
+    spv_arg_lit(m, x);
+    spv_arg_lit(m, y);
+    spv_arg_lit(m, z);
+    spv_restore(m, sv);
+}
+
+fn spv_debug_name(inout m: SpvMod, id: int, name: string) {
+    let sv: int = spv_save(m);
+    spv_open(m, SPV_SEC_NAME, SpvOpName);
+    spv_arg_id(m, id);
+    spv_arg_str(m, name);
+    spv_restore(m, sv);
+}
+
+fn spv_debug_member_name(inout m: SpvMod, ty: int, member: int, name: string) {
+    let sv: int = spv_save(m);
+    spv_open(m, SPV_SEC_NAME, SpvOpMemberName);
+    spv_arg_id(m, ty);
+    spv_arg_lit(m, member);
+    spv_arg_str(m, name);
+    spv_restore(m, sv);
+}
+
+fn spv_decorate(inout m: SpvMod, target: int, deco: int) {
+    let sv: int = spv_save(m);
+    spv_open(m, SPV_SEC_ANNOT, SpvOpDecorate);
+    spv_arg_id(m, target);
+    spv_arg_enum(m, SPVK_DECORATION, deco);
+    spv_restore(m, sv);
+}
+
+fn spv_decorate_lit(inout m: SpvMod, target: int, deco: int, v: int) {
+    let sv: int = spv_save(m);
+    spv_open(m, SPV_SEC_ANNOT, SpvOpDecorate);
+    spv_arg_id(m, target);
+    spv_arg_enum(m, SPVK_DECORATION, deco);
+    spv_arg_lit(m, v);
+    spv_restore(m, sv);
+}
+
+fn spv_decorate_builtin(inout m: SpvMod, target: int, builtin: int) {
+    let sv: int = spv_save(m);
+    spv_open(m, SPV_SEC_ANNOT, SpvOpDecorate);
+    spv_arg_id(m, target);
+    spv_arg_enum(m, SPVK_DECORATION, SpvDecorationBuiltIn);
+    spv_arg_enum(m, SPVK_BUILT_IN, builtin);
+    spv_restore(m, sv);
+}
+
+fn spv_member_decorate(inout m: SpvMod, ty: int, member: int, deco: int) {
+    let sv: int = spv_save(m);
+    spv_open(m, SPV_SEC_ANNOT, SpvOpMemberDecorate);
+    spv_arg_id(m, ty);
+    spv_arg_lit(m, member);
+    spv_arg_enum(m, SPVK_DECORATION, deco);
+    spv_restore(m, sv);
+}
+
+fn spv_member_decorate_lit(inout m: SpvMod, ty: int, member: int, deco: int, v: int) {
+    let sv: int = spv_save(m);
+    spv_open(m, SPV_SEC_ANNOT, SpvOpMemberDecorate);
+    spv_arg_id(m, ty);
+    spv_arg_lit(m, member);
+    spv_arg_enum(m, SPVK_DECORATION, deco);
+    spv_arg_lit(m, v);
+    spv_restore(m, sv);
+}
+
+fn spv_ty_void(inout m: SpvMod) -> int {
+    return spv_dedup(m, SpvOpTypeVoid, 0, spv_args());
+}
+
+fn spv_ty_bool(inout m: SpvMod) -> int {
+    return spv_dedup(m, SpvOpTypeBool, 0, spv_args());
+}
+
+fn spv_ty_int(inout m: SpvMod, width: int, sign: int) -> int {
+    let a: SpvArgs = spv_args();
+    spv_args_lit(a, width);
+    spv_args_lit(a, sign);
+    return spv_dedup(m, SpvOpTypeInt, 0, a);
+}
+
+fn spv_ty_float(inout m: SpvMod, width: int) -> int {
+    let a: SpvArgs = spv_args();
+    spv_args_lit(a, width);
+    return spv_dedup(m, SpvOpTypeFloat, 0, a);
+}
+
+fn spv_ty_u32(inout m: SpvMod) -> int {
+    return spv_ty_int(m, 32, 0);
+}
+
+fn spv_ty_i32(inout m: SpvMod) -> int {
+    return spv_ty_int(m, 32, 1);
+}
+
+fn spv_ty_f32(inout m: SpvMod) -> int {
+    return spv_ty_float(m, 32);
+}
+
+fn spv_ty_vec(inout m: SpvMod, comp: int, n: int) -> int {
+    let a: SpvArgs = spv_args();
+    spv_args_id(a, comp);
+    spv_args_lit(a, n);
+    return spv_dedup(m, SpvOpTypeVector, 0, a);
+}
+
+fn spv_ty_mat(inout m: SpvMod, col: int, ncols: int) -> int {
+    let a: SpvArgs = spv_args();
+    spv_args_id(a, col);
+    spv_args_lit(a, ncols);
+    return spv_dedup(m, SpvOpTypeMatrix, 0, a);
+}
+
+fn spv_ty_ptr(inout m: SpvMod, sc: int, pointee: int) -> int {
+    let a: SpvArgs = spv_args();
+    spv_args_enum(a, SPVK_STORAGE_CLASS, sc);
+    spv_args_id(a, pointee);
+    return spv_dedup(m, SpvOpTypePointer, 0, a);
+}
+
+fn spv_ty_fn(inout m: SpvMod, ret: int, params: vec<int>) -> int {
+    let a: SpvArgs = spv_args();
+    spv_args_id(a, ret);
+    let i: int = 0;
+    while i < params.len() {
+        spv_args_id(a, params[i]);
+        i = i + 1;
+    }
+    return spv_dedup(m, SpvOpTypeFunction, 0, a);
+}
+
+fn spv_ty_image(inout m: SpvMod, sampled_ty: int, dim: int, depth: int, arrayed: int, ms: int, sampled: int, format: int) -> int {
+    let a: SpvArgs = spv_args();
+    spv_args_id(a, sampled_ty);
+    spv_args_enum(a, SPVK_DIM, dim);
+    spv_args_lit(a, depth);
+    spv_args_lit(a, arrayed);
+    spv_args_lit(a, ms);
+    spv_args_lit(a, sampled);
+    spv_args_enum(a, SPVK_IMAGE_FORMAT, format);
+    return spv_dedup(m, SpvOpTypeImage, 0, a);
+}
+
+fn spv_ty_sampler(inout m: SpvMod) -> int {
+    return spv_dedup(m, SpvOpTypeSampler, 0, spv_args());
+}
+
+fn spv_ty_sampled_image(inout m: SpvMod, image: int) -> int {
+    let a: SpvArgs = spv_args();
+    spv_args_id(a, image);
+    return spv_dedup(m, SpvOpTypeSampledImage, 0, a);
+}
+
+fn spv_ty_accel(inout m: SpvMod) -> int {
+    return spv_dedup(m, SpvOpTypeAccelerationStructureKHR, 0, spv_args());
+}
+
+fn spv_ty_ray_query(inout m: SpvMod) -> int {
+    return spv_dedup(m, SpvOpTypeRayQueryKHR, 0, spv_args());
+}
+
+fn spv_ty_array(inout m: SpvMod, elem: int, len_id: int) -> int {
+    let a: SpvArgs = spv_args();
+    spv_args_id(a, elem);
+    spv_args_id(a, len_id);
+    return spv_global_new(m, SpvOpTypeArray, 0, a);
+}
+
+fn spv_ty_runtime_array(inout m: SpvMod, elem: int) -> int {
+    let a: SpvArgs = spv_args();
+    spv_args_id(a, elem);
+    return spv_global_new(m, SpvOpTypeRuntimeArray, 0, a);
+}
+
+fn spv_ty_struct(inout m: SpvMod, members: vec<int>) -> int {
+    let a: SpvArgs = spv_args();
+    let i: int = 0;
+    while i < members.len() {
+        spv_args_id(a, members[i]);
+        i = i + 1;
+    }
+    return spv_global_new(m, SpvOpTypeStruct, 0, a);
+}
+
+fn spv_const_word(inout m: SpvMod, ty: int, w: int, kind: int) -> int {
+    let a: SpvArgs = spv_args();
+    spv_args_word(a, w, kind);
+    return spv_dedup(m, SpvOpConstant, ty, a);
+}
+
+fn spv_const_u32(inout m: SpvMod, v: int) -> int {
+    let ty: int = spv_ty_u32(m);
+    return spv_const_word(m, ty, v, SPVK_LIT);
+}
+
+fn spv_const_i32(inout m: SpvMod, v: int) -> int {
+    let ty: int = spv_ty_i32(m);
+    return spv_const_word(m, ty, v, SPVK_INT);
+}
+
+fn spv_const_f32(inout m: SpvMod, x: float) -> int {
+    let ty: int = spv_ty_f32(m);
+    let bits: int = f32_bits(x);
+    return spv_const_word(m, ty, bits, SPVK_FLOAT);
+}
+
+fn spv_const_bool(inout m: SpvMod, b: bool) -> int {
+    let ty: int = spv_ty_bool(m);
+    if b { return spv_dedup(m, SpvOpConstantTrue, ty, spv_args()); }
+    return spv_dedup(m, SpvOpConstantFalse, ty, spv_args());
+}
+
+fn spv_const_composite(inout m: SpvMod, ty: int, parts: vec<int>) -> int {
+    let a: SpvArgs = spv_args();
+    let i: int = 0;
+    while i < parts.len() {
+        spv_args_id(a, parts[i]);
+        i = i + 1;
+    }
+    return spv_dedup(m, SpvOpConstantComposite, ty, a);
+}
+
+fn spv_const_null(inout m: SpvMod, ty: int) -> int {
+    return spv_dedup(m, SpvOpConstantNull, ty, spv_args());
+}
+
+fn spv_undef(inout m: SpvMod, ty: int) -> int {
+    return spv_dedup(m, SpvOpUndef, ty, spv_args());
+}
+
+fn spv_global(inout m: SpvMod, ptr_ty: int, sc: int) -> int {
+    let a: SpvArgs = spv_args();
+    spv_args_enum(a, SPVK_STORAGE_CLASS, sc);
+    return spv_global_new(m, SpvOpVariable, ptr_ty, a);
+}
+
+fn spv_need_fn(inout m: SpvMod, what: string) {
+    if m.fn_labels < 0 {
+        fail("spv: " + what + " outside a function (spv_fn_begin first)");
+    }
+}
+
+fn spv_fn_begin(inout m: SpvMod, rid: int, ret_ty: int, ctrl: int, fn_ty: int) -> int {
+    if m.fn_labels >= 0 {
+        fail("spv: spv_fn_begin while another function is open");
+    }
+    let sv: int = spv_save(m);
+    spv_open(m, SPV_SEC_FN_HEAD, SpvOpFunction);
+    spv_arg_id(m, ret_ty);
+    let r: int = spv_arg_res(m, rid);
+    spv_arg_enum(m, SPVK_FUNCTION_CONTROL, ctrl);
+    spv_arg_id(m, fn_ty);
+    spv_restore(m, sv);
+    m.fn_labels = 0;
+    return r;
+}
+
+fn spv_fn_param(inout m: SpvMod, ty: int, rid: int) -> int {
+    spv_need_fn(m, "OpFunctionParameter");
+    if m.fn_labels > 0 {
+        fail("spv: OpFunctionParameter after the first block");
+    }
+    let sv: int = spv_save(m);
+    spv_open(m, SPV_SEC_FN_HEAD, SpvOpFunctionParameter);
+    spv_arg_id(m, ty);
+    let r: int = spv_arg_res(m, rid);
+    spv_restore(m, sv);
+    return r;
+}
+
+fn spv_label(inout m: SpvMod, rid: int) -> int {
+    spv_need_fn(m, "OpLabel");
+    let sec: int = SPV_SEC_FN_BODY;
+    if m.fn_labels == 0 { sec = SPV_SEC_FN_HEAD; }
+    let sv: int = spv_save(m);
+    spv_open(m, sec, SpvOpLabel);
+    let r: int = spv_arg_res(m, rid);
+    spv_restore(m, sv);
+    m.fn_labels = m.fn_labels + 1;
+    return r;
+}
+
+fn spv_fn_var(inout m: SpvMod, ptr_ty: int, rid: int) -> int {
+    spv_need_fn(m, "a Function variable");
+    let sv: int = spv_save(m);
+    spv_open(m, SPV_SEC_FN_VAR, SpvOpVariable);
+    spv_arg_id(m, ptr_ty);
+    let r: int = spv_arg_res(m, rid);
+    spv_arg_enum(m, SPVK_STORAGE_CLASS, SpvStorageClassFunction);
+    spv_restore(m, sv);
+    return r;
+}
+
+fn spv_move(inout m: SpvMod, src: int, dst: int) {
+    let i: int = 0;
+    let n: int = m.words[src].len();
+    while i < n {
+        spv_push(m.words[dst], m.words[src][i]);
+        spv_push(m.kinds[dst], m.kinds[src][i]);
+        i = i + 1;
+    }
+    m.words[src].clear();
+    m.kinds[src].clear();
+}
+
+fn spv_fn_end(inout m: SpvMod) {
+    spv_need_fn(m, "OpFunctionEnd");
+    if m.fn_labels == 0 && m.words[SPV_SEC_FN_VAR].len() > 0 {
+        fail("spv: Function variables in a function with no block");
+    }
+    spv_open(m, SPV_SEC_FN_BODY, SpvOpFunctionEnd);
+    spv_move(m, SPV_SEC_FN_HEAD, SPV_SEC_FUNC);
+    spv_move(m, SPV_SEC_FN_VAR, SPV_SEC_FUNC);
+    spv_move(m, SPV_SEC_FN_BODY, SPV_SEC_FUNC);
+    m.open_sec = 0 - 1;
+    m.open_at = 0 - 1;
+    m.fn_labels = 0 - 1;
+}
+
+fn spv_code(inout m: SpvMod, op: int) {
+    spv_need_fn(m, spv_op_name(op));
+    if m.fn_labels == 0 {
+        fail("spv: " + spv_op_name(op) + " before the first OpLabel");
+    }
+    spv_open(m, SPV_SEC_FN_BODY, op);
+}
+
+fn spv_code_r(inout m: SpvMod, op: int, ty: int, rid: int) -> int {
+    spv_code(m, op);
+    spv_arg_id(m, ty);
+    let r: int = spv_arg_res(m, rid);
+    return r;
+}
+
+fn spv_un(inout m: SpvMod, op: int, ty: int, rid: int, a: int) -> int {
+    let sv: int = spv_save(m);
+    let r: int = spv_code_r(m, op, ty, rid);
+    spv_arg_id(m, a);
+    spv_restore(m, sv);
+    return r;
+}
+
+fn spv_bin(inout m: SpvMod, op: int, ty: int, rid: int, a: int, b: int) -> int {
+    let sv: int = spv_save(m);
+    let r: int = spv_code_r(m, op, ty, rid);
+    spv_arg_id(m, a);
+    spv_arg_id(m, b);
+    spv_restore(m, sv);
+    return r;
+}
+
+fn spv_load(inout m: SpvMod, ty: int, rid: int, ptr: int) -> int {
+    let sv: int = spv_save(m);
+    let r: int = spv_code_r(m, SpvOpLoad, ty, rid);
+    spv_arg_id(m, ptr);
+    spv_restore(m, sv);
+    return r;
+}
+
+fn spv_store(inout m: SpvMod, ptr: int, v: int) {
+    let sv: int = spv_save(m);
+    spv_code(m, SpvOpStore);
+    spv_arg_id(m, ptr);
+    spv_arg_id(m, v);
+    spv_restore(m, sv);
+}
+
+fn spv_access(inout m: SpvMod, ptr_ty: int, rid: int, base: int) -> int {
+    let r: int = spv_code_r(m, SpvOpAccessChain, ptr_ty, rid);
+    spv_arg_id(m, base);
+    return r;
+}
+
+fn spv_extract(inout m: SpvMod, ty: int, rid: int, comp: int, index: int) -> int {
+    let r: int = spv_code_r(m, SpvOpCompositeExtract, ty, rid);
+    spv_arg_id(m, comp);
+    spv_arg_lit(m, index);
+    return r;
+}
+
+fn spv_glsl(inout m: SpvMod, ty: int, rid: int, inst: int) -> int {
+    let imp: int = spv_glsl_import(m);
+    let r: int = spv_code_r(m, SpvOpExtInst, ty, rid);
+    spv_arg_id(m, imp);
+    spv_arg_word(m, inst, SPVK_GLSL);
+    return r;
+}
+
+fn spv_call(inout m: SpvMod, ty: int, rid: int, fn_id: int) -> int {
+    let r: int = spv_code_r(m, SpvOpFunctionCall, ty, rid);
+    spv_arg_id(m, fn_id);
+    return r;
+}
+
+fn spv_phi(inout m: SpvMod, ty: int, rid: int) -> int {
+    let r: int = spv_code_r(m, SpvOpPhi, ty, rid);
+    return r;
+}
+
+fn spv_selection_merge(inout m: SpvMod, merge: int, ctrl: int) {
+    let sv: int = spv_save(m);
+    spv_code(m, SpvOpSelectionMerge);
+    spv_arg_id(m, merge);
+    spv_arg_enum(m, SPVK_SELECTION_CONTROL, ctrl);
+    spv_restore(m, sv);
+}
+
+fn spv_loop_merge(inout m: SpvMod, merge: int, cont: int, ctrl: int) {
+    let sv: int = spv_save(m);
+    spv_code(m, SpvOpLoopMerge);
+    spv_arg_id(m, merge);
+    spv_arg_id(m, cont);
+    spv_arg_enum(m, SPVK_LOOP_CONTROL, ctrl);
+    spv_restore(m, sv);
+}
+
+fn spv_branch(inout m: SpvMod, target: int) {
+    let sv: int = spv_save(m);
+    spv_code(m, SpvOpBranch);
+    spv_arg_id(m, target);
+    spv_restore(m, sv);
+}
+
+fn spv_branch_cond(inout m: SpvMod, cond: int, t: int, f: int) {
+    let sv: int = spv_save(m);
+    spv_code(m, SpvOpBranchConditional);
+    spv_arg_id(m, cond);
+    spv_arg_id(m, t);
+    spv_arg_id(m, f);
+    spv_restore(m, sv);
+}
+
+fn spv_return(inout m: SpvMod) {
+    let sv: int = spv_save(m);
+    spv_code(m, SpvOpReturn);
+    spv_restore(m, sv);
+}
+
+fn spv_return_value(inout m: SpvMod, v: int) {
+    let sv: int = spv_save(m);
+    spv_code(m, SpvOpReturnValue);
+    spv_arg_id(m, v);
+    spv_restore(m, sv);
+}
+
+fn spv_unreachable(inout m: SpvMod) {
+    let sv: int = spv_save(m);
+    spv_code(m, SpvOpUnreachable);
+    spv_restore(m, sv);
+}
+
+fn spv_check_closed(inout m: SpvMod) {
+    if m.fn_labels >= 0 {
+        fail("spv: a function is still open (spv_fn_begin without spv_fn_end)");
+    }
+}
+
+fn spv_encode(m: SpvMod) -> string {
+    spv_check_closed(m);
+    let b: string = "";
+    bytes_push_u32(b, SpvMagicNumber);
+    bytes_push_u32(b, SpvVersion);
+    bytes_push_u32(b, 0);
+    bytes_push_u32(b, m.bound);
+    bytes_push_u32(b, 0);
+    let s: int = 0;
+    while s <= SPV_SEC_FUNC {
+        let i: int = 0;
+        let n: int = m.words[s].len();
+        while i < n {
+            bytes_push_u32(b, m.words[s][i]);
+            i = i + 1;
+        }
+        s = s + 1;
+    }
+    return b;
+}
+
+fn spv_hex(v: int) -> string {
+    let digits: string = "0123456789abcdef";
+    let o: string = "0x";
+    let div: int = 268435456;
+    while div > 0 {
+        let d: int = (v / div) % 16;
+        str_push(o, digits.slice(d, d + 1));
+        div = div / 16;
+    }
+    return o;
+}
+
+fn spv_hexfloat(bits: int) -> string {
+    let o: string = "";
+    if (bits / 2147483648) % 2 == 1 { o = "-"; }
+    let e: int = (bits / 8388608) % 256;
+    let mant: int = bits % 8388608;
+    if e == 0 && mant == 0 {
+        str_push(o, "0x0p+0");
+        return o;
+    }
+    let ex: int = e - 127;
+    if e == 255 { ex = 128; }
+    if e == 0 {
+        ex = 0 - 126;
+        while mant < 8388608 {
+            mant = mant * 2;
+            ex = ex - 1;
+        }
+        mant = mant - 8388608;
+    }
+    str_push(o, "0x1");
+    if mant != 0 {
+        let digits: string = "0123456789abcdef";
+        let frac: string = "";
+        let v: int = mant * 2;
+        let div: int = 1048576;
+        while div > 0 {
+            let d: int = (v / div) % 16;
+            str_push(frac, digits.slice(d, d + 1));
+            div = div / 16;
+        }
+        let n: int = frac.len();
+        while n > 0 && frac.byte(n - 1) == 48 { n = n - 1; }
+        str_push(o, ".");
+        str_push(o, frac.slice(0, n));
+    }
+    str_push(o, "p");
+    if ex >= 0 { str_push(o, "+"); }
+    str_push(o, int_to_str(ex));
+    return o;
+}
+
+fn spv_f32_text(bits: int) -> string {
+    let e: int = (bits / 8388608) % 256;
+    let mant: int = bits % 8388608;
+    if e == 255 || (e == 0 && mant != 0) { return spv_hexfloat(bits); }
+    let x: float = f32_from_bits(bits);
+    return float_to_str(x);
+}
+
+fn spv_half_to_f32(h: int) -> int {
+    let sign: int = (h / 32768) % 2;
+    let e: int = (h / 1024) % 32;
+    let f: int = h % 1024;
+    let s32: int = sign * 2147483648;
+    if e == 31 { return s32 + 2139095040 + f * 8192; }
+    if e == 0 {
+        if f == 0 { return s32; }
+        let ee: int = 113;
+        while f < 1024 {
+            f = f * 2;
+            ee = ee - 1;
+        }
+        return s32 + ee * 8388608 + (f - 1024) * 8192;
+    }
+    return s32 + (e + 112) * 8388608 + f * 8192;
+}
+
+fn spv_mask_text(kind: int, v: int) -> string {
+    if v == 0 {
+        let z: string = spv_enum_name(kind, 0);
+        if z == "" { return "None"; }
+        return z;
+    }
+    let o: string = "";
+    let bit: int = 1;
+    while bit <= 2147483648 {
+        if (v / bit) % 2 == 1 {
+            let nm: string = spv_enum_name(kind, bit);
+            if nm == "" { nm = spv_hex(bit); }
+            if o != "" { str_push(o, "|"); }
+            str_push(o, nm);
+        }
+        bit = bit * 2;
+    }
+    return o;
+}
+
+fn spv_str_text(inout m: SpvMod, s: int, j: int, end: int, inout o: string) {
+    str_push(o, "\"");
+    let q: int = j;
+    let done: bool = false;
+    while q < end && !done {
+        let w: int = m.words[s][q];
+        let b: int = 0;
+        while b < 4 && !done {
+            let c: int = w % 256;
+            w = w / 256;
+            if c == 0 {
+                done = true;
+            } else {
+                if c == 34 || c == 92 { str_push(o, "\\"); }
+                str_push(o, str_from_byte(c));
+            }
+            b = b + 1;
+        }
+        q = q + 1;
+    }
+    str_push(o, "\"");
+}
+
+fn spv_operand_text(inout m: SpvMod, s: int, j: int, end: int, inout o: string) {
+    let k: int = m.kinds[s][j];
+    let w: int = m.words[s][j];
+    if k == SPVK_ID {
+        str_push(o, "%");
+        str_push(o, int_to_str(w));
+        return;
+    }
+    if k == SPVK_INT {
+        str_push(o, int_to_str(i32_wrap(w)));
+        return;
+    }
+    if k == SPVK_FLOAT {
+        str_push(o, spv_f32_text(w));
+        return;
+    }
+    if k == SPVK_HALF {
+        let ht: string = spv_hexfloat(spv_half_to_f32(w));
+        if (w / 1024) % 32 == 31 {
+            ht = ht.slice(0, ht.len() - 3) + "16";
+        }
+        str_push(o, ht);
+        return;
+    }
+    if k == SPVK_STR {
+        spv_str_text(m, s, j, end, o);
+        return;
+    }
+    if k == SPVK_GLSL {
+        let gn: string = spv_glsl_name(w);
+        if gn == "" { gn = int_to_str(w); }
+        str_push(o, gn);
+        return;
+    }
+    if k >= 100 {
+        if spv_enum_is_mask(k) {
+            str_push(o, spv_mask_text(k, w));
+            return;
+        }
+        let en: string = spv_enum_name(k, w);
+        if en == "" { en = int_to_str(w); }
+        str_push(o, en);
+        return;
+    }
+    str_push(o, int_to_str(w));
+}
+
+fn spv_asm_inst(inout m: SpvMod, s: int, at: int, inout o: string) {
+    let hdr: int = m.words[s][at];
+    let end: int = at + hdr / 65536;
+    let op: int = hdr % 65536;
+    let res: int = 0;
+    let j: int = at + 1;
+    while j < end {
+        if m.kinds[s][j] == SPVK_RESULT { res = m.words[s][j]; }
+        j = j + 1;
+    }
+    if res != 0 {
+        let rs: string = int_to_str(res);
+        let gap: int = 11 - rs.len();
+        while gap > 0 {
+            str_push(o, " ");
+            gap = gap - 1;
+        }
+        str_push(o, "%");
+        str_push(o, rs);
+        str_push(o, " = ");
+    } else {
+        str_push(o, "               ");
+    }
+    let name: string = spv_op_name(op);
+    if name == "" { name = "Op" + int_to_str(op); }
+    str_push(o, name);
+    j = at + 1;
+    while j < end {
+        let k: int = m.kinds[s][j];
+        if k != SPVK_RESULT && k != SPVK_CONT {
+            str_push(o, " ");
+            spv_operand_text(m, s, j, end, o);
+        }
+        j = j + 1;
+    }
+    str_push(o, "\n");
+}
+
+fn spv_asm(m: SpvMod) -> string {
+    spv_check_closed(m);
+    let o: string = "; SPIR-V\n; Version: ";
+    str_push(o, int_to_str(SpvVersion / 65536));
+    str_push(o, ".");
+    str_push(o, int_to_str((SpvVersion / 256) % 256));
+    str_push(o, "\n; Generator: Khronos; 0\n; Bound: ");
+    str_push(o, int_to_str(m.bound));
+    str_push(o, "\n; Schema: 0\n");
+    let s: int = 0;
+    while s <= SPV_SEC_FUNC {
+        let i: int = 0;
+        let n: int = m.words[s].len();
+        while i < n {
+            let wc: int = m.words[s][i] / 65536;
+            if wc < 1 { fail("spv: zero-length instruction"); }
+            spv_asm_inst(m, s, i, o);
+            i = i + wc;
+        }
+        s = s + 1;
+    }
+    return o;
+}
+
+fn spv_selftest_module() -> SpvMod {
+    let m: SpvMod = spv_module();
+    spv_capability(m, SpvCapabilityShader);
+    spv_memory_model(m, SpvAddressingModelLogical, SpvMemoryModelGLSL450);
+    let main_fn: int = spv_new_id(m);
+
+    let ty_u: int = spv_ty_u32(m);
+    let ty_v3u: int = spv_ty_vec(m, ty_u, 3);
+    let ty_in: int = spv_ty_ptr(m, SpvStorageClassInput, ty_v3u);
+    let gid: int = spv_global(m, ty_in, SpvStorageClassInput);
+    spv_decorate_builtin(m, gid, SpvBuiltInGlobalInvocationId);
+
+    let ty_rta: int = spv_ty_runtime_array(m, ty_u);
+    spv_decorate_lit(m, ty_rta, SpvDecorationArrayStride, 4);
+    let members: vec<int> = vec_new();
+    members.push(ty_rta);
+    let ty_blk: int = spv_ty_struct(m, members);
+    spv_decorate(m, ty_blk, SpvDecorationBlock);
+    spv_member_decorate_lit(m, ty_blk, 0, SpvDecorationOffset, 0);
+    let ty_sb: int = spv_ty_ptr(m, SpvStorageClassStorageBuffer, ty_blk);
+    let buf: int = spv_global(m, ty_sb, SpvStorageClassStorageBuffer);
+    spv_decorate_lit(m, buf, SpvDecorationDescriptorSet, 0);
+    spv_decorate_lit(m, buf, SpvDecorationBinding, 0);
+
+    spv_debug_name(m, main_fn, "main");
+    spv_debug_name(m, gid, "gl_GlobalInvocationID");
+    spv_debug_name(m, ty_blk, "Buf");
+    spv_debug_member_name(m, ty_blk, 0, "data");
+    spv_debug_name(m, buf, "buf");
+
+    spv_entry_point(m, SpvExecutionModelGLCompute, main_fn, "main");
+    spv_arg_id(m, gid);
+    spv_arg_id(m, buf);
+    spv_local_size(m, main_fn, 64, 1, 1);
+
+    let ty_void: int = spv_ty_void(m);
+    let no_params: vec<int> = vec_new();
+    let ty_main: int = spv_ty_fn(m, ty_void, no_params);
+    let ty_elem: int = spv_ty_ptr(m, SpvStorageClassStorageBuffer, ty_u);
+    let two: int = spv_const_u32(m, 2);
+    spv_fn_begin(m, main_fn, ty_void, SpvFunctionControlMaskNone, ty_main);
+    spv_label(m, 0);
+    let g: int = spv_load(m, ty_v3u, 0, gid);
+    let x: int = spv_extract(m, ty_u, 0, g, 0);
+    let y: int = spv_bin(m, SpvOpIMul, ty_u, 0, x, two);
+    let p: int = spv_access(m, ty_elem, 0, buf);
+    spv_arg_id(m, spv_const_u32(m, 0));
+    spv_arg_id(m, x);
+    spv_store(m, p, y);
+    spv_return(m);
+    spv_fn_end(m);
+    return m;
+}

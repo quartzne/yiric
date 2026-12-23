@@ -1,0 +1,14 @@
+<yiri version="1.0">
+  <resource name="b"><type name="buffer"><type name="float" /></type></resource>
+  <struct name="Long"><field name="w"><type name="float[2147483647]" /></field></struct>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads"><arg kind="int" value="1" /><arg kind="int" value="1" /><arg kind="int" value="1" /></annotation>
+    <param name="d" inout="false"><annotation name="dispatch_id" /><type name="uint3" /></param>
+    <body>
+      <let name="a"><type name="float[04]" /></let>
+      <assign op="assign"><target><index><ident name="a" /><member name="x"><ident name="d" /></member></index></target><value><lit kind="float" value="2.0" /></value></assign>
+      <assign op="assign"><target><index><ident name="b" /><lit kind="uint" value="0" /></index></target><value><index><ident name="a" /><lit kind="int" value="3" /></index></value></assign>
+    </body>
+  </fn>
+</yiri>

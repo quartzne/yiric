@@ -1,0 +1,86 @@
+resource src: buffer<uint>;
+resource outp: buffer<uint>;
+
+fn pick(w: uint) -> uint {
+    switch w {
+        case 0u:
+            return 1u;
+        case 1u:
+            break;
+    }
+    return 7u;
+}
+
+fn nested(w: uint, v: uint) -> uint {
+    let x = 0u;
+    switch w {
+        case 0u:
+            switch v {
+                case 0u:
+                    return 4u;
+                case 1u:
+                    return 5u;
+                case 2u:
+                    break;
+            }
+            return 6u;
+        case 1u:
+            x = 1u;
+            break;
+    }
+    return 7u + x;
+}
+
+fn scan(w: uint) -> uint {
+    let x = 0u;
+    for (let k = 0u; k < 8u; k++) {
+        switch src[k] + w {
+            case 3u:
+                continue;
+            case 4u:
+                return x;
+            case 5u:
+                x += 10u;
+                break;
+        }
+        x += k;
+    }
+    return x + 100u;
+}
+
+fn relay(w: uint) -> uint {
+    switch w {
+        case 3u:
+            return pick(w - 2u);
+        case 4u:
+            break;
+        case 5u:
+            return 2u;
+    }
+    return pick(w) + 1u;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn switch_return_nested(@dispatch_id dtid: uint3) {
+    let i = dtid.x;
+    let m = src[i];
+    let s = 0u;
+    for (let k = 0u; k < 4u; k++) {
+        if k == m { continue; }
+        s += pick(k + m);
+        if s > 20u { break; }
+    }
+    let t = 0u;
+    switch m {
+        case 0u:
+            t = pick(i % 3u);
+            break;
+        case 1u:
+            break;
+        default:
+            t = pick(i % 2u) + 1u;
+            break;
+    }
+    outp[i] = s + t * 100u + nested(m, i % 4u) * 1000u + scan(m) * 10000u + relay(m) * 10000000u;
+}

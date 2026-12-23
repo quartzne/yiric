@@ -1,0 +1,176 @@
+<yiri version="1.0">
+  <resource name="o"><type name="buffer"><type name="float" /></type></resource>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads"><arg kind="int" value="1" /><arg kind="int" value="1" /><arg kind="int" value="1" /></annotation>
+    <param name="d" inout="false"><annotation name="dispatch_id" /><type name="uint3" /></param>
+    <body>
+      <assign op="assign">
+        <target><index><ident name="o" /><member name="x"><ident name="d" /></member></index></target>
+        <value>
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg"><unary op="neg">
+<lit kind="float" value="1.0" />
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+</unary></unary></unary></unary></unary></unary></unary></unary></unary></unary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

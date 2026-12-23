@@ -1,0 +1,328 @@
+<yiri version="1.0">
+  <resource name="outi">
+    <type name="buffer">
+      <type name="int" />
+    </type>
+  </resource>
+  <resource name="src">
+    <type name="buffer">
+      <type name="int" />
+    </type>
+  </resource>
+  <const name="IDLE">
+    <call callee="idle">
+      <arg>
+        <lit kind="int" value="1" />
+      </arg>
+    </call>
+  </const>
+  <fn name="idle">
+    <param name="x" inout="false">
+      <type name="int" />
+    </param>
+    <returns>
+      <type name="int" />
+    </returns>
+    <body>
+      <return>
+        <binary op="add">
+          <ident name="x" />
+          <ident name="IDLE" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <const name="SPARE">
+    <call callee="spare">
+      <arg>
+        <lit kind="int" value="1" />
+      </arg>
+    </call>
+  </const>
+  <fn name="spare">
+    <param name="x" inout="false">
+      <type name="int" />
+    </param>
+    <returns>
+      <type name="int" />
+    </returns>
+    <body>
+      <return>
+        <binary op="mul">
+          <ident name="x" />
+          <ident name="SPARE" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="nobody">
+    <returns>
+      <type name="int" />
+    </returns>
+    <body>
+      <return>
+        <ident name="SPARE" />
+      </return>
+    </body>
+  </fn>
+  <const name="K">
+    <binary op="mul">
+      <ident name="J" />
+      <lit kind="int" value="2" />
+    </binary>
+  </const>
+  <const name="J">
+    <call callee="twice">
+      <arg>
+        <lit kind="int" value="3" />
+      </arg>
+    </call>
+  </const>
+  <fn name="twice">
+    <param name="J" inout="false">
+      <type name="int" />
+    </param>
+    <returns>
+      <type name="int" />
+    </returns>
+    <body>
+      <return>
+        <binary op="add">
+          <ident name="J" />
+          <ident name="K" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <const name="N">
+    <call callee="count">
+      <arg>
+        <lit kind="int" value="4" />
+      </arg>
+    </call>
+  </const>
+  <fn name="count">
+    <param name="x" inout="false">
+      <type name="int" />
+    </param>
+    <returns>
+      <type name="int" />
+    </returns>
+    <body>
+      <let name="n">
+        <lit kind="int" value="0" />
+      </let>
+      <for>
+        <init>
+          <let name="N">
+            <lit kind="int" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="N" />
+            <ident name="x" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="N" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="add">
+            <target>
+              <ident name="n" />
+            </target>
+            <value>
+              <ident name="N" />
+            </value>
+          </assign>
+        </body>
+      </for>
+      <return>
+        <ident name="n" />
+      </return>
+    </body>
+  </fn>
+  <const name="DEAD">
+    <call callee="guard">
+      <arg>
+        <lit kind="int" value="5" />
+      </arg>
+    </call>
+  </const>
+  <fn name="guard">
+    <param name="x" inout="false">
+      <type name="int" />
+    </param>
+    <returns>
+      <type name="int" />
+    </returns>
+    <body>
+      <if>
+        <cond>
+          <lit kind="bool" value="false" />
+        </cond>
+        <then>
+          <return>
+            <ident name="DEAD" />
+          </return>
+        </then>
+      </if>
+      <return>
+        <ident name="x" />
+      </return>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="7" />
+          </index>
+        </target>
+        <value>
+          <ident name="DEAD" />
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <const name="LEVEL">
+    <lit kind="int" value="1" />
+  </const>
+  <const name="FOLD">
+    <call callee="deep">
+      <arg>
+        <lit kind="int" value="2" />
+      </arg>
+    </call>
+  </const>
+  <fn name="deep">
+    <param name="x" inout="false">
+      <type name="int" />
+    </param>
+    <returns>
+      <type name="int" />
+    </returns>
+    <body>
+      <if>
+        <cond>
+          <binary op="gt">
+            <ident name="LEVEL" />
+            <lit kind="int" value="3" />
+          </binary>
+        </cond>
+        <then>
+          <return>
+            <binary op="add">
+              <ident name="FOLD" />
+              <lit kind="int" value="1" />
+            </binary>
+          </return>
+        </then>
+      </if>
+      <return>
+        <binary op="mul">
+          <ident name="x" />
+          <ident name="LEVEL" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="cut">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <call callee="twice">
+            <arg>
+              <lit kind="int" value="4" />
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <ident name="K" />
+        </value>
+      </assign>
+      <let name="J">
+        <index>
+          <ident name="src" />
+          <member name="x">
+            <ident name="d" />
+          </member>
+        </index>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="2" />
+          </index>
+        </target>
+        <value>
+          <ident name="K" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="3" />
+          </index>
+        </target>
+        <value>
+          <ident name="N" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="4" />
+          </index>
+        </target>
+        <value>
+          <ident name="DEAD" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="5" />
+          </index>
+        </target>
+        <value>
+          <ident name="FOLD" />
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

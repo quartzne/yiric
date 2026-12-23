@@ -1,0 +1,9 @@
+module tone_map;
+
+resource img: rwtexture2d<float4>;
+
+@kernel
+@numthreads(8, 8, 1)
+fn tone_map(@dispatch_id id: uint3) {
+    img[id.xy] = float4(1.0);
+}

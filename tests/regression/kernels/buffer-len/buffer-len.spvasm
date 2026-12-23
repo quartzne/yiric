@@ -1,0 +1,115 @@
+; entry buffer_len
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 65
+; Schema: 0
+               OpCapability Shader
+         %54 = OpExtInstImport "GLSL.std.450"
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %21 "buffer_len" %7 %12 %17 %20
+               OpExecutionMode %21 LocalSize 64 1 1
+               OpName %3 "Light_std430"
+               OpMemberName %3 0 "pos"
+               OpMemberName %3 1 "power"
+               OpName %5 "buffer<Light>"
+               OpName %7 "lights"
+               OpName %10 "buffer<f32x2>"
+               OpName %12 "dirs"
+               OpName %15 "buffer<u32>"
+               OpName %17 "counts"
+               OpName %20 "dispatch_id"
+               OpName %21 "buffer_len"
+               OpMemberDecorate %3 0 Offset 0
+               OpMemberDecorate %3 1 Offset 12
+               OpDecorate %4 ArrayStride 16
+               OpDecorate %5 Block
+               OpMemberDecorate %5 0 Offset 0
+               OpDecorate %7 Binding 0
+               OpDecorate %7 DescriptorSet 0
+               OpDecorate %9 ArrayStride 8
+               OpDecorate %10 Block
+               OpMemberDecorate %10 0 Offset 0
+               OpDecorate %12 Binding 1
+               OpDecorate %12 DescriptorSet 0
+               OpDecorate %14 ArrayStride 4
+               OpDecorate %15 Block
+               OpMemberDecorate %15 0 Offset 0
+               OpDecorate %17 Binding 2
+               OpDecorate %17 DescriptorSet 0
+               OpDecorate %20 BuiltIn GlobalInvocationId
+          %1 = OpTypeFloat 32
+          %2 = OpTypeVector %1 3
+          %3 = OpTypeStruct %2 %1
+          %4 = OpTypeRuntimeArray %3
+          %5 = OpTypeStruct %4
+          %6 = OpTypePointer StorageBuffer %5
+          %7 = OpVariable %6 StorageBuffer
+          %8 = OpTypeVector %1 2
+          %9 = OpTypeRuntimeArray %8
+         %10 = OpTypeStruct %9
+         %11 = OpTypePointer StorageBuffer %10
+         %12 = OpVariable %11 StorageBuffer
+         %13 = OpTypeInt 32 0
+         %14 = OpTypeRuntimeArray %13
+         %15 = OpTypeStruct %14
+         %16 = OpTypePointer StorageBuffer %15
+         %17 = OpVariable %16 StorageBuffer
+         %18 = OpTypeVector %13 3
+         %19 = OpTypePointer Input %18
+         %20 = OpVariable %19 Input
+         %27 = OpTypeVoid
+         %28 = OpTypeFunction %27
+         %32 = OpConstant %13 0
+         %33 = OpTypeBool
+         %35 = OpTypePointer StorageBuffer %13
+         %36 = OpTypeInt 32 1
+         %37 = OpConstant %36 0
+         %40 = OpConstant %13 1
+         %43 = OpConstant %13 2
+         %49 = OpTypePointer StorageBuffer %3
+         %51 = OpTypePointer StorageBuffer %2
+         %57 = OpConstant %36 1
+         %58 = OpTypePointer StorageBuffer %1
+         %63 = OpTypePointer StorageBuffer %8
+         %21 = OpFunction %27 None %28
+         %22 = OpLabel
+         %29 = OpLoad %18 %20
+         %30 = OpArrayLength %13 %7 0
+         %31 = OpCompositeExtract %13 %29 0
+         %34 = OpIEqual %33 %31 %32
+               OpSelectionMerge %24 None
+               OpBranchConditional %34 %23 %24
+         %23 = OpLabel
+         %38 = OpAccessChain %35 %17 %37 %32
+               OpStore %38 %30
+         %39 = OpArrayLength %13 %12 0
+         %41 = OpAccessChain %35 %17 %37 %40
+               OpStore %41 %39
+         %42 = OpArrayLength %13 %17 0
+         %44 = OpAccessChain %35 %17 %37 %43
+               OpStore %44 %42
+               OpBranch %24
+         %24 = OpLabel
+         %45 = OpArrayLength %13 %12 0
+         %46 = OpULessThan %33 %31 %45
+         %47 = OpULessThan %33 %31 %30
+         %48 = OpLogicalAnd %33 %46 %47
+               OpSelectionMerge %26 None
+               OpBranchConditional %48 %25 %26
+         %25 = OpLabel
+         %50 = OpAccessChain %49 %7 %37 %31
+         %52 = OpAccessChain %51 %50 %37
+         %53 = OpLoad %2 %52
+         %55 = OpExtInst %2 %54 Normalize %53
+         %56 = OpVectorShuffle %8 %55 %55 0 1
+         %59 = OpAccessChain %58 %50 %57
+         %60 = OpLoad %1 %59
+         %61 = OpCompositeConstruct %8 %60 %60
+         %62 = OpFMul %8 %56 %61
+         %64 = OpAccessChain %63 %12 %37 %31
+               OpStore %64 %62
+               OpBranch %26
+         %26 = OpLabel
+               OpReturn
+               OpFunctionEnd

@@ -1,0 +1,20 @@
+const THREE: uint = 3;
+
+resource src: buffer<uint>;
+resource outp: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let x = src[d.x];
+    let r = 0u;
+    switch x {
+        case 3u:
+            r = 1u;
+            break;
+        case THREE:
+            r = 2u;
+            break;
+    }
+    outp[d.x] = r;
+}

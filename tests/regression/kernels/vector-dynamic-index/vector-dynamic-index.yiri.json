@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "vector_index",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "vector_index", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "params", "kind": "constant", "stride": 32, "generated": false },
+        { "slot": 1, "name": "vecs", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "tex", "kind": "rwtexture2d", "generated": false },
+        { "slot": 3, "name": "dst", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

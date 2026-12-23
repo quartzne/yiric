@@ -1,0 +1,8 @@
+module ann_host_file;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) { }
+
+@host
+fn main() -> int { return 0; }

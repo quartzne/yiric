@@ -1,0 +1,43 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+
+struct Surface {
+    albedo: float3,
+    roughness: float,
+}
+
+fn surface_for(prim: uint) -> Surface {
+    let tint = float3(0.8, 0.7, 0.6);
+    return Surface(tint, 0.25);
+}
+
+fn schlick(cosine: float, f0: float) -> float {
+    return f0 + (1.0 - f0) * pow(1.0 - cosine, 5.0);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn shade_hit(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let o = origins[idx];
+    let dir = normalize(float3(0.1, 1.0, 0.2));
+    let r = ray_make(o.xyz, 0.001, dir, 1000.0);
+
+    let q = ray_query();
+    q.trace(scene, flags: 0u, mask: 0xFFu, r);
+    while q.proceed() {
+        if q.candidate_is_nonopaque_triangle() {
+            q.commit_candidate();
+        }
+    }
+
+    let color = float3(0.5, 0.7, 1.0);
+    if q.committed() {
+        let h = q.committed_hit();
+        let surf = surface_for(h.primitive);
+        let ndl = saturate(dot(dir, float3(0.0, 1.0, 0.0)));
+        color = surf.albedo * ndl * schlick(ndl, 0.04);
+    }
+    radiance[idx] = float4(color.x, color.y, color.z, 1.0);
+}

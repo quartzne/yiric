@@ -1,0 +1,259 @@
+const PI = 3.14159265;
+
+struct Material {
+    albedo: float3,
+    roughness: float,
+    emission: float3,
+    metallic: float,
+}
+
+fn hash_u32(x: uint) -> uint {
+    let s = x * 747796405u + 2891336453u;
+    let w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
+    return (w >> 22u) ^ w;
+}
+
+fn rand01(seed: uint) -> float {
+    return float(hash_u32(seed) & 0x00FFFFFFu) / 16777216.0;
+}
+
+fn onb_tangent(n: float3) -> float3 {
+    let s = n.z >= 0.0 ? 1.0 : -1.0;
+    let a = -1.0 / (s + n.z);
+    let b = n.x * n.y * a;
+    return float3(1.0 + s * n.x * n.x * a, s * b, -s * n.x);
+}
+
+fn cosine_hemisphere(n: float3, u1: float, u2: float) -> float3 {
+    let c = min(u1, 0.9);
+    let r = sqrt(c);
+    let phi = 2.0 * PI * u2;
+    let t = onb_tangent(n);
+    let bt = cross(n, t);
+    return normalize(t * (r * cos(phi)) + bt * (r * sin(phi)) + n * sqrt(1.0 - c));
+}
+
+fn luminance(c: float3) -> float {
+    return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+
+fn fresnel_schlick(f0: float3, cos_t: float) -> float3 {
+    let f = pow(1.0 - saturate(cos_t), 5.0);
+    return f0 + (float3(1.0, 1.0, 1.0) - f0) * f;
+}
+
+fn ggx_sample_half(n: float3, v: float3, roughness: float,
+                   u1: float, u2: float) -> float3 {
+    let a = max(roughness * roughness, 0.002);
+    let t = onb_tangent(n);
+    let b = cross(n, t);
+    let vx = dot(v, t);
+    let vy = dot(v, b);
+    let vz = dot(v, n);
+    let vh = normalize(float3(a * vx, a * vy, vz));
+    let l2 = vh.x * vh.x + vh.y * vh.y;
+    let tb1 = float3(1.0, 0.0, 0.0);
+    if l2 > 0.0000001 {
+        let inv = 1.0 / sqrt(l2);
+        tb1 = float3((0.0 - vh.y) * inv, vh.x * inv, 0.0);
+    }
+    let tb2 = cross(vh, tb1);
+    let r = sqrt(u1);
+    let phi = 2.0 * PI * u2;
+    let p1 = r * cos(phi);
+    let p2 = r * sin(phi);
+    let sf = 0.5 * (1.0 + vh.z);
+    p2 = (1.0 - sf) * sqrt(saturate(1.0 - p1 * p1)) + sf * p2;
+    let p3 = sqrt(saturate(1.0 - p1 * p1 - p2 * p2));
+    let nh = tb1 * p1 + tb2 * p2 + vh * p3;
+    let hl = normalize(float3(a * nh.x, a * nh.y, max(nh.z, 0.0)));
+    return normalize(t * hl.x + b * hl.y + n * hl.z);
+}
+
+fn smith_g1_exact(ndotx: float, a: float) -> float {
+    let a2 = a * a;
+    return 2.0 * ndotx / (ndotx + sqrt(a2 + (1.0 - a2) * ndotx * ndotx));
+}
+
+fn smith_g1(ndotx: float, a: float) -> float {
+    let k = a * 0.5;
+    return ndotx / (ndotx * (1.0 - k) + k);
+}
+
+struct SpecSample {
+    dir: float3,
+    weight: float3,
+    valid: bool,
+}
+
+struct LightSample {
+    pos: float3,
+    nrm: float3,
+    tri: uint,
+    pdf_area: float,
+    ok: bool,
+}
+
+fn ggx_d(ndoth: float, a: float) -> float {
+    let a2 = a * a;
+    let t = ndoth * ndoth * (a2 - 1.0) + 1.0;
+    return a2 / (PI * t * t);
+}
+
+fn ggx_pdf(n: float3, v: float3, l: float3, roughness: float) -> float {
+    let h = normalize(v + l);
+    let a = max(roughness * roughness, 0.002);
+    let ndoth = max(dot(n, h), 0.0);
+    let vdoth = max(dot(v, h), 0.0001);
+    let ndotv = max(dot(n, v), 0.0001);
+    return ggx_d(ndoth, a) * smith_g1_exact(ndotv, a) / (4.0 * ndotv)
+         + 0.0 * vdoth;
+}
+
+fn sample_emissive(u1: float, u2: float, u3: float, count: uint) -> LightSample {
+    let j = min(uint(u1 * float(count)), count - 1u);
+    let tri = emissive[j];
+    let i0 = indices[tri * 3u];
+    let i1 = indices[tri * 3u + 1u];
+    let i2 = indices[tri * 3u + 2u];
+    let a = verts[i0].xyz;
+    let b = verts[i1].xyz;
+    let c = verts[i2].xyz;
+    let su = sqrt(u2);
+    let b1 = 1.0 - su;
+    let b2 = u3 * su;
+    let b0 = 1.0 - b1 - b2;
+    let p = a * b0 + b * b1 + c * b2;
+    let cr = cross(b - a, c - a);
+    let area = length(cr) * 0.5;
+    if area <= 0.0 {
+        return LightSample(p, float3(0.0, 1.0, 0.0), tri, 0.0, false);
+    }
+    return LightSample(p, normalize(cr), tri, 1.0 / (float(count) * area), true);
+}
+
+fn emissive_pdf(prim: uint, count: uint, dist: float, cos_l: float) -> float {
+    if count == 0u || cos_l <= 0.0 {
+        return 0.0;
+    }
+    let i0 = indices[prim * 3u];
+    let i1 = indices[prim * 3u + 1u];
+    let i2 = indices[prim * 3u + 2u];
+    let a = verts[i0].xyz;
+    let b = verts[i1].xyz;
+    let c = verts[i2].xyz;
+    let area = length(cross(b - a, c - a)) * 0.5;
+    if area <= 0.0 {
+        return 0.0;
+    }
+    return (dist * dist) / (float(count) * area * cos_l);
+}
+
+fn ggx_specular(dir: float3, n: float3, roughness: float, f0: float3,
+                u1: float, u2: float) -> SpecSample {
+    let v = dir * -1.0;
+    let h = ggx_sample_half(n, v, roughness, u1, u2);
+    let l = reflect(dir, h);
+    let ndotl = dot(n, l);
+    let ndotv = dot(n, v);
+    if ndotl <= 0.0 || ndotv <= 0.0 {
+        return SpecSample(l, float3(0.0, 0.0, 0.0), false);
+    }
+    let a = max(roughness * roughness, 0.002);
+    let ndoth = max(dot(n, h), 0.0001);
+    let vdoth = max(dot(v, h), 0.0001);
+    let f = fresnel_schlick(f0, vdoth);
+    let g = smith_g1(ndotl, a) * smith_g1(ndotv, a) / smith_g1_exact(ndotv, a);
+    return SpecSample(l, f * g + float3(0.0, 0.0, 0.0) * (vdoth + ndoth), true);
+}
+
+fn shade_normal(prim: uint, bary: float2) -> float3 {
+    let i0 = indices[prim * 3u];
+    let i1 = indices[prim * 3u + 1u];
+    let i2 = indices[prim * 3u + 2u];
+    let n0 = normals[i0].xyz;
+    let n1 = normals[i1].xyz;
+    let n2 = normals[i2].xyz;
+    let b0 = 1.0 - bary.x - bary.y;
+    let n = n0 * b0 + n1 * bary.x + n2 * bary.y;
+    if dot(n, n) < 1e-8 {
+        return tri_normal(prim);
+    }
+    return normalize(n);
+}
+
+fn tri_normal(prim: uint) -> float3 {
+    let i0 = indices[prim * 3u];
+    let i1 = indices[prim * 3u + 1u];
+    let i2 = indices[prim * 3u + 2u];
+    let a = verts[i0].xyz;
+    let b = verts[i1].xyz;
+    let c = verts[i2].xyz;
+    return normalize(cross(b - a, c - a));
+}
+
+fn face_forward_view(ns: float3, ng: float3, v: float3) -> float3 {
+    let c = dot(ns, v);
+    if c >= 0.02 {
+        return ns;
+    }
+    let t = ns + v * (0.02 - c);
+    let l2 = dot(t, t);
+    if l2 < 0.000001 {
+        return ng;
+    }
+    let tn = t * (1.0 / sqrt(l2));
+    return dot(tn, v) > 0.0 ? tn : ng;
+}
+
+fn offset_along(p: float3, n: float3) -> float3 {
+    return p + n * 0.05;
+}
+
+struct ReprojF {
+    sx: float,
+    sy: float,
+    valid: bool,
+}
+
+fn reproject_pos(p: float3, eye: float3, forward: float3, rightv: float3, up: float3,
+                 tan_half: float, w: float, h: float) -> ReprojF {
+    let v = p - eye;
+    let z = dot(v, forward);
+    if z <= 0.0001 {
+        return ReprojF(0.0, 0.0, false);
+    }
+    let aspect = w / h;
+    let x = dot(v, rightv) / z;
+    let y = dot(v, up) / z;
+    let su = (x / (tan_half * aspect) + 1.0) * 0.5 * w;
+    let sv = (1.0 - y / tan_half) * 0.5 * h;
+    if su < 0.0 || sv < 0.0 || su >= w || sv >= h {
+        return ReprojF(0.0, 0.0, false);
+    }
+    return ReprojF(su, sv, true);
+}
+
+struct Reproj {
+    px: uint,
+    py: uint,
+    valid: bool,
+}
+
+fn reproject(p: float3, eye: float3, forward: float3, rightv: float3, up: float3,
+             tan_half: float, w: float, h: float) -> Reproj {
+    let v = p - eye;
+    let z = dot(v, forward);
+    if z <= 0.0001 {
+        return Reproj(0u, 0u, false);
+    }
+    let aspect = w / h;
+    let x = dot(v, rightv) / z;
+    let y = dot(v, up) / z;
+    let su = (x / (tan_half * aspect) + 1.0) * 0.5 * w;
+    let sv = (1.0 - y / tan_half) * 0.5 * h;
+    if su < 0.0 || sv < 0.0 || su >= w || sv >= h {
+        return Reproj(0u, 0u, false);
+    }
+    return Reproj(uint(su), uint(sv), true);
+}

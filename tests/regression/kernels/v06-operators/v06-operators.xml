@@ -1,0 +1,241 @@
+<yiri version="1.0">
+  <resource name="ibuf">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <resource name="fbuf">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <fn name="v06_operators">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="d" />
+        </member>
+      </let>
+      <let name="n">
+        <index>
+          <ident name="ibuf" />
+          <ident name="i" />
+        </index>
+      </let>
+      <let name="a">
+        <ident name="n" />
+      </let>
+      <assign op="mod">
+        <target>
+          <ident name="a" />
+        </target>
+        <value>
+          <lit kind="uint" value="7" />
+        </value>
+      </assign>
+      <assign op="band">
+        <target>
+          <ident name="a" />
+        </target>
+        <value>
+          <lit kind="uint" value="255" />
+        </value>
+      </assign>
+      <assign op="bor">
+        <target>
+          <ident name="a" />
+        </target>
+        <value>
+          <lit kind="uint" value="1" />
+        </value>
+      </assign>
+      <assign op="bxor">
+        <target>
+          <ident name="a" />
+        </target>
+        <value>
+          <lit kind="uint" value="2" />
+        </value>
+      </assign>
+      <assign op="shl">
+        <target>
+          <ident name="a" />
+        </target>
+        <value>
+          <lit kind="uint" value="3" />
+        </value>
+      </assign>
+      <assign op="shr">
+        <target>
+          <ident name="a" />
+        </target>
+        <value>
+          <lit kind="uint" value="1" />
+        </value>
+      </assign>
+      <let name="c">
+        <ident name="n" />
+      </let>
+      <assign op="add">
+        <target>
+          <ident name="c" />
+        </target>
+        <value>
+          <lit kind="int" value="1" />
+        </value>
+      </assign>
+      <assign op="sub">
+        <target>
+          <ident name="c" />
+        </target>
+        <value>
+          <lit kind="int" value="1" />
+        </value>
+      </assign>
+      <assign op="add">
+        <target>
+          <index>
+            <ident name="ibuf" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <lit kind="int" value="1" />
+        </value>
+      </assign>
+      <let name="sum">
+        <lit kind="uint" value="0" />
+      </let>
+      <for>
+        <init>
+          <let name="j">
+            <lit kind="uint" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="j" />
+            <lit kind="uint" value="4" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="j" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="add">
+            <target>
+              <ident name="sum" />
+            </target>
+            <value>
+              <ident name="j" />
+            </value>
+          </assign>
+        </body>
+      </for>
+      <let name="f">
+        <type name="float" />
+        <lit kind="int" value="1" />
+      </let>
+      <assign op="add">
+        <target>
+          <ident name="f" />
+        </target>
+        <value>
+          <lit kind="int" value="1" />
+        </value>
+      </assign>
+      <let name="v">
+        <index>
+          <ident name="fbuf" />
+          <ident name="i" />
+        </index>
+      </let>
+      <assign op="add">
+        <target>
+          <member name="x">
+            <ident name="v" />
+          </member>
+        </target>
+        <value>
+          <lit kind="int" value="1" />
+        </value>
+      </assign>
+      <assign op="add">
+        <target>
+          <member name="y">
+            <ident name="v" />
+          </member>
+        </target>
+        <value>
+          <lit kind="int" value="1" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="ibuf" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <ident name="a" />
+              <ident name="c" />
+            </binary>
+            <ident name="sum" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="fbuf" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <call callee="float4">
+            <arg>
+              <ident name="f" />
+            </arg>
+            <arg>
+              <member name="x">
+                <ident name="v" />
+              </member>
+            </arg>
+            <arg>
+              <member name="y">
+                <ident name="v" />
+              </member>
+            </arg>
+            <arg>
+              <call callee="float">
+                <arg>
+                  <ident name="n" />
+                </arg>
+              </call>
+            </arg>
+          </call>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

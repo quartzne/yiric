@@ -1,0 +1,20 @@
+resource vol: texture3d<float4, rgba16_float>;
+resource samp: sampler;
+resource density: rwtexture3d<float, r32_float>;
+resource flat: texture2d<float4>;
+resource values: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn queries_hlsl(@dispatch_id id: uint3) {
+    let n = density.size();
+    let f = flat.size();
+    if id.x >= values.len() {
+        return;
+    }
+    let c = int3(int(id.x % n.x), 0, 0);
+    let a = vol.load(c);
+    let b = vol.sample(samp, float3(0.5, 0.5, 0.5));
+    density[c] = a.x + b.y + density[uint3(0u, 0u, 0u)];
+    values[id.x] = float4(float(n.z), float(f.y), a.z, b.w);
+}

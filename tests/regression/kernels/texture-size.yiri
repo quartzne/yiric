@@ -1,0 +1,19 @@
+resource src: texture2d<float4>;
+resource samp: sampler;
+resource mask: texture2d<uint, r16_uint>;
+resource dst: rwtexture2d<float4, rgba16_float>;
+
+@kernel
+@numthreads(8, 8, 1)
+fn texture_size(@dispatch_id id: uint3) {
+    let out_size = dst.size();
+    if id.x >= out_size.x || id.y >= out_size.y {
+        return;
+    }
+    let uv = (float2(id.xy) + float2(0.5, 0.5)) / float2(out_size);
+    let c = src.sample(samp, uv);
+    let ms = mask.size();
+    let m = mask.load(uint2(min(id.x, ms.x - 1u), min(id.y, ms.y - 1u)));
+    let s = src.size();
+    dst[id.xy] = c * float(m) + float4(float(s.x), float(s.y), 0.0, 0.0);
+}

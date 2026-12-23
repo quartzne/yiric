@@ -1,0 +1,8 @@
+resource params: push<float4>;
+resource out_buf: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_buf[d.x] = float4(0.0, 0.0, 0.0, 0.0);
+}

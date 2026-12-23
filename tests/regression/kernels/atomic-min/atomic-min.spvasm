@@ -1,0 +1,66 @@
+; entry resolve
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 35
+; Schema: 0
+               OpCapability Shader
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %11 "resolve" %5 %6 %7 %10
+               OpExecutionMode %11 LocalSize 64 1 1
+               OpName %3 "buffer<u32>"
+               OpName %5 "winner"
+               OpName %6 "counter"
+               OpName %7 "result"
+               OpName %10 "dispatch_id"
+               OpName %11 "resolve"
+               OpDecorate %2 ArrayStride 4
+               OpDecorate %3 Block
+               OpMemberDecorate %3 0 Offset 0
+               OpDecorate %5 Binding 0
+               OpDecorate %5 DescriptorSet 0
+               OpDecorate %6 Binding 1
+               OpDecorate %6 DescriptorSet 0
+               OpDecorate %7 Binding 2
+               OpDecorate %7 DescriptorSet 0
+               OpDecorate %10 BuiltIn GlobalInvocationId
+          %1 = OpTypeInt 32 0
+          %2 = OpTypeRuntimeArray %1
+          %3 = OpTypeStruct %2
+          %4 = OpTypePointer StorageBuffer %3
+          %5 = OpVariable %4 StorageBuffer
+          %6 = OpVariable %4 StorageBuffer
+          %7 = OpVariable %4 StorageBuffer
+          %8 = OpTypeVector %1 3
+          %9 = OpTypePointer Input %8
+         %10 = OpVariable %9 Input
+         %15 = OpTypeVoid
+         %16 = OpTypeFunction %15
+         %19 = OpConstant %1 64
+         %20 = OpTypeBool
+         %22 = OpConstant %1 8
+         %24 = OpTypePointer StorageBuffer %1
+         %25 = OpTypeInt 32 1
+         %26 = OpConstant %25 0
+         %28 = OpConstant %1 1
+         %29 = OpConstant %1 0
+         %11 = OpFunction %15 None %16
+         %12 = OpLabel
+         %17 = OpLoad %8 %10
+         %18 = OpCompositeExtract %1 %17 0
+         %21 = OpUGreaterThanEqual %20 %18 %19
+               OpSelectionMerge %14 None
+               OpBranchConditional %21 %13 %14
+         %13 = OpLabel
+               OpReturn
+         %14 = OpLabel
+         %23 = OpUMod %1 %18 %22
+         %27 = OpAccessChain %24 %5 %26 %23
+         %30 = OpAtomicUMin %1 %27 %28 %29 %18
+         %31 = OpAccessChain %24 %6 %26 %29
+         %32 = OpAtomicIAdd %1 %31 %28 %29 %28
+         %33 = OpIAdd %1 %30 %32
+         %34 = OpAccessChain %24 %7 %26 %18
+               OpStore %34 %33
+               OpReturn
+               OpFunctionEnd

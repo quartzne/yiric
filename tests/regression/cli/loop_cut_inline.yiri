@@ -1,0 +1,17 @@
+resource b: buffer<uint>;
+
+fn spin(x: uint) -> uint {
+    while true { b[9] = x; }
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let x = b[d.x];
+    do {
+        x += 1u;
+        if x > 7u { break; }
+        x += spin(x);
+    } while x < 9u;
+    b[d.x] = x;
+}

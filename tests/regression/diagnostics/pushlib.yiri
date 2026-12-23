@@ -1,0 +1,9 @@
+struct LibPass {
+    gain: float,
+}
+
+resource lib_params: push<LibPass>;
+
+fn lib_gain(x: float) -> float {
+    return x * 2.0;
+}

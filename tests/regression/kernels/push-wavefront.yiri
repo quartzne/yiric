@@ -1,0 +1,51 @@
+struct Frame {
+    gain: float,
+    bias: float,
+    sky: float3,
+    tag: uint,
+}
+
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+resource material_ids: buffer<uint>;
+resource params: push<Frame>;
+
+const TMIN = 0.001;
+const TMAX = 1000.0;
+const MAX_BOUNCE = 3;
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits", sort: "material")
+fn push_wave(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let o = origins[idx];
+    let b = params.bias;
+    let accum = float3(b, b, b);
+    let pos = o.xyz;
+    let dir = float3(0.0, 0.0, 1.0);
+
+    for (let bounce = 0; bounce < MAX_BOUNCE; bounce += 1) {
+        let r = ray_make(pos, TMIN, dir, TMAX);
+        let q = ray_query();
+        q.trace(scene, flags: 0u, mask: 0xFFu, r);
+        while q.proceed() {
+            if q.candidate_is_nonopaque_triangle() {
+                q.commit_candidate();
+            }
+        }
+        if !q.committed() {
+            accum += params.sky;
+            break;
+        } else {
+            let h = q.committed_hit();
+            @sort_key let mat = material_ids[h.primitive];
+            accum += float3(params.gain, params.gain, params.gain) * float(mat + 1u);
+            pos = pos + dir * h.t;
+            dir = float3(0.0, 0.0, 0.0) - dir;
+        }
+    }
+
+    radiance[idx] = float4(accum.x, accum.y, accum.z, float(params.tag));
+}

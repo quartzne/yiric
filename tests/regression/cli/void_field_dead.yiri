@@ -1,0 +1,13 @@
+resource outf: buffer<float>;
+resource idle: buffer<Mark>;
+
+struct Mark { at: float, gap: void }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outf[d.x] = 1.0;
+    return;
+    let m: Mark;
+    outf[d.y] = m.at;
+}

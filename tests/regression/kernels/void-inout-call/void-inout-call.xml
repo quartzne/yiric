@@ -1,0 +1,114 @@
+<yiri version="1.0">
+  <resource name="out_buf">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="tick">
+    <body>
+      <let name="ignored">
+        <lit kind="uint" value="1" />
+      </let>
+    </body>
+  </fn>
+  <fn name="bump">
+    <param name="x" inout="true">
+      <type name="uint" />
+    </param>
+    <body>
+      <assign op="assign">
+        <target>
+          <ident name="x" />
+        </target>
+        <value>
+          <binary op="add">
+            <ident name="x" />
+            <lit kind="uint" value="1" />
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <exprstmt>
+        <call callee="tick">
+        </call>
+      </exprstmt>
+      <let name="a">
+        <lit kind="uint" value="5" />
+      </let>
+      <exprstmt>
+        <call callee="bump">
+          <arg>
+            <ident name="a" />
+          </arg>
+        </call>
+      </exprstmt>
+      <exprstmt>
+        <call callee="bump">
+          <arg>
+            <ident name="a" />
+          </arg>
+        </call>
+      </exprstmt>
+      <exprstmt>
+        <call callee="bump">
+          <arg>
+            <ident name="a" />
+          </arg>
+        </call>
+      </exprstmt>
+      <let name="over">
+        <binary op="gt">
+          <ident name="a" />
+          <lit kind="uint" value="7" />
+        </binary>
+      </let>
+      <let name="v">
+        <lit kind="uint" value="0" />
+      </let>
+      <if>
+        <cond>
+          <ident name="over" />
+        </cond>
+        <then>
+          <assign op="assign">
+            <target>
+              <ident name="v" />
+            </target>
+            <value>
+              <lit kind="uint" value="1" />
+            </value>
+          </assign>
+        </then>
+      </if>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out_buf" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <ident name="a" />
+            <ident name="v" />
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

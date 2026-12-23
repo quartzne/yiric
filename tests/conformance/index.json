@@ -1,0 +1,19 @@
+[
+  {"source": "examples/closest-hit.yiri", "group": "examples", "stem": "closest-hit", "code": 0},
+  {"source": "examples/hitscan.yiri", "group": "examples", "stem": "hitscan", "code": 0},
+  {"source": "examples/megakernel-path.yiri", "group": "examples", "stem": "megakernel-path", "code": 0},
+  {"source": "examples/sample-texture.yiri", "group": "examples", "stem": "sample-texture", "code": 0},
+  {"source": "examples/structs.yiri", "group": "examples", "stem": "structs", "code": 0},
+  {"source": "examples/uniform.yiri", "group": "examples", "stem": "uniform", "code": 0},
+  {"source": "examples/view-primary.yiri", "group": "examples", "stem": "view-primary", "code": 0},
+  {"source": "examples/visibility.yiri", "group": "examples", "stem": "visibility", "code": 0},
+  {"source": "examples/wave.yiri", "group": "examples", "stem": "wave", "code": 0},
+  {"source": "examples/wavefront-fused.yiri", "group": "examples", "stem": "wavefront-fused", "code": 0},
+  {"source": "examples/wavefront-sort.yiri", "group": "examples", "stem": "wavefront-sort", "code": 0},
+  {"source": "bench/kernels/path_trace_heavy.yiri", "group": "bench", "stem": "path_trace_heavy", "code": 0},
+  {"source": "bench/kernels/path_trace_nosort.yiri", "group": "bench", "stem": "path_trace_nosort", "code": 0},
+  {"source": "bench/kernels/path_trace_wavefront.yiri", "group": "bench", "stem": "path_trace_wavefront", "code": 0},
+  {"source": "bench/kernels/reflect_gi.yiri", "group": "bench", "stem": "reflect_gi", "code": 0},
+  {"source": "bench/kernels/visibility.yiri", "group": "bench", "stem": "visibility", "code": 0},
+  {"source": "examples/arrays.yiri", "group": "examples", "stem": "arrays", "code": 0}
+]

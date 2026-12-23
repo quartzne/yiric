@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "path_trace",
+      "schedule": "wavefront",
+      "numthreads": [64, 1, 1],
+      "queue": "hits",
+      "sort": "material",
+      "bounces": 3,
+      "sort_buckets": 8,
+      "stages": [
+        { "entry": "path_trace_init", "dispatch": "rays", "per_bounce": false },
+        { "entry": "path_trace_queue_reset", "dispatch": "single", "per_bounce": true },
+        { "entry": "path_trace_generate", "dispatch": "rays", "per_bounce": true },
+        { "entry": "path_trace_prepare_dispatch", "dispatch": "single", "per_bounce": true },
+        { "entry": "path_trace_sort_count", "dispatch": "queue", "per_bounce": true },
+        { "entry": "path_trace_sort_offsets", "dispatch": "single", "per_bounce": true },
+        { "entry": "path_trace_sort_scatter", "dispatch": "queue", "per_bounce": true },
+        { "entry": "path_trace_shade", "dispatch": "queue", "per_bounce": true },
+        { "entry": "path_trace_resolve", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "origins", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "radiance", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 3, "name": "material_ids", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 4, "name": "yiri_path_trace_header", "kind": "buffer", "generated": true, "stride": 72, "domain": "single" },
+        { "slot": 5, "name": "yiri_path_trace_items", "kind": "buffer", "generated": true, "stride": 12, "domain": "queue" },
+        { "slot": 6, "name": "yiri_path_trace_sorted", "kind": "buffer", "generated": true, "stride": 12, "domain": "queue" },
+        { "slot": 7, "name": "yiri_path_trace_state", "kind": "buffer", "generated": true, "stride": 48, "domain": "rays" },
+        { "slot": 8, "name": "yiri_path_trace_dispatch", "kind": "buffer", "generated": true, "stride": 4, "domain": "indirect" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,271 @@
+<yiri version="1.0">
+  <resource name="src">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <resource name="outp">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="trapped">
+    <param name="w" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <let name="y">
+        <lit kind="uint" value="0" />
+      </let>
+      <let name="x">
+        <lit kind="uint" value="0" />
+      </let>
+      <if>
+        <cond>
+          <binary op="gt">
+            <ident name="w" />
+            <lit kind="uint" value="1" />
+          </binary>
+        </cond>
+        <then>
+          <if>
+            <cond>
+              <binary op="gt">
+                <index>
+                  <ident name="src" />
+                  <lit kind="int" value="3" />
+                </index>
+                <lit kind="uint" value="3" />
+              </binary>
+            </cond>
+            <then>
+              <return>
+                <lit kind="uint" value="2" />
+              </return>
+            </then>
+          </if>
+          <assign op="assign">
+            <target>
+              <ident name="x" />
+            </target>
+            <value>
+              <lit kind="uint" value="3" />
+            </value>
+          </assign>
+        </then>
+        <else>
+          <if>
+            <cond>
+              <binary op="gt">
+                <index>
+                  <ident name="src" />
+                  <lit kind="int" value="1" />
+                </index>
+                <lit kind="uint" value="3" />
+              </binary>
+            </cond>
+            <then>
+              <if>
+                <cond>
+                  <binary op="gt">
+                    <index>
+                      <ident name="src" />
+                      <lit kind="int" value="2" />
+                    </index>
+                    <lit kind="uint" value="3" />
+                  </binary>
+                </cond>
+                <then>
+                  <return>
+                    <lit kind="uint" value="1" />
+                  </return>
+                </then>
+              </if>
+              <assign op="assign">
+                <target>
+                  <ident name="y" />
+                </target>
+                <value>
+                  <lit kind="uint" value="1" />
+                </value>
+              </assign>
+            </then>
+          </if>
+          <return>
+            <binary op="add">
+              <lit kind="uint" value="4" />
+              <ident name="y" />
+            </binary>
+          </return>
+        </else>
+      </if>
+      <return>
+        <binary op="add">
+          <ident name="x" />
+          <ident name="w" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="one_section">
+    <param name="w" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <switch>
+        <selector>
+          <ident name="w" />
+        </selector>
+        <case>
+          <default />
+          <body>
+            <if>
+              <cond>
+                <binary op="gt">
+                  <index>
+                    <ident name="src" />
+                    <lit kind="int" value="4" />
+                  </index>
+                  <ident name="w" />
+                </binary>
+              </cond>
+              <then>
+                <break />
+              </then>
+            </if>
+            <return>
+              <lit kind="uint" value="2" />
+            </return>
+          </body>
+        </case>
+      </switch>
+      <return>
+        <lit kind="uint" value="7" />
+      </return>
+    </body>
+  </fn>
+  <fn name="dissolves">
+    <param name="w" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <let name="x">
+        <lit kind="uint" value="0" />
+      </let>
+      <if>
+        <cond>
+          <binary op="gt">
+            <ident name="w" />
+            <lit kind="uint" value="2" />
+          </binary>
+        </cond>
+        <then>
+          <if>
+            <cond>
+              <binary op="gt">
+                <index>
+                  <ident name="src" />
+                  <lit kind="int" value="6" />
+                </index>
+                <lit kind="uint" value="3" />
+              </binary>
+            </cond>
+            <then>
+              <return>
+                <lit kind="uint" value="1" />
+              </return>
+            </then>
+          </if>
+          <assign op="assign">
+            <target>
+              <ident name="x" />
+            </target>
+            <value>
+              <lit kind="uint" value="3" />
+            </value>
+          </assign>
+        </then>
+        <else>
+          <return>
+            <lit kind="uint" value="4" />
+          </return>
+        </else>
+      </if>
+      <return>
+        <binary op="add">
+          <ident name="x" />
+          <ident name="w" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="early_return_trapped">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="dtid" />
+        </member>
+      </let>
+      <let name="m">
+        <index>
+          <ident name="src" />
+          <ident name="i" />
+        </index>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <call callee="trapped">
+                <arg>
+                  <ident name="m" />
+                </arg>
+              </call>
+              <binary op="mul">
+                <call callee="one_section">
+                  <arg>
+                    <ident name="m" />
+                  </arg>
+                </call>
+                <lit kind="uint" value="100" />
+              </binary>
+            </binary>
+            <binary op="mul">
+              <call callee="dissolves">
+                <arg>
+                  <ident name="m" />
+                </arg>
+              </call>
+              <lit kind="uint" value="1000" />
+            </binary>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

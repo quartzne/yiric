@@ -1,0 +1,391 @@
+import dnlib;
+
+resource camera: constant<CameraParams>;
+resource in_radiance: buffer<float4>;
+resource in_position: buffer<float4>;
+resource in_normal: buffer<float4>;
+resource in_surface: buffer<float4>;
+resource in_albedo: buffer<float4>;
+resource hist_color_read: buffer<float4>;
+resource hist_mom_read: buffer<float4>;
+resource hist_gbuf_read: buffer<float4>;
+resource hist_mom_write: buffer<float4>;
+resource hist_gbuf_write: buffer<float4>;
+resource hist_still_read: buffer<float4>;
+resource hist_still_write: buffer<float4>;
+resource tmp_ill: buffer<float4>;
+resource tmp_g: buffer<float4>;
+
+const DN_FF_K_HIST = 10.0;
+const DN_FF_K_COLD = 10.0;
+const DN_FF_FLOOR = 0.05;
+
+const DN_HIST_PLANE = 2.0;
+const DN_HIST_NDOT = 0.9;
+
+const DN_N_STILL = 512.0;
+const DN_N_MIN = 48.0;
+const DN_SPEED_K = 1.0;
+const DN_MIR_SLIP_K = 800.0;
+const DN_MIR_SPEED_K = 800.0;
+const DN_N_SPEC_MIN = 6.0;
+const DN_N_SPEC_STILL = 4096.0;
+
+const DN_MIR_IMAGE = 0.9;
+
+const DN_BORROW_MAXPX = 2.0;
+const DN_N_BORROW = 32.0;
+const DN_BORROW_K = 4.0;
+const DN_N_BORROW_MIN = 8.0;
+
+const DN_STILL_EPS = 0.000001;
+const DN_MIXED_TOL = 0.3;
+const DN_MIXED_AGE = 4.0;
+
+struct DnTap {
+    col: float3,
+    mom: float2,
+    len: float,
+    ok: bool,
+}
+
+fn dn_hist_tap(j: uint, p: float3, n: float3, matid: float, tol: float) -> DnTap {
+    let bad = DnTap(float3(0.0, 0.0, 0.0), float2(0.0, 0.0), 0.0, false);
+    let g = hist_gbuf_read[j];
+    if abs(g.w - matid) > 0.5 { return bad; }
+    if abs(dot(n, g.xyz - p)) > tol { return bad; }
+    let m = hist_mom_read[j];
+    if dot(dn_oct_decode(m.zw), n) < DN_HIST_NDOT { return bad; }
+    let c = hist_color_read[j];
+    if !(dn_finite3(c.xyz) && dn_finite(c.w) && dn_finite(m.x) && dn_finite(m.y)) { return bad; }
+    return DnTap(c.xyz, m.xy, c.w, true);
+}
+
+fn dn_near_rad(x: uint, y: uint, w: uint, h: uint, matid: float) -> float3 {
+    let sum = float3(0.0, 0.0, 0.0);
+    let cnt = 0.0;
+    for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+            if dx == 0 && dy == 0 { continue; }
+            let px = int(x) + dx;
+            let py = int(y) + dy;
+            if px < 0 || py < 0 || px >= int(w) || py >= int(h) { continue; }
+            let j = uint(py) * w + uint(px);
+            if abs(in_position[j].w - matid) > 0.5 { continue; }
+            let q = in_radiance[j].xyz;
+            if !dn_usable3(q) { continue; }
+            sum += q;
+            cnt += 1.0;
+        }
+    }
+    return sum / max(cnt, 1.0);
+}
+
+fn dn_mirror_prev_point(x: uint, y: uint, w: uint, h: uint, p: float3, n: float3,
+                        matid: float, v: float3, viewz: float, peye: float3) -> float3 {
+    let ks = 0.0;
+    let kc = 0.0;
+    let xn = x + 1u < w ? x + 1u : max(x, 1u) - 1u;
+    let yn = y + 1u < h ? y + 1u : max(y, 1u) - 1u;
+    let ja = y * w + xn;
+    let qa = in_position[ja];
+    if abs(qa.w - matid) < 0.5 {
+        let d = qa.xyz - p;
+        let dd = dot(d, d);
+        if dd > 0.000000000001 {
+            ks += dot(in_normal[ja].xyz - n, d) / dd;
+            kc += 1.0;
+        }
+    }
+    let jb = yn * w + x;
+    let qb = in_position[jb];
+    if abs(qb.w - matid) < 0.5 {
+        let d = qb.xyz - p;
+        let dd = dot(d, d);
+        if dd > 0.000000000001 {
+            ks += dot(in_normal[jb].xyz - n, d) / dd;
+            kc += 1.0;
+        }
+    }
+    if kc < 0.5 { return p; }
+    let k = ks / kc;
+    if k * viewz < 0.02 { return p; }
+    let rad = 1.0 / k;
+    let c = p - n * rad;
+    let r = reflect(v, n);
+    let pp = p;
+    for (let it = 0; it < 2; it++) {
+        let vp = normalize(pp - peye);
+        let e = r - vp;
+        if dot(e, e) < 0.00000001 { break; }
+        pp = c + normalize(e) * rad;
+    }
+    return p + (pp - p) * DN_MIR_IMAGE;
+}
+
+fn dn_catmull_rom(t: float) -> float4 {
+    let tsq = t * t;
+    let tcu = tsq * t;
+    return float4(0.5 * (0.0 - tcu + 2.0 * tsq - t),
+                  0.5 * (3.0 * tcu - 5.0 * tsq + 2.0),
+                  0.5 * (0.0 - 3.0 * tcu + 4.0 * tsq + t),
+                  0.5 * (tcu - tsq));
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn dn_temporal(@dispatch_id dtid: uint3) {
+    let w = uint(camera.params.x);
+    let h = uint(camera.params.y);
+    let npx = w * h;
+    let i = dtid.x;
+    if i >= npx { return; }
+    let x = i % w;
+    let y = i / w;
+
+    let dcam = length(camera.eye.xyz - camera.prev_eye.xyz)
+             + length(camera.forward.xyz - camera.prev_forward.xyz)
+             + length(camera.rightv.xyz - camera.prev_rightv.xyz)
+             + length(camera.up.xyz - camera.prev_up.xyz);
+    let age = 0.0;
+    if dcam < DN_STILL_EPS && hist_color_read[i].w > 0.5 {
+        age = min(hist_still_read[i].x + 1.0, 65536.0);
+    }
+    hist_still_write[i] = float4(age, 0.0, 0.0, 0.0);
+
+    let pos4 = in_position[i];
+    let matid = pos4.w;
+    let rad = in_radiance[i].xyz;
+
+    if matid < 0.5 {
+        if !dn_finite3(rad) { rad = dn_near_rad(x, y, w, h, matid); }
+        tmp_ill[i] = float4(rad.x, rad.y, rad.z, 0.0);
+        tmp_g[i] = float4(0.0, 0.0, 0.0, 0.0);
+        hist_mom_write[i] = float4(0.0, 0.0, 0.0, 0.0);
+        hist_gbuf_write[i] = float4(0.0, 0.0, 0.0, 0.0);
+        return;
+    }
+
+    let surf = in_surface[i];
+    let demod = dn_demod(in_albedo[i].xyz);
+    let illum = rad / demod;
+
+    let p = pos4.xyz;
+    let n = in_normal[i].xyz;
+    let cur = dn_view(camera.eye, camera.forward, camera.rightv, camera.up,
+                      camera.params);
+    let viewz = dot(p - cur.eye, cur.fwd);
+    let fp = dn_footprint(cur, viewz);
+
+    let vdir = normalize(p - cur.eye);
+    let ndv = max(abs(dot(n, vdir)), 0.1);
+    let tol = fp * DN_HIST_PLANE / ndv;
+
+    let pprm = camera.prev_params;
+    if pprm.x < 1.0 || pprm.y < 1.0 || pprm.z <= 0.0 {
+        pprm = camera.params;
+    }
+    let prv = dn_view(camera.prev_eye, camera.prev_forward, camera.prev_rightv,
+                      camera.prev_up, pprm);
+
+    let mirror = saturate(surf.x * 4.0) < 0.5;
+    let mv_s = dn_motion(dn_project(prv, p), dn_project(cur, p), float(x), float(y));
+    let mv = mv_s;
+    let slip = 0.0;
+    if mirror {
+        let pim = dn_mirror_prev_point(x, y, w, h, p, n, matid, vdir, viewz, prv.eye);
+        mv = dn_motion(dn_project(prv, pim), dn_project(cur, p), float(x), float(y));
+        if !mv.ok { mv = mv_s; }
+        slip = length(float2(mv.sx - mv_s.sx, mv.sy - mv_s.sy));
+    }
+
+    let speed = mv.speed;
+    let nborrow = max(DN_N_BORROW_MIN, DN_N_BORROW / (1.0 + DN_BORROW_K * speed));
+    let borrowed = false;
+    let rsx = mv.sx;
+    let rsy = mv.sy;
+    if mv.ok {
+        let cx = clamp(rsx, 0.5, prv.vw - 0.5);
+        let cy = clamp(rsy, 0.5, prv.vh - 0.5);
+        let d = max(abs(cx - rsx), abs(cy - rsy));
+        if d > 0.0001 && d <= DN_BORROW_MAXPX {
+            rsx = cx;
+            rsy = cy;
+            borrowed = true;
+        }
+    }
+    let hcol = float3(0.0, 0.0, 0.0);
+    let hmom = float2(0.0, 0.0);
+    let hlen = 0.0;
+    let wsum = 0.0;
+    let bx = 0.0;
+    let by = 0.0;
+    let tx = 0.0;
+    let ty = 0.0;
+    if mv.ok {
+        bx = floor(rsx - 0.5);
+        by = floor(rsy - 0.5);
+        tx = rsx - 0.5 - bx;
+        ty = rsy - 0.5 - by;
+        for (let dy = 0; dy < 2; dy++) {
+            for (let dx = 0; dx < 2; dx++) {
+                let px = int(bx) + dx;
+                let py = int(by) + dy;
+                if px < 0 || py < 0 || px >= int(w) || py >= int(h) { continue; }
+                let bw = (dx == 0 ? 1.0 - tx : tx) * (dy == 0 ? 1.0 - ty : ty);
+                if bw < 0.0001 { continue; }
+                let t = dn_hist_tap(uint(py) * w + uint(px), p, n, matid, tol);
+                if !t.ok { continue; }
+                hcol += t.col * bw;
+                hmom += t.mom * bw;
+                hlen += t.len * bw;
+                wsum += bw;
+            }
+        }
+    }
+
+    let frac_on = abs(tx - 0.5) < 0.499 || abs(ty - 0.5) < 0.499;
+    if mirror && mv.ok && !borrowed && wsum > 0.999 && frac_on {
+        let wx = dn_catmull_rom(tx);
+        let wy = dn_catmull_rom(ty);
+        let ccol = float3(0.0, 0.0, 0.0);
+        let lo = float3(1000000.0, 1000000.0, 1000000.0);
+        let hi = float3(-1000000.0, -1000000.0, -1000000.0);
+        let all_ok = true;
+        for (let dy = 0; dy < 4; dy++) {
+            for (let dx = 0; dx < 4; dx++) {
+                let px = int(bx) - 1 + dx;
+                let py = int(by) - 1 + dy;
+                if px < 0 || py < 0 || px >= int(w) || py >= int(h) {
+                    all_ok = false;
+                    continue;
+                }
+                let t = dn_hist_tap(uint(py) * w + uint(px), p, n, matid, tol);
+                if !t.ok {
+                    all_ok = false;
+                    continue;
+                }
+                ccol += t.col * (wx[dx] * wy[dy]);
+                if dx >= 1 && dx <= 2 && dy >= 1 && dy <= 2 {
+                    lo = min(lo, t.col);
+                    hi = max(hi, t.col);
+                }
+            }
+        }
+        if all_ok {
+            hcol = clamp(ccol, lo, hi) * wsum;
+        }
+    }
+
+    if mv.ok && wsum < 0.0001 {
+        for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+                let px = int(bx) + dx;
+                let py = int(by) + dy;
+                if px < 0 || py < 0 || px >= int(w) || py >= int(h) { continue; }
+                let t = dn_hist_tap(uint(py) * w + uint(px), p, n, matid, tol);
+                if !t.ok { continue; }
+                hcol += t.col;
+                hmom += t.mom;
+                hlen += t.len;
+                wsum += 1.0;
+            }
+        }
+        if wsum > 0.0001 { borrowed = true; }
+
+        if wsum > 0.0001 && age >= DN_MIXED_AGE && speed < 0.001 {
+            let jo = y * w + x;
+            let go = hist_gbuf_read[jo];
+            let co = hist_color_read[jo];
+            let mo = hist_mom_read[jo].xy;
+            let good = dn_finite3(co.xyz) && dn_finite(co.w) && dn_finite(mo.x) && dn_finite(mo.y);
+            let odd_c = abs(matid - 2.0 * floor(matid * 0.5)) > 0.5;
+            let odd_h = abs(go.w - 2.0 * floor(go.w * 0.5)) > 0.5;
+            let lb = dn_luma(hcol / wsum);
+            if good && go.w > 0.5 && !odd_c && !odd_h && co.w > 0.5
+               && abs(dn_luma(co.xyz) - lb) < DN_MIXED_TOL * lb {
+                hcol = co.xyz;
+                hmom = mo;
+                hlen = co.w;
+                wsum = 1.0;
+                borrowed = false;
+            }
+        }
+    }
+
+    let hist_illum = illum;
+    let m1 = 0.0;
+    let m2 = 0.0;
+    let nhist = 0.0;
+    if wsum > 0.0001 {
+        let inv = 1.0 / wsum;
+        hist_illum = hcol * inv;
+        m1 = hmom.x * inv;
+        m2 = hmom.y * inv;
+        nhist = borrowed ? min(hlen * inv, nborrow) : hlen * inv;
+    }
+
+    let lum_rad = dn_luma(rad);
+    let cap = 0.0;
+    if wsum > 0.0001 {
+        cap = dn_luma(hist_illum * demod) * DN_FF_K_HIST + DN_FF_FLOOR;
+    } else {
+        let nsum = 0.0;
+        let ncnt = 0.0;
+        for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+                if dx == 0 && dy == 0 { continue; }
+                let px = int(x) + dx;
+                let py = int(y) + dy;
+                if px < 0 || py < 0 || px >= int(w) || py >= int(h) { continue; }
+                let q = in_radiance[uint(py) * w + uint(px)].xyz;
+                if !dn_finite3(q) { continue; }
+                nsum += dn_luma(q);
+                ncnt += 1.0;
+            }
+        }
+        cap = (nsum / max(ncnt, 1.0)) * DN_FF_K_COLD + DN_FF_FLOOR;
+        if ncnt < 0.5 { cap = lum_rad; }
+    }
+    if lum_rad > cap && lum_rad > 0.0001 {
+        illum = illum * (cap / lum_rad);
+    }
+    let lum = dn_luma(illum);
+
+    let found = wsum > 0.0001;
+    let lost = !(dn_finite3(rad) && dn_usable3(illum));
+    let hist_mark = matid;
+    if lost {
+        if found {
+            illum = hist_illum;
+            lum = 0.0;
+        } else {
+            illum = dn_near_rad(x, y, w, h, matid) / demod;
+            if !dn_usable3(illum) { illum = float3(0.0, 0.0, 0.0); }
+            hist_illum = illum;
+            lum = dn_luma(illum);
+            hist_mark = 0.0;
+        }
+    }
+
+    let nmax = max(DN_N_MIN, DN_N_STILL / (1.0 + DN_SPEED_K * speed));
+    let nspec = max(DN_N_SPEC_MIN, DN_N_SPEC_STILL
+                    / (1.0 + DN_MIR_SLIP_K * slip + DN_MIR_SPEED_K * speed));
+    nmax = lerp(nspec, nmax, saturate(surf.x * 4.0));
+    let nnew = min(nhist + 1.0, nmax);
+    let a = 1.0 / nnew;
+    if lost && found {
+        nnew = max(min(nhist, nmax), 1.0);
+        a = 0.0;
+    }
+
+    let acc = lerp(hist_illum, illum, a);
+    let am1 = lerp(m1, lum, a);
+    let am2 = lerp(m2, lum * lum, a);
+
+    let oe = dn_oct_encode(n);
+    tmp_ill[i] = float4(acc.x, acc.y, acc.z, nnew);
+    tmp_g[i] = float4(oe.x, oe.y, viewz, matid);
+    hist_mom_write[i] = float4(am1, am2, oe.x, oe.y);
+    hist_gbuf_write[i] = float4(p.x, p.y, p.z, hist_mark);
+}

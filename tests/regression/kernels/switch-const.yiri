@@ -1,0 +1,41 @@
+resource outp: buffer<uint>;
+
+const QUALITY = 2;
+const PATH: uint = 1;
+
+@kernel
+@numthreads(64, 1, 1)
+fn switch_const(@dispatch_id dtid: uint3) {
+    let i = dtid.x;
+    let spp = 0u;
+    switch QUALITY {
+        case 0:
+            spp = 1u;
+            break;
+        case 1:
+            spp = 4u;
+            break;
+        case 2:
+            spp = 16u;
+            break;
+        default:
+            spp = 64u;
+            break;
+    }
+    switch PATH {
+        case 0u:
+            spp = 0u;
+            break;
+    }
+    let extra = 0u;
+    switch 1 {
+        case 1:
+            if i > 32u { break; }
+            extra = 7u;
+            break;
+        default:
+            extra = 9u;
+            break;
+    }
+    outp[i] = spp + extra;
+}

@@ -1,0 +1,24 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource visibility: buffer<uint>;
+
+const TMIN = 0.001;
+const TMAX = 1000.0;
+
+@kernel
+@numthreads(64, 1, 1)
+fn trace_visibility(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let o = origins[idx];
+    let r = ray_make(o.xyz, TMIN, float3(0.0, 1.0, 0.0), TMAX);
+
+    let q = ray_query();
+    q.trace(scene, flags: 0u, mask: 0xFFu, r);
+    while q.proceed() {
+        if q.candidate_is_nonopaque_triangle() {
+            q.commit_candidate();
+        }
+    }
+
+    visibility[idx] = q.committed() ? 0u : 1u;
+}

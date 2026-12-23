@@ -1,0 +1,230 @@
+module diagnostics;
+
+import util;
+
+struct SemaResult {
+    errs: int,
+    warns: int,
+}
+
+fn line_of(inout src: string, off: int) -> int {
+    let line = 1;
+    let i = 0;
+    while i < off && i < src.len() {
+        if src.byte(i) == 10 {
+            line = line + 1;
+        }
+        i = i + 1;
+    }
+    return line;
+}
+
+fn col_of(inout src: string, off: int) -> int {
+    let col = 1;
+    let i = 0;
+    while i < off && i < src.len() {
+        if src.byte(i) == 10 {
+            col = 1;
+        } else {
+            col = col + 1;
+        }
+        i = i + 1;
+    }
+    return col;
+}
+
+fn emit_diag(path: string, inout src: string, off: int, sev: string, msg: string) {
+    let no_notes: vec<string> = vec_new();
+    emit_diag_full(path, src, off, 0 - 1, sev, msg, "", no_notes);
+}
+
+fn emit_diag_full(path: string, inout src: string, off: int, end: int, sev: string, msg: string, chain: string, notes: vec<string>) {
+    let line = line_of(src, off);
+    let col = col_of(src, off);
+    eprint(path + ":" + int_to_str(line) + ":" + int_to_str(col) + ": " + sev + ": " + msg + "\n");
+    let k = 0;
+    while k < notes.len() {
+        eprint("  " + notes[k] + "\n");
+        k = k + 1;
+    }
+    if !diag_json_on() {
+        return;
+    }
+    let j = "{\"file\":" + json_str(path) + ",\"line\":" + int_to_str(line) + ",\"col\":" + int_to_str(col);
+    if end > off {
+        str_push(j, ",\"end_line\":" + int_to_str(line_of(src, end)) + ",\"end_col\":" + int_to_str(col_of(src, end)));
+    }
+    str_push(j, ",\"severity\":" + json_str(sev) + ",\"message\":" + json_str(msg));
+    if chain != "" {
+        str_push(j, ",\"import_chain\":" + chain);
+    }
+    if notes.len() > 0 {
+        str_push(j, ",\"notes\":[");
+        k = 0;
+        while k < notes.len() {
+            if k > 0 { str_push(j, ","); }
+            str_push(j, json_str(notes[k]));
+            k = k + 1;
+        }
+        str_push(j, "]");
+    }
+    eprint(j + "}\n");
+}
+
+fn diag_json_on() -> bool {
+    let a: vec<string> = args();
+    let i = 1;
+    while i < a.len() {
+        if a[i] == "--diag-json" {
+            return true;
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn diag_chain_json(files: vec<string>) -> string {
+    if files.len() < 2 {
+        return "";
+    }
+    let o = "[";
+    let i = 0;
+    while i < files.len() {
+        if i > 0 { str_push(o, ","); }
+        str_push(o, json_str(files[i]));
+        i = i + 1;
+    }
+    return o + "]";
+}
+
+fn hex_digit(v: int) -> string {
+    if v < 10 {
+        return str_from_byte(48 + v);
+    }
+    return str_from_byte(87 + v);
+}
+
+fn utf8_seq_len(s: string, i: int) -> int {
+    let c = s.byte(i);
+    let n = 0;
+    if c >= 194 && c <= 223 { n = 2; }
+    if c >= 224 && c <= 239 { n = 3; }
+    if c >= 240 && c <= 244 { n = 4; }
+    if n == 0 || i + n > s.len() {
+        return 0;
+    }
+    let k = 1;
+    while k < n {
+        let d = s.byte(i + k);
+        if d < 128 || d > 191 {
+            return 0;
+        }
+        k = k + 1;
+    }
+    return n;
+}
+
+fn json_str(s: string) -> string {
+    let o = "\"";
+    let i = 0;
+    while i < s.len() {
+        let c = s.byte(i);
+        if c >= 128 {
+            let n = utf8_seq_len(s, i);
+            if n == 0 {
+                str_push(o, "\\ufffd");
+                i = i + 1;
+            } else {
+                str_push(o, s.slice(i, i + n));
+                i = i + n;
+            }
+            continue;
+        }
+        if c == 34 {
+            str_push(o, "\\\"");
+        } else {
+            if c == 92 {
+                str_push(o, "\\\\");
+            } else {
+                if c == 10 {
+                    str_push(o, "\\n");
+                } else {
+                    if c == 13 {
+                        str_push(o, "\\r");
+                    } else {
+                        if c == 9 {
+                            str_push(o, "\\t");
+                        } else {
+                            if c < 32 || c == 127 {
+                                str_push(o, "\\u00" + hex_digit(c / 16) + hex_digit(c % 16));
+                            } else {
+                                str_push(o, str_from_byte(c));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        i = i + 1;
+    }
+    return o + "\"";
+}
+
+fn emit_error(path: string, inout src: string, off: int, msg: string) {
+    emit_diag(path, src, off, "error", msg);
+}
+
+fn emit_warn(path: string, inout src: string, off: int, msg: string) {
+    emit_diag(path, src, off, "warning", msg);
+}
+
+fn empty_sema_result() -> SemaResult {
+    return SemaResult(0, 0);
+}
+
+struct SrcMap {
+    paths: vec<string>,
+    srcs: vec<string>,
+    ends: vec<int>,
+    chains: vec<string>,
+    warns: int,
+}
+
+fn srcmap_new() -> SrcMap {
+    return SrcMap(vec_new(), vec_new(), vec_new(), vec_new(), 0);
+}
+
+fn srcmap_from(warns: int) -> SrcMap {
+    let m: SrcMap = srcmap_new();
+    m.warns = warns;
+    return m;
+}
+
+fn srcmap_add(inout m: SrcMap, path: string, src: string, n: int, chain: string) {
+    let base = 0;
+    if m.ends.len() > 0 {
+        base = m.ends[m.ends.len() - 1];
+    }
+    m.paths.push(path);
+    m.srcs.push(src);
+    m.ends.push(base + n);
+    m.chains.push(chain);
+}
+
+fn srcmap_items(inout m: SrcMap) -> int {
+    if m.ends.len() == 0 {
+        return 0;
+    }
+    return m.ends[m.ends.len() - 1];
+}
+
+fn srcmap_file(inout m: SrcMap, i: int) -> int {
+    let k = 0;
+    while k < m.ends.len() {
+        if i < m.ends[k] {
+            return k;
+        }
+        k = k + 1;
+    }
+    return 0 - 1;
+}

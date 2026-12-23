@@ -1,0 +1,179 @@
+module tir_spv_cont;
+
+import util;
+import tir;
+import tir_verify;
+import tir_opt_core;
+
+const TSPC_OUT = 0;
+const TSPC_STEP = 1;
+const TSPC_IN = 2;
+
+struct TspCont {
+    order: vec<int>,
+    own: vec<int>,
+    at: vec<int>,
+}
+
+fn tspc_put(inout p: TspCont, b: int, own: int, at: int) {
+    if p.at[b] >= 0 { return; }
+    p.own[b] = own;
+    p.at[b] = at;
+    p.order.push(b);
+}
+
+fn tspc_place(inout m: TMod, f: int) -> TspCont {
+    let nb: int = m.blks.len();
+    let p: TspCont = TspCont(vec_new(), tir_ints(nb, 0 - 1), tir_ints(nb, 0 - 1));
+    tspc_put(p, m.fns[f].bfirst, 0 - 1, TSPC_OUT);
+    let i: int = 0;
+    while i < p.order.len() {
+        let b: int = p.order[i];
+        let own: int = p.own[b];
+        let at: int = p.at[b];
+        if m.blks[b].hdr != THDR_NONE {
+            tspc_put(p, m.blks[b].merge, own, at);
+            if m.blks[b].hdr == THDR_LOOP { tspc_put(p, m.blks[b].cont, b, TSPC_STEP); }
+            own = b;
+            if at != TSPC_OUT { at = TSPC_IN; }
+        }
+        let ss: vec<int> = tir_succs(m, b);
+        let j: int = 0;
+        while j < ss.len() {
+            tspc_put(p, ss[j], own, at);
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return p;
+}
+
+fn tspc_unreachable(inout m: TMod, b: int) -> bool {
+    let t: int = topt_term(m, b);
+    return t >= 0 && m.insts[t].op == TOP_UNREACHABLE;
+}
+
+fn tspc_pair(inout m: TMod, to: int, from: int) {
+    let x: int = m.blks[to].first;
+    while x >= 0 && m.insts[x].op == TOP_PHI {
+        let u: int = tir_undef(m, m.insts[x].ty);
+        tir_phi_add(m, x, u, from);
+        x = m.insts[x].next;
+    }
+}
+
+fn tspc_fn(inout m: TMod, f: int) {
+    let loops: bool = false;
+    let ends: bool = false;
+    let b: int = m.fns[f].bfirst;
+    while b >= 0 {
+        if m.blks[b].hdr == THDR_LOOP { loops = true; }
+        if tspc_unreachable(m, b) { ends = true; }
+        b = m.blks[b].next;
+    }
+    if !loops || !ends { return; }
+    let p: TspCont = tspc_place(m, f);
+    let c: TCfg = tir_cfg(m, f);
+    let live: bool = false;
+    let i: int = 0;
+    while i < p.order.len() {
+        b = p.order[i];
+        i = i + 1;
+        if p.at[b] == TSPC_OUT || !tspc_unreachable(m, b) { continue; }
+        let h: int = p.own[b];
+        let to: int = m.blks[h].merge;
+        topt_kill(m, m.blks[b].last);
+        if p.at[b] == TSPC_STEP {
+            let tv: int = tir_ty_void(m);
+            let no: int = tir_const_bool(m, false);
+            let back: int = topt_emit(m, b, TOP_BR_COND, tv, tir_v1(no), 0 - 1);
+            m.insts[back].a = h;
+            m.insts[back].b = to;
+            tspc_pair(m, h, b);
+        } else {
+            topt_emit_br(m, b, to, 0 - 1);
+        }
+        tspc_pair(m, to, b);
+        if tir_cfg_reachable(c, tir_cfg_local(m, c, b)) { live = true; }
+    }
+    if live { tspc_rejoin(m, f); }
+}
+
+fn tspc_rejoin(inout m: TMod, f: int) {
+    let c: TCfg = tir_cfg(m, f);
+    let slot: vec<int> = tir_ints(m.insts.len(), 0 - 1);
+    let again: bool = true;
+    while again {
+        again = false;
+        let k: int = 0;
+        while k < c.nb {
+            let x: int = 0 - 1;
+            if tir_cfg_reachable(c, k) { x = m.blks[c.bl[k]].first; }
+            while x >= 0 {
+                let phi: bool = m.insts[x].op == TOP_PHI;
+                let step: int = 1;
+                if phi { step = 2; }
+                let q: int = 0;
+                while q < m.insts[x].on {
+                    let at: int = k;
+                    let pos: int = x;
+                    if phi {
+                        at = tir_cfg_local(m, c, tir_opnd(m, x, q + 1));
+                        pos = m.blks[c.bl[at]].last;
+                    }
+                    let v: int = tir_opnd(m, x, q);
+                    if tspc_lost(m, c, v, at) {
+                        let t: int = m.insts[v].ty;
+                        let r: int = 0 - 1;
+                        if tir_ty_kind(m, t) == TTY_PTR || tir_ty_opaque(m, t) {
+                            r = tspc_again(m, f, v);
+                            again = true;
+                        } else {
+                            if slot[v] < 0 { slot[v] = tspc_slot(m, f, v); }
+                            r = topt_inst(m, TOP_LOAD, t, f, m.insts[x].src);
+                            tir_push_op(m, r, slot[v]);
+                        }
+                        topt_before(m, pos, r);
+                        tir_set_opnd(m, x, q, r);
+                    }
+                    q = q + step;
+                }
+                x = m.insts[x].next;
+            }
+            k = k + 1;
+        }
+    }
+}
+
+fn tspc_lost(inout m: TMod, inout c: TCfg, v: int, at: int) -> bool {
+    if v < 0 || m.insts[v].blk < 0 || !tir_cfg_reachable(c, at) { return false; }
+    return !tir_cfg_dominates(c, tir_cfg_local(m, c, m.insts[v].blk), at);
+}
+
+fn tspc_slot(inout m: TMod, f: int, v: int) -> int {
+    let s: int = topt_add_var(m, f, m.insts[v].ty, "", m.insts[v].src);
+    let tv: int = tir_ty_void(m);
+    let w: int = topt_inst(m, TOP_STORE, tv, f, m.insts[v].src);
+    tir_push_op(m, w, s);
+    tir_push_op(m, w, v);
+    if m.insts[v].op == TOP_PHI {
+        topt_after_phis(m, m.insts[v].blk, w);
+    } else {
+        tir_link_after(m, m.insts[v].blk, v, w);
+    }
+    return s;
+}
+
+fn tspc_again(inout m: TMod, f: int, v: int) -> int {
+    let r: int = topt_inst(m, m.insts[v].op, m.insts[v].ty, f, m.insts[v].src);
+    m.insts[r].a = m.insts[v].a;
+    m.insts[r].b = m.insts[v].b;
+    m.insts[r].c = m.insts[v].c;
+    m.insts[r].flags = m.insts[v].flags;
+    let q: int = 0;
+    while q < m.insts[v].on {
+        tir_push_op(m, r, tir_opnd(m, v, q));
+        q = q + 1;
+    }
+    return r;
+}

@@ -1,0 +1,189 @@
+<yiri version="1.0">
+  <resource name="outf">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <struct name="Pair">
+    <field name="a">
+      <type name="float" />
+    </field>
+    <field name="b">
+      <type name="float" />
+    </field>
+  </struct>
+  <fn name="clip">
+    <param name="x" inout="false">
+      <type name="float" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <if>
+        <cond>
+          <binary op="gt">
+            <ident name="x" />
+            <lit kind="float" value="1.0" />
+          </binary>
+        </cond>
+        <then>
+          <return />
+        </then>
+      </if>
+      <return>
+        <ident name="x" />
+      </return>
+    </body>
+  </fn>
+  <fn name="pair">
+    <param name="x" inout="false">
+      <type name="float" />
+    </param>
+    <returns>
+      <type name="Pair" />
+    </returns>
+    <body>
+      <if>
+        <cond>
+          <binary op="lt">
+            <ident name="x" />
+            <lit kind="float" value="0.0" />
+          </binary>
+        </cond>
+        <then>
+          <return />
+        </then>
+      </if>
+      <return>
+        <call callee="Pair">
+          <arg>
+            <ident name="x" />
+          </arg>
+          <arg>
+            <ident name="x" />
+          </arg>
+        </call>
+      </return>
+    </body>
+  </fn>
+  <fn name="write">
+    <param name="i" inout="false">
+      <type name="uint" />
+    </param>
+    <body>
+      <if>
+        <cond>
+          <binary op="gt">
+            <ident name="i" />
+            <lit kind="uint" value="7" />
+          </binary>
+        </cond>
+        <then>
+          <return />
+        </then>
+      </if>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <lit kind="float" value="1.0" />
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="write_again">
+    <param name="i" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="void" />
+    </returns>
+    <body>
+      <if>
+        <cond>
+          <binary op="gt">
+            <ident name="i" />
+            <lit kind="uint" value="7" />
+          </binary>
+        </cond>
+        <then>
+          <return />
+        </then>
+      </if>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <lit kind="float" value="2.0" />
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <exprstmt>
+        <call callee="write">
+          <arg>
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </arg>
+        </call>
+      </exprstmt>
+      <exprstmt>
+        <call callee="write_again">
+          <arg>
+            <member name="y">
+              <ident name="d" />
+            </member>
+          </arg>
+        </call>
+      </exprstmt>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <member name="z">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <call callee="clip">
+              <arg>
+                <lit kind="float" value="2.0" />
+              </arg>
+            </call>
+            <member name="a">
+              <call callee="pair">
+                <arg>
+                  <lit kind="float" value="1.0" />
+                </arg>
+              </call>
+            </member>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

@@ -1,0 +1,10 @@
+module literal_range;
+
+fn main() -> int {
+    let big = 4294967296;
+    let wide: float = 1.0e39;
+    let all = 0xFFFFFFFFFFFFFFFF;
+    let cut = 0x1FFFFFFFFFFFFFFFF;
+    if wide > 1.0e38 { return big - all + cut; }
+    return 0;
+}

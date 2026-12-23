@@ -1,0 +1,23 @@
+resource out_buf: buffer<uint>;
+
+fn tick() {
+    let ignored = 1u;
+}
+
+fn bump(inout x: uint) {
+    x = x + 1u;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    tick();
+    let a = 5u;
+    bump(a);
+    bump(a);
+    bump(a);
+    let over = a > 7u;
+    let v = 0u;
+    if over { v = 1u; }
+    out_buf[d.x] = a + v;
+}

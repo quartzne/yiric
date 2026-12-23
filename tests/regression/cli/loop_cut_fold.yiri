@@ -1,0 +1,29 @@
+resource b: buffer<uint>;
+resource o: buffer<uint>;
+
+const STOP = true;
+
+fn probe(x: uint) -> bool {
+    o[9] = x;
+    return x > 2u;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let x = b[d.x];
+    do {
+        x += 1u;
+        if STOP { x += 4000u; break; }
+    } while x < 9u;
+    do {
+        x += 20u;
+        if STOP { break; }
+    } while x < 90u && probe(x);
+    let hot = false;
+    for (let c = 0u; c < 9u; hot = c > 1u && probe(c)) {
+        x += 300u;
+        if STOP { break; }
+    }
+    o[d.x] = x + (hot ? 1u : 0u);
+}

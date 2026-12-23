@@ -1,0 +1,1 @@
+@kernel @numthreads(64, 1, 1) fn invalid(@dispatch_id tid: uint3) { let x = isnan(float2(1.0)); }

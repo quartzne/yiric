@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "mix_pairs",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "mix_pairs", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "out_a", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 1, "name": "out_b", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

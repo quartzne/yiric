@@ -1,0 +1,587 @@
+module lexer;
+
+import util;
+import diagnostics;
+
+const TK_IDENT = 1;
+const TK_INT = 2;
+const TK_UINT = 3;
+const TK_FLOAT = 4;
+const TK_STR = 5;
+const TK_KW = 6;
+const TK_LPAREN = 7;
+const TK_RPAREN = 8;
+const TK_LBRACE = 9;
+const TK_RBRACE = 10;
+const TK_LBRACKET = 11;
+const TK_RBRACKET = 12;
+const TK_COMMA = 13;
+const TK_SEMI = 14;
+const TK_COLON = 15;
+const TK_DOT = 16;
+const TK_AT = 17;
+const TK_ARROW = 18;
+const TK_QUESTION = 19;
+const TK_ASSIGN = 20;
+const TK_PLUS = 21;
+const TK_MINUS = 22;
+const TK_STAR = 23;
+const TK_SLASH = 24;
+const TK_PERCENT = 25;
+const TK_PLUSEQ = 26;
+const TK_MINUSEQ = 27;
+const TK_STAREQ = 28;
+const TK_SLASHEQ = 29;
+const TK_EQEQ = 30;
+const TK_NOTEQ = 31;
+const TK_LT = 32;
+const TK_LTEQ = 33;
+const TK_GT = 34;
+const TK_GTEQ = 35;
+const TK_ANDAND = 36;
+const TK_OROR = 37;
+const TK_AMP = 38;
+const TK_PIPE = 39;
+const TK_CARET = 40;
+const TK_TILDE = 41;
+const TK_BANG = 42;
+const TK_SHL = 43;
+const TK_SHR = 44;
+const TK_EOF = 45;
+const TK_PERCENTEQ = 46;
+const TK_AMPEQ = 47;
+const TK_PIPEEQ = 48;
+const TK_CARETEQ = 49;
+const TK_SHLEQ = 50;
+const TK_SHREQ = 51;
+const TK_PLUSPLUS = 52;
+const TK_MINUSMINUS = 53;
+
+const KW_RESOURCE = 1;
+const KW_STRUCT = 2;
+const KW_FN = 3;
+const KW_LET = 4;
+const KW_CONST = 5;
+const KW_IF = 6;
+const KW_ELSE = 7;
+const KW_WHILE = 8;
+const KW_FOR = 9;
+const KW_RETURN = 10;
+const KW_BREAK = 11;
+const KW_CONTINUE = 12;
+const KW_TRUE = 13;
+const KW_FALSE = 14;
+const KW_INOUT = 15;
+const KW_MODULE = 16;
+const KW_IMPORT = 17;
+const KW_ENUM = 18;
+const KW_SWITCH = 19;
+const KW_CASE = 20;
+const KW_DEFAULT = 21;
+const KW_DO = 22;
+
+struct Tok {
+    kind: int,
+    start: int,
+    end: int,
+    text: string,
+    u: int,
+    f: float,
+}
+
+fn kw_of(s: string) -> int {
+    if s == "resource" { return KW_RESOURCE; }
+    if s == "struct" { return KW_STRUCT; }
+    if s == "fn" { return KW_FN; }
+    if s == "let" { return KW_LET; }
+    if s == "const" { return KW_CONST; }
+    if s == "if" { return KW_IF; }
+    if s == "else" { return KW_ELSE; }
+    if s == "while" { return KW_WHILE; }
+    if s == "for" { return KW_FOR; }
+    if s == "return" { return KW_RETURN; }
+    if s == "break" { return KW_BREAK; }
+    if s == "continue" { return KW_CONTINUE; }
+    if s == "true" { return KW_TRUE; }
+    if s == "false" { return KW_FALSE; }
+    if s == "inout" { return KW_INOUT; }
+    if s == "module" { return KW_MODULE; }
+    if s == "import" { return KW_IMPORT; }
+    if s == "enum" { return KW_ENUM; }
+    if s == "switch" { return KW_SWITCH; }
+    if s == "case" { return KW_CASE; }
+    if s == "default" { return KW_DEFAULT; }
+    if s == "do" { return KW_DO; }
+    return 0;
+}
+
+fn mk_tok(kind: int, start: int, end: int) -> Tok {
+    return Tok(kind, start, end, "", 0, 0.0);
+}
+
+fn lex_int_fits(text: string) -> bool {
+    let i: int = 0;
+    while i < text.len() && text.byte(i) == 48 { i = i + 1; }
+    let nd: int = text.len() - i;
+    if nd < 19 { return true; }
+    if nd > 19 { return false; }
+    let lim: string = "9223372036854775807";
+    let k: int = 0;
+    while k < 19 {
+        let a: int = text.byte(i + k);
+        let c: int = lim.byte(k);
+        if a < c { return true; }
+        if a > c { return false; }
+        k = k + 1;
+    }
+    return true;
+}
+
+fn lex_float_out_of_range(text: string) -> bool {
+    let n: int = text.len();
+    let i: int = 0;
+    let found: bool = false;
+    let base: int = 0;
+    let ilen: int = 0;
+    let first: int = 0 - 1;
+    let at: int = 0;
+    while i < n && is_digit(text.byte(i)) {
+        if first < 0 && text.byte(i) != 48 {
+            first = ilen;
+            at = i;
+        }
+        ilen = ilen + 1;
+        i = i + 1;
+    }
+    if first >= 0 {
+        base = ilen - 1 - first;
+        found = true;
+    }
+    if i < n && text.byte(i) == 46 {
+        i = i + 1;
+        let j: int = 0;
+        while i < n && is_digit(text.byte(i)) {
+            if !found && text.byte(i) != 48 {
+                base = 0 - (j + 1);
+                found = true;
+                at = i;
+            }
+            j = j + 1;
+            i = i + 1;
+        }
+    }
+    if !found { return false; }
+    let ex: int = 0;
+    let neg: bool = false;
+    if i < n && (text.byte(i) == 101 || text.byte(i) == 69) {
+        i = i + 1;
+        if i < n && (text.byte(i) == 45 || text.byte(i) == 43) {
+            neg = text.byte(i) == 45;
+            i = i + 1;
+        }
+        while i < n && text.byte(i) == 48 { i = i + 1; }
+        let ds: int = i;
+        while i < n && is_digit(text.byte(i)) { i = i + 1; }
+        if i - ds > 15 { return true; }
+        if i > ds { ex = parse_int(text.slice(ds, i)); }
+    }
+    if neg { ex = 0 - ex; }
+    let e10: int = base + ex;
+    if e10 == 308 { return lex_cmp_digits(text, at, "1797693134862315807937289714053034150799") > 0; }
+    if e10 == 0 - 324 { return lex_cmp_digits(text, at, "2470328229206232720882843964341106861825") < 0; }
+    return e10 >= 309 || e10 <= 0 - 325;
+}
+
+fn lex_cmp_digits(text: string, at: int, b: string) -> int {
+    let i: int = at;
+    let k: int = 0;
+    while k < b.len() {
+        if text.byte(i) == 46 { i = i + 1; }
+        let d: int = 48;
+        if is_digit(text.byte(i)) {
+            d = text.byte(i);
+            i = i + 1;
+        }
+        if d != b.byte(k) { return d - b.byte(k); }
+        k = k + 1;
+    }
+    return 0;
+}
+
+fn lex_warn(path: string, src: string, s: int, e: int, msg: string, chain: string, inout warns: int) {
+    let no_notes: vec<string> = vec_new();
+    emit_diag_full(path, src, s, e, "warning", msg, chain, no_notes);
+    warns = warns + 1;
+}
+
+fn lex_warn_escape(path: string, src: string, at: int, e: int, chain: string, inout warns: int) {
+    if e == 10 {
+        lex_warn(path, src, at, at + 2, "a backslash before a line break keeps the line break and continues the string literal on the next line; write `\\n` for a newline", chain, warns);
+        return;
+    }
+    if e < 32 || e > 126 {
+        lex_warn(path, src, at, at + 2, "unknown escape: a backslash followed by byte " + int_to_str(e) + " in a string literal stands for that byte", chain, warns);
+        return;
+    }
+    lex_warn(path, src, at, at + 2, "unknown escape `\\" + str_from_byte(e) + "` in a string literal; it stands for `" + str_from_byte(e) + "`", chain, warns);
+}
+
+fn lex_tail_closes(inout toks: vec<Tok>, b: int) -> bool {
+    if b != 125 && b != 59 { return false; }
+    let depth: int = 0;
+    let i: int = 0;
+    while i < toks.len() {
+        if toks[i].kind == TK_LBRACE { depth = depth + 1; }
+        if toks[i].kind == TK_RBRACE { depth = depth - 1; }
+        i = i + 1;
+    }
+    if b == 125 { return depth == 1; }
+    if depth != 0 || toks.len() == 0 { return false; }
+    let last: int = toks[toks.len() - 1].kind;
+    return last != TK_SEMI && last != TK_RBRACE;
+}
+
+fn lex_via(src: string, path: string, chain: string, inout errs: int, inout warns: int) -> vec<Tok> {
+    let toks: vec<Tok> = vec_new();
+    let pos = 0;
+    let n = src.len();
+    while pos < n {
+        let b = src.byte(pos);
+        if is_space(b) {
+            pos = pos + 1;
+            continue;
+        }
+        if b == 47 && pos + 1 < n && src.byte(pos + 1) == 47 {
+            while pos < n && src.byte(pos) != 10 {
+                pos = pos + 1;
+            }
+            continue;
+        }
+        if b == 47 && pos + 1 < n && src.byte(pos + 1) == 42 {
+            let cstart: int = pos;
+            pos = pos + 2;
+            while pos + 1 < n && !(src.byte(pos) == 42 && src.byte(pos + 1) == 47) {
+                pos = pos + 1;
+            }
+            if pos + 1 < n {
+                pos = pos + 2;
+            } else {
+                lex_warn(path, src, cstart, cstart + 2, "unterminated block comment: `/*` has no `*/`, so the rest of the file is a comment", chain, warns);
+                if !lex_tail_closes(toks, src.byte(n - 1)) { pos = n; }
+            }
+            continue;
+        }
+        if is_digit(b) {
+            let start = pos;
+            let isf = false;
+            if b == 48 && pos + 1 < n && (src.byte(pos + 1) == 120 || src.byte(pos + 1) == 88) {
+                pos = pos + 2;
+                let hi: int = 0;
+                let lo: int = 0;
+                let hstart: int = pos;
+                let sig: int = 0;
+                while pos < n && is_hex(src.byte(pos)) {
+                    if sig > 0 || src.byte(pos) != 48 { sig = sig + 1; }
+                    lo = lo * 16 + hex_val(src.byte(pos));
+                    hi = u32_wrap(hi * 16 + lo / 4294967296);
+                    lo = u32_wrap(lo);
+                    pos = pos + 1;
+                }
+                let v: int = i32_wrap(hi) * 4294967296 + lo;
+                if pos == hstart {
+                    lex_warn(path, src, start, pos, "hex literal `" + src.slice(start, pos) + "` has no digits; it reads as 0", chain, warns);
+                }
+                if sig > 16 {
+                    lex_warn(path, src, start, pos, "hex literal `" + src.slice(start, pos) + "` has more than 64 bits; its leading digits are cut off", chain, warns);
+                }
+                let isu = 0;
+                if pos < n && src.byte(pos) == 117 {
+                    pos = pos + 1;
+                    isu = 1;
+                }
+                let t = mk_tok(TK_INT, start, pos);
+                if isu == 1 {
+                    t.kind = TK_UINT;
+                }
+                t.u = v;
+                toks.push(t);
+                continue;
+            }
+            while pos < n && is_digit(src.byte(pos)) {
+                pos = pos + 1;
+            }
+            if pos < n && src.byte(pos) == 46 && pos + 1 < n && is_digit(src.byte(pos + 1)) {
+                isf = true;
+                pos = pos + 1;
+                while pos < n && is_digit(src.byte(pos)) {
+                    pos = pos + 1;
+                }
+            }
+            let enx = 0;
+            if pos + 1 < n {
+                enx = src.byte(pos + 1);
+            }
+            if pos < n && (src.byte(pos) == 101 || src.byte(pos) == 69) && (is_digit(enx) || enx == 45 || enx == 43) {
+                isf = true;
+                pos = pos + 1;
+                if pos < n && (src.byte(pos) == 45 || src.byte(pos) == 43) {
+                    pos = pos + 1;
+                }
+                let estart: int = pos;
+                while pos < n && is_digit(src.byte(pos)) {
+                    pos = pos + 1;
+                }
+                if pos == estart {
+                    lex_warn(path, src, start, pos, "exponent of `" + src.slice(start, pos) + "` has no digits; it reads as `" + src.slice(start, estart - 2) + "`", chain, warns);
+                }
+            }
+            if pos < n && src.byte(pos) == 102 {
+                isf = true;
+                pos = pos + 1;
+            } else {
+                if !isf && pos < n && src.byte(pos) == 117 {
+                    pos = pos + 1;
+                    let text = src.slice(start, pos - 1);
+                    let t = mk_tok(TK_UINT, start, pos);
+                    if lex_int_fits(text) {
+                        t.u = parse_int(text);
+                    } else {
+                        let no_notes_u: vec<string> = vec_new();
+                        emit_diag_full(path, src, start, pos, "error", "integer literal `" + text + "u` is out of range: it does not fit in 64 bits", chain, no_notes_u);
+                        errs = errs + 1;
+                    }
+                    toks.push(t);
+                    continue;
+                }
+            }
+            let text = src.slice(start, pos);
+            if isf {
+                if text.len() > 0 && text.byte(text.len() - 1) == 102 {
+                    text = text.slice(0, text.len() - 1);
+                }
+                let t = mk_tok(TK_FLOAT, start, pos);
+                if lex_float_out_of_range(text) {
+                    let no_notes_f: vec<string> = vec_new();
+                    emit_diag_full(path, src, start, pos, "error", "float literal `" + src.slice(start, pos) + "` is out of range for a 64-bit float", chain, no_notes_f);
+                    errs = errs + 1;
+                } else {
+                    t.f = parse_float(text);
+                }
+                toks.push(t);
+            } else {
+                let t = mk_tok(TK_INT, start, pos);
+                if lex_int_fits(text) {
+                    t.u = parse_int(text);
+                } else {
+                    let no_notes_i: vec<string> = vec_new();
+                    emit_diag_full(path, src, start, pos, "error", "integer literal `" + text + "` is out of range: it does not fit in 64 bits", chain, no_notes_i);
+                    errs = errs + 1;
+                }
+                toks.push(t);
+            }
+            continue;
+        }
+        if b == 34 {
+            let start = pos;
+            pos = pos + 1;
+            let value = "";
+            while pos < n && src.byte(pos) != 10 && src.byte(pos) != 34 {
+                if src.byte(pos) == 92 && pos + 1 < n {
+                    pos = pos + 1;
+                    let e = src.byte(pos);
+                    if e == 110 {
+                        value = value + "\n";
+                    } else {
+                        if e == 116 {
+                            value = value + str_from_byte(9);
+                        } else {
+                            if e != 34 && e != 92 { lex_warn_escape(path, src, pos - 1, e, chain, warns); }
+                            value = value + str_from_byte(e);
+                        }
+                    }
+                    pos = pos + 1;
+                } else {
+                    value = value + str_from_byte(src.byte(pos));
+                    pos = pos + 1;
+                }
+            }
+            if pos < n && src.byte(pos) == 34 {
+                pos = pos + 1;
+            } else {
+                lex_warn(path, src, start, pos, "unterminated string literal: it ends at the end of the line", chain, warns);
+            }
+            let t = mk_tok(TK_STR, start, pos);
+            t.text = value;
+            toks.push(t);
+            continue;
+        }
+        if is_alpha(b) {
+            let start = pos;
+            while pos < n && is_alnum(src.byte(pos)) {
+                pos = pos + 1;
+            }
+            let text = src.slice(start, pos);
+            let kw = kw_of(text);
+            let t = mk_tok(TK_IDENT, start, pos);
+            if kw != 0 {
+                t.kind = TK_KW;
+                t.u = kw;
+            } else {
+                t.text = text;
+            }
+            toks.push(t);
+            continue;
+        }
+        let start = pos;
+        let two = 0;
+        if pos + 1 < n {
+            two = src.byte(pos + 1);
+        }
+        let three = 0;
+        if pos + 2 < n {
+            three = src.byte(pos + 2);
+        }
+        if b == 60 && two == 60 && three == 61 {
+            toks.push(mk_tok(TK_SHLEQ, start, pos + 3));
+            pos = pos + 3;
+            continue;
+        }
+        if b == 62 && two == 62 && three == 61 {
+            toks.push(mk_tok(TK_SHREQ, start, pos + 3));
+            pos = pos + 3;
+            continue;
+        }
+        if b == 37 && two == 61 {
+            toks.push(mk_tok(TK_PERCENTEQ, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 38 && two == 61 {
+            toks.push(mk_tok(TK_AMPEQ, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 124 && two == 61 {
+            toks.push(mk_tok(TK_PIPEEQ, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 94 && two == 61 {
+            toks.push(mk_tok(TK_CARETEQ, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 43 && two == 43 {
+            toks.push(mk_tok(TK_PLUSPLUS, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 45 && two == 45 {
+            toks.push(mk_tok(TK_MINUSMINUS, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 45 && two == 62 {
+            toks.push(mk_tok(TK_ARROW, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 43 && two == 61 {
+            toks.push(mk_tok(TK_PLUSEQ, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 45 && two == 61 {
+            toks.push(mk_tok(TK_MINUSEQ, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 42 && two == 61 {
+            toks.push(mk_tok(TK_STAREQ, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 47 && two == 61 {
+            toks.push(mk_tok(TK_SLASHEQ, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 61 && two == 61 {
+            toks.push(mk_tok(TK_EQEQ, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 33 && two == 61 {
+            toks.push(mk_tok(TK_NOTEQ, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 60 && two == 61 {
+            toks.push(mk_tok(TK_LTEQ, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 62 && two == 61 {
+            toks.push(mk_tok(TK_GTEQ, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 38 && two == 38 {
+            toks.push(mk_tok(TK_ANDAND, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 124 && two == 124 {
+            toks.push(mk_tok(TK_OROR, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 60 && two == 60 {
+            toks.push(mk_tok(TK_SHL, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        if b == 62 && two == 62 {
+            toks.push(mk_tok(TK_SHR, start, pos + 2));
+            pos = pos + 2;
+            continue;
+        }
+        let k = 0;
+        if b == 40 { k = TK_LPAREN; }
+        if b == 41 { k = TK_RPAREN; }
+        if b == 123 { k = TK_LBRACE; }
+        if b == 125 { k = TK_RBRACE; }
+        if b == 91 { k = TK_LBRACKET; }
+        if b == 93 { k = TK_RBRACKET; }
+        if b == 44 { k = TK_COMMA; }
+        if b == 59 { k = TK_SEMI; }
+        if b == 58 { k = TK_COLON; }
+        if b == 46 { k = TK_DOT; }
+        if b == 64 { k = TK_AT; }
+        if b == 63 { k = TK_QUESTION; }
+        if b == 61 { k = TK_ASSIGN; }
+        if b == 43 { k = TK_PLUS; }
+        if b == 45 { k = TK_MINUS; }
+        if b == 42 { k = TK_STAR; }
+        if b == 47 { k = TK_SLASH; }
+        if b == 37 { k = TK_PERCENT; }
+        if b == 60 { k = TK_LT; }
+        if b == 62 { k = TK_GT; }
+        if b == 38 { k = TK_AMP; }
+        if b == 124 { k = TK_PIPE; }
+        if b == 94 { k = TK_CARET; }
+        if b == 126 { k = TK_TILDE; }
+        if b == 33 { k = TK_BANG; }
+        if k == 0 {
+            let no_notes: vec<string> = vec_new();
+            emit_diag_full(path, src, start, start + 1, "error", "unexpected character `" + str_from_byte(b) + "`", chain, no_notes);
+            errs = errs + 1;
+            pos = pos + 1;
+            continue;
+        }
+        toks.push(mk_tok(k, start, pos + 1));
+        pos = pos + 1;
+    }
+    toks.push(mk_tok(TK_EOF, n, n));
+    return toks;
+}

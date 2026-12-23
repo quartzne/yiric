@@ -1,0 +1,9 @@
+import dreachlib;
+
+resource out_vals: buffer<float>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn read_table(@dispatch_id d: uint3) {
+    out_vals[d.x] = lib_lookup(d.x);
+}

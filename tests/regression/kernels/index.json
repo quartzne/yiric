@@ -1,0 +1,346 @@
+[
+  {
+    "name": "loop-continue",
+    "code": 0
+  },
+  {
+    "name": "kernel-import",
+    "code": 0
+  },
+  {
+    "name": "shade-break",
+    "code": 0
+  },
+  {
+    "name": "layout-stride",
+    "code": 0
+  },
+  {
+    "name": "sibling-scope",
+    "code": 0
+  },
+  {
+    "name": "tail-constant",
+    "code": 0
+  },
+  {
+    "name": "conditional-state",
+    "code": 0
+  },
+  {
+    "name": "float-exponent",
+    "code": 0
+  },
+  {
+    "name": "vector-ctor-mixed",
+    "code": 0
+  },
+  {
+    "name": "void-inout-call",
+    "code": 0
+  },
+  {
+    "name": "named-args",
+    "code": 0
+  },
+  {
+    "name": "user-over-builtin",
+    "code": 0
+  },
+  {
+    "name": "loop-bound",
+    "code": 0
+  },
+  {
+    "name": "for-step-ops",
+    "code": 0
+  },
+  {
+    "name": "empty-store",
+    "code": 0
+  },
+  {
+    "name": "xml-roundtrip",
+    "code": 0
+  },
+  {
+    "name": "shadow-let",
+    "code": 0
+  },
+  {
+    "name": "assign-element-field",
+    "code": 0
+  },
+  {
+    "name": "assign-ray-field",
+    "code": 0
+  },
+  {
+    "name": "assign-nested-compound",
+    "code": 0
+  },
+  {
+    "name": "loop-tail",
+    "code": 0
+  },
+  {
+    "name": "cond-combined",
+    "code": 0
+  },
+  {
+    "name": "nested-trace",
+    "code": 0
+  },
+  {
+    "name": "roulette-break",
+    "code": 0
+  },
+  {
+    "name": "loop-local-state",
+    "code": 0
+  },
+  {
+    "name": "sort-key-window",
+    "code": 0
+  },
+  {
+    "name": "v06-operators",
+    "code": 0
+  },
+  {
+    "name": "int-remainder",
+    "code": 0
+  },
+  {
+    "name": "texture-load",
+    "code": 0
+  },
+  {
+    "name": "atomic-min",
+    "code": 0
+  },
+  {
+    "name": "buffer-len",
+    "code": 0
+  },
+  {
+    "name": "buffer-index-folded",
+    "code": 0
+  },
+  {
+    "name": "texture-size",
+    "code": 0
+  },
+  {
+    "name": "texture3d-load",
+    "code": 0
+  },
+  {
+    "name": "texture3d-trilinear",
+    "code": 0
+  },
+  {
+    "name": "light-count-len",
+    "code": 0
+  },
+  {
+    "name": "kernel-import-unreached",
+    "code": 0
+  },
+  {
+    "name": "dxil-padding",
+    "code": 0
+  },
+  {
+    "name": "array-local",
+    "code": 0
+  },
+  {
+    "name": "array-table",
+    "code": 0
+  },
+  {
+    "name": "vector-dynamic-index",
+    "code": 0
+  },
+  {
+    "name": "array-buffer-field",
+    "code": 0
+  },
+  {
+    "name": "array-buffer-padded",
+    "code": 0
+  },
+  {
+    "name": "array-select",
+    "code": 0
+  },
+  {
+    "name": "array-vx-children",
+    "code": 0
+  },
+  {
+    "name": "array-wavefront",
+    "code": 0
+  },
+  {
+    "name": "array-wavefront-sort",
+    "code": 0
+  },
+  {
+    "name": "push-per-dispatch",
+    "code": 0
+  },
+  {
+    "name": "push-pingpong",
+    "code": 0
+  },
+  {
+    "name": "push-wavefront",
+    "code": 0
+  },
+  {
+    "name": "push-layout",
+    "code": 0
+  },
+  {
+    "name": "switch-default",
+    "code": 0
+  },
+  {
+    "name": "switch-grouped",
+    "code": 0
+  },
+  {
+    "name": "switch-loop",
+    "code": 0
+  },
+  {
+    "name": "switch-const",
+    "code": 0
+  },
+  {
+    "name": "do-while",
+    "code": 0
+  },
+  {
+    "name": "wave-continue",
+    "code": 0
+  },
+  {
+    "name": "wave-continue-sort",
+    "code": 0
+  },
+  {
+    "name": "wave-return-prologue",
+    "code": 0
+  },
+  {
+    "name": "wave-return-stale",
+    "code": 0
+  },
+  {
+    "name": "wave-return-loop",
+    "code": 0
+  },
+  {
+    "name": "kernel-import-unreached-ret",
+    "code": 0
+  },
+  {
+    "name": "xml-local-const",
+    "code": 0
+  },
+  {
+    "name": "switch-return",
+    "code": 0
+  },
+  {
+    "name": "switch-return-nested",
+    "code": 0
+  },
+  {
+    "name": "switch-default-return",
+    "code": 0
+  },
+  {
+    "name": "switch-return-wavefront",
+    "code": 0
+  },
+  {
+    "name": "do-while-leave",
+    "code": 0
+  },
+  {
+    "name": "switch-return-outer",
+    "code": 0
+  },
+  {
+    "name": "early-return-trapped",
+    "code": 0
+  },
+  {
+    "name": "switch-default-break",
+    "code": 0
+  },
+  {
+    "name": "const-module-scope",
+    "code": 0
+  },
+  {
+    "name": "const-half-read",
+    "code": 0
+  },
+  {
+    "name": "for-step-leave",
+    "code": 0
+  },
+  {
+    "name": "continue-dead-merge",
+    "code": 0
+  },
+  {
+    "name": "continue-fall-off",
+    "code": 0
+  },
+  {
+    "name": "continue-dead-merge-wavefront",
+    "code": 0
+  },
+  {
+    "name": "const-rec-cut",
+    "code": 0
+  },
+  {
+    "name": "wave-continue-carried",
+    "code": 0
+  },
+  {
+    "name": "wave-continue-carried-sort",
+    "code": 0
+  },
+  {
+    "name": "wave-step-effect",
+    "code": 0
+  },
+  {
+    "name": "continue-stuck-step",
+    "code": 0
+  },
+  {
+    "name": "hlsl-names",
+    "code": 0
+  },
+  {
+    "name": "ray-query-unused",
+    "code": 0
+  },
+  {
+    "name": "const-chain-long",
+    "code": 0
+  },
+  {
+    "name": "void-field-idle",
+    "code": 0
+  }
+]

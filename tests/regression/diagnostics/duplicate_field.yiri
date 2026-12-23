@@ -1,0 +1,12 @@
+struct Cell { gain: float, count: uint, gain: uint }
+
+resource cells: buffer<Cell>;
+resource out_f: buffer<float>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let first: float = cells[0].gain;
+    let second: uint = cells[0].gain;
+    out_f[0] = first;
+}

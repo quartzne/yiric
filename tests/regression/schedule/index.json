@@ -1,0 +1,724 @@
+[
+  {
+    "name": "buckets_1",
+    "source": "buckets_1.yiri",
+    "code": 0,
+    "sort_buckets": 1,
+    "header_stride": 16,
+    "tir_contains": [
+      "fn path_trace_sort_count\\(\\)[^}]*rem u32 %[0-9]+, u32 1\n",
+      "fn path_trace_sort_scatter\\(\\)[^}]*rem u32 %[0-9]+, u32 1\n",
+      "bucket_count: \\[u32[;] 1\\], bucket_offset: \\[u32[;] 1\\]"
+    ]
+  },
+  {
+    "name": "buckets_8",
+    "source": "buckets_8.yiri",
+    "code": 0,
+    "sort_buckets": 8,
+    "header_stride": 72,
+    "tir_contains": [
+      "fn path_trace_sort_count\\(\\)[^}]*rem u32 %[0-9]+, u32 8\n",
+      "fn path_trace_sort_scatter\\(\\)[^}]*rem u32 %[0-9]+, u32 8\n",
+      "bucket_count: \\[u32[;] 8\\], bucket_offset: \\[u32[;] 8\\]"
+    ]
+  },
+  {
+    "name": "buckets_64",
+    "source": "buckets_64.yiri",
+    "code": 0,
+    "sort_buckets": 64,
+    "header_stride": 520,
+    "tir_contains": [
+      "fn path_trace_sort_count\\(\\)[^}]*rem u32 %[0-9]+, u32 64\n",
+      "fn path_trace_sort_scatter\\(\\)[^}]*rem u32 %[0-9]+, u32 64\n",
+      "bucket_count: \\[u32[;] 64\\], bucket_offset: \\[u32[;] 64\\]"
+    ]
+  },
+  {
+    "name": "buckets_256",
+    "source": "buckets_256.yiri",
+    "code": 0,
+    "sort_buckets": 256,
+    "header_stride": 2056,
+    "tir_contains": [
+      "fn path_trace_sort_count\\(\\)[^}]*rem u32 %[0-9]+, u32 256\n",
+      "fn path_trace_sort_scatter\\(\\)[^}]*rem u32 %[0-9]+, u32 256\n",
+      "bucket_count: \\[u32[;] 256\\], bucket_offset: \\[u32[;] 256\\]"
+    ]
+  },
+  {
+    "name": "buckets_1024",
+    "source": "buckets_1024.yiri",
+    "code": 0,
+    "sort_buckets": 1024,
+    "header_stride": 8200,
+    "tir_contains": [
+      "fn path_trace_sort_count\\(\\)[^}]*rem u32 %[0-9]+, u32 1024\n",
+      "fn path_trace_sort_scatter\\(\\)[^}]*rem u32 %[0-9]+, u32 1024\n",
+      "bucket_count: \\[u32[;] 1024\\], bucket_offset: \\[u32[;] 1024\\]"
+    ]
+  },
+  {
+    "name": "buckets_0",
+    "source": "buckets_0.yiri",
+    "code": 1,
+    "contains": [
+      "sort_buckets"
+    ]
+  },
+  {
+    "name": "buckets_1025",
+    "source": "buckets_1025.yiri",
+    "code": 1,
+    "contains": [
+      "sort_buckets"
+    ]
+  },
+  {
+    "name": "capacity_16",
+    "source": "capacity_16.yiri",
+    "code": 0,
+    "capacity": 16
+  },
+  {
+    "name": "capacity_0",
+    "source": "capacity_0.yiri",
+    "code": 1,
+    "contains": [
+      "capacity"
+    ]
+  },
+  {
+    "name": "generated_name_state",
+    "source": "generated_name_state.yiri",
+    "code": 1,
+    "contains": [
+      "generated_name_state\\.yiri:3:10: error: resource `yiri_path_trace_state` has the name of a buffer that `@wavefront` generates for kernel `path_trace`: rename the resource",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "generated_name_state_mega",
+    "source": "generated_name_state.yiri",
+    "code": 0,
+    "args": [
+      "--schedule",
+      "megakernel"
+    ],
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "manifest_contains": [
+      "\"name\": \"yiri_path_trace_state\", \"kind\": \"buffer\", \"stride\": 16, \"generated\": false"
+    ]
+  },
+  {
+    "name": "generated_name_queue",
+    "source": "generated_name_queue.yiri",
+    "code": 1,
+    "contains": [
+      "generated_name_queue\\.yiri:4:10: error: resource `yiri_path_trace_header` has the name of a buffer that `@wavefront` generates for kernel `path_trace`: rename the resource",
+      "generated_name_queue\\.yiri:5:10: error: resource `yiri_path_trace_items` has the name of a buffer that `@wavefront` generates for kernel `path_trace`: rename the resource",
+      "generated_name_queue\\.yiri:6:10: error: resource `yiri_path_trace_sorted` has the name of a buffer that `@wavefront` generates for kernel `path_trace`: rename the resource",
+      "generated_name_queue\\.yiri:7:10: error: resource `yiri_path_trace_dispatch` has the name of a buffer that `@wavefront` generates for kernel `path_trace`: rename the resource",
+      "generated_name_queue\\.yiri:8:10: error: resource `yiri_path_trace_state` has the name of a buffer that `@wavefront` generates for kernel `path_trace`: rename the resource",
+      "yiric: 5 error"
+    ]
+  },
+  {
+    "name": "generated_name_free",
+    "source": "generated_name_free.yiri",
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "manifest_contains": [
+      "\"name\": \"yiri_path_trace_header\", \"kind\": \"buffer\", \"stride\": 16, \"generated\": false",
+      "\"name\": \"yiri_flat_state\", \"kind\": \"buffer\", \"stride\": 16, \"generated\": false",
+      "\"name\": \"yiri_path_trace_state\", \"kind\": \"buffer\", \"generated\": true"
+    ],
+    "manifest_excludes": [
+      "\"name\": \"yiri_path_trace_state\", \"kind\": \"buffer\", \"stride\""
+    ]
+  },
+  {
+    "name": "const_no_travel",
+    "source": "const_no_travel.yiri",
+    "code": 0,
+    "tir_contains": [
+      "fn path_trace_generate\\(\\)[^}]*construct ray %[0-9]+, f32 0\\.0199999995529652, %[0-9]+, f32 1000\\.0",
+      "fn path_trace_shade\\(\\)[^}]*mul f32 f32 0\\.0199999995529652, f32 2\\.0"
+    ],
+    "tir_absent": [
+      "struct YiriRayState_path_trace {[^}\n]*TMIN",
+      "f32 0\\.0, %[0-9]+, f32 1000\\.0"
+    ]
+  },
+  {
+    "name": "bounce_start_one",
+    "source": "bounce_start_one.yiri",
+    "code": 0,
+    "bounces": 3,
+    "excludes": [
+      "warning:"
+    ]
+  },
+  {
+    "name": "bounce_step_two",
+    "source": "bounce_step_two.yiri",
+    "code": 0,
+    "bounces": 3,
+    "excludes": [
+      "warning:"
+    ]
+  },
+  {
+    "name": "bounce_canonical",
+    "source": "bounce_canonical.yiri",
+    "code": 0,
+    "bounces": 4,
+    "excludes": [
+      "warning:"
+    ]
+  },
+  {
+    "name": "bounce_uint",
+    "source": "bounce_uint.yiri",
+    "code": 0,
+    "bounces": 3,
+    "excludes": [
+      "warning:"
+    ]
+  },
+  {
+    "name": "bounce_neg_bound",
+    "source": "bounce_neg_bound.yiri",
+    "code": 0,
+    "bounces": 4,
+    "excludes": [
+      "warning:"
+    ]
+  },
+  {
+    "name": "bounce_two_loops",
+    "source": "bounce_two_loops.yiri",
+    "code": 0,
+    "bounces": 5,
+    "excludes": [
+      "warning:"
+    ]
+  },
+  {
+    "name": "bounce_body_write",
+    "source": "bounce_body_write.yiri",
+    "code": 0,
+    "bounces": 4,
+    "contains": [
+      "bounce_body_write\\.yiri:15:26: warning: the number of rounds of `path_trace`'s bounce loop cannot be counted, so the manifest's `bounces` is 4,"
+    ]
+  },
+  {
+    "name": "bounce_while",
+    "source": "bounce_while.yiri",
+    "code": 0,
+    "bounces": 4,
+    "contains": [
+      "bounce_while\\.yiri:16:11: warning: the number of rounds of `path_trace`'s bounce loop cannot be counted, so the manifest's `bounces` is 4,"
+    ]
+  },
+  {
+    "name": "bounce_wrap",
+    "source": "bounce_wrap.yiri",
+    "code": 0,
+    "bounces": 2147483647,
+    "contains": [
+      "bounce_wrap\\.yiri:15:35: warning: the number of rounds of `path_trace`'s bounce loop cannot be counted, so the manifest's `bounces` is 2147483647,"
+    ]
+  },
+  {
+    "name": "bounce_zero",
+    "source": "bounce_zero.yiri",
+    "code": 0,
+    "bounces": 1,
+    "contains": [
+      "bounce_zero\\.yiri:15:26: warning: the bounce loop of `path_trace` never runs: its condition is false from the start; the manifest's `bounces` is 1, the least it can be"
+    ],
+    "tir_contains": [
+      "construct YiriRayState_path_trace %[0-9]+, u32 0, "
+    ]
+  },
+  {
+    "name": "bounce_empty_range",
+    "source": "bounce_empty_range.yiri",
+    "code": 0,
+    "bounces": 1,
+    "contains": [
+      "bounce_empty_range\\.yiri:15:26: warning: the bounce loop of `path_trace` never runs"
+    ],
+    "tir_contains": [
+      "construct YiriRayState_path_trace %[0-9]+, u32 0, "
+    ]
+  },
+  {
+    "name": "bounce_never_while",
+    "source": "bounce_never_while.yiri",
+    "code": 0,
+    "bounces": 1,
+    "contains": [
+      "bounce_never_while\\.yiri:16:11: warning: the bounce loop of `path_trace` never runs"
+    ],
+    "tir_contains": [
+      "construct YiriRayState_path_trace %[0-9]+, u32 0, "
+    ]
+  },
+  {
+    "name": "bounce_never_material",
+    "source": "bounce_never_material.yiri",
+    "code": 0,
+    "bounces": 1,
+    "contains": [
+      "bounce_never_material\\.yiri:16:26: warning: the bounce loop of `path_trace` never runs"
+    ],
+    "tir_contains": [
+      "construct YiriRayState_path_trace %[0-9]+, u32 0, "
+    ]
+  },
+  {
+    "name": "bounce_once",
+    "source": "bounce_once.yiri",
+    "code": 0,
+    "bounces": 1,
+    "excludes": [
+      "warning:"
+    ],
+    "tir_contains": [
+      "construct YiriRayState_path_trace %[0-9]+, u32 1, "
+    ]
+  },
+  {
+    "name": "bounce_other_loop",
+    "source": "bounce_other_loop.yiri",
+    "code": 1,
+    "contains": [
+      "bounce_other_loop\\.yiri:18:26: error: the number of rounds of `path_trace`'s bounce loop must be known when the kernel is compiled",
+      "yiric: 1 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "excludes": [
+      "warning:"
+    ]
+  },
+  {
+    "name": "bounce_zero_other",
+    "source": "bounce_zero_other.yiri",
+    "code": 1,
+    "contains": [
+      "bounce_zero_other\\.yiri:18:26: error: the number of rounds of `path_trace`'s bounce loop must be known when the kernel is compiled"
+    ],
+    "excludes": [
+      "warning:"
+    ]
+  },
+  {
+    "name": "bounce_while_true",
+    "source": "bounce_while_true.yiri",
+    "code": 1,
+    "contains": [
+      "bounce_while_true\\.yiri:18:11: error: the number of rounds of `path_trace`'s bounce loop must be known when the kernel is compiled"
+    ],
+    "excludes": [
+      "warning:"
+    ]
+  },
+  {
+    "name": "bounce_uint_bound",
+    "source": "bounce_uint_bound.yiri",
+    "code": 0,
+    "bounces": 4,
+    "contains": [
+      "bounce_uint_bound\\.yiri:15:26: warning: the number of rounds of `path_trace`'s bounce loop cannot be counted, so the manifest's `bounces` is 4,"
+    ]
+  },
+  {
+    "name": "bounce_while_down",
+    "source": "bounce_while_down.yiri",
+    "code": 0,
+    "bounces": 6,
+    "contains": [
+      "bounce_while_down\\.yiri:17:11: warning: the number of rounds of `path_trace`'s bounce loop cannot be counted, so the manifest's `bounces` is 6,"
+    ]
+  },
+  {
+    "name": "bounce_counted",
+    "source": "bounce_counted.yiri",
+    "code": 0,
+    "excludes": [
+      "warning:"
+    ],
+    "manifest_contains": [
+      "\"name\": \"up_to\",[^}]*\"bounces\": 4,",
+      "\"name\": \"down\",[^}]*\"bounces\": 6,",
+      "\"name\": \"unequal\",[^}]*\"bounces\": 3,",
+      "\"name\": \"named\",[^}]*\"bounces\": 5,",
+      "\"name\": \"doubled\",[^}]*\"bounces\": 8,",
+      "\"name\": \"swapped\",[^}]*\"bounces\": 9,",
+      "\"name\": \"once\",[^}]*\"bounces\": 1,",
+      "\"name\": \"chosen\",[^}]*\"bounces\": 4,"
+    ]
+  },
+  {
+    "name": "sort_hit_after_if",
+    "source": "sort_hit_after_if.yiri",
+    "code": 1,
+    "contains": [
+      "sort_hit_after_if\\.yiri:25:9: error: the hit branch of the `if` on `q\\.committed\\(\\)` in `path_trace` is empty"
+    ],
+    "excludes": [
+      "four instructions"
+    ]
+  },
+  {
+    "name": "sort_no_committed_if",
+    "source": "sort_no_committed_if.yiri",
+    "code": 1,
+    "contains": [
+      "sort_no_committed_if\\.yiri:19:9: error: sort: \"material\" needs an `if q\\.committed\\(\\)` after the trace of `path_trace`, and there is none"
+    ],
+    "excludes": [
+      "four instructions"
+    ]
+  },
+  {
+    "name": "switch_before_test",
+    "source": "switch_before_test.yiri",
+    "code": 1,
+    "contains": [
+      "switch_before_test\\.yiri:15:16: error: a `switch` stands between the trace of `path_trace` and its test of `q\\.committed\\(\\)`",
+      "yiric: 1 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "excludes": [
+      "cannot recognise"
+    ]
+  },
+  {
+    "name": "state_unsized",
+    "source": "state_unsized.yiri",
+    "code": 1,
+    "contains": [
+      "state_unsized\\.yiri:12:5: error: `rough` \\(`half`\\) lives across a wavefront stage cut of `path_trace`[^\n]*; keep it as a `float`",
+      "state_unsized\\.yiri:13:5: error: `beam\\.r` \\(`ray`\\) lives across a wavefront stage cut of `path_trace`[^\n]*; keep the ray in a variable of its own",
+      "yiric: 2 error\\(s\\), 0 warning\\(s\\)"
+    ],
+    "excludes": [
+      "not layable"
+    ]
+  },
+  {
+    "name": "state_sized",
+    "source": "state_sized.yiri",
+    "code": 0,
+    "bounces": 4,
+    "excludes": [
+      "warning:"
+    ]
+  },
+  {
+    "name": "state_ray_parity",
+    "source": "state_sized.yiri",
+    "code": 1,
+    "args": [
+      "--wave-state",
+      "parity"
+    ],
+    "contains": [
+      "state_sized\\.yiri:12:5: error: `beam` \\(`ray`\\) lives across a wavefront stage cut of `path_trace`[^\n]*cannot hold a `ray` with --wave-state parity; keep its fields in variables of their own"
+    ],
+    "excludes": [
+      "inside a struct"
+    ]
+  },
+  {
+    "name": "query_after_key",
+    "source": "query_after_key.yiri",
+    "code": 1,
+    "contains": [
+      "query_after_key\\.yiri:18:29: error: the ray query `q` is not traced in the stage of `path_trace` that reads it here: the trace is before the @sort_key binding[^\n]*; copy what you need into a `let` before the binding, as in `let h = q\\.committed_hit\\(\\);`",
+      "query_after_key\\.yiri:20:26: error: the ray query `q` is not traced",
+      "query_after_key\\.yiri:25:12: error: the ray query `q` is not traced",
+      "yiric: 3 error\\(s\\), 0 warning\\(s\\)"
+    ]
+  },
+  {
+    "name": "query_after_key_mega",
+    "source": "query_after_key.yiri",
+    "code": 0,
+    "args": [
+      "--schedule",
+      "megakernel"
+    ],
+    "excludes": [
+      "warning:",
+      "error"
+    ]
+  },
+  {
+    "name": "query_after_loop",
+    "source": "query_after_loop.yiri",
+    "code": 1,
+    "contains": [
+      "query_after_loop\\.yiri:17:12: error: the ray query `q` is not traced[^\n]*: the trace is in an earlier round of the bounce loop",
+      "query_after_loop\\.yiri:22:16: error: the ray query `first` is not traced[^\n]*: the trace is before the bounce loop, and every round of the loop runs as a stage of its own; copy what you need into a `let` before the loop, as in `let h = first\\.committed_hit\\(\\);`",
+      "query_after_loop\\.yiri:27:8: error: the ray query `first` is not traced[^\n]*: the trace is before the bounce loop, and what follows the loop runs as a stage of its own",
+      "query_after_loop\\.yiri:28:16: error: the ray query `q` is not traced[^\n]*: the trace is in the bounce loop, and what follows the loop runs as a stage of its own; copy what you need right after the trace into a variable declared before the loop",
+      "yiric: 4 error\\(s\\), 0 warning\\(s\\)"
+    ]
+  },
+  {
+    "name": "query_after_loop_mega",
+    "source": "query_after_loop.yiri",
+    "code": 0,
+    "args": [
+      "--schedule",
+      "megakernel"
+    ],
+    "excludes": [
+      "warning:",
+      "error"
+    ]
+  },
+  {
+    "name": "query_in_stage",
+    "source": "query_in_stage.yiri",
+    "code": 0,
+    "bounces": 4,
+    "excludes": [
+      "warning:",
+      "error"
+    ]
+  },
+  {
+    "name": "query_guarded",
+    "source": "query_guarded.yiri",
+    "code": 0,
+    "bounces": 4,
+    "contains": [
+      "query_guarded\\.yiri:32:28: warning: the ray query `q` may not be traced in the stage of `path_trace` that reads it here",
+      "query_guarded\\.yiri:33:16: warning: the ray query `q` may not be traced in the stage of `path_trace` that passes it to `again` here"
+    ],
+    "excludes": [
+      "error"
+    ]
+  },
+  {
+    "name": "parity_dtid_write",
+    "source": "parity_dtid_write.yiri",
+    "code": 0,
+    "args": [
+      "--wave-state",
+      "parity"
+    ],
+    "tir_contains": [
+      "struct YiriRayState_path_trace {[^}\n]*dtid: u32x3"
+    ]
+  },
+  {
+    "name": "parity_gid_write",
+    "source": "parity_gid_write.yiri",
+    "code": 0,
+    "args": [
+      "--wave-state",
+      "parity"
+    ],
+    "tir_contains": [
+      "struct YiriRayState_path_trace {[^}\n]*gid: u32x3"
+    ]
+  },
+  {
+    "name": "queue_control_char",
+    "source": "queue_control_char.yiri",
+    "code": 0,
+    "manifest_contains": [
+      "\"queue\": \"hi\\\\tts\""
+    ],
+    "manifest_excludes": [
+      "hi\tts"
+    ]
+  },
+  {
+    "name": "fused_capacity",
+    "source": "fused_capacity.yiri",
+    "code": 0,
+    "capacity": 16,
+    "contains": [
+      "warning: capacity is ignored when sort is \"none\""
+    ]
+  },
+  {
+    "name": "bounce_const_scope",
+    "source": "bounce_const_scope.yiri",
+    "code": 0,
+    "bounces": 4,
+    "excludes": [
+      "warning:"
+    ],
+    "tir_contains": [
+      "mul f32 f32 500\\.0, f32 2\\.0"
+    ]
+  },
+  {
+    "name": "bounce_const_rec_limit",
+    "source": "bounce_const_rec_limit.yiri",
+    "code": 1,
+    "contains": [
+      "bounce_const_rec_limit\\.yiri:20:26: error: the number of rounds of `path_trace`'s bounce loop must be known when the kernel is compiled"
+    ],
+    "excludes": [
+      "recursion",
+      "warning:"
+    ]
+  },
+  {
+    "name": "bounce_const_rec_limit_mega",
+    "source": "bounce_const_rec_limit.yiri",
+    "code": 1,
+    "args": [
+      "--schedule",
+      "megakernel"
+    ],
+    "contains": [
+      "bounce_const_rec_limit\\.yiri:6:15: error: recursion is not allowed in kernels: const `LIMIT` calls `limit`, which leads back to `LIMIT` \\(`LIMIT` -> `limit` -> `LIMIT`\\)"
+    ]
+  },
+  {
+    "name": "bounce_rec_limit",
+    "source": "bounce_rec_limit.yiri",
+    "code": 1,
+    "contains": [
+      "warning: recursion is not allowed in kernels: `limit` calls `half_of`, which leads back to `limit`",
+      "bounce_rec_limit\\.yiri:26:26: error: the number of rounds of `path_trace`'s bounce loop must be known when the kernel is compiled"
+    ]
+  },
+  {
+    "name": "bounce_rec_limit_mega",
+    "source": "bounce_rec_limit.yiri",
+    "code": 1,
+    "args": [
+      "--schedule",
+      "megakernel"
+    ],
+    "contains": [
+      "error: recursion is not allowed in kernels: `limit` calls `half_of`, which leads back to `limit` \\(`limit` -> `half_of` -> `less` -> `limit`\\)"
+    ]
+  },
+  {
+    "name": "bounce_const_rec_body",
+    "source": "bounce_const_rec_body.yiri",
+    "code": 1,
+    "contains": [
+      "bounce_const_rec_body\\.yiri:6:14: error: recursion is not allowed in kernels: const `GAIN` calls `gain`, which leads back to `GAIN` \\(`GAIN` -> `gain` -> `GAIN`\\)"
+    ]
+  },
+  {
+    "name": "stage_name_taken",
+    "source": "stage_name_taken.yiri",
+    "code": 1,
+    "contains": [
+      "stage_name_taken\\.yiri:11:4: error: `@wavefront` generates a stage `path_trace_init` for kernel `path_trace`, but there is a kernel of that name, and both would be written to one file: rename one of the two kernels",
+      "stage_name_taken\\.yiri:25:4: error: kernel `path_trace_resolve` has the name of a stage that `@wavefront` generates for kernel `path_trace`, and both would be written to one file: rename one of the two kernels",
+      "yiric: 2 error"
+    ]
+  },
+  {
+    "name": "stage_name_taken_mega",
+    "source": "stage_name_taken.yiri",
+    "code": 0,
+    "args": [
+      "--schedule",
+      "megakernel"
+    ],
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "manifest_contains": [
+      "\"name\": \"path_trace_init\"",
+      "\"name\": \"path_trace_resolve\""
+    ]
+  },
+  {
+    "name": "stage_name_free",
+    "source": "stage_name_free.yiri",
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "manifest_contains": [
+      "\"entry\": \"path_trace_shade\", \"dispatch\": \"rays\", \"per_bounce\": false",
+      "\"entry\": \"path_trace_init\", ",
+      "\"entry\": \"path_trace_init_init\", ",
+      "\"entry\": \"path_trace_init_resolve\", "
+    ],
+    "tir_contains": [
+      "fn path_trace_init\\(\\) -> void kernel\\(64, 1, 1\\) {[^}]*yiri_path_trace_state",
+      "fn path_trace_init_init\\(\\) -> void kernel\\(64, 1, 1\\) {[^}]*yiri_path_trace_init_state"
+    ]
+  },
+  {
+    "name": "generated_struct_names",
+    "source": "generated_struct_names.yiri",
+    "code": 1,
+    "contains": [
+      "generated_struct_names\\.yiri:1:8: error: struct `YiriRayState_path_trace` has the name of a struct that `@wavefront` generates for kernel `path_trace`: rename the struct",
+      "generated_struct_names\\.yiri:2:8: error: struct `YiriQueueHeader` has the name of a struct that `@wavefront` generates for kernel `path_trace`: rename the struct",
+      "generated_struct_names\\.yiri:3:8: error: struct `YiriWorkItem_path_trace` has the name of a struct that `@wavefront` generates for kernel `path_trace`: rename the struct",
+      "yiric: 3 error"
+    ],
+    "excludes": [
+      "internal compiler error"
+    ]
+  },
+  {
+    "name": "generated_struct_names_parity",
+    "source": "generated_struct_names.yiri",
+    "code": 1,
+    "args": [
+      "--wave-queue",
+      "parity"
+    ],
+    "contains": [
+      "generated_struct_names\\.yiri:1:8: error: struct `YiriRayState_path_trace` has the name of a struct that `@wavefront` generates for kernel `path_trace`: rename the struct",
+      "generated_struct_names\\.yiri:4:8: error: struct `YiriWorkItem` has the name of a struct that `@wavefront` generates for kernel `path_trace`: rename the struct",
+      "yiric: 3 error"
+    ],
+    "excludes": [
+      "internal compiler error"
+    ]
+  },
+  {
+    "name": "generated_struct_names_mega",
+    "source": "generated_struct_names.yiri",
+    "code": 0,
+    "args": [
+      "--schedule",
+      "megakernel"
+    ],
+    "excludes": [
+      "error",
+      "warning"
+    ]
+  },
+  {
+    "name": "generated_struct_same",
+    "source": "generated_struct_same.yiri",
+    "code": 0,
+    "sort_buckets": 4,
+    "header_stride": 40,
+    "excludes": [
+      "error",
+      "warning"
+    ]
+  }
+]

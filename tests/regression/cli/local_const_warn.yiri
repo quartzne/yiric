@@ -1,0 +1,11 @@
+resource out_f: buffer<float>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn kern(@dispatch_id d: uint3) {
+    const c: int = 2.5;
+    const v: float3 = 1.0;
+    const w: float = float3(1.0, 2.0, 3.0);
+    const u: NoSuch = 1;
+    out_f[d.x] = float(c) + dot(v, v) + w.x + float(u);
+}

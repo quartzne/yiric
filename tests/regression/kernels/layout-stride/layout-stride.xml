@@ -1,0 +1,136 @@
+<yiri version="1.0">
+  <struct name="Inner">
+    <field name="x">
+      <type name="float" />
+    </field>
+    <field name="y">
+      <type name="float" />
+    </field>
+  </struct>
+  <struct name="Outer">
+    <field name="a">
+      <type name="float" />
+    </field>
+    <field name="m3">
+      <type name="float3x3" />
+    </field>
+    <field name="b">
+      <type name="float" />
+    </field>
+    <field name="m4">
+      <type name="float4x4" />
+    </field>
+    <field name="inner">
+      <type name="Inner" />
+    </field>
+    <field name="c">
+      <type name="float" />
+    </field>
+  </struct>
+  <resource name="cb">
+    <type name="constant">
+      <type name="Outer" />
+    </type>
+  </resource>
+  <resource name="elems">
+    <type name="buffer">
+      <type name="Outer" />
+    </type>
+  </resource>
+  <resource name="v3">
+    <type name="buffer">
+      <type name="float3" />
+    </type>
+  </resource>
+  <resource name="plain">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <resource name="out_buf">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <fn name="layout_probe">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="dtid" />
+        </member>
+      </let>
+      <let name="s">
+        <binary op="add">
+          <binary op="add">
+            <binary op="add">
+              <binary op="add">
+                <member name="a">
+                  <index>
+                    <ident name="elems" />
+                    <ident name="i" />
+                  </index>
+                </member>
+                <member name="a">
+                  <ident name="cb" />
+                </member>
+              </binary>
+              <member name="y">
+                <member name="inner">
+                  <ident name="cb" />
+                </member>
+              </member>
+            </binary>
+            <member name="z">
+              <index>
+                <ident name="v3" />
+                <ident name="i" />
+              </index>
+            </member>
+          </binary>
+          <call callee="float">
+            <arg>
+              <index>
+                <ident name="plain" />
+                <ident name="i" />
+              </index>
+            </arg>
+          </call>
+        </binary>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out_buf" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <call callee="float4">
+            <arg>
+              <ident name="s" />
+            </arg>
+            <arg>
+              <lit kind="float" value="0.0" />
+            </arg>
+            <arg>
+              <lit kind="float" value="0.0" />
+            </arg>
+            <arg>
+              <lit kind="float" value="1.0" />
+            </arg>
+          </call>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

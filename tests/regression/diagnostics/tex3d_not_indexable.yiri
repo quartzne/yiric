@@ -1,0 +1,8 @@
+resource vol: texture3d<float4>;
+resource values: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn tex3d_not_indexable(@dispatch_id id: uint3) {
+    values[id.x] = vol[id];
+}

@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "conditional_state",
+      "schedule": "wavefront",
+      "numthreads": [64, 1, 1],
+      "queue": "hits",
+      "sort": "material",
+      "bounces": 3,
+      "sort_buckets": 8,
+      "stages": [
+        { "entry": "conditional_state_init", "dispatch": "rays", "per_bounce": false },
+        { "entry": "conditional_state_queue_reset", "dispatch": "single", "per_bounce": true },
+        { "entry": "conditional_state_generate", "dispatch": "rays", "per_bounce": true },
+        { "entry": "conditional_state_prepare_dispatch", "dispatch": "single", "per_bounce": true },
+        { "entry": "conditional_state_sort_count", "dispatch": "queue", "per_bounce": true },
+        { "entry": "conditional_state_sort_offsets", "dispatch": "single", "per_bounce": true },
+        { "entry": "conditional_state_sort_scatter", "dispatch": "queue", "per_bounce": true },
+        { "entry": "conditional_state_shade", "dispatch": "queue", "per_bounce": true },
+        { "entry": "conditional_state_resolve", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "origins", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "radiance", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 3, "name": "material_ids", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 4, "name": "yiri_conditional_state_header", "kind": "buffer", "generated": true, "stride": 72, "domain": "single" },
+        { "slot": 5, "name": "yiri_conditional_state_items", "kind": "buffer", "generated": true, "stride": 12, "domain": "queue" },
+        { "slot": 6, "name": "yiri_conditional_state_sorted", "kind": "buffer", "generated": true, "stride": 12, "domain": "queue" },
+        { "slot": 7, "name": "yiri_conditional_state_state", "kind": "buffer", "generated": true, "stride": 64, "domain": "rays" },
+        { "slot": 8, "name": "yiri_conditional_state_dispatch", "kind": "buffer", "generated": true, "stride": 4, "domain": "indirect" }
+      ]
+    }
+  ]
+}

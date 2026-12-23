@@ -1,0 +1,77 @@
+[
+  {
+    "name": "kernel_requires_numthreads",
+    "code": 1,
+    "contains": ["requires @numthreads"]
+  },
+  {
+    "name": "kernel_cannot_return",
+    "code": 1,
+    "contains": ["must not declare a return type"]
+  },
+  {
+    "name": "kernel_params_need_sv",
+    "code": 1,
+    "contains": ["system-value annotation"]
+  },
+  {
+    "name": "ray_query_before_trace",
+    "code": 1,
+    "contains": ["used before `trace`"]
+  },
+  {
+    "name": "ray_query_struct_field",
+    "code": 1,
+    "contains": ["cannot be struct fields"]
+  },
+  {
+    "name": "resource_type",
+    "code": 1,
+    "contains": ["resource type must be"]
+  },
+  {
+    "name": "type_mismatch",
+    "code": 1,
+    "contains": ["cannot apply arithmetic"]
+  },
+  {
+    "name": "invalid_swizzle",
+    "code": 1,
+    "contains": ["invalid swizzle"]
+  },
+  {
+    "name": "undefined_name",
+    "code": 1,
+    "contains": ["undefined name"]
+  },
+  {
+    "name": "wrong_arity",
+    "code": 1,
+    "contains": ["takes 1 arguments"]
+  },
+  {
+    "name": "assign_const",
+    "code": 1,
+    "contains": ["not assignable"]
+  },
+  {
+    "name": "continue_outside_loop",
+    "code": 1,
+    "contains": ["`continue` outside of a loop"]
+  },
+  {
+    "name": "texture2d_index",
+    "code": 1,
+    "contains": ["not indexable"]
+  },
+  {
+    "name": "wavefront_no_bounce",
+    "code": 1,
+    "contains": ["`@wavefront` needs a bounce loop"]
+  },
+  {
+    "name": "sort_without_key",
+    "code": 1,
+    "contains": ["@sort_key"]
+  }
+]

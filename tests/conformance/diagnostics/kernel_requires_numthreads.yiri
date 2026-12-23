@@ -1,0 +1,4 @@
+resource scene: accel;
+resource out_buf: buffer<uint>;
+@kernel
+fn k(@dispatch_id d: uint3) { }

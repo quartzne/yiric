@@ -1,0 +1,66 @@
+; entry xml_roundtrip
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 41
+; Schema: 0
+               OpCapability Shader
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %12 "xml_roundtrip" %6 %7 %11
+               OpExecutionMode %12 LocalSize 64 1 1
+               OpName %4 "buffer<f32x4>"
+               OpName %6 "src"
+               OpName %7 "dst"
+               OpName %11 "dispatch_id"
+               OpName %12 "xml_roundtrip"
+               OpDecorate %3 ArrayStride 16
+               OpDecorate %4 Block
+               OpMemberDecorate %4 0 Offset 0
+               OpDecorate %6 Binding 0
+               OpDecorate %6 DescriptorSet 0
+               OpDecorate %7 Binding 1
+               OpDecorate %7 DescriptorSet 0
+               OpDecorate %11 BuiltIn GlobalInvocationId
+          %1 = OpTypeFloat 32
+          %2 = OpTypeVector %1 4
+          %3 = OpTypeRuntimeArray %2
+          %4 = OpTypeStruct %3
+          %5 = OpTypePointer StorageBuffer %4
+          %6 = OpVariable %5 StorageBuffer
+          %7 = OpVariable %5 StorageBuffer
+          %8 = OpTypeInt 32 0
+          %9 = OpTypeVector %8 3
+         %10 = OpTypePointer Input %9
+         %11 = OpVariable %10 Input
+         %14 = OpTypeVoid
+         %15 = OpTypeFunction %14
+         %18 = OpTypePointer StorageBuffer %2
+         %19 = OpTypeInt 32 1
+         %20 = OpConstant %19 0
+         %26 = OpTypeVector %1 3
+         %29 = OpConstant %1 1
+         %33 = OpConstant %1 1.5
+         %34 = OpConstantComposite %26 %33 %33 %33
+         %12 = OpFunction %14 None %15
+         %13 = OpLabel
+         %16 = OpLoad %9 %11
+         %17 = OpCompositeExtract %8 %16 0
+         %21 = OpAccessChain %18 %6 %20 %17
+         %22 = OpLoad %2 %21
+         %23 = OpCompositeExtract %1 %22 0
+         %24 = OpCompositeExtract %1 %22 1
+         %25 = OpCompositeExtract %1 %22 2
+         %27 = OpCompositeConstruct %26 %23 %24 %25
+         %28 = OpCompositeExtract %1 %22 3
+         %30 = OpFSub %1 %29 %28
+         %31 = OpCompositeConstruct %26 %30 %30 %30
+         %32 = OpFMul %26 %27 %31
+         %35 = OpFMul %26 %32 %34
+         %36 = OpCompositeExtract %1 %35 0
+         %37 = OpCompositeExtract %1 %35 1
+         %38 = OpCompositeExtract %1 %35 2
+         %39 = OpCompositeConstruct %2 %36 %37 %38 %29
+         %40 = OpAccessChain %18 %7 %20 %17
+               OpStore %40 %39
+               OpReturn
+               OpFunctionEnd

@@ -1,0 +1,67 @@
+resource outi: buffer<int>;
+resource src: buffer<int>;
+
+const IDLE = idle(1);
+
+fn idle(x: int) -> int {
+    return x + IDLE;
+}
+
+const SPARE = spare(1);
+
+fn spare(x: int) -> int {
+    return x * SPARE;
+}
+
+fn nobody() -> int {
+    return SPARE;
+}
+
+const K = J * 2;
+const J = twice(3);
+
+fn twice(J: int) -> int {
+    return J + K;
+}
+
+const N = count(4);
+
+fn count(x: int) -> int {
+    let n = 0;
+    for (let N = 0; N < x; N++) {
+        n += N;
+    }
+    return n;
+}
+
+const DEAD = guard(5);
+
+fn guard(x: int) -> int {
+    if false {
+        return DEAD;
+    }
+    return x;
+    outi[7] = DEAD;
+}
+
+const LEVEL = 1;
+const FOLD = deep(2);
+
+fn deep(x: int) -> int {
+    if LEVEL > 3 {
+        return FOLD + 1;
+    }
+    return x * LEVEL;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn cut(@dispatch_id d: uint3) {
+    outi[0] = twice(4);
+    outi[1] = K;
+    let J = src[d.x];
+    outi[2] = K;
+    outi[3] = N;
+    outi[4] = DEAD;
+    outi[5] = FOLD;
+}

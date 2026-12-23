@@ -1,0 +1,71 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+resource material_ids: buffer<uint>;
+resource shading_cost: buffer<uint>;
+
+const TMIN = 0.001;
+const TMAX = 1000.0;
+const MAX_BOUNCE = 4;
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits", sort: "none")
+fn path_trace(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let pass = shading_cost[0];
+    let o = origins[idx];
+    let throughput = float3(1.0, 1.0, 1.0);
+    let accum = float3(0.0, 0.0, 0.0);
+    let pos = o.xyz;
+    let dir = normalize(float3(0.0, 1.0, 0.0));
+    let wait = 0u;
+
+    for (let bounce = 0; bounce < MAX_BOUNCE; bounce += 1) {
+        if wait > 0u {
+            if wait == 1u && idx % 7u == 1u {
+                radiance[idx] = float4(-2.0, float(bounce), 0.0, float(pass));
+                return;
+            }
+            wait -= 1u;
+            accum += float3(0.01, 0.02, 0.03);
+            continue;
+        }
+        let r = ray_make(pos, TMIN, dir, TMAX);
+        let q = ray_query();
+        q.trace(scene, flags: 0u, mask: 0xFFu, r);
+        while q.proceed() {
+            if q.candidate_is_nonopaque_triangle() {
+                q.commit_candidate();
+            }
+        }
+
+        if !q.committed() {
+            if bounce > 0 && idx % 7u == 3u {
+                radiance[idx] = float4(-3.0, float(bounce), 0.0, float(pass));
+                return;
+            }
+            accum += throughput * float3(0.5, 0.7, 1.0);
+            break;
+        } else {
+            let h = q.committed_hit();
+            let mat = material_ids[h.primitive];
+            if mat % 4u == 3u {
+                radiance[idx] = float4(-1.0, float(bounce), float(mat), float(pass));
+                return;
+            }
+            throughput = throughput * 0.5;
+            pos = pos + dir * h.t;
+            dir = normalize(dir + float3(0.01, 0.02, 0.03));
+            if mat % 4u == 1u {
+                wait = 2u;
+            }
+        }
+        if idx % 11u == 5u {
+            radiance[idx] = float4(-4.0, float(bounce), 0.0, float(pass));
+            return;
+        }
+    }
+
+    radiance[idx] = float4(accum.x, accum.y, accum.z, float(pass));
+}

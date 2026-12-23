@@ -1,0 +1,6 @@
+struct LibCell { lo: float, hi: float }
+
+fn lib_span(near: float, far: float) -> float {
+    let c = LibCell(hi: far, lo: near);
+    return c.hi - c.lo;
+}

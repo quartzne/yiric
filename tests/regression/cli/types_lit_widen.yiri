@@ -1,0 +1,11 @@
+resource out_f: buffer<float>;
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let a: float = 1;
+    let h: half = 2u;
+    let b = 3;
+    a = 4;
+    a += 5;
+    out_f[d.x] = a + float(b) + float(h);
+}

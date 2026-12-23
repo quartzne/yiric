@@ -1,0 +1,12 @@
+* text=auto eol=lf
+
+*.yiri      text eol=lf
+*.xml       text eol=lf
+*.json      text eol=lf
+*.spvasm    text eol=lf
+tests/regression/cli/xml_crlf.xml -text
+
+*.spv       binary
+*.dxil      binary
+*.png       binary
+*.ico       binary

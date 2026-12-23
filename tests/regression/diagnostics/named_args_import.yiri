@@ -1,0 +1,10 @@
+import namelib;
+
+resource out_f: buffer<float>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    out_f[0] = lib_span(near: 1.0, far: 2.0);
+    out_f[1] = lib_span(far: 1.0, near: 2.0);
+}

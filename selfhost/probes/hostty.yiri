@@ -1,0 +1,118 @@
+module hostty_probe;
+
+const F = 2.5;
+const NEG = -0.5;
+const HALF = 1.0 / 2.0;
+const NAME = "nm";
+const KK = 10;
+
+struct P {
+    x: float,
+    name: string,
+}
+
+fn main() -> int {
+    let a = F;
+    let b = NEG;
+    let h = HALF;
+    let nm = NAME;
+    print("const " + float_to_str(a) + " " + float_to_str(b) + " " + float_to_str(h) + " " + nm + "\n");
+    let y = 1.5;
+    let r = -y;
+    print("neg " + float_to_str(r) + "\n");
+    let m: map<string, float> = map_new();
+    m.set("k", 1.5);
+    let g = m.get("k");
+    let s = m.set("k", 2.5);
+    let mi = m["k"];
+    print("map " + float_to_str(g) + " " + float_to_str(s) + " " + float_to_str(mi) + "\n");
+    let p = P(0.75, "pname");
+    let px = p.x;
+    let pn = p.name;
+    print("member " + float_to_str(px) + " " + pn + "\n");
+    let z0 = 1.5;
+    if true {
+        let z0 = "inner";
+        print("block " + z0 + "\n");
+    }
+    let z = z0 + 0.25;
+    print("after " + float_to_str(z) + "\n");
+    let hi = str_from_byte(200);
+    let hb = hi[0];
+    print("byte " + int_to_str(hb) + "\n");
+    let ab = "ab";
+    let cat = "<" + ab[1] + (hb > 0 ? ab[0] : ab[1]);
+    cat = ab[0] + cat;
+    cat += ab[1];
+    let us = U(5u);
+    let un = us.n;
+    let ui = Tw(un);
+    tick(un);
+    print("slot " + cat + " " + int_to_str(ui.template) + " " + int_to_str(un) + "\n");
+    let w = 3;
+    if true {
+        let w = w + 1;
+        const KK = KK + w;
+        print("shadow " + int_to_str(w) + " " + int_to_str(KK));
+    }
+    let n = 0;
+    for (let w = w * 2; w < 8; w += 1) {
+        n = n + 1;
+    }
+    print(" " + int_to_str(n) + "\n");
+    let class = 2;
+    let class_yiri = 30;
+    let new = class + 1;
+    let stdout = 5;
+    let tw = Tw(7);
+    print("cxx " + int_to_str(new) + " " + int_to_str(class_yiri) + " " + int_to_str(stdout) + " " + int_to_str(tw.template) + " " + int_to_str(delete(4)) + "\n");
+    print("cast " + float_to_str(float(w) / 2.0) + " " + int_to_str(int(3.75)) + " " + float_to_str(vec_push(w)) + " " + int_to_str(VecPusher(6).n) + "\n");
+    let outer: vec<vec<int>> = vec_new();
+    outer.push(vec_new());
+    outer.push(vec_new());
+    outer.push(vec_new());
+    let c = 0;
+    outer[tick(c)].push(tick(c));
+    print("push " + int_to_str(c) + " " + int_to_str(outer[0].len()) + " " + int_to_str(outer[0][0]) + " " + int_to_str(outer.len()) + "\n");
+    let fa = 0.12345678901234567;
+    let fb = 0.123456789012346;
+    let big = 1234567890123456.0;
+    let fs = "same";
+    if fa != fb { fs = "diff"; }
+    let bs = "lost";
+    if big == 1234567890123455.0 + 1.0 { bs = "kept"; }
+    let mx = 1.7976931348623157e308;
+    let mn = 2.2250738585072014e-308;
+    let es = "lost";
+    if mx > 1.7976931348623155e308 && mn * 4.0 == 8.900295434028806e-308 && 123456789012345.6 != 123456789012346.0 { es = "kept"; }
+    print("float " + fs + " " + bs + " " + es + "\n");
+    let ts = "failed";
+    if try_write_file("no_such_directory/x.txt", "x") { ts = "wrote"; }
+    print("try " + ts + "\n");
+    return 0;
+}
+
+fn tick(inout c: int) -> int {
+    c = c + 1;
+    return c - 1;
+}
+
+struct Tw {
+    template: int,
+}
+
+fn delete(x: int) -> int {
+    return x * 2;
+}
+
+struct U {
+    n: uint,
+}
+
+struct VecPusher {
+    n: int,
+}
+
+fn vec_push(x: float) -> float {
+    return x * 2.0;
+}

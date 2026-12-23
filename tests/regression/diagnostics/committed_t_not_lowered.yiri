@@ -1,0 +1,20 @@
+resource scene: accel;
+resource out_buf: buffer<float>;
+
+const TMIN = 0.001;
+const TMAX = 1000.0;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let r = ray_make(float3(0.0, 0.0, 0.0), TMIN, float3(0.0, 1.0, 0.0), TMAX);
+    let q = ray_query();
+    q.trace(scene, flags: 0u, mask: 255u, r);
+    while q.proceed() {
+        if q.candidate_is_nonopaque_triangle() {
+            q.commit_candidate();
+        }
+    }
+    out_buf[idx] = q.committed_t();
+}

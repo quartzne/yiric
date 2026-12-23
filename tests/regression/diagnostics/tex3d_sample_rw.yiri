@@ -1,0 +1,9 @@
+resource vol: rwtexture3d<float4>;
+resource samp: sampler;
+resource values: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn tex3d_sample_rw(@dispatch_id id: uint3) {
+    values[id.x] = vol.sample(samp, float3(0.5, 0.5, 0.5));
+}

@@ -1,0 +1,12 @@
+import kimportlib;
+
+resource out_a: buffer<uint>;
+resource out_b: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn mix_pairs(@dispatch_id dtid: uint3) {
+    let p = lib_pair(dtid.x);
+    out_a[dtid.x] = p.lo;
+    out_b[dtid.x] = p.hi;
+}

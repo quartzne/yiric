@@ -1,0 +1,8 @@
+// 위와 같지만 마지막 글자가 아직 열려 있던 커널을 닫는다. 받던 소스이므로 그대로 컴파일된다(줄 바꿈 없이 끝난다).
+resource out_buf: buffer<uint>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_buf[d.x] = 1u;
+/* never closed, but the last character closes the kernel }

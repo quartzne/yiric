@@ -1,0 +1,10 @@
+resource out_f: buffer<float>;
+const A = nosuch_name;
+const N: int = 2.5;
+const M: NoSuch = 1;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_f[d.x] = float(N);
+}

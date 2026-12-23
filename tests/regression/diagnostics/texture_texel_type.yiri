@@ -1,0 +1,15 @@
+struct Cell {
+    a: float4,
+}
+
+resource cells: texture2d<Cell>;
+resource worlds: rwtexture2d<float4x4>;
+resource names: texture2d<Celll>;
+resource fine: texture2d<half, r16_float>;
+resource out_buf: buffer<float>;
+
+@kernel
+@numthreads(8, 8, 1)
+fn k(@dispatch_id d: uint3) {
+    out_buf[d.x] = 1.0;
+}

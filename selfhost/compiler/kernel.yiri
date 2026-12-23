@@ -1,0 +1,89 @@
+module kernel;
+
+import util;
+import parser;
+
+fn wave_ann(inout f: Func) -> Ann {
+    let i = 0;
+    while i < f.anns.len() {
+        if f.anns[i].name == "wavefront" { return f.anns[i]; }
+        i = i + 1;
+    }
+    return Ann("", vec_new(), 0);
+}
+
+fn wave_sort_is_material(a: Ann) -> bool {
+    let i = 0;
+    while i < a.args.len() {
+        if a.args[i].key == "sort" { return a.args[i].s == "material"; }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn is_hlsl_reserved(n: string) -> bool {
+    if n == "in" || n == "out" || n == "inout" || n == "uniform" { return true; }
+    if n == "sample" || n == "texture" || n == "sampler" || n == "string" { return true; }
+    if n == "matrix" || n == "vector" || n == "half" || n == "double" || n == "dword" { return true; }
+    if n == "linear" || n == "centroid" || n == "precise" || n == "shared" { return true; }
+    if n == "nointerpolation" || n == "noperspective" || n == "groupshared" { return true; }
+    if n == "snorm" || n == "unorm" || n == "row_major" || n == "column_major" { return true; }
+    if n == "register" || n == "packoffset" || n == "cbuffer" || n == "tbuffer" { return true; }
+    if n == "technique" || n == "pass" || n == "compile" || n == "interface" { return true; }
+    if n == "class" || n == "namespace" || n == "template" || n == "this" { return true; }
+    if n == "typedef" || n == "volatile" || n == "inline" || n == "extern" { return true; }
+    if n == "static" || n == "discard" || n == "globallycoherent" { return true; }
+    if n == "min16float" || n == "min10float" || n == "min16int" { return true; }
+    if n == "min12int" || n == "min16uint" { return true; }
+    return false;
+}
+
+fn is_kernel_fn(inout f: Func) -> bool {
+    let i = 0;
+    while i < f.anns.len() {
+        if f.anns[i].name == "kernel" { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn kernel_stages(k: string, material: bool) -> vec<string> {
+    let out: vec<string> = vec_new();
+    out.push(k + "_init");
+    if material {
+        out.push(k + "_queue_reset");
+        out.push(k + "_generate");
+        out.push(k + "_prepare_dispatch");
+        out.push(k + "_sort_count");
+        out.push(k + "_sort_offsets");
+        out.push(k + "_sort_scatter");
+        out.push(k + "_shade");
+    } else {
+        out.push(k + "_bounce");
+    }
+    out.push(k + "_resolve");
+    return out;
+}
+
+fn kernel_entries(inout u: Unit, force_mega: bool) -> vec<string> {
+    let out: vec<string> = vec_new();
+    let i = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_FN && is_kernel_fn(u.items[i].func) {
+            let f: Func = u.items[i].func;
+            let wf = wave_ann(f);
+            if !force_mega && wf.name == "wavefront" {
+                let st: vec<string> = kernel_stages(f.name, wave_sort_is_material(wf));
+                let k: int = 0;
+                while k < st.len() {
+                    out.push(st[k]);
+                    k = k + 1;
+                }
+            } else {
+                out.push(f.name);
+            }
+        }
+        i = i + 1;
+    }
+    return out;
+}

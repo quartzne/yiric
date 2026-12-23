@@ -1,0 +1,11 @@
+module args_echo;
+
+fn main() -> int {
+    let a = args();
+    let i = 1;
+    while i < a.len() {
+        print(a[i] + "\n");
+        i = i + 1;
+    }
+    return 0;
+}

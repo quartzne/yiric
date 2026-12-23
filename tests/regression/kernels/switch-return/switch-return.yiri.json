@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "switch_return",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "switch_return", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "src", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 1, "name": "outp", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

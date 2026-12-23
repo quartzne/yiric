@@ -1,0 +1,34 @@
+resource out_i: buffer<int>;
+
+fn first_over(n: int, lim: int) -> int {
+    let i = 0;
+    while i < n {
+        let j = 0;
+        while j < n {
+            if i * j > lim {
+                return i * 100 + j;
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return -1;
+}
+
+fn clampish(x: int) -> int {
+    if x < 0 {
+        return 0;
+    }
+    if x > 9 {
+        return 9;
+    }
+    return x;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let n = int(d.x);
+    out_i[d.x] = first_over(n, 6) + clampish(n - 3);
+    out_i[0] = clampish(12);
+}

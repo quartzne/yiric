@@ -1,0 +1,9 @@
+import nestmissinglib;
+
+resource out_buf: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_buf[d.x] = lib_nest_value(d.x);
+}

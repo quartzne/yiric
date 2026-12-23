@@ -1,0 +1,15 @@
+resource out_buf: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn mark(@dispatch_id dtid: uint3) {
+    out_buf[dtid.x] = dtid.x;
+}
+
+#
+
+@kernel
+@numthreads(64, 1, 1)
+fn second(@dispatch_id dtid: uint3) {
+    out_buf[dtid.x] = dtid.x + 7u;
+}

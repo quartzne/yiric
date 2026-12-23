@@ -1,0 +1,1597 @@
+module parser;
+
+import util;
+import lexer;
+import diagnostics;
+
+const EX_LIT = 1;
+const EX_IDENT = 2;
+const EX_BIN = 3;
+const EX_UN = 4;
+const EX_CALL = 5;
+const EX_METHOD = 6;
+const EX_MEMBER = 7;
+const EX_INDEX = 8;
+const EX_TERN = 9;
+const EX_ARRAY = 10;
+
+const ST_LET = 1;
+const ST_CONST = 2;
+const ST_ASSIGN = 3;
+const ST_IF = 4;
+const ST_WHILE = 5;
+const ST_FOR = 6;
+const ST_RETURN = 7;
+const ST_BREAK = 8;
+const ST_CONTINUE = 9;
+const ST_EXPR = 10;
+const ST_SWITCH = 15;
+const ST_CASE = 16;
+const ST_DO = 17;
+
+const IT_RES = 1;
+const IT_CONST = 2;
+const IT_STRUCT = 3;
+const IT_FN = 4;
+const IT_ENUM = 5;
+
+const LIT_INT = 1;
+const LIT_UINT = 2;
+const LIT_FLOAT = 3;
+const LIT_BOOL = 4;
+const LIT_STR = 5;
+
+const BOP_ADD = 1;
+const BOP_SUB = 2;
+const BOP_MUL = 3;
+const BOP_DIV = 4;
+const BOP_MOD = 5;
+const BOP_EQ = 6;
+const BOP_NE = 7;
+const BOP_LT = 8;
+const BOP_LE = 9;
+const BOP_GT = 10;
+const BOP_GE = 11;
+const BOP_AND = 12;
+const BOP_OR = 13;
+const BOP_BAND = 14;
+const BOP_BOR = 15;
+const BOP_BXOR = 16;
+const BOP_SHL = 17;
+const BOP_SHR = 18;
+
+const UOP_NEG = 1;
+const UOP_NOT = 2;
+const UOP_BNOT = 3;
+
+const AOP_ASSIGN = 1;
+const AOP_ADD = 2;
+const AOP_SUB = 3;
+const AOP_MUL = 4;
+const AOP_DIV = 5;
+const AOP_MOD = 6;
+const AOP_BAND = 7;
+const AOP_BOR = 8;
+const AOP_BXOR = 9;
+const AOP_SHL = 10;
+const AOP_SHR = 11;
+
+struct TypeN {
+    name: string,
+    args: vec<TypeN>,
+    start: int,
+}
+
+struct Expr {
+    kind: int,
+    name: string,
+    bop: int,
+    uop: int,
+    kids: vec<Expr>,
+    litk: int,
+    u: int,
+    f: float,
+    b: bool,
+    s: string,
+    key: string,
+    start: int,
+    end: int,
+    id: int,
+}
+
+struct Stmt {
+    kind: int,
+    name: string,
+    ty: TypeN,
+    has_ty: bool,
+    e: Expr,
+    e2: Expr,
+    body: vec<Stmt>,
+    else_b: vec<Stmt>,
+    has_else: bool,
+    aop: int,
+    init: vec<Stmt>,
+    step: vec<Stmt>,
+    anns: vec<string>,
+    start: int,
+    end: int,
+}
+
+struct Field {
+    name: string,
+    ty: TypeN,
+    at: int,
+}
+
+struct Param {
+    name: string,
+    ty: TypeN,
+    ann: string,
+    is_inout: bool,
+    at: int,
+    ann_at: int,
+}
+
+struct Ann {
+    name: string,
+    args: vec<Expr>,
+    at: int,
+}
+
+struct Func {
+    name: string,
+    anns: vec<Ann>,
+    params: vec<Param>,
+    ret: TypeN,
+    has_ret: bool,
+    body: vec<Stmt>,
+}
+
+const ANN_DECL = 1;
+const ANN_PARAM = 2;
+const ANN_STMT = 3;
+const ANN_FIELD = 4;
+
+fn is_sv_ann(name: string) -> bool {
+    return name == "dispatch_id" || name == "group_id" || name == "group_thread_id" || name == "group_index";
+}
+
+fn is_fn_ann(name: string) -> bool {
+    return name == "kernel" || name == "numthreads" || name == "wavefront" || name == "host";
+}
+
+fn is_known_ann(name: string) -> bool {
+    return is_fn_ann(name) || is_sv_ann(name) || name == "uniform" || name == "sort_key";
+}
+
+fn unknown_ann_msg(name: string, place: int) -> string {
+    let o: string = "unknown annotation `@" + name + "`: ";
+    if place == ANN_PARAM { return o + "a kernel parameter takes `@dispatch_id`, `@group_id`, `@group_thread_id` or `@group_index`"; }
+    if place == ANN_STMT { return o + "the only statement that takes one is `let`, with `@uniform` or `@sort_key`"; }
+    if place == ANN_FIELD { return o + "a struct field takes none"; }
+    return o + "a function takes `@kernel`, `@numthreads`, `@wavefront` or `@host`, and no other declaration takes any";
+}
+
+fn ann_home(name: string) -> string {
+    if is_fn_ann(name) { return "a function"; }
+    if is_sv_ann(name) { return "a kernel parameter"; }
+    return "a `let` statement";
+}
+
+fn removed_ann_msg(name: string) -> string {
+    if name == "extern" {
+        return "yiri has no `@extern`: define the function in yiri";
+    }
+    if name == "hlsl_include" {
+        return "yiri has no `@hlsl_include`: yiric does not include HLSL files; write the function in yiri";
+    }
+    return "";
+}
+
+struct Note {
+    at: int,
+    msg: string,
+}
+
+struct Item {
+    kind: int,
+    name: string,
+    ty: TypeN,
+    fields: vec<Field>,
+    tags: vec<string>,
+    func: Func,
+    cst: Expr,
+    has_cst: bool,
+    at: int,
+    notes: vec<Note>,
+}
+
+struct Unit {
+    module_name: string,
+    imports: vec<string>,
+    items: vec<Item>,
+    host: bool,
+    import_at: vec<int>,
+    module_at: int,
+}
+
+const NEST_MAX = 500;
+const CHAIN_MAX = 50000;
+
+const NEST_EXPR = 1;
+const NEST_STMT = 2;
+const NEST_TYPE = 3;
+const NEST_CHAIN = 4;
+
+fn nest_msg(what: int) -> string {
+    let n: string = int_to_str(NEST_MAX);
+    if what == NEST_STMT { return "this statement stands more than " + n + " levels deep, counting every block and every `else if` around it; move an inner part into a function"; }
+    if what == NEST_TYPE { return "this type nests more than " + n + " levels deep; put an inner part into a `struct`"; }
+    if what == NEST_CHAIN { return "this expression has more than " + int_to_str(CHAIN_MAX) + " operators in a row; split it, and give each part a name with `let`"; }
+    return "this expression nests more than " + n + " levels deep, counting the blocks around it; give an inner part a name with `let`, or move it into a function";
+}
+
+struct Parse {
+    src: string,
+    pos: int,
+    toks: vec<Tok>,
+    path: string,
+    errs: int,
+    chain: string,
+    notes: vec<Note>,
+    fname: string,
+    fwave: bool,
+    depth: int,
+    blocks: int,
+    eh: int,
+    ed: int,
+    stop: bool,
+}
+
+fn cur(inout p: Parse) -> Tok {
+    return p.toks[p.pos];
+}
+
+fn ck(inout p: Parse, k: int) -> bool {
+    return p.toks[p.pos].kind == k;
+}
+
+fn ckw(inout p: Parse, k: int) -> bool {
+    return p.toks[p.pos].kind == TK_KW && p.toks[p.pos].u == k;
+}
+
+fn adv(inout p: Parse) -> Tok {
+    let t = cur(p);
+    if t.kind != TK_EOF {
+        p.pos = p.pos + 1;
+    }
+    return t;
+}
+
+fn eat(inout p: Parse, k: int) -> bool {
+    if ck(p, k) {
+        adv(p);
+        return true;
+    }
+    return false;
+}
+
+fn eatkw(inout p: Parse, k: int) -> bool {
+    if ckw(p, k) {
+        adv(p);
+        return true;
+    }
+    return false;
+}
+
+fn parse_error(inout p: Parse, msg: string) {
+    if p.stop { return; }
+    let t: Tok = cur(p);
+    let no_notes: vec<string> = vec_new();
+    emit_diag_full(p.path, p.src, t.start, t.end, "error", msg, p.chain, no_notes);
+    p.errs = p.errs + 1;
+}
+
+fn parse_error_at(inout p: Parse, off: int, msg: string) {
+    if p.stop { return; }
+    let no_notes: vec<string> = vec_new();
+    emit_diag_full(p.path, p.src, off, 0 - 1, "error", msg, p.chain, no_notes);
+    p.errs = p.errs + 1;
+}
+
+fn parse_stop(inout p: Parse, off: int, what: int) {
+    parse_error_at(p, off, nest_msg(what));
+    p.stop = true;
+    p.pos = p.toks.len() - 1;
+}
+
+fn parse_enter(inout p: Parse, what: int) {
+    p.depth = p.depth + 1;
+    if what == NEST_STMT { p.blocks = p.depth; }
+    if p.depth > NEST_MAX { parse_too_deep(p, cur(p).start, what); }
+}
+
+fn parse_leave(inout p: Parse, what: int) {
+    p.depth = p.depth - 1;
+    if what == NEST_STMT { p.blocks = p.depth; }
+}
+
+fn parse_too_deep(inout p: Parse, off: int, what: int) {
+    if p.stop { return; }
+    if what == NEST_EXPR && p.blocks * 2 > NEST_MAX {
+        parse_stop(p, off, NEST_STMT);
+    } else {
+        parse_stop(p, off, what);
+    }
+}
+
+fn parse_wrap(inout p: Parse, h: int, d: int) {
+    if h > p.eh { p.eh = h; }
+    if d > p.ed { p.ed = d; }
+    p.eh = p.eh + 1;
+    p.ed = p.ed + 1;
+    if p.blocks + p.eh > NEST_MAX { parse_too_deep(p, parse_prev_start(p), NEST_EXPR); }
+    if p.ed > CHAIN_MAX && !p.stop { parse_stop(p, parse_prev_start(p), NEST_CHAIN); }
+}
+
+fn parse_prev_start(inout p: Parse) -> int {
+    if p.pos > 0 { return p.toks[p.pos - 1].start; }
+    return 0;
+}
+
+fn parse_flush_notes(inout p: Parse, inout u: Unit) {
+    if p.notes.len() == 0 || u.items.len() == 0 { return; }
+    let last: int = u.items.len() - 1;
+    let i: int = 0;
+    while i < p.notes.len() {
+        u.items[last].notes.push(p.notes[i]);
+        i = i + 1;
+    }
+    p.notes.clear();
+}
+
+fn expect(inout p: Parse, k: int, what: string) -> bool {
+    if eat(p, k) {
+        return true;
+    }
+    parse_error(p, "expected " + what);
+    if !ck(p, TK_EOF) {
+        adv(p);
+    }
+    return false;
+}
+
+fn expect_ident(inout p: Parse) -> string {
+    if ck(p, TK_IDENT) {
+        return adv(p).text;
+    }
+    parse_error(p, "expected identifier");
+    if !ck(p, TK_EOF) {
+        adv(p);
+    }
+    return "";
+}
+
+fn ty0(name: string) -> TypeN {
+    let args: vec<TypeN> = vec_new();
+    return TypeN(name, args, 0);
+}
+
+fn ty1(name: string, a: TypeN) -> TypeN {
+    let args: vec<TypeN> = vec_new();
+    args.push(a);
+    return TypeN(name, args, 0);
+}
+
+fn empty_ty() -> TypeN {
+    return ty0("");
+}
+
+fn empty_expr() -> Expr {
+    let kids: vec<Expr> = vec_new();
+    return Expr(0, "", 0, 0, kids, 0, 0, 0.0, false, "", "", 0, 0, 0 - 1);
+}
+
+fn empty_stmt() -> Stmt {
+    let body: vec<Stmt> = vec_new();
+    let el: vec<Stmt> = vec_new();
+    let init: vec<Stmt> = vec_new();
+    let step: vec<Stmt> = vec_new();
+    let anns: vec<string> = vec_new();
+    return Stmt(0, "", empty_ty(), false, empty_expr(), empty_expr(), body, el, false, 0, init, step, anns, 0, 0);
+}
+
+fn parse_type(inout p: Parse) -> TypeN {
+    let start: int = cur(p).start;
+    let name = expect_ident(p);
+    let args: vec<TypeN> = vec_new();
+    if eat(p, TK_LT) {
+        parse_enter(p, NEST_TYPE);
+        args.push(parse_type(p));
+        if eat(p, TK_COMMA) {
+            args.push(parse_type(p));
+        }
+        parse_leave(p, NEST_TYPE);
+        if ck(p, TK_SHR) {
+            p.toks[p.pos].kind = TK_GT;
+        } else {
+            expect(p, TK_GT, "`>`");
+        }
+    }
+    if ck(p, TK_LBRACKET) { return parse_array_type(p, TypeN(name, args, start)); }
+    return TypeN(name, args, start);
+}
+
+fn lit_from_tok(t: Tok) -> Expr {
+    let kids: vec<Expr> = vec_new();
+    let e = Expr(EX_LIT, "", 0, 0, kids, LIT_INT, t.u, t.f, false, t.text, "", t.start, t.end, 0 - 1);
+    if t.kind == TK_INT {
+        e.litk = LIT_INT;
+        e.u = t.u;
+    }
+    if t.kind == TK_UINT {
+        e.litk = LIT_UINT;
+        e.u = t.u;
+    }
+    if t.kind == TK_FLOAT {
+        e.litk = LIT_FLOAT;
+        e.f = t.f;
+    }
+    if t.kind == TK_STR {
+        e.litk = LIT_STR;
+        e.s = t.text;
+    }
+    if t.kind == TK_KW && t.u == KW_TRUE {
+        e.litk = LIT_BOOL;
+        e.b = true;
+        e.u = 0;
+    }
+    if t.kind == TK_KW && t.u == KW_FALSE {
+        e.litk = LIT_BOOL;
+        e.b = false;
+        e.u = 0;
+    }
+    return e;
+}
+
+fn bop_of(k: int) -> int {
+    if k == TK_OROR { return BOP_OR; }
+    if k == TK_ANDAND { return BOP_AND; }
+    if k == TK_PIPE { return BOP_BOR; }
+    if k == TK_CARET { return BOP_BXOR; }
+    if k == TK_AMP { return BOP_BAND; }
+    if k == TK_EQEQ { return BOP_EQ; }
+    if k == TK_NOTEQ { return BOP_NE; }
+    if k == TK_LT { return BOP_LT; }
+    if k == TK_LTEQ { return BOP_LE; }
+    if k == TK_GT { return BOP_GT; }
+    if k == TK_GTEQ { return BOP_GE; }
+    if k == TK_SHL { return BOP_SHL; }
+    if k == TK_SHR { return BOP_SHR; }
+    if k == TK_PLUS { return BOP_ADD; }
+    if k == TK_MINUS { return BOP_SUB; }
+    if k == TK_STAR { return BOP_MUL; }
+    if k == TK_SLASH { return BOP_DIV; }
+    if k == TK_PERCENT { return BOP_MOD; }
+    return 0;
+}
+
+fn bop_prec(op: int) -> int {
+    if op == BOP_OR { return 1; }
+    if op == BOP_AND { return 2; }
+    if op == BOP_BOR { return 3; }
+    if op == BOP_BXOR { return 4; }
+    if op == BOP_BAND { return 5; }
+    if op == BOP_EQ || op == BOP_NE { return 6; }
+    if op == BOP_LT || op == BOP_LE || op == BOP_GT || op == BOP_GE { return 7; }
+    if op == BOP_SHL || op == BOP_SHR { return 8; }
+    if op == BOP_ADD || op == BOP_SUB { return 9; }
+    if op == BOP_MUL || op == BOP_DIV || op == BOP_MOD { return 10; }
+    return 0;
+}
+
+fn parse_expr(inout p: Parse) -> Expr;
+fn parse_stmt(inout p: Parse) -> Stmt;
+
+fn parse_args(inout p: Parse, inout args: vec<Expr>) {
+    let h: int = 0;
+    let d: int = 0;
+    expect(p, TK_LPAREN, "`(`");
+    while !ck(p, TK_RPAREN) && !ck(p, TK_EOF) {
+        let key = "";
+        if ck(p, TK_IDENT) && p.pos + 1 < p.toks.len() && p.toks[p.pos + 1].kind == TK_COLON {
+            key = adv(p).text;
+            adv(p);
+        }
+        args.push(parse_expr(p));
+        args[args.len() - 1].key = key;
+        if p.eh > h { h = p.eh; }
+        if p.ed > d { d = p.ed; }
+        if !eat(p, TK_COMMA) {
+            break;
+        }
+    }
+    expect(p, TK_RPAREN, "`)`");
+    p.eh = h;
+    p.ed = d;
+}
+
+fn parse_primary(inout p: Parse) -> Expr {
+    let t = cur(p);
+    p.eh = 1;
+    p.ed = 1;
+    if t.kind == TK_INT || t.kind == TK_UINT || t.kind == TK_FLOAT || t.kind == TK_STR {
+        adv(p);
+        return lit_from_tok(t);
+    }
+    if t.kind == TK_KW && (t.u == KW_TRUE || t.u == KW_FALSE) {
+        adv(p);
+        return lit_from_tok(t);
+    }
+    if t.kind == TK_IDENT {
+        adv(p);
+        let kids: vec<Expr> = vec_new();
+        return Expr(EX_IDENT, t.text, 0, 0, kids, 0, 0, 0.0, false, "", "", t.start, t.end, 0 - 1);
+    }
+    if eat(p, TK_LPAREN) {
+        let e = parse_expr(p);
+        expect(p, TK_RPAREN, "`)`");
+        return e;
+    }
+    parse_error(p, "expected expression");
+    if !ck(p, TK_EOF) {
+        adv(p);
+    }
+    return empty_expr();
+}
+
+fn parse_prev_end(inout p: Parse) -> int {
+    if p.pos > 0 { return p.toks[p.pos - 1].end; }
+    return 0;
+}
+
+fn parse_unary_op(inout p: Parse, uop: int, start: int) -> Expr {
+    let e: Expr = Expr(EX_UN, "", 0, uop, vec_new(), 0, 0, 0.0, false, "", "", start, 0, 0 - 1);
+    parse_enter(p, NEST_EXPR);
+    e.kids.push(parse_unary(p));
+    parse_leave(p, NEST_EXPR);
+    e.end = e.kids[0].end;
+    parse_wrap(p, 0, 0);
+    return e;
+}
+
+fn parse_postfix(inout e: Expr, kind: int, name: string) -> Expr {
+    let o: Expr = Expr(kind, name, 0, 0, vec_new(), 0, 0, 0.0, false, "", "", e.start, 0, 0 - 1);
+    o.kids.push(e);
+    return o;
+}
+
+fn parse_unary(inout p: Parse) -> Expr {
+    let ustart: int = p.toks[p.pos].start;
+    if eat(p, TK_MINUS) { return parse_unary_op(p, UOP_NEG, ustart); }
+    if eat(p, TK_BANG) { return parse_unary_op(p, UOP_NOT, ustart); }
+    if eat(p, TK_TILDE) { return parse_unary_op(p, UOP_BNOT, ustart); }
+    let e = parse_primary(p);
+    let h: int = p.eh;
+    let d: int = p.ed;
+    while true {
+        if ck(p, TK_LPAREN) && parse_is_array_ctor(e) {
+            e = parse_array_ctor(p, e);
+            parse_wrap(p, 0, 0);
+            h = p.eh;
+            d = p.ed;
+            continue;
+        }
+        if ck(p, TK_LPAREN) {
+            if e.kind != EX_IDENT {
+                parse_error(p, "only names are callable");
+            }
+            e.kind = EX_CALL;
+            e.kids.clear();
+            parse_args(p, e.kids);
+            e.end = parse_prev_end(p);
+            parse_wrap(p, 0, 0);
+            h = p.eh;
+            d = p.ed;
+            continue;
+        }
+        if eat(p, TK_DOT) {
+            let name = expect_ident(p);
+            p.eh = 0;
+            p.ed = 0;
+            if ck(p, TK_LPAREN) {
+                e = parse_postfix(e, EX_METHOD, name);
+                parse_args(p, e.kids);
+            } else {
+                e = parse_postfix(e, EX_MEMBER, name);
+            }
+            e.end = parse_prev_end(p);
+            parse_wrap(p, h, d);
+            h = p.eh;
+            d = p.ed;
+            continue;
+        }
+        if eat(p, TK_LBRACKET) {
+            e = parse_postfix(e, EX_INDEX, "");
+            e.kids.push(parse_expr(p));
+            expect(p, TK_RBRACKET, "`]`");
+            e.end = parse_prev_end(p);
+            parse_wrap(p, h, d);
+            h = p.eh;
+            d = p.ed;
+            continue;
+        }
+        break;
+    }
+    p.eh = h;
+    p.ed = d;
+    return e;
+}
+
+fn parse_binary(inout p: Parse, minp: int) -> Expr {
+    let first: Expr = parse_unary(p);
+    let op: int = bop_of(p.toks[p.pos].kind);
+    if op == 0 || bop_prec(op) < minp { return first; }
+    let xs: vec<Expr> = vec_new();
+    let ops: vec<int> = vec_new();
+    let h: int = p.eh;
+    let d: int = p.ed;
+    xs.push(first);
+    while op != 0 && bop_prec(op) >= minp {
+        let at: int = cur(p).start;
+        adv(p);
+        ops.push(op);
+        xs.push(parse_binary(p, bop_prec(op) + 1));
+        if p.eh > h { h = p.eh; }
+        if p.ed > d { d = p.ed; }
+        d = d + 1;
+        if d > CHAIN_MAX && !p.stop { parse_stop(p, at, NEST_CHAIN); }
+        op = bop_of(p.toks[p.pos].kind);
+    }
+    p.eh = h;
+    p.ed = d - 1;
+    parse_wrap(p, 0, 0);
+    let e: Expr = empty_expr();
+    parse_chain(e, xs, ops, ops.len());
+    return e;
+}
+
+fn parse_chain(inout e: Expr, inout xs: vec<Expr>, inout ops: vec<int>, k: int) {
+    if k == 0 {
+        e = xs[0];
+        return;
+    }
+    parse_chain_node(e, xs, ops, k);
+    parse_chain(e.kids[0], xs, ops, k - 1);
+}
+
+fn parse_chain_node(inout e: Expr, inout xs: vec<Expr>, inout ops: vec<int>, k: int) {
+    e.kind = EX_BIN;
+    e.bop = ops[k - 1];
+    e.start = xs[0].start;
+    e.end = xs[k].end;
+    e.kids.push(empty_expr());
+    e.kids.push(xs[k]);
+}
+
+fn parse_expr(inout p: Parse) -> Expr {
+    parse_enter(p, NEST_EXPR);
+    let e = parse_binary(p, 0);
+    if eat(p, TK_QUESTION) {
+        let h: int = p.eh;
+        let d: int = p.ed;
+        e = parse_postfix(e, EX_TERN, "");
+        e.kids.push(parse_expr(p));
+        if p.eh > h { h = p.eh; }
+        if p.ed > d { d = p.ed; }
+        expect(p, TK_COLON, "`:`");
+        e.kids.push(parse_expr(p));
+        e.end = e.kids[2].end;
+        parse_wrap(p, h, d);
+    }
+    parse_leave(p, NEST_EXPR);
+    return e;
+}
+
+fn parse_block(inout p: Parse) -> vec<Stmt> {
+    expect(p, TK_LBRACE, "`{`");
+    let body: vec<Stmt> = vec_new();
+    parse_enter(p, NEST_STMT);
+    while !ck(p, TK_RBRACE) && !ck(p, TK_EOF) {
+        body.push(parse_stmt(p));
+    }
+    parse_leave(p, NEST_STMT);
+    expect(p, TK_RBRACE, "`}`");
+    return body;
+}
+
+fn eat_aop(inout p: Parse) -> int {
+    if eat(p, TK_ASSIGN) { return AOP_ASSIGN; }
+    if eat(p, TK_PLUSEQ) { return AOP_ADD; }
+    if eat(p, TK_MINUSEQ) { return AOP_SUB; }
+    if eat(p, TK_STAREQ) { return AOP_MUL; }
+    if eat(p, TK_SLASHEQ) { return AOP_DIV; }
+    if eat(p, TK_PERCENTEQ) { return AOP_MOD; }
+    if eat(p, TK_AMPEQ) { return AOP_BAND; }
+    if eat(p, TK_PIPEEQ) { return AOP_BOR; }
+    if eat(p, TK_CARETEQ) { return AOP_BXOR; }
+    if eat(p, TK_SHLEQ) { return AOP_SHL; }
+    if eat(p, TK_SHREQ) { return AOP_SHR; }
+    return 0;
+}
+
+fn one_expr(start: int, end: int) -> Expr {
+    let kids: vec<Expr> = vec_new();
+    return Expr(EX_LIT, "", 0, 0, kids, LIT_INT, 1, 0.0, false, "1", "", start, end, 0 - 1);
+}
+
+fn eat_incdec(inout p: Parse) -> int {
+    if eat(p, TK_PLUSPLUS) { return AOP_ADD; }
+    if eat(p, TK_MINUSMINUS) { return AOP_SUB; }
+    return 0;
+}
+
+fn parse_let(inout p: Parse) -> Stmt {
+    let start = cur(p).start;
+    adv(p);
+    let name = expect_ident(p);
+    let s = empty_stmt();
+    s.kind = ST_LET;
+    s.name = name;
+    s.start = start;
+    if eat(p, TK_COLON) {
+        s.ty = parse_type(p);
+        s.has_ty = true;
+    }
+    let has_init = false;
+    if eat(p, TK_ASSIGN) {
+        s.e = parse_expr(p);
+        has_init = true;
+    }
+    if !s.has_ty && !has_init && name != "" {
+        parse_error_at(p, start, "`let " + name + "` needs a type annotation or an initializer");
+    }
+    expect(p, TK_SEMI, "`;`");
+    return s;
+}
+
+fn parse_stmt(inout p: Parse) -> Stmt {
+    let anns: vec<string> = vec_new();
+    let parsed: vec<Ann> = vec_new();
+    let ann_start = cur(p).start;
+    let errs0: int = p.errs;
+    if ck(p, TK_AT) {
+        parsed = parse_anns(p, ANN_STMT);
+        let i = 0;
+        while i < parsed.len() {
+            anns.push(parsed[i].name);
+            i = i + 1;
+        }
+    }
+    if anns.len() > 0 && p.errs == errs0 && !ckw(p, KW_LET) {
+        parse_error_at(p, ann_start, "statement annotation is only allowed on `let`");
+    }
+    if ckw(p, KW_LET) {
+        let ai = 0;
+        while ai < anns.len() {
+            if anns[ai] != "uniform" && anns[ai] != "sort_key" && is_known_ann(anns[ai]) {
+                parse_error_at(p, parsed[ai].at, "statement annotation `@" + anns[ai] + "` is not allowed on `let`: it belongs on " + ann_home(anns[ai]));
+            }
+            ai = ai + 1;
+        }
+        let s = parse_let(p);
+        s.anns = anns;
+        parse_let_notes(p, parsed, s.name);
+        return s;
+    }
+    if ckw(p, KW_CONST) {
+        let start = cur(p).start;
+        adv(p);
+        let s = empty_stmt();
+        s.kind = ST_CONST;
+        s.name = expect_ident(p);
+        if eat(p, TK_COLON) {
+            s.ty = parse_type(p);
+            s.has_ty = true;
+        }
+        expect(p, TK_ASSIGN, "`=`");
+        s.e = parse_expr(p);
+        expect(p, TK_SEMI, "`;`");
+        s.start = start;
+        return s;
+    }
+    if ckw(p, KW_IF) {
+        let start = cur(p).start;
+        adv(p);
+        let s = empty_stmt();
+        s.kind = ST_IF;
+        s.e = parse_expr(p);
+        s.body = parse_block(p);
+        if eatkw(p, KW_ELSE) {
+            s.has_else = true;
+            if ckw(p, KW_IF) {
+                parse_enter(p, NEST_STMT);
+                s.else_b.push(parse_stmt(p));
+                parse_leave(p, NEST_STMT);
+            } else {
+                s.else_b = parse_block(p);
+            }
+        }
+        s.start = start;
+        return s;
+    }
+    if ckw(p, KW_SWITCH) || ckw(p, KW_DO) || ckw(p, KW_CASE) || ckw(p, KW_DEFAULT) { return parse_stmt_v11(p); }
+    let sstart: int = cur(p).start;
+    if ckw(p, KW_WHILE) {
+        adv(p);
+        let s = empty_stmt();
+        s.kind = ST_WHILE;
+        s.start = sstart;
+        s.e = parse_expr(p);
+        s.body = parse_block(p);
+        return s;
+    }
+    if ckw(p, KW_FOR) {
+        adv(p);
+        expect(p, TK_LPAREN, "`(`");
+        let s = empty_stmt();
+        s.kind = ST_FOR;
+        s.start = sstart;
+        if ckw(p, KW_LET) {
+            let ls = parse_let(p);
+            s.init.push(ls);
+        } else {
+            parse_error(p, "for-loop needs let");
+        }
+        s.e = parse_expr(p);
+        expect(p, TK_SEMI, "`;`");
+        let st = empty_stmt();
+        st.kind = ST_ASSIGN;
+        st.start = cur(p).start;
+        let pre = eat_incdec(p);
+        if pre != 0 {
+            let ptgt = parse_expr(p);
+            st.e = ptgt;
+            st.e2 = one_expr(ptgt.start, ptgt.end);
+            st.aop = pre;
+        } else {
+            let tgt = parse_expr(p);
+            let post = eat_incdec(p);
+            if post != 0 {
+                st.e = tgt;
+                st.e2 = one_expr(tgt.start, tgt.end);
+                st.aop = post;
+            } else {
+                let op = eat_aop(p);
+                let val = parse_expr(p);
+                st.e = tgt;
+                st.e2 = val;
+                st.aop = op;
+            }
+        }
+        s.step.push(st);
+        expect(p, TK_RPAREN, "`)`");
+        s.body = parse_block(p);
+        return s;
+    }
+    if ckw(p, KW_RETURN) {
+        adv(p);
+        let s = empty_stmt();
+        s.kind = ST_RETURN;
+        s.start = sstart;
+        if !ck(p, TK_SEMI) {
+            s.e = parse_expr(p);
+        }
+        expect(p, TK_SEMI, "`;`");
+        return s;
+    }
+    if ckw(p, KW_BREAK) {
+        adv(p);
+        expect(p, TK_SEMI, "`;`");
+        let s = empty_stmt();
+        s.kind = ST_BREAK;
+        s.start = sstart;
+        return s;
+    }
+    if ckw(p, KW_CONTINUE) {
+        adv(p);
+        expect(p, TK_SEMI, "`;`");
+        let s = empty_stmt();
+        s.kind = ST_CONTINUE;
+        s.start = sstart;
+        return s;
+    }
+    let pre = eat_incdec(p);
+    if pre != 0 {
+        let ptgt = parse_expr(p);
+        expect(p, TK_SEMI, "`;`");
+        let ps = empty_stmt();
+        ps.kind = ST_ASSIGN;
+        ps.start = sstart;
+        ps.e = ptgt;
+        ps.e2 = one_expr(ptgt.start, ptgt.end);
+        ps.aop = pre;
+        return ps;
+    }
+    let e = parse_expr(p);
+    let post = eat_incdec(p);
+    if post != 0 {
+        expect(p, TK_SEMI, "`;`");
+        let qs = empty_stmt();
+        qs.kind = ST_ASSIGN;
+        qs.start = sstart;
+        qs.e = e;
+        qs.e2 = one_expr(e.start, e.end);
+        qs.aop = post;
+        return qs;
+    }
+    let op = eat_aop(p);
+    if op != 0 {
+        let v = parse_expr(p);
+        expect(p, TK_SEMI, "`;`");
+        let s = empty_stmt();
+        s.kind = ST_ASSIGN;
+        s.start = sstart;
+        s.e = e;
+        s.e2 = v;
+        s.aop = op;
+        return s;
+    }
+    expect(p, TK_SEMI, "`;`");
+    let s = empty_stmt();
+    s.kind = ST_EXPR;
+    s.start = sstart;
+    s.e = e;
+    return s;
+}
+
+fn parse_stmt_v11(inout p: Parse) -> Stmt {
+    let start = cur(p).start;
+    if eatkw(p, KW_DO) {
+        let s = empty_stmt();
+        s.kind = ST_DO;
+        s.start = start;
+        s.body = parse_block(p);
+        if !eatkw(p, KW_WHILE) {
+            parse_error(p, "expected `while` after the body of `do` (`do { ... } while cond;`)");
+            return s;
+        }
+        s.e = parse_expr(p);
+        expect(p, TK_SEMI, "`;` after the condition of `do`/`while`");
+        return s;
+    }
+    if eatkw(p, KW_SWITCH) {
+        let s = empty_stmt();
+        s.kind = ST_SWITCH;
+        s.start = start;
+        s.e = parse_expr(p);
+        expect(p, TK_LBRACE, "`{`");
+        parse_enter(p, NEST_STMT);
+        while !ck(p, TK_RBRACE) && !ck(p, TK_EOF) {
+            let sec = empty_stmt();
+            sec.kind = ST_CASE;
+            sec.start = cur(p).start;
+            if !ckw(p, KW_CASE) && !ckw(p, KW_DEFAULT) {
+                parse_error(p, "expected `case` or `default` in a `switch`");
+            }
+            while ckw(p, KW_CASE) || ckw(p, KW_DEFAULT) {
+                let lstart = cur(p).start;
+                if eatkw(p, KW_DEFAULT) {
+                    if sec.has_else { parse_error_at(p, lstart, "duplicate `default` in `switch`"); }
+                    sec.has_else = true;
+                } else {
+                    adv(p);
+                    let le = empty_stmt();
+                    le.kind = ST_EXPR;
+                    le.start = lstart;
+                    le.e = parse_expr(p);
+                    sec.init.push(le);
+                }
+                expect(p, TK_COLON, "`:` after a `case` label");
+            }
+            s.body.push(sec);
+            let last: int = s.body.len() - 1;
+            while !ck(p, TK_RBRACE) && !ck(p, TK_EOF) && !ckw(p, KW_CASE) && !ckw(p, KW_DEFAULT) {
+                s.body[last].body.push(parse_stmt(p));
+            }
+        }
+        parse_leave(p, NEST_STMT);
+        expect(p, TK_RBRACE, "`}`");
+        return s;
+    }
+    let what: string = "case";
+    if ckw(p, KW_DEFAULT) { what = "default"; }
+    parse_error(p, "`" + what + "` outside of a `switch`");
+    adv(p);
+    if what == "case" { parse_expr(p); }
+    eat(p, TK_COLON);
+    return empty_stmt();
+}
+
+fn is_lit_tok(t: Tok) -> bool {
+    if t.kind == TK_INT { return true; }
+    if t.kind == TK_UINT { return true; }
+    if t.kind == TK_FLOAT { return true; }
+    if t.kind == TK_STR { return true; }
+    if t.kind == TK_KW && t.u == KW_TRUE { return true; }
+    if t.kind == TK_KW && t.u == KW_FALSE { return true; }
+    return false;
+}
+
+fn parse_ann_arg(inout p: Parse) -> Expr {
+    let neg = false;
+    if ck(p, TK_MINUS) && p.pos + 1 < p.toks.len() {
+        let nk = p.toks[p.pos + 1].kind;
+        if nk == TK_INT || nk == TK_FLOAT {
+            adv(p);
+            neg = true;
+        }
+    }
+    let t = adv(p);
+    if !is_lit_tok(t) {
+        parse_error_at(p, t.start, "expected a literal in annotation arguments");
+        return empty_expr();
+    }
+    let e = lit_from_tok(t);
+    if neg {
+        e.u = 0 - e.u;
+        e.f = 0.0 - e.f;
+    }
+    return e;
+}
+
+fn check_numthreads(inout p: Parse, off: int, args: vec<Expr>) {
+    if args.len() != 3 {
+        parse_error_at(p, off, "`@numthreads` takes exactly three arguments, got " + int_to_str(args.len()));
+        return;
+    }
+    let i = 0;
+    while i < 3 {
+        if args[i].litk != LIT_INT && args[i].litk != LIT_UINT {
+            parse_error_at(p, args[i].start, "`@numthreads` dimensions must be integer literals");
+        } else {
+            if args[i].u < 1 {
+                parse_error_at(p, args[i].start, "`@numthreads` dimensions must be positive");
+            }
+        }
+        i = i + 1;
+    }
+}
+
+fn ann_dup_msg(inout anns: vec<Ann>, i: int, on: string) -> string {
+    let j: int = 0;
+    while j < i {
+        if anns[j].name == anns[i].name { return "duplicate `@" + anns[i].name + "` on " + on + ": the first one counts"; }
+        j = j + 1;
+    }
+    if anns[i].args.len() > 0 && anns[i].name != "numthreads" && anns[i].name != "wavefront" {
+        return "`@" + anns[i].name + "` takes no arguments; the ones given here are ignored";
+    }
+    return "";
+}
+
+fn parse_has_ann(inout anns: vec<Ann>, name: string) -> bool {
+    let i: int = 0;
+    while i < anns.len() {
+        if anns[i].name == name { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn parse_let_notes(inout p: Parse, inout anns: vec<Ann>, name: string) {
+    let i: int = 0;
+    while i < anns.len() {
+        let msg: string = ann_dup_msg(anns, i, "`let " + name + "`");
+        if anns[i].name == "sort_key" && !p.fwave { msg = "`@sort_key` does nothing in `" + p.fname + "`, which has no `@wavefront`"; }
+        if msg != "" { p.notes.push(Note(anns[i].at, msg)); }
+        i = i + 1;
+    }
+}
+
+fn parse_decl_notes(inout p: Parse, inout anns: vec<Ann>, what: string, hint: string) {
+    let i: int = 0;
+    while i < anns.len() {
+        let where: string = hint;
+        if where == "" { where = "it belongs on " + ann_home(anns[i].name); }
+        p.notes.push(Note(anns[i].at, "`@" + anns[i].name + "` does nothing on " + what + ": " + where));
+        i = i + 1;
+    }
+}
+
+fn parse_fn_notes(inout p: Parse, inout anns: vec<Ann>, kernel: bool, name: string) {
+    let on: string = "function `" + name + "`";
+    let i: int = 0;
+    while i < anns.len() {
+        let msg: string = ann_dup_msg(anns, i, on);
+        if anns[i].name == "numthreads" && !kernel { msg = "`@numthreads` does nothing on " + on + ", which is not a @kernel"; }
+        if !is_fn_ann(anns[i].name) { msg = "`@" + anns[i].name + "` does nothing on " + on + ": it belongs on " + ann_home(anns[i].name); }
+        if msg != "" { p.notes.push(Note(anns[i].at, msg)); }
+        i = i + 1;
+    }
+}
+
+fn parse_param_notes(inout p: Parse, inout anns: vec<Ann>, kernel: bool, name: string, fname: string) {
+    let on: string = "parameter `" + name + "`";
+    let i: int = 0;
+    while i < anns.len() {
+        let msg: string = ann_dup_msg(anns, i, on);
+        if msg == "" && i > 0 { msg = "`@" + anns[i].name + "` is ignored on " + on + ": the first annotation, `@" + anns[0].name + "`, counts"; }
+        if !kernel {
+            msg = "`@" + anns[i].name + "` does nothing on " + on + " of `" + fname + "`, which is not a @kernel: the caller passes the value";
+            if !is_sv_ann(anns[i].name) { msg = "`@" + anns[i].name + "` does nothing on " + on + ": it belongs on " + ann_home(anns[i].name); }
+        }
+        if msg != "" { p.notes.push(Note(anns[i].at, msg)); }
+        i = i + 1;
+    }
+}
+
+fn parse_unit_notes(inout u: Unit) {
+    let kernels: bool = false;
+    let i: int = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_FN && parse_has_ann(u.items[i].func.anns, "kernel") { kernels = true; }
+        i = i + 1;
+    }
+    if !kernels { return; }
+    let idle: string = "host";
+    let why: string = "` does nothing in a kernel file; remove it";
+    if u.host {
+        idle = "kernel";
+        why = "` does nothing in a host file; remove the `module` line to compile kernels";
+    }
+    i = 0;
+    while i < u.items.len() {
+        let a: int = 0;
+        while u.items[i].kind == IT_FN && a < u.items[i].func.anns.len() {
+            if u.items[i].func.anns[a].name == idle {
+                u.items[i].notes.push(Note(u.items[i].func.anns[a].at, "`@" + idle + why));
+            }
+            a = a + 1;
+        }
+        i = i + 1;
+    }
+}
+
+fn parse_skip_args(inout p: Parse) {
+    if !ck(p, TK_LPAREN) { return; }
+    let depth: int = 0;
+    while !ck(p, TK_EOF) {
+        if ck(p, TK_LPAREN) { depth = depth + 1; }
+        if ck(p, TK_RPAREN) { depth = depth - 1; }
+        adv(p);
+        if depth == 0 { return; }
+    }
+}
+
+fn parse_anns(inout p: Parse, place: int) -> vec<Ann> {
+    let out: vec<Ann> = vec_new();
+    while ck(p, TK_AT) {
+        let at_off = cur(p).start;
+        adv(p);
+        let name = expect_ident(p);
+        let args: vec<Expr> = vec_new();
+        let gone: string = removed_ann_msg(name);
+        if gone == "" && name != "" && !is_known_ann(name) {
+            gone = unknown_ann_msg(name, place);
+        }
+        if gone != "" {
+            parse_error_at(p, at_off, gone);
+            parse_skip_args(p);
+            out.push(Ann(name, args, at_off));
+            continue;
+        }
+        let errs0 = p.errs;
+        if eat(p, TK_LPAREN) {
+            while !ck(p, TK_RPAREN) && !ck(p, TK_EOF) {
+                let key = "";
+                if ck(p, TK_IDENT) && p.pos + 1 < p.toks.len() && p.toks[p.pos + 1].kind == TK_COLON {
+                    key = adv(p).text;
+                    adv(p);
+                }
+                let e = parse_ann_arg(p);
+                e.key = key;
+                args.push(e);
+                if !eat(p, TK_COMMA) {
+                    break;
+                }
+            }
+            expect(p, TK_RPAREN, "`)`");
+        }
+        if name == "numthreads" && p.errs == errs0 {
+            check_numthreads(p, at_off, args);
+        }
+        out.push(Ann(name, args, at_off));
+    }
+    return out;
+}
+
+fn parse_unit_ex(path: string, src: string, inout errs: int, inout warns: int) -> Unit {
+    return parse_unit_via(path, src, "", errs, warns);
+}
+
+fn parse_unit_via(path: string, src: string, chain: string, inout errs: int, inout warns: int) -> Unit {
+    let lerrs = 0;
+    let toks: vec<Tok> = lex_via(src, path, chain, lerrs, warns);
+    let p: Parse = Parse(src, 0, toks, path, lerrs, chain, vec_new(), "", false, 0, 0, 0, 0, false);
+    let u: Unit = Unit("", vec_new(), vec_new(), false, vec_new(), 0);
+    while !ck(p, TK_EOF) {
+        parse_flush_notes(p, u);
+        if ckw(p, KW_MODULE) {
+            u.module_at = cur(p).start;
+            adv(p);
+            u.module_name = expect_ident(p);
+            expect(p, TK_SEMI, "`;`");
+            u.host = true;
+            continue;
+        }
+        if eatkw(p, KW_IMPORT) {
+            u.import_at.push(cur(p).start);
+            u.imports.push(expect_ident(p));
+            expect(p, TK_SEMI, "`;`");
+            continue;
+        }
+        let anns = parse_anns(p, ANN_DECL);
+        if eatkw(p, KW_ENUM) {
+            let at: int = cur(p).start;
+            let it: Item = Item(IT_ENUM, expect_ident(p), empty_ty(), vec_new(), vec_new(), Func("", vec_new(), vec_new(), empty_ty(), false, vec_new()), empty_expr(), false, at, vec_new());
+            expect(p, TK_LBRACE, "`{`");
+            while !ck(p, TK_RBRACE) && !ck(p, TK_EOF) {
+                it.tags.push(expect_ident(p));
+                if !eat(p, TK_COMMA) {
+                    break;
+                }
+            }
+            expect(p, TK_RBRACE, "`}`");
+            parse_decl_notes(p, anns, "enum `" + it.name + "`", "");
+            u.items.push(it);
+            continue;
+        }
+        if ckw(p, KW_RESOURCE) {
+            adv(p);
+            let at: int = cur(p).start;
+            let name = expect_ident(p);
+            parse_decl_notes(p, anns, "resource `" + name + "`", "");
+            expect(p, TK_COLON, "`:`");
+            let ty = parse_type(p);
+            expect(p, TK_SEMI, "`;`");
+            let it: Item = Item(IT_RES, name, ty, vec_new(), vec_new(), Func("", vec_new(), vec_new(), empty_ty(), false, vec_new()), empty_expr(), false, at, vec_new());
+            u.items.push(it);
+            continue;
+        }
+        if ckw(p, KW_CONST) {
+            adv(p);
+            let at: int = cur(p).start;
+            let name = expect_ident(p);
+            parse_decl_notes(p, anns, "const `" + name + "`", "");
+            let ty = empty_ty();
+            if eat(p, TK_COLON) {
+                ty = parse_type(p);
+            }
+            expect(p, TK_ASSIGN, "`=`");
+            let it: Item = Item(IT_CONST, name, ty, vec_new(), vec_new(), Func("", vec_new(), vec_new(), empty_ty(), false, vec_new()), empty_expr(), true, at, vec_new());
+            u.items.push(it);
+            u.items[u.items.len() - 1].cst = parse_expr(p);
+            expect(p, TK_SEMI, "`;`");
+            continue;
+        }
+        if ckw(p, KW_STRUCT) {
+            adv(p);
+            let at: int = cur(p).start;
+            let name = expect_ident(p);
+            parse_decl_notes(p, anns, "struct `" + name + "`", "");
+            expect(p, TK_LBRACE, "`{`");
+            let fields: vec<Field> = vec_new();
+            while !ck(p, TK_RBRACE) && !ck(p, TK_EOF) {
+                let fa: vec<Ann> = parse_anns(p, ANN_FIELD);
+                let fi: int = 0;
+                while fi < fa.len() {
+                    if is_known_ann(fa[fi].name) {
+                        parse_error_at(p, fa[fi].at, "`@" + fa[fi].name + "` is not allowed on a struct field: it belongs on " + ann_home(fa[fi].name));
+                    }
+                    fi = fi + 1;
+                }
+                let fat: int = cur(p).start;
+                let fnm = expect_ident(p);
+                expect(p, TK_COLON, "`:`");
+                let ty = parse_type(p);
+                fields.push(Field(fnm, ty, fat));
+                if !eat(p, TK_COMMA) {
+                    break;
+                }
+            }
+            expect(p, TK_RBRACE, "`}`");
+            let it: Item = Item(IT_STRUCT, name, empty_ty(), fields, vec_new(), Func("", vec_new(), vec_new(), empty_ty(), false, vec_new()), empty_expr(), false, at, vec_new());
+            u.items.push(it);
+            continue;
+        }
+        if ckw(p, KW_FN) {
+            adv(p);
+            let at: int = cur(p).start;
+            let name = expect_ident(p);
+            expect(p, TK_LPAREN, "`(`");
+            let params: vec<Param> = vec_new();
+            let panns: vec<vec<Ann>> = vec_new();
+            while !ck(p, TK_RPAREN) && !ck(p, TK_EOF) {
+                let pa = parse_anns(p, ANN_PARAM);
+                let ann = "";
+                let ann_at: int = 0;
+                if pa.len() > 0 {
+                    ann = pa[0].name;
+                    ann_at = pa[0].at;
+                }
+                let io = eatkw(p, KW_INOUT);
+                let pat: int = cur(p).start;
+                let pn = expect_ident(p);
+                panns.push(pa);
+                expect(p, TK_COLON, "`:`");
+                let ty = parse_type(p);
+                params.push(Param(pn, ty, ann, io, pat, ann_at));
+                if !eat(p, TK_COMMA) {
+                    break;
+                }
+            }
+            expect(p, TK_RPAREN, "`)`");
+            let ret = empty_ty();
+            let has_ret = false;
+            if eat(p, TK_ARROW) {
+                ret = parse_type(p);
+                has_ret = true;
+            }
+            if eat(p, TK_SEMI) {
+                parse_decl_notes(p, anns, "the forward declaration of `" + name + "`", "write it on the definition");
+                continue;
+            }
+            let kernel: bool = parse_has_ann(anns, "kernel");
+            parse_fn_notes(p, anns, kernel, name);
+            let pi: int = 0;
+            while pi < panns.len() {
+                parse_param_notes(p, panns[pi], kernel, params[pi].name, name);
+                pi = pi + 1;
+            }
+            p.fname = name;
+            p.fwave = parse_has_ann(anns, "wavefront");
+            let it: Item = Item(IT_FN, name, empty_ty(), vec_new(), vec_new(), Func(name, anns, params, ret, has_ret, vec_new()), empty_expr(), false, at, vec_new());
+            u.items.push(it);
+            u.items[u.items.len() - 1].func.body = parse_block(p);
+            continue;
+        }
+        parse_error(p, "expected a declaration");
+        if !ck(p, TK_EOF) {
+            adv(p);
+        }
+    }
+    parse_flush_notes(p, u);
+    parse_unit_notes(u);
+    errs = p.errs;
+    return u;
+}
+
+fn parse_unit(src: string) -> Unit {
+    let n = 0;
+    let w = 0;
+    return parse_unit_ex("", src, n, w);
+}
+
+fn unit_is_host(inout u: Unit) -> bool {
+    if u.host || u.module_name != "" {
+        return true;
+    }
+    let k = 0;
+    while k < u.items.len() {
+        if u.items[k].kind == IT_FN {
+            let a = 0;
+            while a < u.items[k].func.anns.len() {
+                if u.items[k].func.anns[a].name == "kernel" { return false; }
+                a = a + 1;
+            }
+        }
+        k = k + 1;
+    }
+    let i = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_ENUM {
+            return true;
+        }
+        if u.items[i].kind == IT_FN {
+            let j = 0;
+            while j < u.items[i].func.anns.len() {
+                if u.items[i].func.anns[j].name == "host" {
+                    return true;
+                }
+                j = j + 1;
+            }
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn unit_has_wave(inout u: Unit) -> bool {
+    let i = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_FN {
+            let j = 0;
+            while j < u.items[i].func.anns.len() {
+                if u.items[i].func.anns[j].name == "wavefront" {
+                    return true;
+                }
+                j = j + 1;
+            }
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+const EXPR_WALK_NUMBER = 1;
+const EXPR_WALK_SPAN = 2;
+
+struct ExprWalk {
+    mode: int,
+    n: int,
+    spans: vec<int>,
+}
+
+fn expr_walk(inout e: Expr, inout w: ExprWalk);
+fn expr_walk_stmts(inout sts: vec<Stmt>, inout w: ExprWalk);
+
+fn expr_walk(inout e: Expr, inout w: ExprWalk) {
+    if e.kind == 0 { return; }
+    if w.mode == EXPR_WALK_NUMBER {
+        e.id = w.n;
+        w.n = w.n + 1;
+    } else {
+        if e.id >= 0 {
+            while w.spans.len() < 2 * e.id + 2 {
+                w.spans.push(0 - 1);
+            }
+            w.spans[2 * e.id] = e.start;
+            w.spans[2 * e.id + 1] = e.end;
+            if e.id + 1 > w.n { w.n = e.id + 1; }
+        }
+    }
+    let k = 0;
+    while k < e.kids.len() {
+        expr_walk(e.kids[k], w);
+        k = k + 1;
+    }
+}
+
+fn expr_walk_stmts(inout sts: vec<Stmt>, inout w: ExprWalk) {
+    let i = 0;
+    while i < sts.len() {
+        expr_walk_stmts(sts[i].init, w);
+        expr_walk(sts[i].e, w);
+        expr_walk(sts[i].e2, w);
+        expr_walk_stmts(sts[i].step, w);
+        expr_walk_stmts(sts[i].body, w);
+        expr_walk_stmts(sts[i].else_b, w);
+        i = i + 1;
+    }
+}
+
+fn expr_walk_unit(inout u: Unit, inout w: ExprWalk) {
+    let i = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_CONST {
+            expr_walk(u.items[i].cst, w);
+        }
+        if u.items[i].kind == IT_FN {
+            let a = 0;
+            while a < u.items[i].func.anns.len() {
+                let j = 0;
+                while j < u.items[i].func.anns[a].args.len() {
+                    expr_walk(u.items[i].func.anns[a].args[j], w);
+                    j = j + 1;
+                }
+                a = a + 1;
+            }
+            expr_walk_stmts(u.items[i].func.body, w);
+        }
+        i = i + 1;
+    }
+}
+
+fn number_exprs(inout u: Unit) -> int {
+    let w: ExprWalk = ExprWalk(EXPR_WALK_NUMBER, 0, vec_new());
+    expr_walk_unit(u, w);
+    return w.n;
+}
+
+fn expr_spans(inout u: Unit) -> vec<int> {
+    let w: ExprWalk = ExprWalk(EXPR_WALK_SPAN, 0, vec_new());
+    expr_walk_unit(u, w);
+    return w.spans;
+}
+
+fn expr_id_bound(inout u: Unit) -> int {
+    let w: ExprWalk = ExprWalk(EXPR_WALK_SPAN, 0, vec_new());
+    expr_walk_unit(u, w);
+    return w.n;
+}
+
+const ARRAY_LEN_MAX = 2147483647;
+
+fn parse_type_text(t: TypeN) -> string {
+    if t.args.len() == 0 { return t.name; }
+    let o: string = t.name + "<" + parse_type_text(t.args[0]);
+    let i = 1;
+    while i < t.args.len() {
+        o = o + ", " + parse_type_text(t.args[i]);
+        i = i + 1;
+    }
+    return o + ">";
+}
+
+fn parse_array_len_tok(inout p: Parse) -> int {
+    let t = cur(p);
+    if t.kind != TK_INT && t.kind != TK_UINT {
+        if t.kind == TK_IDENT {
+            parse_error(p, "array length must be an integer literal, not the name `" + t.text + "`: write the number itself");
+        } else {
+            parse_error(p, "array length must be a positive integer literal: write `T[N]` with N >= 1");
+        }
+        while !ck(p, TK_RBRACKET) && !ck(p, TK_SEMI) && !ck(p, TK_RBRACE) && !ck(p, TK_EOF) { adv(p); }
+        return 0;
+    }
+    adv(p);
+    if t.u < 1 {
+        parse_error_at(p, t.start, "array length must be a positive integer literal: write `T[N]` with N >= 1");
+        return 0;
+    }
+    if t.u > ARRAY_LEN_MAX {
+        parse_error_at(p, t.start, "array length " + int_to_str(t.u) + " is too large: at most " + int_to_str(ARRAY_LEN_MAX) + ", so every index fits an `int`");
+        return 0;
+    }
+    return t.u;
+}
+
+fn parse_array_type(inout p: Parse, base: TypeN) -> TypeN {
+    let open = cur(p).start;
+    expect(p, TK_LBRACKET, "`[`");
+    let n: int = parse_array_len_tok(p);
+    expect(p, TK_RBRACKET, "`]`");
+    if ck(p, TK_LBRACKET) {
+        parse_error(p, "arrays of arrays are not supported: flatten `T[N][M]` to `T[N*M]`");
+        while !ck(p, TK_RBRACKET) && !ck(p, TK_EOF) { adv(p); }
+        eat(p, TK_RBRACKET);
+    }
+    if n < 1 {
+        n = 1;
+    }
+    let args: vec<TypeN> = vec_new();
+    return TypeN(parse_type_text(base) + "[" + int_to_str(n) + "]", args, base.start);
+}
+
+fn parse_is_array_ctor(inout e: Expr) -> bool {
+    if e.kind != EX_INDEX || e.kids.len() != 2 { return false; }
+    if e.kids[0].kind != EX_IDENT { return false; }
+    if e.kids[1].kind != EX_LIT { return false; }
+    return e.kids[1].litk == LIT_INT || e.kids[1].litk == LIT_UINT;
+}
+
+fn parse_array_ctor(inout p: Parse, inout head: Expr) -> Expr {
+    let n: int = head.kids[1].u;
+    let lstart: int = head.kids[1].start;
+    if n < 1 {
+        parse_error_at(p, lstart, "array length must be a positive integer literal: write `T[N]` with N >= 1");
+        n = 1;
+    }
+    if n > ARRAY_LEN_MAX {
+        parse_error_at(p, lstart, "array length " + int_to_str(n) + " is too large: at most " + int_to_str(ARRAY_LEN_MAX) + ", so every index fits an `int`");
+        n = 1;
+    }
+    let ty: string = head.kids[0].name + "[" + int_to_str(n) + "]";
+    let e: Expr = Expr(EX_ARRAY, ty, 0, 0, vec_new(), 0, n, 0.0, false, "", "", head.start, 0, 0 - 1);
+    parse_args(p, e.kids);
+    let i = 0;
+    while i < e.kids.len() {
+        if e.kids[i].key != "" {
+            parse_error_at(p, e.kids[i].start, "array elements are positional: drop `" + e.kids[i].key + ":`");
+        }
+        i = i + 1;
+    }
+    e.end = parse_prev_end(p);
+    return e;
+}

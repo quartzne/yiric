@@ -1,0 +1,29 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource hits: buffer<float4>;
+
+const TMIN = 0.001;
+const TMAX = 1000.0;
+
+@kernel
+@numthreads(64, 1, 1)
+fn write_hit(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let o = origins[idx];
+    let r = ray_make(o.xyz, TMIN, float3(0.0, 1.0, 0.0), TMAX);
+
+    let q = ray_query();
+    q.trace(scene, flags: 0u, mask: 0xFFu, r);
+    while q.proceed() {
+        if q.candidate_is_nonopaque_triangle() {
+            q.commit_candidate();
+        }
+    }
+
+    if q.committed() {
+        let h = q.committed_hit();
+        hits[idx] = float4(h.t, float(h.primitive), h.bary.x, h.bary.y);
+    } else {
+        hits[idx] = float4(-1.0, 0.0, 0.0, 0.0);
+    }
+}

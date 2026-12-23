@@ -1,0 +1,13 @@
+resource outi: buffer<int>;
+const J = g(1);
+const BAD = clamp(1.0);
+
+fn g(x: int) -> int {
+    return x + J;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outi[0] = J + int(BAD);
+}

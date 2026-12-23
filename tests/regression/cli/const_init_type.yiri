@@ -1,0 +1,13 @@
+resource out_f: buffer<float>;
+
+const BIAS = -0.5;
+const HALF = 1.0 / 2.0;
+const FWD = LATER * 2.0;
+const LATER = -0.25;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let x: float = out_f[d.x];
+    out_f[d.x] = x * BIAS + x * HALF + x * FWD;
+}

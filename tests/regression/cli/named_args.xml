@@ -1,0 +1,105 @@
+<yiri version="1.0">
+  <resource name="scene">
+    <type name="accel" />
+  </resource>
+  <resource name="out_f">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <fn name="order">
+    <param name="a" inout="false">
+      <type name="float" />
+    </param>
+    <param name="b" inout="false">
+      <type name="float" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <return>
+        <binary op="sub">
+          <ident name="a" />
+          <ident name="b" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg key="y" kind="int" value="1" />
+      <arg key="x" kind="int" value="8" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="id" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="q">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="q" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg key="mask">
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg key="flags">
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg>
+            <call callee="ray_make">
+              <arg>
+                <call callee="float3">
+                  <arg>
+                    <lit kind="float" value="0.0" />
+                  </arg>
+                </call>
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <call callee="float3">
+                  <arg>
+                    <lit kind="float" value="1.0" />
+                  </arg>
+                </call>
+              </arg>
+              <arg>
+                <lit kind="float" value="1.0" />
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out_f" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <call callee="order">
+            <arg key="b">
+              <lit kind="float" value="1.0" />
+            </arg>
+            <arg key="a">
+              <lit kind="float" value="2.0" />
+            </arg>
+          </call>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

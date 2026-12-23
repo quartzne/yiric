@@ -1,0 +1,1290 @@
+module tir_verify;
+
+import util;
+import tir;
+import tir_dump;
+
+struct TCfg {
+    func: int,
+    nb: int,
+    bl: vec<int>,
+    lidx: vec<int>,
+    sp0: vec<int>,
+    sn: vec<int>,
+    succ: vec<int>,
+    pp0: vec<int>,
+    pn: vec<int>,
+    pred: vec<int>,
+    rpo: vec<int>,
+    rpon: vec<int>,
+    idom: vec<int>,
+    dpre: vec<int>,
+    dpost: vec<int>,
+}
+
+fn tir_stack_push(inout st_n: vec<int>, inout st_i: vec<int>, inout sp: int, x: int) {
+    if sp < st_n.len() {
+        st_n[sp] = x;
+        st_i[sp] = 0;
+    } else {
+        st_n.push(x);
+        st_i.push(0);
+    }
+    sp = sp + 1;
+}
+
+fn tir_cfg_intersect(inout idom: vec<int>, inout rpon: vec<int>, a0: int, b0: int) -> int {
+    let a: int = a0;
+    let b: int = b0;
+    while a != b {
+        while rpon[a] > rpon[b] { a = idom[a]; }
+        while rpon[b] > rpon[a] { b = idom[b]; }
+    }
+    return a;
+}
+
+fn tir_cfg(inout m: TMod, f: int) -> TCfg {
+    let bl: vec<int> = tir_fn_blocks(m, f);
+    let nb: int = bl.len();
+    let lidx: vec<int> = tir_ints(m.blks.len(), 0 - 1);
+    let k: int = 0;
+    while k < nb {
+        lidx[bl[k]] = k;
+        k = k + 1;
+    }
+    let sp0: vec<int> = vec_new();
+    let sn: vec<int> = vec_new();
+    let succ: vec<int> = vec_new();
+    k = 0;
+    while k < nb {
+        sp0.push(succ.len());
+        let ss: vec<int> = tir_succs(m, bl[k]);
+        let cnt: int = 0;
+        let j: int = 0;
+        while j < ss.len() {
+            let s: int = ss[j];
+            if s >= 0 && s < m.blks.len() && m.blks[s].func == f && lidx[s] >= 0 {
+                let dup: bool = cnt > 0 && succ[succ.len() - 1] == lidx[s];
+                if !dup {
+                    succ.push(lidx[s]);
+                    cnt = cnt + 1;
+                }
+            }
+            j = j + 1;
+        }
+        sn.push(cnt);
+        k = k + 1;
+    }
+    let pn: vec<int> = tir_ints(nb, 0);
+    k = 0;
+    while k < nb {
+        let j: int = 0;
+        while j < sn[k] {
+            let s: int = succ[sp0[k] + j];
+            pn[s] = pn[s] + 1;
+            j = j + 1;
+        }
+        k = k + 1;
+    }
+    let pp0: vec<int> = vec_new();
+    let fill: vec<int> = vec_new();
+    let acc: int = 0;
+    k = 0;
+    while k < nb {
+        pp0.push(acc);
+        fill.push(acc);
+        acc = acc + pn[k];
+        k = k + 1;
+    }
+    let pred: vec<int> = tir_ints(acc, 0);
+    k = 0;
+    while k < nb {
+        let j: int = 0;
+        while j < sn[k] {
+            let s: int = succ[sp0[k] + j];
+            pred[fill[s]] = k;
+            fill[s] = fill[s] + 1;
+            j = j + 1;
+        }
+        k = k + 1;
+    }
+    let rpon: vec<int> = tir_ints(nb, 0 - 1);
+    let mark: vec<int> = tir_ints(nb, 0);
+    let post: vec<int> = vec_new();
+    let st_n: vec<int> = vec_new();
+    let st_i: vec<int> = vec_new();
+    let sp: int = 0;
+    if nb > 0 {
+        mark[0] = 1;
+        tir_stack_push(st_n, st_i, sp, 0);
+    }
+    while sp > 0 {
+        let top: int = st_n[sp - 1];
+        let i: int = st_i[sp - 1];
+        if i < sn[top] {
+            st_i[sp - 1] = i + 1;
+            let s: int = succ[sp0[top] + sn[top] - 1 - i];
+            if mark[s] == 0 {
+                mark[s] = 1;
+                tir_stack_push(st_n, st_i, sp, s);
+            }
+        } else {
+            post.push(top);
+            sp = sp - 1;
+        }
+    }
+    let rpo: vec<int> = vec_new();
+    let r: int = post.len() - 1;
+    while r >= 0 {
+        rpon[post[r]] = rpo.len();
+        rpo.push(post[r]);
+        r = r - 1;
+    }
+    let idom: vec<int> = tir_ints(nb, 0 - 1);
+    if nb > 0 { idom[0] = 0; }
+    let changed: bool = true;
+    while changed {
+        changed = false;
+        let q: int = 1;
+        while q < rpo.len() {
+            let b: int = rpo[q];
+            let nd: int = 0 - 1;
+            let j: int = 0;
+            while j < pn[b] {
+                let p: int = pred[pp0[b] + j];
+                if idom[p] >= 0 {
+                    if nd < 0 {
+                        nd = p;
+                    } else {
+                        nd = tir_cfg_intersect(idom, rpon, p, nd);
+                    }
+                }
+                j = j + 1;
+            }
+            if nd >= 0 && idom[b] != nd {
+                idom[b] = nd;
+                changed = true;
+            }
+            q = q + 1;
+        }
+    }
+    let cn: vec<int> = tir_ints(nb, 0);
+    k = 1;
+    while k < nb {
+        if idom[k] >= 0 { cn[idom[k]] = cn[idom[k]] + 1; }
+        k = k + 1;
+    }
+    let c0: vec<int> = vec_new();
+    let cfill: vec<int> = vec_new();
+    acc = 0;
+    k = 0;
+    while k < nb {
+        c0.push(acc);
+        cfill.push(acc);
+        acc = acc + cn[k];
+        k = k + 1;
+    }
+    let kids: vec<int> = tir_ints(acc, 0);
+    k = 1;
+    while k < nb {
+        if idom[k] >= 0 {
+            let p: int = idom[k];
+            kids[cfill[p]] = k;
+            cfill[p] = cfill[p] + 1;
+        }
+        k = k + 1;
+    }
+    let dpre: vec<int> = tir_ints(nb, 0 - 1);
+    let dpost: vec<int> = tir_ints(nb, 0 - 1);
+    let npre: int = 0;
+    let npost: int = 0;
+    sp = 0;
+    if nb > 0 {
+        dpre[0] = npre;
+        npre = npre + 1;
+        tir_stack_push(st_n, st_i, sp, 0);
+    }
+    while sp > 0 {
+        let top: int = st_n[sp - 1];
+        let i: int = st_i[sp - 1];
+        if i < cn[top] {
+            st_i[sp - 1] = i + 1;
+            let ch: int = kids[c0[top] + i];
+            dpre[ch] = npre;
+            npre = npre + 1;
+            tir_stack_push(st_n, st_i, sp, ch);
+        } else {
+            dpost[top] = npost;
+            npost = npost + 1;
+            sp = sp - 1;
+        }
+    }
+    return TCfg(f, nb, bl, lidx, sp0, sn, succ, pp0, pn, pred, rpo, rpon, idom, dpre, dpost);
+}
+
+fn tir_cfg_dominates(inout c: TCfg, a: int, b: int) -> bool {
+    if a < 0 || b < 0 || a >= c.nb || b >= c.nb { return false; }
+    if c.dpre[a] < 0 || c.dpre[b] < 0 { return false; }
+    return c.dpre[a] <= c.dpre[b] && c.dpost[b] <= c.dpost[a];
+}
+
+fn tir_cfg_reachable(inout c: TCfg, k: int) -> bool {
+    if k < 0 || k >= c.nb { return false; }
+    return c.rpon[k] >= 0;
+}
+
+fn tir_cfg_local(inout m: TMod, inout c: TCfg, b: int) -> int {
+    if b < 0 || b >= m.blks.len() { return 0 - 1; }
+    if m.blks[b].func != c.func { return 0 - 1; }
+    return c.lidx[b];
+}
+
+fn tir_cfg_is_pred(inout c: TCfg, p: int, k: int) -> bool {
+    let j: int = 0;
+    while j < c.pn[k] {
+        if c.pred[c.pp0[k] + j] == p { return true; }
+        j = j + 1;
+    }
+    return false;
+}
+
+fn tir_fn_sort_rpo(inout m: TMod, f: int) {
+    let c: TCfg = tir_cfg(m, f);
+    let order: vec<int> = vec_new();
+    let r: int = 0;
+    while r < c.rpo.len() {
+        order.push(c.bl[c.rpo[r]]);
+        r = r + 1;
+    }
+    let k: int = 0;
+    while k < c.nb {
+        if c.rpon[k] < 0 { order.push(c.bl[k]); }
+        k = k + 1;
+    }
+    tir_fn_set_layout(m, f, order);
+}
+
+fn tir_shape(inout m: TMod, t: int, kind: int, width: int, sgn: int, n: int) -> bool {
+    if tir_ty_ncomp(m, t) != n { return false; }
+    let s: int = tir_ty_scalar(m, t);
+    if tir_ty_kind(m, s) != kind { return false; }
+    if width > 0 && m.tys[s].a != width { return false; }
+    if sgn >= 0 && kind == TTY_INT && m.tys[s].b != sgn { return false; }
+    return true;
+}
+
+fn tir_is_int_scalar(inout m: TMod, t: int) -> bool {
+    return tir_shape(m, t, TTY_INT, 0, 0 - 1, 1);
+}
+
+fn tir_is_f32(inout m: TMod, t: int, n: int) -> bool {
+    return tir_shape(m, t, TTY_FLOAT, 32, 0 - 1, n);
+}
+
+fn tir_is_u32(inout m: TMod, t: int) -> bool {
+    return tir_shape(m, t, TTY_INT, 32, 0, 1);
+}
+
+fn tir_is_bool_scalar(inout m: TMod, t: int) -> bool {
+    return tir_shape(m, t, TTY_BOOL, 0, 0 - 1, 1);
+}
+
+fn tir_ty_opaque(inout m: TMod, t: int) -> bool {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_TEX3D || k == TTY_RWTEX3D { return true; }
+    if k == TTY_PUSH { return true; }
+    return k == TTY_TEX2D || k == TTY_RWTEX2D || k == TTY_SAMPLER || k == TTY_ACCEL || k == TTY_RAY_QUERY || k == TTY_BUFFER || k == TTY_CONSTANT;
+}
+
+fn tir_pointee(inout m: TMod, t: int) -> int {
+    if tir_ty_kind(m, t) != TTY_PTR { return 0 - 1; }
+    return m.tys[t].a;
+}
+
+fn tir_verify_types(inout m: TMod, inout errs: vec<string>) {
+    let t: int = 0;
+    while t < m.tys.len() {
+        let k: int = m.tys[t].kind;
+        let a: int = m.tys[t].a;
+        let b: int = m.tys[t].b;
+        let where: string = "module: type " + tir_ty_str(m, t);
+        if k == TTY_VEC {
+            let ek: int = tir_ty_kind(m, a);
+            if (ek != TTY_BOOL && ek != TTY_INT && ek != TTY_FLOAT) || b < 2 || b > 4 {
+                errs.push(where + ": a vector needs a scalar element and 2 to 4 components");
+            }
+        }
+        if k == TTY_MAT {
+            if !tir_ty_is_float(m, a) || tir_ty_ncomp(m, a) < 2 || b < 2 || b > 4 {
+                errs.push(where + ": a matrix needs a float vector column and 2 to 4 columns");
+            }
+        }
+        if (k == TTY_ARRAY || k == TTY_RTARRAY || k == TTY_PTR || k == TTY_BUFFER) && !tir_ty_ok(m, a) {
+            errs.push(where + ": element type is missing");
+        }
+        if k == TTY_ARRAY && b < 1 {
+            errs.push(where + ": an array needs at least one element");
+        }
+        if k == TTY_STRUCT {
+            if m.tys[t].nf < 0 {
+                errs.push(where + ": struct is declared but never defined");
+            } else {
+                let i: int = 0;
+                while i < m.tys[t].nf {
+                    if !tir_ty_ok(m, tir_ty_field(m, t, i)) {
+                        errs.push(where + ": field `" + tir_ty_field_name(m, t, i) + "` has no type");
+                    }
+                    i = i + 1;
+                }
+            }
+        }
+        if k == TTY_CONSTANT && tir_ty_kind(m, a) != TTY_STRUCT {
+            errs.push(where + ": constant<T> needs a struct");
+        }
+        if k == TTY_PUSH && tir_ty_kind(m, a) != TTY_STRUCT {
+            errs.push(where + ": push<T> needs a struct");
+        }
+        if (k == TTY_TEX2D || k == TTY_RWTEX2D) && (tir_ty_ncomp(m, a) < 1 || b < 0 || b > TFMT_RGB10A2_UNORM) {
+            errs.push(where + ": a texture needs a scalar or vector element and a known format");
+        }
+        if (k == TTY_TEX3D || k == TTY_RWTEX3D) && (tir_ty_ncomp(m, a) < 1 || b < 0 || b > TFMT_RGB10A2_UNORM) {
+            errs.push(where + ": a texture needs a scalar or vector element and a known format");
+        }
+        t = t + 1;
+    }
+}
+
+fn tir_construct_err(inout m: TMod, f: int, i: int, inout num: vec<int>) -> string {
+    let ty: int = m.insts[i].ty;
+    let n: int = m.insts[i].on;
+    let k: int = tir_ty_kind(m, ty);
+    if k == TTY_VEC {
+        let el: int = m.tys[ty].a;
+        let total: int = 0;
+        let j: int = 0;
+        while j < n {
+            let pt: int = tir_val_ty(m, tir_opnd(m, i, j));
+            if tir_ty_scalar(m, pt) != el || tir_ty_ncomp(m, pt) < 1 {
+                return "part " + tir_val_str(m, f, tir_opnd(m, i, j), num) + " is not made of " + tir_ty_str(m, el);
+            }
+            total = total + tir_ty_ncomp(m, pt);
+            j = j + 1;
+        }
+        if n < 2 { return "a vector is built from at least two parts"; }
+        if total != m.tys[ty].b { return "parts give " + int_to_str(total) + " components for " + tir_ty_str(m, ty); }
+        return "";
+    }
+    let want: int = 0;
+    if k == TTY_STRUCT { want = tir_ty_nfields(m, ty); }
+    if k == TTY_ARRAY || k == TTY_MAT { want = m.tys[ty].b; }
+    if k != TTY_STRUCT && k != TTY_ARRAY && k != TTY_MAT { return "cannot build a value of type " + tir_ty_str(m, ty); }
+    if n != want { return int_to_str(n) + " part(s) for " + tir_ty_str(m, ty) + ", which has " + int_to_str(want); }
+    let j: int = 0;
+    while j < n {
+        let pt: int = tir_val_ty(m, tir_opnd(m, i, j));
+        let mt: int = tir_ty_member(m, ty, j);
+        if pt != mt {
+            return "part " + int_to_str(j) + " is " + tir_ty_str(m, pt) + ", the member is " + tir_ty_str(m, mt);
+        }
+        j = j + 1;
+    }
+    return "";
+}
+
+fn tir_mod_where(inout m: TMod, i: int) -> string {
+    return "module: %?" + int_to_str(i) + " = " + tir_op_name(m.insts[i].op);
+}
+
+fn tir_verify_module(inout m: TMod, inout errs: vec<string>, inout num: vec<int>) {
+    let i: int = 0;
+    while i < m.insts.len() {
+        let op: int = m.insts[i].op;
+        if op == TOP_DEAD {
+            i = i + 1;
+            continue;
+        }
+        if tir_is_module_op(op) {
+            if m.insts[i].func >= 0 || m.insts[i].blk >= 0 {
+                errs.push(tir_mod_where(m, i) + ": must live at module level");
+            }
+            if op == TOP_CONST {
+                let k: int = tir_ty_kind(m, m.insts[i].ty);
+                if k != TTY_BOOL && k != TTY_INT && k != TTY_FLOAT {
+                    errs.push(tir_mod_where(m, i) + ": a scalar constant cannot have type " + tir_ty_str(m, m.insts[i].ty));
+                }
+            }
+            if op == TOP_CONST_COMPOSITE {
+                let j: int = 0;
+                while j < m.insts[i].on {
+                    if !tir_is_const(m, tir_opnd(m, i, j)) { errs.push(tir_mod_where(m, i) + ": part " + int_to_str(j) + " is not a constant"); }
+                    j = j + 1;
+                }
+                let msg: string = tir_construct_err(m, 0 - 1, i, num);
+                if msg != "" { errs.push(tir_mod_where(m, i) + ": " + msg); }
+            }
+            if (op == TOP_CONST_NULL || op == TOP_UNDEF) && !tir_ty_ok(m, m.insts[i].ty) {
+                errs.push(tir_mod_where(m, i) + ": has no type");
+            }
+            if op == TOP_GLOBAL {
+                let pt: int = m.insts[i].ty;
+                let gw: string = "module: @" + m.insts[i].name;
+                if tir_ty_kind(m, pt) != TTY_PTR {
+                    errs.push(gw + ": a global must have a pointer type, not " + tir_ty_str(m, pt));
+                } else {
+                    let sc: int = m.tys[pt].b;
+                    let el: int = m.tys[pt].a;
+                    let rsc: int = tir_res_sc(m, el);
+                    if m.insts[i].c != TBI_NONE {
+                        if sc != TSC_INPUT { errs.push(gw + ": a built-in variable lives in input memory"); }
+                    } else {
+                        if rsc >= 0 {
+                            if sc != rsc { errs.push(gw + ": resource " + tir_ty_str(m, el) + " belongs in " + tir_sc_name(rsc) + " memory"); }
+                            if m.insts[i].b < 0 { errs.push(gw + ": a resource needs a binding"); }
+                        } else {
+                            if sc != TSC_PRIVATE && sc != TSC_WORKGROUP {
+                                errs.push(gw + ": a plain global lives in private or workgroup memory");
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            if op == TOP_PARAM {
+                if m.insts[i].func < 0 || m.insts[i].blk >= 0 { errs.push(tir_mod_where(m, i) + ": a parameter belongs to a function and no block"); }
+            } else {
+                if m.insts[i].func < 0 || m.insts[i].blk < 0 { errs.push(tir_mod_where(m, i) + ": instruction is in no block"); }
+            }
+        }
+        i = i + 1;
+    }
+}
+
+fn tir_use_err(inout m: TMod, f: int, inout c: TCfg, k: int, x: int, v: int, inout num: vec<int>, inout pos: vec<int>) -> string {
+    if !tir_val_ok(m, v) { return "operand " + int_to_str(v) + " is not a value"; }
+    if m.insts[v].op == TOP_DEAD { return "uses %?" + int_to_str(v) + ", which a pass deleted"; }
+    if m.insts[v].func < 0 {
+        if m.insts[v].op == TOP_PARAM { return "uses a parameter that belongs to no function"; }
+        return "";
+    }
+    if m.insts[v].func != f { return "uses " + tir_val_str(m, f, v, num) + " from another function"; }
+    if m.insts[v].op == TOP_PARAM { return ""; }
+    if !tir_has_result(m, v) { return "uses the result of a " + tir_op_name(m.insts[v].op) + ", which has none"; }
+    let dk: int = tir_cfg_local(m, c, m.insts[v].blk);
+    if dk < 0 { return "uses " + tir_val_str(m, f, v, num) + ", which is in no block of this function"; }
+    if !tir_cfg_reachable(c, k) { return ""; }
+    if dk == k {
+        if pos[v] >= pos[x] { return "uses " + tir_val_str(m, f, v, num) + " before its definition"; }
+        return "";
+    }
+    if !tir_cfg_dominates(c, dk, k) { return tir_val_str(m, f, v, num) + " does not dominate this use"; }
+    return "";
+}
+
+fn tir_phi_use_err(inout m: TMod, f: int, inout c: TCfg, v: int, pk: int, inout num: vec<int>) -> string {
+    if !tir_val_ok(m, v) { return "operand " + int_to_str(v) + " is not a value"; }
+    if m.insts[v].op == TOP_DEAD { return "uses %?" + int_to_str(v) + ", which a pass deleted"; }
+    if m.insts[v].func < 0 { return ""; }
+    if m.insts[v].func != f { return "uses " + tir_val_str(m, f, v, num) + " from another function"; }
+    if m.insts[v].op == TOP_PARAM { return ""; }
+    if !tir_has_result(m, v) { return "uses the result of a " + tir_op_name(m.insts[v].op) + ", which has none"; }
+    let dk: int = tir_cfg_local(m, c, m.insts[v].blk);
+    if dk < 0 { return "uses " + tir_val_str(m, f, v, num) + ", which is in no block of this function"; }
+    if !tir_cfg_reachable(c, pk) || dk == pk { return ""; }
+    if !tir_cfg_dominates(c, dk, pk) { return tir_val_str(m, f, v, num) + " does not dominate the end of ^" + int_to_str(pk); }
+    return "";
+}
+
+fn tir_target_err(inout m: TMod, f: int, inout c: TCfg, t: int, inout bnum: vec<int>) -> string {
+    if t < 0 || t >= m.blks.len() { return "branches to a block that does not exist (" + int_to_str(t) + ")"; }
+    if tir_cfg_local(m, c, t) < 0 { return "branches to " + tir_blk_ref(m, f, t, bnum) + ", which is not a block of this function"; }
+    return "";
+}
+
+fn tir_builtin_class(name: string) -> int {
+    if name == "abs" || name == "saturate" || name == "sqrt" || name == "rsqrt" || name == "frac" || name == "sign" { return 1; }
+    if name == "floor" || name == "ceil" || name == "exp" || name == "exp2" || name == "log" || name == "log2" { return 1; }
+    if name == "sin" || name == "cos" || name == "tan" || name == "asin" || name == "acos" || name == "atan" { return 1; }
+    if name == "normalize" || name == "wave_active_sum" { return 1; }
+    if name == "pow" || name == "min" || name == "max" || name == "atan2" || name == "cross" || name == "reflect" { return 2; }
+    if name == "lerp" || name == "clamp" { return 3; }
+    if name == "isnan" || name == "isinf" { return 4; }
+    if name == "length" { return 5; }
+    if name == "dot" { return 6; }
+    if name == "wave_lane" { return 7; }
+    if name == "wave_ballot" { return 8; }
+    if name == "wave_ballot_count" { return 9; }
+    if name == "wave_prefix_count" { return 10; }
+    if name == "wave_read_first" { return 11; }
+    if name == "wave_is_first" { return 12; }
+    return 0;
+}
+
+fn tir_wave_builtin_err(inout m: TMod, i: int, name: string, cls: int) -> string {
+    let ty: int = m.insts[i].ty;
+    if cls == 12 {
+        if !tir_is_bool_scalar(m, ty) { return "`wave_is_first` gives bool, not " + tir_ty_str(m, ty); }
+        return "";
+    }
+    let a0: int = tir_val_ty(m, tir_opnd(m, i, 0));
+    if cls == 8 || cls == 10 {
+        if !tir_is_bool_scalar(m, a0) { return "`" + name + "` needs a bool argument, got " + tir_ty_str(m, a0); }
+        if cls == 8 && !tir_shape(m, ty, TTY_INT, 32, 0, 4) { return "`wave_ballot` gives u32x4, not " + tir_ty_str(m, ty); }
+        if cls == 10 && !tir_is_u32(m, ty) { return "`wave_prefix_count` gives u32, not " + tir_ty_str(m, ty); }
+        return "";
+    }
+    if cls == 9 {
+        if !tir_shape(m, a0, TTY_INT, 32, 0, 4) { return "`wave_ballot_count` needs a u32x4 ballot, got " + tir_ty_str(m, a0); }
+        if !tir_is_u32(m, ty) { return "`wave_ballot_count` gives u32, not " + tir_ty_str(m, ty); }
+        return "";
+    }
+    if !tir_ty_is_num(m, a0) && !tir_ty_is_bool(m, a0) { return "`wave_read_first` needs a bool, int or float scalar or vector, got " + tir_ty_str(m, a0); }
+    if ty != a0 { return "`wave_read_first` gives " + tir_ty_str(m, a0) + ", not " + tir_ty_str(m, ty); }
+    return "";
+}
+
+fn tir_builtin_err(inout m: TMod, i: int) -> string {
+    let name: string = tir_str(m, m.insts[i].a);
+    let cls: int = tir_builtin_class(name);
+    if cls == 0 { return "unknown builtin `" + name + "`"; }
+    let arity: int = 1;
+    if cls == 2 || cls == 6 { arity = 2; }
+    if cls == 3 { arity = 3; }
+    if cls == 7 || cls == 12 { arity = 0; }
+    let on: int = m.insts[i].on;
+    if on != arity { return "`" + name + "` takes " + int_to_str(arity) + " argument(s), has " + int_to_str(on); }
+    let ty: int = m.insts[i].ty;
+    if cls == 7 {
+        if !tir_is_u32(m, ty) { return "`wave_lane` gives u32, not " + tir_ty_str(m, ty); }
+        return "";
+    }
+    if cls >= 8 { return tir_wave_builtin_err(m, i, name, cls); }
+    let a0: int = tir_val_ty(m, tir_opnd(m, i, 0));
+    let j: int = 1;
+    while j < on {
+        let aj: int = tir_val_ty(m, tir_opnd(m, i, j));
+        if aj != a0 { return "`" + name + "` arguments differ in type (" + tir_ty_str(m, a0) + ", " + tir_ty_str(m, aj) + ")"; }
+        j = j + 1;
+    }
+    if cls <= 3 {
+        if !tir_ty_is_num(m, a0) { return "`" + name + "` needs int or float arguments, got " + tir_ty_str(m, a0); }
+        if ty != a0 { return "`" + name + "` gives " + tir_ty_str(m, a0) + ", not " + tir_ty_str(m, ty); }
+        return "";
+    }
+    if !tir_ty_is_float(m, a0) { return "`" + name + "` needs float arguments, got " + tir_ty_str(m, a0); }
+    if cls == 4 {
+        if !tir_ty_is_bool(m, ty) || tir_ty_ncomp(m, ty) != tir_ty_ncomp(m, a0) { return "`" + name + "` gives bool with the argument's width, not " + tir_ty_str(m, ty); }
+        return "";
+    }
+    if cls == 6 && tir_ty_ncomp(m, a0) < 2 { return "`dot` needs vectors, got " + tir_ty_str(m, a0); }
+    if ty != tir_ty_scalar(m, a0) { return "`" + name + "` gives the element scalar, not " + tir_ty_str(m, ty); }
+    return "";
+}
+
+fn tir_img3d_err(inout m: TMod, i: int) -> string {
+    let op: int = m.insts[i].op;
+    let ty: int = m.insts[i].ty;
+    let on: int = m.insts[i].on;
+    let xt: int = tir_val_ty(m, tir_opnd(m, i, 0));
+    let yt: int = tir_val_ty(m, tir_opnd(m, i, 1));
+    let zt: int = tir_val_ty(m, tir_opnd(m, i, 2));
+    let want: int = TTY_TEX3D;
+    if op == TOP_IMG_READ || op == TOP_IMG_WRITE { want = TTY_RWTEX3D; }
+    if tir_ty_kind(m, xt) != want { return "needs a " + tir_op_name(op) + " image handle, got " + tir_ty_str(m, xt); }
+    let el: int = m.tys[xt].a;
+    if op == TOP_IMG_SAMPLE {
+        if on != 4 { return "takes 4 operands, has " + int_to_str(on); }
+        if tir_ty_kind(m, yt) != TTY_SAMPLER { return "needs a sampler, got " + tir_ty_str(m, yt); }
+        if !tir_is_f32(m, zt, 3) { return "coordinate is " + tir_ty_str(m, zt) + ", not f32x3"; }
+        if !tir_is_f32(m, tir_val_ty(m, tir_opnd(m, i, 3)), 1) { return "lod is not f32"; }
+        if ty != el { return "result " + tir_ty_str(m, ty) + " is not the texel type " + tir_ty_str(m, el); }
+        return "";
+    }
+    if !tir_shape(m, yt, TTY_INT, 32, 0 - 1, 3) { return "coordinate is " + tir_ty_str(m, yt) + ", not i32x3 or u32x3"; }
+    if op == TOP_IMG_WRITE {
+        if on != 3 { return "takes 3 operands, has " + int_to_str(on); }
+        if zt != el { return "writes " + tir_ty_str(m, zt) + " to texels of " + tir_ty_str(m, el); }
+        return "";
+    }
+    if on != 2 { return "takes 2 operands, has " + int_to_str(on); }
+    if ty != el { return "result " + tir_ty_str(m, ty) + " is not the texel type " + tir_ty_str(m, el); }
+    return "";
+}
+
+fn tir_img_size_err(inout m: TMod, i: int) -> string {
+    if m.insts[i].on != 1 { return "takes 1 operand, has " + int_to_str(m.insts[i].on); }
+    let xt: int = tir_val_ty(m, tir_opnd(m, i, 0));
+    let d: int = tir_ty_img_dims(m, xt);
+    if d == 0 { return "needs an image handle, got " + tir_ty_str(m, xt); }
+    if !tir_shape(m, m.insts[i].ty, TTY_INT, 32, 0, d) { return "result " + tir_ty_str(m, m.insts[i].ty) + " is not u32x" + int_to_str(d); }
+    return "";
+}
+
+fn tir_ptr_rq(inout m: TMod, t: int) -> bool {
+    return tir_ty_kind(m, tir_pointee(m, t)) == TTY_RAY_QUERY;
+}
+
+fn tir_type_err(inout m: TMod, f: int, i: int, inout num: vec<int>) -> string {
+    let op: int = m.insts[i].op;
+    let ty: int = m.insts[i].ty;
+    let on: int = m.insts[i].on;
+    let x: int = tir_opnd(m, i, 0);
+    let y: int = tir_opnd(m, i, 1);
+    let z: int = tir_opnd(m, i, 2);
+    let xt: int = tir_val_ty(m, x);
+    let yt: int = tir_val_ty(m, y);
+    let zt: int = tir_val_ty(m, z);
+    if !tir_ty_ok(m, ty) { return "has no result type (the builder could not work one out)"; }
+    if tir_is_binop(op) {
+        if on != 2 { return "takes 2 operands, has " + int_to_str(on); }
+        if op == TOP_SHL || op == TOP_SHR {
+            if !tir_ty_is_int(m, xt) || !tir_ty_is_int(m, yt) || tir_ty_ncomp(m, xt) != tir_ty_ncomp(m, yt) {
+                return "a shift needs int operands of the same width, got " + tir_ty_str(m, xt) + " and " + tir_ty_str(m, yt);
+            }
+            if ty != xt { return "result " + tir_ty_str(m, ty) + " is not the operand type " + tir_ty_str(m, xt); }
+            return "";
+        }
+        if xt != yt { return "operand types differ (" + tir_ty_str(m, xt) + ", " + tir_ty_str(m, yt) + ")"; }
+        if tir_is_cmp(op) {
+            let ok: bool = tir_ty_is_num(m, xt);
+            if (op == TOP_EQ || op == TOP_NE) && tir_ty_is_bool(m, xt) { ok = true; }
+            if !ok { return "cannot compare " + tir_ty_str(m, xt); }
+            if !tir_ty_is_bool(m, ty) || tir_ty_ncomp(m, ty) != tir_ty_ncomp(m, xt) { return "result " + tir_ty_str(m, ty) + " is not bool of the operand width"; }
+            return "";
+        }
+        if op == TOP_AND || op == TOP_OR || op == TOP_XOR {
+            if !tir_ty_is_int(m, xt) && !tir_ty_is_bool(m, xt) { return "needs int or bool operands, got " + tir_ty_str(m, xt); }
+        } else {
+            let mat_ok: bool = tir_ty_kind(m, xt) == TTY_MAT && op != TOP_REM;
+            if !tir_ty_is_num(m, xt) && !mat_ok { return "needs int or float operands, got " + tir_ty_str(m, xt); }
+        }
+        if ty != xt { return "result " + tir_ty_str(m, ty) + " is not the operand type " + tir_ty_str(m, xt); }
+        return "";
+    }
+    if op == TOP_NEG || op == TOP_NOT || op == TOP_BNOT {
+        if on != 1 { return "takes 1 operand, has " + int_to_str(on); }
+        if op == TOP_NEG && !tir_ty_is_num(m, xt) { return "needs an int or float operand, got " + tir_ty_str(m, xt); }
+        if op == TOP_NOT && !tir_ty_is_bool(m, xt) { return "needs a bool operand, got " + tir_ty_str(m, xt); }
+        if op == TOP_BNOT && !tir_ty_is_int(m, xt) { return "needs an int operand, got " + tir_ty_str(m, xt); }
+        if ty != xt { return "result " + tir_ty_str(m, ty) + " is not the operand type " + tir_ty_str(m, xt); }
+        return "";
+    }
+    if op == TOP_SELECT {
+        if on != 3 { return "takes 3 operands, has " + int_to_str(on); }
+        if !tir_ty_is_bool(m, xt) { return "condition is " + tir_ty_str(m, xt) + ", not bool"; }
+        if tir_ty_ncomp(m, xt) != 1 && tir_ty_ncomp(m, xt) != tir_ty_ncomp(m, yt) { return "condition " + tir_ty_str(m, xt) + " does not match " + tir_ty_str(m, yt); }
+        if yt != zt { return "operand types differ (" + tir_ty_str(m, yt) + ", " + tir_ty_str(m, zt) + ")"; }
+        if ty != yt { return "result " + tir_ty_str(m, ty) + " is not the operand type " + tir_ty_str(m, yt); }
+        return "";
+    }
+    if op == TOP_CONVERT {
+        if on != 1 { return "takes 1 operand, has " + int_to_str(on); }
+        if tir_ty_ncomp(m, xt) < 1 || tir_ty_ncomp(m, xt) != tir_ty_ncomp(m, ty) { return "cannot convert " + tir_ty_str(m, xt) + " to " + tir_ty_str(m, ty); }
+        if xt == ty { return "converts " + tir_ty_str(m, xt) + " to itself"; }
+        return "";
+    }
+    if op == TOP_SPLAT {
+        if on != 1 { return "takes 1 operand, has " + int_to_str(on); }
+        if tir_ty_kind(m, ty) != TTY_VEC || m.tys[ty].a != xt { return "cannot splat " + tir_ty_str(m, xt) + " into " + tir_ty_str(m, ty); }
+        return "";
+    }
+    if op == TOP_CONSTRUCT { return tir_construct_err(m, f, i, num); }
+    if op == TOP_EXTRACT || op == TOP_INSERT {
+        let want: int = tir_ty_member(m, xt, m.insts[i].a);
+        if want < 0 { return tir_ty_str(m, xt) + " has no member " + int_to_str(m.insts[i].a); }
+        if op == TOP_EXTRACT {
+            if on != 1 { return "takes 1 operand, has " + int_to_str(on); }
+            if ty != want { return "result " + tir_ty_str(m, ty) + " is not the member type " + tir_ty_str(m, want); }
+            return "";
+        }
+        if on != 2 { return "takes 2 operands, has " + int_to_str(on); }
+        if yt != want { return "inserts " + tir_ty_str(m, yt) + " into a member of type " + tir_ty_str(m, want); }
+        if ty != xt { return "result " + tir_ty_str(m, ty) + " is not " + tir_ty_str(m, xt); }
+        return "";
+    }
+    if op == TOP_EXTRACT_DYN || op == TOP_INSERT_DYN {
+        if op == TOP_EXTRACT_DYN && on != 2 { return "takes 2 operands, has " + int_to_str(on); }
+        if op == TOP_INSERT_DYN && on != 3 { return "takes 3 operands, has " + int_to_str(on); }
+        if tir_ty_kind(m, xt) != TTY_VEC { return "needs a vector, got " + tir_ty_str(m, xt); }
+        if !tir_is_int_scalar(m, yt) { return "index is " + tir_ty_str(m, yt) + ", not an int scalar"; }
+        if op == TOP_EXTRACT_DYN {
+            if ty != m.tys[xt].a { return "result " + tir_ty_str(m, ty) + " is not the element of " + tir_ty_str(m, xt); }
+            return "";
+        }
+        if zt != m.tys[xt].a { return "inserts " + tir_ty_str(m, zt) + " into " + tir_ty_str(m, xt); }
+        if ty != xt { return "result " + tir_ty_str(m, ty) + " is not " + tir_ty_str(m, xt); }
+        return "";
+    }
+    if op == TOP_SHUFFLE {
+        if on != 2 { return "takes 2 operands, has " + int_to_str(on); }
+        if tir_ty_kind(m, xt) != TTY_VEC || tir_ty_kind(m, yt) != TTY_VEC || m.tys[xt].a != m.tys[yt].a {
+            return "needs two vectors of one element type, got " + tir_ty_str(m, xt) + " and " + tir_ty_str(m, yt);
+        }
+        let cnt: int = m.insts[i].b;
+        if cnt < 2 || cnt > 4 { return "gives " + int_to_str(cnt) + " components; a shuffle gives 2 to 4"; }
+        let lim: int = m.tys[xt].b + m.tys[yt].b;
+        let k: int = 0;
+        while k < cnt {
+            if tir_shuffle_comp(m, i, k) >= lim { return "component " + int_to_str(tir_shuffle_comp(m, i, k)) + " is out of range"; }
+            k = k + 1;
+        }
+        if tir_ty_kind(m, ty) != TTY_VEC || m.tys[ty].a != m.tys[xt].a || m.tys[ty].b != cnt { return "result " + tir_ty_str(m, ty) + " does not match the components"; }
+        return "";
+    }
+    if op == TOP_VAR {
+        if on != 0 { return "takes no operands, has " + int_to_str(on); }
+        if tir_ty_kind(m, ty) != TTY_PTR || m.tys[ty].b != TSC_FUNCTION { return "a var is a function pointer, not " + tir_ty_str(m, ty); }
+        if !tir_ty_ok(m, m.tys[ty].a) || tir_ty_kind(m, m.tys[ty].a) == TTY_VOID { return "a var needs a value type"; }
+        return "";
+    }
+    if op == TOP_LOAD {
+        if on != 1 { return "takes 1 operand, has " + int_to_str(on); }
+        if tir_ty_kind(m, xt) != TTY_PTR { return "loads through " + tir_ty_str(m, xt) + ", which is not a pointer"; }
+        if ty != m.tys[xt].a { return "result " + tir_ty_str(m, ty) + " is not what " + tir_ty_str(m, xt) + " points to"; }
+        return "";
+    }
+    if op == TOP_STORE {
+        if on != 2 { return "takes 2 operands, has " + int_to_str(on); }
+        if tir_ty_kind(m, xt) != TTY_PTR { return "stores through " + tir_ty_str(m, xt) + ", which is not a pointer"; }
+        let sc: int = m.tys[xt].b;
+        if sc == TSC_PUSH_CONSTANT { return "cannot store to push_constant memory"; }
+        if sc == TSC_INPUT || sc == TSC_UNIFORM || sc == TSC_UNIFORM_CONSTANT { return "cannot store to " + tir_sc_name(sc) + " memory"; }
+        if tir_ty_opaque(m, m.tys[xt].a) { return "cannot store a " + tir_ty_str(m, m.tys[xt].a); }
+        if yt != m.tys[xt].a { return "stores " + tir_ty_str(m, yt) + " through " + tir_ty_str(m, xt); }
+        return "";
+    }
+    if op == TOP_ACCESS {
+        if tir_ty_kind(m, xt) != TTY_PTR { return "the base " + tir_ty_str(m, xt) + " is not a pointer"; }
+        if on < 2 { return "needs at least one index"; }
+        let t: int = m.tys[xt].a;
+        let k: int = 1;
+        while k < on {
+            let iv: int = tir_opnd(m, i, k);
+            if !tir_is_int_scalar(m, tir_val_ty(m, iv)) { return "index " + int_to_str(k - 1) + " is not an int scalar"; }
+            let tk: int = tir_ty_kind(m, t);
+            if tk == TTY_STRUCT {
+                let fi: int = tir_const_index(m, iv);
+                if fi < 0 { return "a struct index must be an int constant"; }
+                if fi >= tir_ty_nfields(m, t) { return tir_ty_str(m, t) + " has no field " + int_to_str(fi); }
+                t = tir_ty_field(m, t, fi);
+            } else {
+                if tk == TTY_VEC || tk == TTY_MAT || tk == TTY_ARRAY || tk == TTY_RTARRAY {
+                    t = m.tys[t].a;
+                } else {
+                    return "cannot index into " + tir_ty_str(m, t);
+                }
+            }
+            k = k + 1;
+        }
+        if tir_ty_kind(m, ty) != TTY_PTR || m.tys[ty].a != t || m.tys[ty].b != m.tys[xt].b {
+            return "result " + tir_ty_str(m, ty) + " is not a " + tir_sc_name(m.tys[xt].b) + " pointer to " + tir_ty_str(m, t);
+        }
+        return "";
+    }
+    if op == TOP_RES_ELEM {
+        if on < 1 || !tir_val_ok(m, x) || m.insts[x].op != TOP_GLOBAL {
+            return "needs a buffer, constant or push resource global as its base, got " + tir_ty_str(m, xt);
+        }
+        let rt: int = tir_pointee(m, xt);
+        let rk: int = tir_ty_kind(m, rt);
+        if rk == TTY_BUFFER {
+            if on != 2 { return "a buffer element needs one index"; }
+            if !tir_is_int_scalar(m, yt) { return "index is " + tir_ty_str(m, yt) + ", not an int scalar"; }
+            if tir_ty_kind(m, ty) != TTY_PTR || m.tys[ty].a != m.tys[rt].a || m.tys[ty].b != TSC_STORAGE_BUFFER { return "result " + tir_ty_str(m, ty) + " is not a storage_buffer pointer to the element"; }
+            return "";
+        }
+        if rk == TTY_CONSTANT {
+            if on != 1 { return "a constant buffer takes no index"; }
+            if tir_ty_kind(m, ty) != TTY_PTR || m.tys[ty].a != m.tys[rt].a || m.tys[ty].b != TSC_UNIFORM { return "result " + tir_ty_str(m, ty) + " is not a uniform pointer to the struct"; }
+            return "";
+        }
+        if rk == TTY_PUSH { return tir_verify_push_elem(m, rt, ty, on); }
+        return "needs a buffer or constant resource, got " + tir_ty_str(m, xt);
+    }
+    if op == TOP_BUF_LEN {
+        if on != 1 { return "takes 1 operand, has " + int_to_str(on); }
+        if !tir_val_ok(m, x) || m.insts[x].op != TOP_GLOBAL || tir_ty_kind(m, tir_pointee(m, xt)) != TTY_BUFFER {
+            return "needs a buffer resource global, got " + tir_ty_str(m, xt);
+        }
+        if !tir_is_u32(m, ty) { return "result " + tir_ty_str(m, ty) + " is not u32"; }
+        return "";
+    }
+    if op == TOP_CALL {
+        let g: int = m.insts[i].a;
+        if g < 0 || g >= m.fns.len() { return "calls a function that does not exist"; }
+        if on != m.fns[g].np { return "@" + m.fns[g].name + " takes " + int_to_str(m.fns[g].np) + " argument(s), has " + int_to_str(on); }
+        let k: int = 0;
+        while k < on {
+            let av: int = tir_opnd(m, i, k);
+            let pt: int = m.insts[m.fns[g].p0 + k].ty;
+            if tir_val_ty(m, av) != pt { return "argument " + int_to_str(k) + " is " + tir_ty_str(m, tir_val_ty(m, av)) + ", the parameter is " + tir_ty_str(m, pt); }
+            if tir_ty_kind(m, pt) == TTY_PTR && tir_val_ok(m, av) && m.insts[av].op != TOP_VAR && m.insts[av].op != TOP_PARAM {
+                return "pointer argument " + int_to_str(k) + " must be a var or a pointer parameter";
+            }
+            k = k + 1;
+        }
+        if ty != m.fns[g].ret { return "result " + tir_ty_str(m, ty) + " is not what @" + m.fns[g].name + " returns"; }
+        return "";
+    }
+    if op == TOP_BUILTIN { return tir_builtin_err(m, i); }
+    if op == TOP_ATOMIC {
+        if on != 2 { return "takes 2 operands, has " + int_to_str(on); }
+        if tir_ty_kind(m, xt) != TTY_PTR { return "needs a pointer, got " + tir_ty_str(m, xt); }
+        let sc: int = m.tys[xt].b;
+        if sc != TSC_STORAGE_BUFFER && sc != TSC_WORKGROUP { return "atomics need storage_buffer or workgroup memory, not " + tir_sc_name(sc); }
+        let pt: int = m.tys[xt].a;
+        if !tir_shape(m, pt, TTY_INT, 32, 0 - 1, 1) { return "atomics work on i32 or u32, not " + tir_ty_str(m, pt); }
+        if yt != pt { return "value " + tir_ty_str(m, yt) + " does not match " + tir_ty_str(m, pt); }
+        if m.insts[i].a < TATOM_ADD || m.insts[i].a > TATOM_XCHG { return "unknown atomic op " + int_to_str(m.insts[i].a); }
+        if ty != pt { return "result " + tir_ty_str(m, ty) + " is not " + tir_ty_str(m, pt); }
+        return "";
+    }
+    if op == TOP_IMG_SIZE { return tir_img_size_err(m, i); }
+    if (op == TOP_IMG_FETCH || op == TOP_IMG_READ || op == TOP_IMG_WRITE || op == TOP_IMG_SAMPLE) && tir_ty_img_dims(m, xt) == 3 {
+        return tir_img3d_err(m, i);
+    }
+    if op == TOP_IMG_FETCH || op == TOP_IMG_READ || op == TOP_IMG_WRITE || op == TOP_IMG_SAMPLE {
+        let want: int = TTY_TEX2D;
+        if op == TOP_IMG_READ || op == TOP_IMG_WRITE { want = TTY_RWTEX2D; }
+        if tir_ty_kind(m, xt) != want { return "needs a " + tir_op_name(op) + " image handle, got " + tir_ty_str(m, xt); }
+        let el: int = m.tys[xt].a;
+        if op == TOP_IMG_SAMPLE {
+            if on != 4 { return "takes 4 operands, has " + int_to_str(on); }
+            if tir_ty_kind(m, yt) != TTY_SAMPLER { return "needs a sampler, got " + tir_ty_str(m, yt); }
+            if !tir_is_f32(m, zt, 2) { return "coordinate is " + tir_ty_str(m, zt) + ", not f32x2"; }
+            if !tir_is_f32(m, tir_val_ty(m, tir_opnd(m, i, 3)), 1) { return "lod is not f32"; }
+            if ty != el { return "result " + tir_ty_str(m, ty) + " is not the texel type " + tir_ty_str(m, el); }
+            return "";
+        }
+        if !tir_shape(m, yt, TTY_INT, 32, 0 - 1, 2) { return "coordinate is " + tir_ty_str(m, yt) + ", not i32x2 or u32x2"; }
+        if op == TOP_IMG_WRITE {
+            if on != 3 { return "takes 3 operands, has " + int_to_str(on); }
+            if zt != el { return "writes " + tir_ty_str(m, zt) + " to texels of " + tir_ty_str(m, el); }
+            return "";
+        }
+        if on != 2 { return "takes 2 operands, has " + int_to_str(on); }
+        if ty != el { return "result " + tir_ty_str(m, ty) + " is not the texel type " + tir_ty_str(m, el); }
+        return "";
+    }
+    if op == TOP_RQ_INIT || op == TOP_RQ_PROCEED || op == TOP_RQ_CONFIRM || op == TOP_RQ_GET {
+        if !tir_ptr_rq(m, xt) { return "needs a pointer to a ray_query, got " + tir_ty_str(m, xt); }
+        if op == TOP_RQ_INIT {
+            if on != 8 { return "takes 8 operands, has " + int_to_str(on); }
+            if tir_ty_kind(m, yt) != TTY_ACCEL { return "needs an accel handle, got " + tir_ty_str(m, yt); }
+            if !tir_is_u32(m, zt) || !tir_is_u32(m, tir_val_ty(m, tir_opnd(m, i, 3))) { return "flags and mask are u32"; }
+            if !tir_is_f32(m, tir_val_ty(m, tir_opnd(m, i, 4)), 3) || !tir_is_f32(m, tir_val_ty(m, tir_opnd(m, i, 6)), 3) { return "origin and dir are f32x3"; }
+            if !tir_is_f32(m, tir_val_ty(m, tir_opnd(m, i, 5)), 1) || !tir_is_f32(m, tir_val_ty(m, tir_opnd(m, i, 7)), 1) { return "tmin and tmax are f32"; }
+            return "";
+        }
+        if on != 1 { return "takes 1 operand, has " + int_to_str(on); }
+        if op == TOP_RQ_PROCEED && !tir_is_bool_scalar(m, ty) { return "result " + tir_ty_str(m, ty) + " is not bool"; }
+        if op == TOP_RQ_GET {
+            let w: int = m.insts[i].a;
+            if w < TRQ_TYPE || w > TRQ_BARY { return "unknown ray query field " + int_to_str(w); }
+            let ok: bool = tir_is_u32(m, ty);
+            if w == TRQ_T { ok = tir_is_f32(m, ty, 1); }
+            if w == TRQ_BARY { ok = tir_is_f32(m, ty, 2); }
+            if !ok { return "result " + tir_ty_str(m, ty) + " does not fit " + tir_rq_name(w); }
+        }
+        return "";
+    }
+    if op == TOP_BR_COND {
+        if on != 1 { return "takes 1 operand, has " + int_to_str(on); }
+        if !tir_is_bool_scalar(m, xt) { return "condition is " + tir_ty_str(m, xt) + ", not bool"; }
+        return "";
+    }
+    if op == TOP_RET {
+        let rt: int = m.fns[f].ret;
+        if tir_ty_kind(m, rt) == TTY_VOID {
+            if on != 0 { return "returns a value from a void function"; }
+            return "";
+        }
+        if on != 1 { return "returns nothing from a function returning " + tir_ty_str(m, rt); }
+        if xt != rt { return "returns " + tir_ty_str(m, xt) + " from a function returning " + tir_ty_str(m, rt); }
+        return "";
+    }
+    if op == TOP_BR || op == TOP_UNREACHABLE {
+        if on != 0 { return "takes no operands, has " + int_to_str(on); }
+        return "";
+    }
+    if op == TOP_PHI { return ""; }
+    if op == TOP_SWITCH { return tir_switch_type_err(m, i); }
+    return "unknown op " + int_to_str(op);
+}
+
+fn tir_verify_push_elem(inout m: TMod, rt: int, ty: int, on: int) -> string {
+    if on != 1 { return "a push constant block takes no index"; }
+    if tir_ty_kind(m, ty) != TTY_PTR || m.tys[ty].a != m.tys[rt].a || m.tys[ty].b != TSC_PUSH_CONSTANT {
+        return "result " + tir_ty_str(m, ty) + " is not a push_constant pointer to the struct";
+    }
+    return "";
+}
+
+fn tir_switch_type_err(inout m: TMod, i: int) -> string {
+    if m.insts[i].on != 1 { return "takes 1 operand (the selector), has " + int_to_str(m.insts[i].on); }
+    let st: int = tir_val_ty(m, tir_opnd(m, i, 0));
+    if !tir_shape(m, st, TTY_INT, 32, 0 - 1, 1) { return "selector is " + tir_ty_str(m, st) + ", not a 32-bit int scalar"; }
+    let n: int = tir_switch_n(m, i);
+    if !tir_switch_table_ok(m, i) { return "case table is out of the operand pool"; }
+    let k: int = 0;
+    while k < n {
+        let v: int = tir_switch_lit(m, i, k);
+        if tir_switch_wrap(m, st, v) != v { return "case " + int_to_str(v) + " is not a " + tir_ty_str(m, st) + " value"; }
+        let j: int = 0;
+        while j < k {
+            if tir_switch_lit(m, i, j) == v { return "case " + int_to_str(v) + " appears twice"; }
+            j = j + 1;
+        }
+        k = k + 1;
+    }
+    return "";
+}
+
+fn tir_switch_target_errs(inout m: TMod, f: int, inout c: TCfg, x: int, inout bnum: vec<int>, inout msgs: vec<string>) {
+    let ta: string = tir_target_err(m, f, c, m.insts[x].a, bnum);
+    if ta != "" { msgs.push(ta); }
+    if !tir_switch_table_ok(m, x) { return; }
+    let k: int = 0;
+    while k < tir_switch_n(m, x) {
+        let tk: string = tir_target_err(m, f, c, tir_switch_blk(m, x, k), bnum);
+        if tk != "" { msgs.push(tk); }
+        k = k + 1;
+    }
+}
+
+fn tir_verify_switch(inout m: TMod, f: int, inout c: TCfg, k: int, inout errs: vec<string>) {
+    let b: int = c.bl[k];
+    let where: string = "fn " + m.fns[f].name + " ^" + int_to_str(k);
+    let ml: int = tir_cfg_local(m, c, m.blks[b].merge);
+    let j: int = 0;
+    while j < c.sn[k] {
+        let s: int = c.succ[c.sp0[k] + j];
+        if s != ml && (c.pn[s] != 1 || c.pred[c.pp0[s]] != k) {
+            errs.push(where + ": switch target ^" + int_to_str(s) + " is entered from outside its switch (a case does not fall through)");
+        }
+        j = j + 1;
+    }
+}
+
+fn tir_verify_phi(inout m: TMod, f: int, inout c: TCfg, k: int, x: int, inout num: vec<int>, inout bnum: vec<int>, inout msgs: vec<string>) {
+    let on: int = m.insts[x].on;
+    if on % 2 != 0 { msgs.push("operands do not come in (value, block) pairs"); }
+    let n: int = on / 2;
+    if n != c.pn[k] { msgs.push(int_to_str(n) + " incoming value(s) for " + int_to_str(c.pn[k]) + " predecessor(s)"); }
+    let j: int = 0;
+    while j < n {
+        let v: int = tir_phi_val(m, x, j);
+        let from: int = tir_phi_from(m, x, j);
+        let fl: int = tir_cfg_local(m, c, from);
+        if fl < 0 {
+            msgs.push("incoming block " + tir_blk_ref(m, f, from, bnum) + " is not a block of this function");
+        } else {
+            if !tir_cfg_is_pred(c, fl, k) { msgs.push("^" + int_to_str(fl) + " is not a predecessor"); }
+            let d: int = 0;
+            while d < j {
+                if tir_phi_from(m, x, d) == from { msgs.push("two values for ^" + int_to_str(fl)); }
+                d = d + 1;
+            }
+            let msg: string = tir_phi_use_err(m, f, c, v, fl, num);
+            if msg != "" { msgs.push(msg); }
+        }
+        if tir_val_ok(m, v) && tir_val_ty(m, v) != m.insts[x].ty {
+            msgs.push("incoming " + tir_val_str(m, f, v, num) + " is " + tir_ty_str(m, tir_val_ty(m, v)) + ", the phi is " + tir_ty_str(m, m.insts[x].ty));
+        }
+        j = j + 1;
+    }
+}
+
+fn tir_at_fill(inout at: vec<int>, n: int) {
+    while at.len() < n { at.push(0 - 1); }
+}
+
+fn tir_verify_block(inout m: TMod, f: int, inout c: TCfg, k: int, inout num: vec<int>, inout bnum: vec<int>, inout pos: vec<int>, inout errs: vec<string>, inout at: vec<int>) {
+    let b: int = c.bl[k];
+    if m.blks[b].first < 0 {
+        errs.push("fn " + m.fns[f].name + " ^" + int_to_str(k) + ": empty block (it needs at least a terminator)");
+        return;
+    }
+    let seen_other: bool = false;
+    let seen_novar: bool = false;
+    let msgs: vec<string> = vec_new();
+    let x: int = m.blks[b].first;
+    while x >= 0 {
+        let op: int = m.insts[x].op;
+        msgs.clear();
+        if m.insts[x].blk != b || m.insts[x].func != f { msgs.push("linked into a block it does not belong to"); }
+        if tir_is_module_op(op) || op == TOP_PARAM { msgs.push("module-level instruction inside a block"); }
+        if op == TOP_PHI {
+            if seen_other { msgs.push("phi after a non-phi instruction"); }
+        } else {
+            seen_other = true;
+        }
+        if op == TOP_VAR {
+            if k != 0 {
+                msgs.push("var outside the entry block");
+            } else {
+                if seen_novar { msgs.push("var after other instructions"); }
+            }
+        } else {
+            seen_novar = true;
+        }
+        if tir_is_term(op) && x != m.blks[b].last { msgs.push("terminator in the middle of a block"); }
+        if op == TOP_PHI {
+            tir_verify_phi(m, f, c, k, x, num, bnum, msgs);
+        } else {
+            let j: int = 0;
+            while j < m.insts[x].on {
+                let msg: string = tir_use_err(m, f, c, k, x, tir_opnd(m, x, j), num, pos);
+                if msg != "" { msgs.push(msg); }
+                j = j + 1;
+            }
+        }
+        if op == TOP_BR || op == TOP_BR_COND {
+            let ta: string = tir_target_err(m, f, c, m.insts[x].a, bnum);
+            if ta != "" { msgs.push(ta); }
+            if op == TOP_BR_COND {
+                let tb: string = tir_target_err(m, f, c, m.insts[x].b, bnum);
+                if tb != "" { msgs.push(tb); }
+            }
+        }
+        if op == TOP_SWITCH { tir_switch_target_errs(m, f, c, x, bnum, msgs); }
+        let te: string = tir_type_err(m, f, x, num);
+        if te != "" { msgs.push(te); }
+        if msgs.len() > 0 {
+            let head: string = "fn " + m.fns[f].name + " ^" + int_to_str(k) + ": " + tir_inst_head(m, f, x, num);
+            let q: int = 0;
+            while q < msgs.len() {
+                tir_at_fill(at, errs.len());
+                errs.push(head + ": " + msgs[q]);
+                at.push(m.insts[x].src);
+                q = q + 1;
+            }
+        }
+        x = m.insts[x].next;
+    }
+    let last: int = m.blks[b].last;
+    if !tir_is_term(m.insts[last].op) { errs.push("fn " + m.fns[f].name + " ^" + int_to_str(k) + ": block does not end in a terminator"); }
+}
+
+fn tir_is_loop_exit(inout m: TMod, inout c: TCfg, k: int, tgt: int) -> bool {
+    if tgt < 0 || !tir_cfg_reachable(c, k) { return false; }
+    let h: int = c.idom[k];
+    while h >= 0 {
+        let hb: int = c.bl[h];
+        if m.blks[hb].hdr == THDR_LOOP {
+            if tir_cfg_local(m, c, m.blks[hb].merge) == tgt || tir_cfg_local(m, c, m.blks[hb].cont) == tgt { return true; }
+        }
+        if h == 0 { return false; }
+        h = c.idom[h];
+    }
+    return false;
+}
+
+fn tir_verify_header(inout m: TMod, f: int, inout c: TCfg, k: int, inout merge_of: vec<int>, inout bnum: vec<int>, inout errs: vec<string>) {
+    let b: int = c.bl[k];
+    let where: string = "fn " + m.fns[f].name + " ^" + int_to_str(k);
+    let hdr: int = m.blks[b].hdr;
+    let last: int = m.blks[b].last;
+    let lop: int = 0;
+    if last >= 0 { lop = m.insts[last].op; }
+    let live: bool = tir_cfg_reachable(c, k);
+    if hdr == THDR_NONE && lop == TOP_SWITCH {
+        errs.push(where + ": a switch must end a selection header (selection_merge before it)");
+    }
+    if hdr == THDR_NONE {
+        if lop == TOP_BR_COND && live {
+            let tl: int = tir_cfg_local(m, c, m.insts[last].a);
+            let el: int = tir_cfg_local(m, c, m.insts[last].b);
+            if tl != el && !tir_is_loop_exit(m, c, k, tl) && !tir_is_loop_exit(m, c, k, el) {
+                errs.push(where + ": br_cond outside a header must break or continue (one target must be the merge or continue target of an enclosing loop)");
+            }
+        }
+        return;
+    }
+    let ml: int = tir_cfg_local(m, c, m.blks[b].merge);
+    if ml < 0 {
+        errs.push(where + ": merge block " + tir_blk_ref(m, f, m.blks[b].merge, bnum) + " is not a block of this function");
+    } else {
+        if ml == k { errs.push(where + ": a header cannot be its own merge block"); }
+        if merge_of[ml] >= 0 {
+            errs.push(where + ": ^" + int_to_str(ml) + " is already the merge block of ^" + int_to_str(merge_of[ml]));
+        } else {
+            merge_of[ml] = k;
+        }
+        if live && tir_cfg_reachable(c, ml) && !tir_cfg_dominates(c, k, ml) {
+            errs.push(where + ": header does not dominate its merge block ^" + int_to_str(ml));
+        }
+    }
+    if hdr == THDR_SELECTION {
+        if lop != TOP_BR_COND && lop != TOP_SWITCH { errs.push(where + ": a selection header must end in br_cond"); }
+        if lop == TOP_SWITCH && live { tir_verify_switch(m, f, c, k, errs); }
+        return;
+    }
+    let cl: int = tir_cfg_local(m, c, m.blks[b].cont);
+    if cl < 0 {
+        errs.push(where + ": continue target " + tir_blk_ref(m, f, m.blks[b].cont, bnum) + " is not a block of this function");
+    } else {
+        if cl == ml { errs.push(where + ": merge block and continue target are the same block ^" + int_to_str(cl)); }
+        if live && tir_cfg_reachable(c, cl) && !tir_cfg_dominates(c, k, cl) {
+            errs.push(where + ": header does not dominate its continue target ^" + int_to_str(cl));
+        }
+    }
+    if lop != TOP_BR && lop != TOP_BR_COND { errs.push(where + ": a loop header must end in br or br_cond"); }
+    if !live { return; }
+    if lop == TOP_BR_COND {
+        let tl: int = tir_cfg_local(m, c, m.insts[last].a);
+        let el: int = tir_cfg_local(m, c, m.insts[last].b);
+        let own: bool = tl == ml || tl == cl || el == ml || el == cl;
+        if tl != el && !own && !tir_is_loop_exit(m, c, k, tl) && !tir_is_loop_exit(m, c, k, el) {
+            errs.push(where + ": a loop header's br_cond must reach its merge block or continue target on one side");
+        }
+    }
+    let nback: int = 0;
+    let bp: int = 0 - 1;
+    let j: int = 0;
+    while j < c.pn[k] {
+        let p: int = c.pred[c.pp0[k] + j];
+        if tir_cfg_reachable(c, p) && tir_cfg_dominates(c, k, p) {
+            nback = nback + 1;
+            bp = p;
+        }
+        j = j + 1;
+    }
+    if nback == 0 && cl >= 0 && !tir_cfg_reachable(c, cl) && c.sn[cl] == 1 && c.succ[c.sp0[cl]] == k {
+        return;
+    }
+    if nback == 0 && tir_cfg_reachable(c, cl) && tir_step_stops(m, c, k) { return; }
+    if nback != 1 {
+        errs.push(where + ": loop header has " + int_to_str(nback) + " back edges (needs exactly one)");
+        return;
+    }
+    if cl >= 0 && !tir_cfg_dominates(c, cl, bp) {
+        errs.push(where + ": back edge from ^" + int_to_str(bp) + " is outside the continue construct of ^" + int_to_str(cl));
+    }
+}
+
+fn tir_step_stops(inout m: TMod, inout c: TCfg, k: int) -> bool {
+    let b: int = c.bl[k];
+    let ml: int = tir_cfg_local(m, c, m.blks[b].merge);
+    let seen: vec<int> = tir_ints(c.nb, 0);
+    let work: vec<int> = vec_new();
+    work.push(tir_cfg_local(m, c, m.blks[b].cont));
+    let i: int = 0;
+    while i < work.len() {
+        let x: int = work[i];
+        i = i + 1;
+        if x == ml { return false; }
+        if seen[x] != 0 { continue; }
+        seen[x] = 1;
+        let last: int = m.blks[c.bl[x]].last;
+        if last < 0 || m.insts[last].op == TOP_RET { return false; }
+        let j: int = 0;
+        while j < c.sn[x] {
+            work.push(c.succ[c.sp0[x] + j]);
+            j = j + 1;
+        }
+    }
+    return true;
+}
+
+fn tir_verify_back_edges(inout m: TMod, f: int, inout c: TCfg, k: int, inout errs: vec<string>) {
+    if !tir_cfg_reachable(c, k) { return; }
+    let j: int = 0;
+    while j < c.sn[k] {
+        let s: int = c.succ[c.sp0[k] + j];
+        if tir_cfg_dominates(c, s, k) && m.blks[c.bl[s]].hdr != THDR_LOOP {
+            errs.push("fn " + m.fns[f].name + " ^" + int_to_str(k) + ": back edge to ^" + int_to_str(s) + ", which is not a loop header");
+        }
+        j = j + 1;
+    }
+}
+
+fn tir_verify_fn(inout m: TMod, f: int, inout num: vec<int>, inout bnum: vec<int>, inout pos: vec<int>, inout errs: vec<string>, inout at: vec<int>) {
+    tir_number_fn(m, f, num, bnum, pos);
+    let where: string = "fn " + m.fns[f].name;
+    if m.fns[f].bfirst < 0 {
+        errs.push(where + ": has no blocks");
+        return;
+    }
+    if m.fns[f].kernel {
+        if tir_ty_kind(m, m.fns[f].ret) != TTY_VOID { errs.push(where + ": a kernel returns void"); }
+        if m.fns[f].np != 0 { errs.push(where + ": a kernel takes no parameters (system values are input globals)"); }
+    }
+    let i: int = 0;
+    while i < m.fns[f].np {
+        let pt: int = m.insts[m.fns[f].p0 + i].ty;
+        if !tir_ty_ok(m, pt) || tir_ty_kind(m, pt) == TTY_VOID { errs.push(where + ": parameter " + int_to_str(i) + " has no value type"); }
+        if tir_ty_kind(m, pt) == TTY_PTR && m.tys[pt].b != TSC_FUNCTION { errs.push(where + ": pointer parameter " + int_to_str(i) + " must point to function memory"); }
+        i = i + 1;
+    }
+    let c: TCfg = tir_cfg(m, f);
+    if c.nb > 0 && c.pn[0] > 0 { errs.push(where + " ^0: the entry block is a branch target"); }
+    let merge_of: vec<int> = tir_ints(c.nb, 0 - 1);
+    let k: int = 0;
+    while k < c.nb {
+        tir_verify_block(m, f, c, k, num, bnum, pos, errs, at);
+        k = k + 1;
+    }
+    k = 0;
+    while k < c.nb {
+        tir_verify_header(m, f, c, k, merge_of, bnum, errs);
+        tir_verify_back_edges(m, f, c, k, errs);
+        k = k + 1;
+    }
+    tir_verify_sel_cont(m, f, c, errs);
+}
+
+fn tir_verify_sel_cont(inout m: TMod, f: int, inout c: TCfg, inout errs: vec<string>) {
+    let cont_of: vec<int> = tir_ints(c.nb, 0 - 1);
+    let k: int = 0;
+    while k < c.nb {
+        let b: int = c.bl[k];
+        if m.blks[b].hdr == THDR_LOOP {
+            let cl: int = tir_cfg_local(m, c, m.blks[b].cont);
+            if cl >= 0 && cont_of[cl] < 0 { cont_of[cl] = k; }
+        }
+        k = k + 1;
+    }
+    k = 0;
+    while k < c.nb {
+        let b: int = c.bl[k];
+        if m.blks[b].hdr == THDR_SELECTION && tir_cfg_reachable(c, k) {
+            let ml: int = tir_cfg_local(m, c, m.blks[b].merge);
+            if ml >= 0 && cont_of[ml] >= 0 {
+                errs.push("fn " + m.fns[f].name + " ^" + int_to_str(k) + ": the selection merge ^" + int_to_str(ml) + " is the continue target of loop ^" + int_to_str(cont_of[ml]) + " (give the body its own block that branches to the continue target)");
+            }
+        }
+        k = k + 1;
+    }
+}
+
+fn tir_verify(inout m: TMod) -> vec<string> {
+    let at: vec<int> = vec_new();
+    return tir_verify_src(m, at);
+}
+
+fn tir_verify_src(inout m: TMod, inout at: vec<int>) -> vec<string> {
+    let errs: vec<string> = vec_new();
+    let num: vec<int> = tir_ints(m.insts.len(), 0 - 1);
+    let pos: vec<int> = tir_ints(m.insts.len(), 0 - 1);
+    let bnum: vec<int> = tir_ints(m.blks.len(), 0 - 1);
+    tir_verify_types(m, errs);
+    tir_verify_module(m, errs, num);
+    let f: int = 0;
+    while f < m.fns.len() {
+        tir_verify_fn(m, f, num, bnum, pos, errs, at);
+        f = f + 1;
+    }
+    tir_at_fill(at, errs.len());
+    return errs;
+}
+
+fn tir_verify_one(inout m: TMod, f: int) -> vec<string> {
+    let errs: vec<string> = vec_new();
+    let num: vec<int> = tir_ints(m.insts.len(), 0 - 1);
+    let pos: vec<int> = tir_ints(m.insts.len(), 0 - 1);
+    let bnum: vec<int> = tir_ints(m.blks.len(), 0 - 1);
+    let at: vec<int> = vec_new();
+    tir_verify_module(m, errs, num);
+    tir_verify_fn(m, f, num, bnum, pos, errs, at);
+    return errs;
+}

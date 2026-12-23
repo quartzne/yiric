@@ -1,0 +1,61 @@
+resource outi: buffer<int>;
+resource outf: buffer<float>;
+resource src: buffer<int>;
+
+struct Pair { a: int, b: int }
+
+const K = J * 2;
+const J = 3;
+const A = B + 1;
+const B = C * 2;
+const C = 5;
+const FROM_ID: int = dtid + 1;
+const dtid = 40;
+const FROM_BUF = src[1];
+const CALLED = twice(J);
+const P = Pair(J, C);
+const FROM_FIELD = P.b * 10;
+const TABLE = float[3](S, 2.0, S * 2.0);
+const S = 0.5;
+const GATE: bool = ON && src[0] > 1;
+const ON = true;
+
+fn twice(x: int) -> int {
+    return x * 2 + J;
+}
+
+fn by_param(J: int) -> int {
+    return K + J;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn scope(@dispatch_id dtid: uint3) {
+    let J = 100;
+    outi[0] = K + J;
+    outi[1] = by_param(7);
+    let sum = 0;
+    for (let C = 0; C < 4; C += 1) {
+        sum += A;
+    }
+    outi[2] = sum;
+    outi[3] = FROM_ID + int(dtid.x);
+    if dtid.x > 1u {
+        let C = 1000;
+        let x = 9;
+        outi[4] = A + CALLED + C + x;
+    }
+    let src = 7;
+    outi[5] = FROM_BUF + src;
+    let P = Pair(1, 2);
+    outi[6] = FROM_FIELD + P.b;
+    let S = 8.0;
+    outf[0] = TABLE[dtid.y] + S;
+    let ON = false;
+    let i = 0;
+    while GATE && i < 3 {
+        i += 1;
+    }
+    outi[7] = i;
+    if ON { outi[8] = 1; }
+}

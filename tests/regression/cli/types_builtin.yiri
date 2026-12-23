@@ -1,0 +1,12 @@
+resource out_f: buffer<float>;
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let p = float3(1.0, 2.0, 3.0);
+    let n = normalize(p);
+    let l = length(n);
+    let m = max(l, 0.5);
+    let c = clamp(p, float3(0.0, 0.0, 0.0), float3(1.0, 1.0, 1.0));
+    let q = isnan(l);
+    out_f[d.x] = q ? 0.0 : dot(c, n) + m;
+}

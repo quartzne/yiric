@@ -1,0 +1,12 @@
+resource out_buf: buffer<uint>;
+
+fn addup(t2: uint, t3: uint) -> uint {
+    return t2 + t3;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let t5 = 7u;
+    out_buf[d.x] = addup(t5, 6u);
+}

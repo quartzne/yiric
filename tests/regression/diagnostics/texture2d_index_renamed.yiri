@@ -1,0 +1,7 @@
+resource albedo: texture2d<float4>;
+resource samp: sampler;
+@kernel
+@numthreads(8, 8, 1)
+fn k(@dispatch_id d: uint3) {
+    let x = albedo[uint2(0u, 0u)];
+}

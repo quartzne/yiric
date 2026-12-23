@@ -1,0 +1,5 @@
+module cli_host;
+
+fn main() -> int {
+    return 0;
+}

@@ -1,0 +1,116 @@
+; entry hitscan
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 67
+; Schema: 0
+               OpCapability Shader
+               OpCapability RayQueryKHR
+               OpExtension "SPV_KHR_ray_query"
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %16 "hitscan" %3 %9 %10 %11 %15
+               OpExecutionMode %16 LocalSize 64 1 1
+               OpName %3 "scene"
+               OpName %7 "buffer<f32x4>"
+               OpName %9 "origins"
+               OpName %10 "dirs"
+               OpName %11 "hits"
+               OpName %15 "dispatch_id"
+               OpName %16 "hitscan"
+               OpName %31 "q"
+               OpDecorate %3 Binding 0
+               OpDecorate %3 DescriptorSet 0
+               OpDecorate %6 ArrayStride 16
+               OpDecorate %7 Block
+               OpMemberDecorate %7 0 Offset 0
+               OpDecorate %9 Binding 1
+               OpDecorate %9 DescriptorSet 0
+               OpDecorate %10 Binding 2
+               OpDecorate %10 DescriptorSet 0
+               OpDecorate %11 Binding 3
+               OpDecorate %11 DescriptorSet 0
+               OpDecorate %15 BuiltIn GlobalInvocationId
+          %1 = OpTypeAccelerationStructureKHR
+          %2 = OpTypePointer UniformConstant %1
+          %3 = OpVariable %2 UniformConstant
+          %4 = OpTypeFloat 32
+          %5 = OpTypeVector %4 4
+          %6 = OpTypeRuntimeArray %5
+          %7 = OpTypeStruct %6
+          %8 = OpTypePointer StorageBuffer %7
+          %9 = OpVariable %8 StorageBuffer
+         %10 = OpVariable %8 StorageBuffer
+         %11 = OpVariable %8 StorageBuffer
+         %12 = OpTypeInt 32 0
+         %13 = OpTypeVector %12 3
+         %14 = OpTypePointer Input %13
+         %15 = OpVariable %14 Input
+         %27 = OpTypeVoid
+         %28 = OpTypeFunction %27
+         %29 = OpTypeRayQueryKHR
+         %30 = OpTypePointer Function %29
+         %34 = OpTypePointer StorageBuffer %5
+         %35 = OpTypeInt 32 1
+         %36 = OpConstant %35 0
+         %41 = OpTypeVector %4 3
+         %45 = OpConstant %12 0
+         %46 = OpConstant %12 255
+         %47 = OpConstant %4 0.00100000004749745
+         %48 = OpConstant %4 1000
+         %49 = OpTypeBool
+         %53 = OpConstant %12 1
+         %61 = OpConstant %4 0
+         %65 = OpConstant %4 -1
+         %66 = OpConstantComposite %5 %65 %61 %61 %61
+         %16 = OpFunction %27 None %28
+         %17 = OpLabel
+         %31 = OpVariable %30 Function
+         %32 = OpLoad %13 %15
+         %33 = OpCompositeExtract %12 %32 0
+         %37 = OpAccessChain %34 %9 %36 %33
+         %38 = OpLoad %5 %37
+         %39 = OpAccessChain %34 %10 %36 %33
+         %40 = OpLoad %5 %39
+         %42 = OpVectorShuffle %41 %38 %38 0 1 2
+         %43 = OpVectorShuffle %41 %40 %40 0 1 2
+         %44 = OpLoad %1 %3
+               OpRayQueryInitializeKHR %31 %44 %45 %46 %42 %47 %43 %48
+               OpBranch %18
+         %18 = OpLabel
+         %50 = OpRayQueryProceedKHR %49 %31
+               OpLoopMerge %23 %22 None
+               OpBranchConditional %50 %19 %23
+         %19 = OpLabel
+         %51 = OpRayQueryGetIntersectionTypeKHR %12 %31 %45
+         %52 = OpIEqual %49 %51 %45
+               OpSelectionMerge %21 None
+               OpBranchConditional %52 %20 %21
+         %20 = OpLabel
+               OpRayQueryConfirmIntersectionKHR %31
+               OpBranch %21
+         %21 = OpLabel
+               OpBranch %22
+         %22 = OpLabel
+               OpBranch %18
+         %23 = OpLabel
+         %54 = OpRayQueryGetIntersectionTypeKHR %12 %31 %53
+         %55 = OpIEqual %49 %54 %53
+               OpSelectionMerge %26 None
+               OpBranchConditional %55 %24 %25
+         %24 = OpLabel
+         %56 = OpRayQueryGetIntersectionTKHR %4 %31 %53
+         %57 = OpRayQueryGetIntersectionPrimitiveIndexKHR %12 %31 %53
+         %58 = OpRayQueryGetIntersectionInstanceIdKHR %12 %31 %53
+         %59 = OpConvertUToF %4 %58
+         %60 = OpConvertUToF %4 %57
+         %62 = OpCompositeConstruct %5 %56 %59 %60 %61
+         %63 = OpAccessChain %34 %11 %36 %33
+               OpStore %63 %62
+               OpBranch %26
+         %25 = OpLabel
+         %64 = OpAccessChain %34 %11 %36 %33
+               OpStore %64 %66
+               OpBranch %26
+         %26 = OpLabel
+               OpReturn
+               OpFunctionEnd

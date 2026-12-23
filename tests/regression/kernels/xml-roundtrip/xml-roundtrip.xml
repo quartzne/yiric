@@ -1,0 +1,153 @@
+<yiri version="1.0">
+  <struct name="Surface">
+    <field name="albedo">
+      <type name="float3" />
+    </field>
+    <field name="roughness">
+      <type name="float" />
+    </field>
+  </struct>
+  <resource name="src">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="dst">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <const name="GAIN">
+    <lit kind="float" value="1.5" />
+  </const>
+  <fn name="surface_of">
+    <param name="v" inout="false">
+      <type name="float4" />
+    </param>
+    <returns>
+      <type name="Surface" />
+    </returns>
+    <body>
+      <return>
+        <call callee="Surface">
+          <arg>
+            <call callee="float3">
+              <arg>
+                <member name="x">
+                  <ident name="v" />
+                </member>
+              </arg>
+              <arg>
+                <member name="y">
+                  <ident name="v" />
+                </member>
+              </arg>
+              <arg>
+                <member name="z">
+                  <ident name="v" />
+                </member>
+              </arg>
+            </call>
+          </arg>
+          <arg>
+            <member name="w">
+              <ident name="v" />
+            </member>
+          </arg>
+        </call>
+      </return>
+    </body>
+  </fn>
+  <fn name="tone">
+    <param name="s" inout="false">
+      <type name="Surface" />
+    </param>
+    <returns>
+      <type name="float3" />
+    </returns>
+    <body>
+      <return>
+        <binary op="mul">
+          <binary op="mul">
+            <member name="albedo">
+              <ident name="s" />
+            </member>
+            <binary op="sub">
+              <lit kind="float" value="1.0" />
+              <member name="roughness">
+                <ident name="s" />
+              </member>
+            </binary>
+          </binary>
+          <ident name="GAIN" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="xml_roundtrip">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="idx">
+        <member name="x">
+          <ident name="dtid" />
+        </member>
+      </let>
+      <let name="surf">
+        <call callee="surface_of">
+          <arg>
+            <index>
+              <ident name="src" />
+              <ident name="idx" />
+            </index>
+          </arg>
+        </call>
+      </let>
+      <let name="c">
+        <call callee="tone">
+          <arg>
+            <ident name="surf" />
+          </arg>
+        </call>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="dst" />
+            <ident name="idx" />
+          </index>
+        </target>
+        <value>
+          <call callee="float4">
+            <arg>
+              <member name="x">
+                <ident name="c" />
+              </member>
+            </arg>
+            <arg>
+              <member name="y">
+                <ident name="c" />
+              </member>
+            </arg>
+            <arg>
+              <member name="z">
+                <ident name="c" />
+              </member>
+            </arg>
+            <arg>
+              <lit kind="float" value="1.0" />
+            </arg>
+          </call>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

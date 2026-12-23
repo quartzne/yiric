@@ -1,0 +1,71 @@
+import dnlib;
+
+resource camera: constant<CameraParams>;
+resource in_radiance: buffer<float4>;
+resource in_position: buffer<float4>;
+resource in_albedo: buffer<float4>;
+resource tmp_ping: buffer<float4>;
+resource tmp_ill: buffer<float4>;
+resource tmp_color: buffer<float4>;
+
+fn dn_shade(i: uint, raw: float3, sky: bool) -> float3 {
+    if sky { return raw; }
+    return tmp_ping[i].xyz * dn_demod(in_albedo[i].xyz);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn dn_resolve(@dispatch_id dtid: uint3) {
+    let w = uint(camera.params.x);
+    let h = uint(camera.params.y);
+    let npx = w * h;
+    let i = dtid.x;
+    if i >= npx { return; }
+
+    if camera.tuning2.x > 0.5 {
+        let x = i % w;
+        let y = i / w;
+        let hw = w / 2u;
+        let hh = h / 2u;
+        let qx = x >= hw ? 1u : 0u;
+        let qy = y >= hh ? 1u : 0u;
+        let j = min(((y - qy * hh) * 2u) * w + (x - qx * hw) * 2u, npx - 1u);
+        let sky = in_position[j].w < 0.5;
+        let d = float3(0.0, 0.0, 0.0);
+        if qy == 0u {
+            if qx == 0u {
+                d = dn_shade(j, in_radiance[j].xyz, sky);
+            } else {
+                d = tmp_ill[j].xyz * dn_demod(in_albedo[j].xyz);
+            }
+        } else {
+            if qx == 0u {
+                let s = sqrt(max(tmp_ping[j].w, 0.0)) * 8.0;
+                d = float3(s, s, s);
+            } else {
+                let n = tmp_ill[j].w / 64.0;
+                d = float3(n, n, n);
+            }
+        }
+        if !dn_finite3(d) { d = float3(0.0, 0.0, 0.0); }
+        tmp_color[i] = float4(d.x, d.y, d.z, 0.0);
+        return;
+    }
+
+    let raw = in_radiance[i].xyz;
+    let hit = in_position[i].w >= 0.5;
+    let col = raw;
+    if hit {
+        col = tmp_ping[i].xyz * dn_demod(in_albedo[i].xyz);
+    }
+    if !dn_finite3(col) {
+        col = raw;
+        if !dn_finite3(col) {
+            col = tmp_ill[i].xyz;
+            if hit { col = col * dn_demod(in_albedo[i].xyz); }
+        }
+        if !dn_finite3(col) { col = float3(0.0, 0.0, 0.0); }
+    }
+    col = max(col, float3(0.0, 0.0, 0.0));
+    tmp_color[i] = float4(col.x, col.y, col.z, 0.0);
+}

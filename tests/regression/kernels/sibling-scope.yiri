@@ -1,0 +1,23 @@
+resource src: buffer<float4>;
+resource dst: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn scopes(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let acc = float3(0.0, 0.0, 0.0);
+
+    for (let i = 0; i < 4; i += 1) {
+        if idx > 0u {
+            let n = normalize(src[idx].xyz);
+            acc += n;
+        }
+    }
+
+    if idx < 8u {
+        let n = float(idx) + 1.0;
+        acc = acc / n;
+    }
+
+    dst[idx] = float4(acc.x, acc.y, acc.z, 1.0);
+}

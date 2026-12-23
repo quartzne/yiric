@@ -1,0 +1,17 @@
+struct Node {
+    value: float,
+    next: Node,
+}
+
+struct Holder {
+    node: Node,
+}
+
+resource values: buffer<float>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let h: Holder;
+    values[d.x] = h.node.value;
+}

@@ -1,0 +1,9 @@
+resource out_buf: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn mark(@dispatch_id dtid: uint3) {
+    @uniform let tile = 64u;
+    let idx = dtid.x;
+    out_buf[idx] = (idx / tile) * tile;
+}

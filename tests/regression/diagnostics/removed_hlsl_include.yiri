@@ -1,0 +1,12 @@
+resource out_f: buffer<float>;
+
+fn helper(i: uint) -> float {
+    return float(i);
+}
+
+@hlsl_include("foreign.h")
+@kernel
+@numthreads(64, 1, 1)
+fn go(@dispatch_id d: uint3) {
+    out_f[d.x] = helper(d.x);
+}

@@ -1,0 +1,16 @@
+resource outf: buffer<float>;
+resource pairs: buffer<float, uint>;
+resource scale: constant<float>;
+
+struct Shade {
+    name: string, tint: Colour,
+    marks: vec<int>,
+    roughness: float, seen: map<int>,
+    level: lod<float>,
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outf[d.x] = 1.0;
+}

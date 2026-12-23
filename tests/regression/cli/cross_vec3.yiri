@@ -1,0 +1,14 @@
+const UP = cross(float3(1.0, 0.0, 0.0), float3(0.0, 1.0, 0.0));
+
+resource a: buffer<float4>;
+resource n: buffer<int4>;
+resource out_buf: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let v = cross(a[0].xyz, a[1].xyz);
+    let s = cross(a[0].xyz, 1.0);
+    let i = cross(n[0].xyz, n[1].xyz);
+    out_buf[d.x] = float4(v + s + float3(i), UP.z);
+}

@@ -1,0 +1,1140 @@
+resource a: buffer<float>;
+resource o: buffer<float>;
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let x = a[d.x];
+    o[d.x] =
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(sin(
+    x
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))))
+    ))))))))))))))))))));
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { if x > 0.5 { 
+    o[d.x] = 1.0;
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    } } } } } } } }
+    if x > 0.0 {
+        o[d.x] = 0.0;
+    } else if x > 1.0 {
+        o[d.x] = 1.0;
+    } else if x > 2.0 {
+        o[d.x] = 2.0;
+    } else if x > 3.0 {
+        o[d.x] = 3.0;
+    } else if x > 4.0 {
+        o[d.x] = 4.0;
+    } else if x > 5.0 {
+        o[d.x] = 5.0;
+    } else if x > 6.0 {
+        o[d.x] = 6.0;
+    } else if x > 7.0 {
+        o[d.x] = 7.0;
+    } else if x > 8.0 {
+        o[d.x] = 8.0;
+    } else if x > 9.0 {
+        o[d.x] = 9.0;
+    } else if x > 10.0 {
+        o[d.x] = 10.0;
+    } else if x > 11.0 {
+        o[d.x] = 11.0;
+    } else if x > 12.0 {
+        o[d.x] = 12.0;
+    } else if x > 13.0 {
+        o[d.x] = 13.0;
+    } else if x > 14.0 {
+        o[d.x] = 14.0;
+    } else if x > 15.0 {
+        o[d.x] = 15.0;
+    } else if x > 16.0 {
+        o[d.x] = 16.0;
+    } else if x > 17.0 {
+        o[d.x] = 17.0;
+    } else if x > 18.0 {
+        o[d.x] = 18.0;
+    } else if x > 19.0 {
+        o[d.x] = 19.0;
+    } else if x > 20.0 {
+        o[d.x] = 20.0;
+    } else if x > 21.0 {
+        o[d.x] = 21.0;
+    } else if x > 22.0 {
+        o[d.x] = 22.0;
+    } else if x > 23.0 {
+        o[d.x] = 23.0;
+    } else if x > 24.0 {
+        o[d.x] = 24.0;
+    } else if x > 25.0 {
+        o[d.x] = 25.0;
+    } else if x > 26.0 {
+        o[d.x] = 26.0;
+    } else if x > 27.0 {
+        o[d.x] = 27.0;
+    } else if x > 28.0 {
+        o[d.x] = 28.0;
+    } else if x > 29.0 {
+        o[d.x] = 29.0;
+    } else if x > 30.0 {
+        o[d.x] = 30.0;
+    } else if x > 31.0 {
+        o[d.x] = 31.0;
+    } else if x > 32.0 {
+        o[d.x] = 32.0;
+    } else if x > 33.0 {
+        o[d.x] = 33.0;
+    } else if x > 34.0 {
+        o[d.x] = 34.0;
+    } else if x > 35.0 {
+        o[d.x] = 35.0;
+    } else if x > 36.0 {
+        o[d.x] = 36.0;
+    } else if x > 37.0 {
+        o[d.x] = 37.0;
+    } else if x > 38.0 {
+        o[d.x] = 38.0;
+    } else if x > 39.0 {
+        o[d.x] = 39.0;
+    } else if x > 40.0 {
+        o[d.x] = 40.0;
+    } else if x > 41.0 {
+        o[d.x] = 41.0;
+    } else if x > 42.0 {
+        o[d.x] = 42.0;
+    } else if x > 43.0 {
+        o[d.x] = 43.0;
+    } else if x > 44.0 {
+        o[d.x] = 44.0;
+    } else if x > 45.0 {
+        o[d.x] = 45.0;
+    } else if x > 46.0 {
+        o[d.x] = 46.0;
+    } else if x > 47.0 {
+        o[d.x] = 47.0;
+    } else if x > 48.0 {
+        o[d.x] = 48.0;
+    } else if x > 49.0 {
+        o[d.x] = 49.0;
+    } else if x > 50.0 {
+        o[d.x] = 50.0;
+    } else if x > 51.0 {
+        o[d.x] = 51.0;
+    } else if x > 52.0 {
+        o[d.x] = 52.0;
+    } else if x > 53.0 {
+        o[d.x] = 53.0;
+    } else if x > 54.0 {
+        o[d.x] = 54.0;
+    } else if x > 55.0 {
+        o[d.x] = 55.0;
+    } else if x > 56.0 {
+        o[d.x] = 56.0;
+    } else if x > 57.0 {
+        o[d.x] = 57.0;
+    } else if x > 58.0 {
+        o[d.x] = 58.0;
+    } else if x > 59.0 {
+        o[d.x] = 59.0;
+    } else if x > 60.0 {
+        o[d.x] = 60.0;
+    } else if x > 61.0 {
+        o[d.x] = 61.0;
+    } else if x > 62.0 {
+        o[d.x] = 62.0;
+    } else if x > 63.0 {
+        o[d.x] = 63.0;
+    } else if x > 64.0 {
+        o[d.x] = 64.0;
+    } else if x > 65.0 {
+        o[d.x] = 65.0;
+    } else if x > 66.0 {
+        o[d.x] = 66.0;
+    } else if x > 67.0 {
+        o[d.x] = 67.0;
+    } else if x > 68.0 {
+        o[d.x] = 68.0;
+    } else if x > 69.0 {
+        o[d.x] = 69.0;
+    } else if x > 70.0 {
+        o[d.x] = 70.0;
+    } else if x > 71.0 {
+        o[d.x] = 71.0;
+    } else if x > 72.0 {
+        o[d.x] = 72.0;
+    } else if x > 73.0 {
+        o[d.x] = 73.0;
+    } else if x > 74.0 {
+        o[d.x] = 74.0;
+    } else if x > 75.0 {
+        o[d.x] = 75.0;
+    } else if x > 76.0 {
+        o[d.x] = 76.0;
+    } else if x > 77.0 {
+        o[d.x] = 77.0;
+    } else if x > 78.0 {
+        o[d.x] = 78.0;
+    } else if x > 79.0 {
+        o[d.x] = 79.0;
+    } else if x > 80.0 {
+        o[d.x] = 80.0;
+    } else if x > 81.0 {
+        o[d.x] = 81.0;
+    } else if x > 82.0 {
+        o[d.x] = 82.0;
+    } else if x > 83.0 {
+        o[d.x] = 83.0;
+    } else if x > 84.0 {
+        o[d.x] = 84.0;
+    } else if x > 85.0 {
+        o[d.x] = 85.0;
+    } else if x > 86.0 {
+        o[d.x] = 86.0;
+    } else if x > 87.0 {
+        o[d.x] = 87.0;
+    } else if x > 88.0 {
+        o[d.x] = 88.0;
+    } else if x > 89.0 {
+        o[d.x] = 89.0;
+    } else if x > 90.0 {
+        o[d.x] = 90.0;
+    } else if x > 91.0 {
+        o[d.x] = 91.0;
+    } else if x > 92.0 {
+        o[d.x] = 92.0;
+    } else if x > 93.0 {
+        o[d.x] = 93.0;
+    } else if x > 94.0 {
+        o[d.x] = 94.0;
+    } else if x > 95.0 {
+        o[d.x] = 95.0;
+    } else if x > 96.0 {
+        o[d.x] = 96.0;
+    } else if x > 97.0 {
+        o[d.x] = 97.0;
+    } else if x > 98.0 {
+        o[d.x] = 98.0;
+    } else if x > 99.0 {
+        o[d.x] = 99.0;
+    } else if x > 100.0 {
+        o[d.x] = 100.0;
+    } else if x > 101.0 {
+        o[d.x] = 101.0;
+    } else if x > 102.0 {
+        o[d.x] = 102.0;
+    } else if x > 103.0 {
+        o[d.x] = 103.0;
+    } else if x > 104.0 {
+        o[d.x] = 104.0;
+    } else if x > 105.0 {
+        o[d.x] = 105.0;
+    } else if x > 106.0 {
+        o[d.x] = 106.0;
+    } else if x > 107.0 {
+        o[d.x] = 107.0;
+    } else if x > 108.0 {
+        o[d.x] = 108.0;
+    } else if x > 109.0 {
+        o[d.x] = 109.0;
+    } else if x > 110.0 {
+        o[d.x] = 110.0;
+    } else if x > 111.0 {
+        o[d.x] = 111.0;
+    } else if x > 112.0 {
+        o[d.x] = 112.0;
+    } else if x > 113.0 {
+        o[d.x] = 113.0;
+    } else if x > 114.0 {
+        o[d.x] = 114.0;
+    } else if x > 115.0 {
+        o[d.x] = 115.0;
+    } else if x > 116.0 {
+        o[d.x] = 116.0;
+    } else if x > 117.0 {
+        o[d.x] = 117.0;
+    } else if x > 118.0 {
+        o[d.x] = 118.0;
+    } else if x > 119.0 {
+        o[d.x] = 119.0;
+    } else if x > 120.0 {
+        o[d.x] = 120.0;
+    } else if x > 121.0 {
+        o[d.x] = 121.0;
+    } else if x > 122.0 {
+        o[d.x] = 122.0;
+    } else if x > 123.0 {
+        o[d.x] = 123.0;
+    } else if x > 124.0 {
+        o[d.x] = 124.0;
+    } else if x > 125.0 {
+        o[d.x] = 125.0;
+    } else if x > 126.0 {
+        o[d.x] = 126.0;
+    } else if x > 127.0 {
+        o[d.x] = 127.0;
+    } else if x > 128.0 {
+        o[d.x] = 128.0;
+    } else if x > 129.0 {
+        o[d.x] = 129.0;
+    } else if x > 130.0 {
+        o[d.x] = 130.0;
+    } else if x > 131.0 {
+        o[d.x] = 131.0;
+    } else if x > 132.0 {
+        o[d.x] = 132.0;
+    } else if x > 133.0 {
+        o[d.x] = 133.0;
+    } else if x > 134.0 {
+        o[d.x] = 134.0;
+    } else if x > 135.0 {
+        o[d.x] = 135.0;
+    } else if x > 136.0 {
+        o[d.x] = 136.0;
+    } else if x > 137.0 {
+        o[d.x] = 137.0;
+    } else if x > 138.0 {
+        o[d.x] = 138.0;
+    } else if x > 139.0 {
+        o[d.x] = 139.0;
+    } else if x > 140.0 {
+        o[d.x] = 140.0;
+    } else if x > 141.0 {
+        o[d.x] = 141.0;
+    } else if x > 142.0 {
+        o[d.x] = 142.0;
+    } else if x > 143.0 {
+        o[d.x] = 143.0;
+    } else if x > 144.0 {
+        o[d.x] = 144.0;
+    } else if x > 145.0 {
+        o[d.x] = 145.0;
+    } else if x > 146.0 {
+        o[d.x] = 146.0;
+    } else if x > 147.0 {
+        o[d.x] = 147.0;
+    } else if x > 148.0 {
+        o[d.x] = 148.0;
+    } else if x > 149.0 {
+        o[d.x] = 149.0;
+    } else if x > 150.0 {
+        o[d.x] = 150.0;
+    } else if x > 151.0 {
+        o[d.x] = 151.0;
+    } else if x > 152.0 {
+        o[d.x] = 152.0;
+    } else if x > 153.0 {
+        o[d.x] = 153.0;
+    } else if x > 154.0 {
+        o[d.x] = 154.0;
+    } else if x > 155.0 {
+        o[d.x] = 155.0;
+    } else if x > 156.0 {
+        o[d.x] = 156.0;
+    } else if x > 157.0 {
+        o[d.x] = 157.0;
+    } else if x > 158.0 {
+        o[d.x] = 158.0;
+    } else if x > 159.0 {
+        o[d.x] = 159.0;
+    } else if x > 160.0 {
+        o[d.x] = 160.0;
+    } else if x > 161.0 {
+        o[d.x] = 161.0;
+    } else if x > 162.0 {
+        o[d.x] = 162.0;
+    } else if x > 163.0 {
+        o[d.x] = 163.0;
+    } else if x > 164.0 {
+        o[d.x] = 164.0;
+    } else if x > 165.0 {
+        o[d.x] = 165.0;
+    } else if x > 166.0 {
+        o[d.x] = 166.0;
+    } else if x > 167.0 {
+        o[d.x] = 167.0;
+    } else if x > 168.0 {
+        o[d.x] = 168.0;
+    } else if x > 169.0 {
+        o[d.x] = 169.0;
+    } else if x > 170.0 {
+        o[d.x] = 170.0;
+    } else if x > 171.0 {
+        o[d.x] = 171.0;
+    } else if x > 172.0 {
+        o[d.x] = 172.0;
+    } else if x > 173.0 {
+        o[d.x] = 173.0;
+    } else if x > 174.0 {
+        o[d.x] = 174.0;
+    } else if x > 175.0 {
+        o[d.x] = 175.0;
+    } else if x > 176.0 {
+        o[d.x] = 176.0;
+    } else if x > 177.0 {
+        o[d.x] = 177.0;
+    } else if x > 178.0 {
+        o[d.x] = 178.0;
+    } else if x > 179.0 {
+        o[d.x] = 179.0;
+    } else if x > 180.0 {
+        o[d.x] = 180.0;
+    } else if x > 181.0 {
+        o[d.x] = 181.0;
+    } else if x > 182.0 {
+        o[d.x] = 182.0;
+    } else if x > 183.0 {
+        o[d.x] = 183.0;
+    } else if x > 184.0 {
+        o[d.x] = 184.0;
+    } else if x > 185.0 {
+        o[d.x] = 185.0;
+    } else if x > 186.0 {
+        o[d.x] = 186.0;
+    } else if x > 187.0 {
+        o[d.x] = 187.0;
+    } else if x > 188.0 {
+        o[d.x] = 188.0;
+    } else if x > 189.0 {
+        o[d.x] = 189.0;
+    } else if x > 190.0 {
+        o[d.x] = 190.0;
+    } else if x > 191.0 {
+        o[d.x] = 191.0;
+    } else if x > 192.0 {
+        o[d.x] = 192.0;
+    } else if x > 193.0 {
+        o[d.x] = 193.0;
+    } else if x > 194.0 {
+        o[d.x] = 194.0;
+    } else if x > 195.0 {
+        o[d.x] = 195.0;
+    } else if x > 196.0 {
+        o[d.x] = 196.0;
+    } else if x > 197.0 {
+        o[d.x] = 197.0;
+    } else if x > 198.0 {
+        o[d.x] = 198.0;
+    } else if x > 199.0 {
+        o[d.x] = 199.0;
+    } else if x > 200.0 {
+        o[d.x] = 200.0;
+    } else if x > 201.0 {
+        o[d.x] = 201.0;
+    } else if x > 202.0 {
+        o[d.x] = 202.0;
+    } else if x > 203.0 {
+        o[d.x] = 203.0;
+    } else if x > 204.0 {
+        o[d.x] = 204.0;
+    } else if x > 205.0 {
+        o[d.x] = 205.0;
+    } else if x > 206.0 {
+        o[d.x] = 206.0;
+    } else if x > 207.0 {
+        o[d.x] = 207.0;
+    } else if x > 208.0 {
+        o[d.x] = 208.0;
+    } else if x > 209.0 {
+        o[d.x] = 209.0;
+    } else if x > 210.0 {
+        o[d.x] = 210.0;
+    } else if x > 211.0 {
+        o[d.x] = 211.0;
+    } else if x > 212.0 {
+        o[d.x] = 212.0;
+    } else if x > 213.0 {
+        o[d.x] = 213.0;
+    } else if x > 214.0 {
+        o[d.x] = 214.0;
+    } else if x > 215.0 {
+        o[d.x] = 215.0;
+    } else if x > 216.0 {
+        o[d.x] = 216.0;
+    } else if x > 217.0 {
+        o[d.x] = 217.0;
+    } else if x > 218.0 {
+        o[d.x] = 218.0;
+    } else if x > 219.0 {
+        o[d.x] = 219.0;
+    } else if x > 220.0 {
+        o[d.x] = 220.0;
+    } else if x > 221.0 {
+        o[d.x] = 221.0;
+    } else if x > 222.0 {
+        o[d.x] = 222.0;
+    } else if x > 223.0 {
+        o[d.x] = 223.0;
+    } else if x > 224.0 {
+        o[d.x] = 224.0;
+    } else if x > 225.0 {
+        o[d.x] = 225.0;
+    } else if x > 226.0 {
+        o[d.x] = 226.0;
+    } else if x > 227.0 {
+        o[d.x] = 227.0;
+    } else if x > 228.0 {
+        o[d.x] = 228.0;
+    } else if x > 229.0 {
+        o[d.x] = 229.0;
+    } else if x > 230.0 {
+        o[d.x] = 230.0;
+    } else if x > 231.0 {
+        o[d.x] = 231.0;
+    } else if x > 232.0 {
+        o[d.x] = 232.0;
+    } else if x > 233.0 {
+        o[d.x] = 233.0;
+    } else if x > 234.0 {
+        o[d.x] = 234.0;
+    } else if x > 235.0 {
+        o[d.x] = 235.0;
+    } else if x > 236.0 {
+        o[d.x] = 236.0;
+    } else if x > 237.0 {
+        o[d.x] = 237.0;
+    } else if x > 238.0 {
+        o[d.x] = 238.0;
+    } else if x > 239.0 {
+        o[d.x] = 239.0;
+    } else if x > 240.0 {
+        o[d.x] = 240.0;
+    } else if x > 241.0 {
+        o[d.x] = 241.0;
+    } else if x > 242.0 {
+        o[d.x] = 242.0;
+    } else if x > 243.0 {
+        o[d.x] = 243.0;
+    } else if x > 244.0 {
+        o[d.x] = 244.0;
+    } else if x > 245.0 {
+        o[d.x] = 245.0;
+    } else if x > 246.0 {
+        o[d.x] = 246.0;
+    } else if x > 247.0 {
+        o[d.x] = 247.0;
+    } else if x > 248.0 {
+        o[d.x] = 248.0;
+    } else if x > 249.0 {
+        o[d.x] = 249.0;
+    } else if x > 250.0 {
+        o[d.x] = 250.0;
+    } else if x > 251.0 {
+        o[d.x] = 251.0;
+    } else if x > 252.0 {
+        o[d.x] = 252.0;
+    } else if x > 253.0 {
+        o[d.x] = 253.0;
+    } else if x > 254.0 {
+        o[d.x] = 254.0;
+    } else if x > 255.0 {
+        o[d.x] = 255.0;
+    } else if x > 256.0 {
+        o[d.x] = 256.0;
+    } else if x > 257.0 {
+        o[d.x] = 257.0;
+    } else if x > 258.0 {
+        o[d.x] = 258.0;
+    } else if x > 259.0 {
+        o[d.x] = 259.0;
+    } else if x > 260.0 {
+        o[d.x] = 260.0;
+    } else if x > 261.0 {
+        o[d.x] = 261.0;
+    } else if x > 262.0 {
+        o[d.x] = 262.0;
+    } else if x > 263.0 {
+        o[d.x] = 263.0;
+    } else if x > 264.0 {
+        o[d.x] = 264.0;
+    } else if x > 265.0 {
+        o[d.x] = 265.0;
+    } else if x > 266.0 {
+        o[d.x] = 266.0;
+    } else if x > 267.0 {
+        o[d.x] = 267.0;
+    } else if x > 268.0 {
+        o[d.x] = 268.0;
+    } else if x > 269.0 {
+        o[d.x] = 269.0;
+    } else if x > 270.0 {
+        o[d.x] = 270.0;
+    } else if x > 271.0 {
+        o[d.x] = 271.0;
+    } else if x > 272.0 {
+        o[d.x] = 272.0;
+    } else if x > 273.0 {
+        o[d.x] = 273.0;
+    } else if x > 274.0 {
+        o[d.x] = 274.0;
+    } else if x > 275.0 {
+        o[d.x] = 275.0;
+    } else if x > 276.0 {
+        o[d.x] = 276.0;
+    } else if x > 277.0 {
+        o[d.x] = 277.0;
+    } else if x > 278.0 {
+        o[d.x] = 278.0;
+    } else if x > 279.0 {
+        o[d.x] = 279.0;
+    } else if x > 280.0 {
+        o[d.x] = 280.0;
+    } else if x > 281.0 {
+        o[d.x] = 281.0;
+    } else if x > 282.0 {
+        o[d.x] = 282.0;
+    } else if x > 283.0 {
+        o[d.x] = 283.0;
+    } else if x > 284.0 {
+        o[d.x] = 284.0;
+    } else if x > 285.0 {
+        o[d.x] = 285.0;
+    } else if x > 286.0 {
+        o[d.x] = 286.0;
+    } else if x > 287.0 {
+        o[d.x] = 287.0;
+    } else if x > 288.0 {
+        o[d.x] = 288.0;
+    } else if x > 289.0 {
+        o[d.x] = 289.0;
+    } else if x > 290.0 {
+        o[d.x] = 290.0;
+    } else if x > 291.0 {
+        o[d.x] = 291.0;
+    } else if x > 292.0 {
+        o[d.x] = 292.0;
+    } else if x > 293.0 {
+        o[d.x] = 293.0;
+    } else if x > 294.0 {
+        o[d.x] = 294.0;
+    } else if x > 295.0 {
+        o[d.x] = 295.0;
+    } else if x > 296.0 {
+        o[d.x] = 296.0;
+    } else if x > 297.0 {
+        o[d.x] = 297.0;
+    } else if x > 298.0 {
+        o[d.x] = 298.0;
+    } else if x > 299.0 {
+        o[d.x] = 299.0;
+    } else if x > 300.0 {
+        o[d.x] = 300.0;
+    } else if x > 301.0 {
+        o[d.x] = 301.0;
+    } else if x > 302.0 {
+        o[d.x] = 302.0;
+    } else if x > 303.0 {
+        o[d.x] = 303.0;
+    } else if x > 304.0 {
+        o[d.x] = 304.0;
+    } else if x > 305.0 {
+        o[d.x] = 305.0;
+    } else if x > 306.0 {
+        o[d.x] = 306.0;
+    } else if x > 307.0 {
+        o[d.x] = 307.0;
+    } else if x > 308.0 {
+        o[d.x] = 308.0;
+    } else if x > 309.0 {
+        o[d.x] = 309.0;
+    } else if x > 310.0 {
+        o[d.x] = 310.0;
+    } else if x > 311.0 {
+        o[d.x] = 311.0;
+    } else if x > 312.0 {
+        o[d.x] = 312.0;
+    } else if x > 313.0 {
+        o[d.x] = 313.0;
+    } else if x > 314.0 {
+        o[d.x] = 314.0;
+    } else if x > 315.0 {
+        o[d.x] = 315.0;
+    } else if x > 316.0 {
+        o[d.x] = 316.0;
+    } else if x > 317.0 {
+        o[d.x] = 317.0;
+    } else if x > 318.0 {
+        o[d.x] = 318.0;
+    } else if x > 319.0 {
+        o[d.x] = 319.0;
+    } else if x > 320.0 {
+        o[d.x] = 320.0;
+    } else if x > 321.0 {
+        o[d.x] = 321.0;
+    } else if x > 322.0 {
+        o[d.x] = 322.0;
+    } else if x > 323.0 {
+        o[d.x] = 323.0;
+    } else if x > 324.0 {
+        o[d.x] = 324.0;
+    } else if x > 325.0 {
+        o[d.x] = 325.0;
+    } else if x > 326.0 {
+        o[d.x] = 326.0;
+    } else if x > 327.0 {
+        o[d.x] = 327.0;
+    } else if x > 328.0 {
+        o[d.x] = 328.0;
+    } else if x > 329.0 {
+        o[d.x] = 329.0;
+    } else if x > 330.0 {
+        o[d.x] = 330.0;
+    } else if x > 331.0 {
+        o[d.x] = 331.0;
+    } else if x > 332.0 {
+        o[d.x] = 332.0;
+    } else if x > 333.0 {
+        o[d.x] = 333.0;
+    } else if x > 334.0 {
+        o[d.x] = 334.0;
+    } else if x > 335.0 {
+        o[d.x] = 335.0;
+    } else if x > 336.0 {
+        o[d.x] = 336.0;
+    } else if x > 337.0 {
+        o[d.x] = 337.0;
+    } else if x > 338.0 {
+        o[d.x] = 338.0;
+    } else if x > 339.0 {
+        o[d.x] = 339.0;
+    } else if x > 340.0 {
+        o[d.x] = 340.0;
+    } else if x > 341.0 {
+        o[d.x] = 341.0;
+    } else if x > 342.0 {
+        o[d.x] = 342.0;
+    } else if x > 343.0 {
+        o[d.x] = 343.0;
+    } else if x > 344.0 {
+        o[d.x] = 344.0;
+    } else if x > 345.0 {
+        o[d.x] = 345.0;
+    } else if x > 346.0 {
+        o[d.x] = 346.0;
+    } else if x > 347.0 {
+        o[d.x] = 347.0;
+    } else if x > 348.0 {
+        o[d.x] = 348.0;
+    } else if x > 349.0 {
+        o[d.x] = 349.0;
+    } else if x > 350.0 {
+        o[d.x] = 350.0;
+    } else if x > 351.0 {
+        o[d.x] = 351.0;
+    } else if x > 352.0 {
+        o[d.x] = 352.0;
+    } else if x > 353.0 {
+        o[d.x] = 353.0;
+    } else if x > 354.0 {
+        o[d.x] = 354.0;
+    } else if x > 355.0 {
+        o[d.x] = 355.0;
+    } else if x > 356.0 {
+        o[d.x] = 356.0;
+    } else if x > 357.0 {
+        o[d.x] = 357.0;
+    } else if x > 358.0 {
+        o[d.x] = 358.0;
+    } else if x > 359.0 {
+        o[d.x] = 359.0;
+    } else if x > 360.0 {
+        o[d.x] = 360.0;
+    } else if x > 361.0 {
+        o[d.x] = 361.0;
+    } else if x > 362.0 {
+        o[d.x] = 362.0;
+    } else if x > 363.0 {
+        o[d.x] = 363.0;
+    } else if x > 364.0 {
+        o[d.x] = 364.0;
+    } else if x > 365.0 {
+        o[d.x] = 365.0;
+    } else if x > 366.0 {
+        o[d.x] = 366.0;
+    } else if x > 367.0 {
+        o[d.x] = 367.0;
+    } else if x > 368.0 {
+        o[d.x] = 368.0;
+    } else if x > 369.0 {
+        o[d.x] = 369.0;
+    } else if x > 370.0 {
+        o[d.x] = 370.0;
+    } else if x > 371.0 {
+        o[d.x] = 371.0;
+    } else if x > 372.0 {
+        o[d.x] = 372.0;
+    } else if x > 373.0 {
+        o[d.x] = 373.0;
+    } else if x > 374.0 {
+        o[d.x] = 374.0;
+    } else if x > 375.0 {
+        o[d.x] = 375.0;
+    } else if x > 376.0 {
+        o[d.x] = 376.0;
+    } else if x > 377.0 {
+        o[d.x] = 377.0;
+    } else if x > 378.0 {
+        o[d.x] = 378.0;
+    } else if x > 379.0 {
+        o[d.x] = 379.0;
+    } else if x > 380.0 {
+        o[d.x] = 380.0;
+    } else if x > 381.0 {
+        o[d.x] = 381.0;
+    } else if x > 382.0 {
+        o[d.x] = 382.0;
+    } else if x > 383.0 {
+        o[d.x] = 383.0;
+    } else if x > 384.0 {
+        o[d.x] = 384.0;
+    } else if x > 385.0 {
+        o[d.x] = 385.0;
+    } else if x > 386.0 {
+        o[d.x] = 386.0;
+    } else if x > 387.0 {
+        o[d.x] = 387.0;
+    } else if x > 388.0 {
+        o[d.x] = 388.0;
+    } else if x > 389.0 {
+        o[d.x] = 389.0;
+    } else if x > 390.0 {
+        o[d.x] = 390.0;
+    } else if x > 391.0 {
+        o[d.x] = 391.0;
+    } else if x > 392.0 {
+        o[d.x] = 392.0;
+    } else if x > 393.0 {
+        o[d.x] = 393.0;
+    } else if x > 394.0 {
+        o[d.x] = 394.0;
+    } else if x > 395.0 {
+        o[d.x] = 395.0;
+    } else if x > 396.0 {
+        o[d.x] = 396.0;
+    } else if x > 397.0 {
+        o[d.x] = 397.0;
+    } else if x > 398.0 {
+        o[d.x] = 398.0;
+    } else if x > 399.0 {
+        o[d.x] = 399.0;
+    } else if x > 400.0 {
+        o[d.x] = 400.0;
+    } else if x > 401.0 {
+        o[d.x] = 401.0;
+    } else if x > 402.0 {
+        o[d.x] = 402.0;
+    } else if x > 403.0 {
+        o[d.x] = 403.0;
+    } else if x > 404.0 {
+        o[d.x] = 404.0;
+    } else if x > 405.0 {
+        o[d.x] = 405.0;
+    } else if x > 406.0 {
+        o[d.x] = 406.0;
+    } else if x > 407.0 {
+        o[d.x] = 407.0;
+    } else if x > 408.0 {
+        o[d.x] = 408.0;
+    } else if x > 409.0 {
+        o[d.x] = 409.0;
+    } else if x > 410.0 {
+        o[d.x] = 410.0;
+    } else if x > 411.0 {
+        o[d.x] = 411.0;
+    } else if x > 412.0 {
+        o[d.x] = 412.0;
+    } else if x > 413.0 {
+        o[d.x] = 413.0;
+    } else if x > 414.0 {
+        o[d.x] = 414.0;
+    } else if x > 415.0 {
+        o[d.x] = 415.0;
+    } else if x > 416.0 {
+        o[d.x] = 416.0;
+    } else if x > 417.0 {
+        o[d.x] = 417.0;
+    } else if x > 418.0 {
+        o[d.x] = 418.0;
+    } else if x > 419.0 {
+        o[d.x] = 419.0;
+    } else if x > 420.0 {
+        o[d.x] = 420.0;
+    } else if x > 421.0 {
+        o[d.x] = 421.0;
+    } else if x > 422.0 {
+        o[d.x] = 422.0;
+    } else if x > 423.0 {
+        o[d.x] = 423.0;
+    } else if x > 424.0 {
+        o[d.x] = 424.0;
+    } else if x > 425.0 {
+        o[d.x] = 425.0;
+    } else if x > 426.0 {
+        o[d.x] = 426.0;
+    } else if x > 427.0 {
+        o[d.x] = 427.0;
+    } else if x > 428.0 {
+        o[d.x] = 428.0;
+    } else if x > 429.0 {
+        o[d.x] = 429.0;
+    } else if x > 430.0 {
+        o[d.x] = 430.0;
+    } else if x > 431.0 {
+        o[d.x] = 431.0;
+    } else if x > 432.0 {
+        o[d.x] = 432.0;
+    } else if x > 433.0 {
+        o[d.x] = 433.0;
+    } else if x > 434.0 {
+        o[d.x] = 434.0;
+    } else if x > 435.0 {
+        o[d.x] = 435.0;
+    } else if x > 436.0 {
+        o[d.x] = 436.0;
+    } else if x > 437.0 {
+        o[d.x] = 437.0;
+    } else if x > 438.0 {
+        o[d.x] = 438.0;
+    } else if x > 439.0 {
+        o[d.x] = 439.0;
+    } else if x > 440.0 {
+        o[d.x] = 440.0;
+    } else if x > 441.0 {
+        o[d.x] = 441.0;
+    } else if x > 442.0 {
+        o[d.x] = 442.0;
+    } else if x > 443.0 {
+        o[d.x] = 443.0;
+    } else if x > 444.0 {
+        o[d.x] = 444.0;
+    } else if x > 445.0 {
+        o[d.x] = 445.0;
+    } else if x > 446.0 {
+        o[d.x] = 446.0;
+    } else if x > 447.0 {
+        o[d.x] = 447.0;
+    } else if x > 448.0 {
+        o[d.x] = 448.0;
+    } else if x > 449.0 {
+        o[d.x] = 449.0;
+    } else if x > 450.0 {
+        o[d.x] = 450.0;
+    } else if x > 451.0 {
+        o[d.x] = 451.0;
+    } else if x > 452.0 {
+        o[d.x] = 452.0;
+    } else if x > 453.0 {
+        o[d.x] = 453.0;
+    } else if x > 454.0 {
+        o[d.x] = 454.0;
+    } else if x > 455.0 {
+        o[d.x] = 455.0;
+    } else if x > 456.0 {
+        o[d.x] = 456.0;
+    } else if x > 457.0 {
+        o[d.x] = 457.0;
+    } else if x > 458.0 {
+        o[d.x] = 458.0;
+    } else if x > 459.0 {
+        o[d.x] = 459.0;
+    } else if x > 460.0 {
+        o[d.x] = 460.0;
+    } else if x > 461.0 {
+        o[d.x] = 461.0;
+    } else if x > 462.0 {
+        o[d.x] = 462.0;
+    } else if x > 463.0 {
+        o[d.x] = 463.0;
+    } else if x > 464.0 {
+        o[d.x] = 464.0;
+    } else if x > 465.0 {
+        o[d.x] = 465.0;
+    } else if x > 466.0 {
+        o[d.x] = 466.0;
+    } else if x > 467.0 {
+        o[d.x] = 467.0;
+    } else if x > 468.0 {
+        o[d.x] = 468.0;
+    } else if x > 469.0 {
+        o[d.x] = 469.0;
+    } else if x > 470.0 {
+        o[d.x] = 470.0;
+    } else if x > 471.0 {
+        o[d.x] = 471.0;
+    } else if x > 472.0 {
+        o[d.x] = 472.0;
+    } else if x > 473.0 {
+        o[d.x] = 473.0;
+    } else if x > 474.0 {
+        o[d.x] = 474.0;
+    } else if x > 475.0 {
+        o[d.x] = 475.0;
+    } else if x > 476.0 {
+        o[d.x] = 476.0;
+    } else if x > 477.0 {
+        o[d.x] = 477.0;
+    } else if x > 478.0 {
+        o[d.x] = 478.0;
+    } else if x > 479.0 {
+        o[d.x] = 479.0;
+    }
+}

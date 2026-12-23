@@ -1,0 +1,44 @@
+import annidlelib;
+
+@kernel
+resource out_buf: buffer<uint>;
+resource scene: accel;
+
+@uniform const SCALE = 2u;
+
+@host struct Cell { a: uint }
+
+@numthreads(8, 8, 1)
+@dispatch_id
+fn twice(@dispatch_id x: uint, @uniform y: uint) -> uint { return x * y; }
+
+@wavefront(sort: "none")
+fn bounce(x: float) -> float {
+    let t = x;
+    for (let i = 0; i < 2; i++) {
+        let q = ray_query();
+        q.trace(scene, flags: 0u, mask: 0xFFu, ray_make(float3(t), 0.001, float3(0.0, 1.0, 0.0), 10.0));
+        while q.proceed() { }
+        if q.committed() {
+            let h = q.committed_hit();
+            t += h.t;
+        }
+    }
+    return t;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3);
+
+@kernel
+@host
+@numthreads(1, 1, 1)
+fn k(@dispatch_id @group_id id: uint3) {
+    let q = ray_query();
+    q.trace(scene, flags: 0u, mask: 0xFFu, ray_make(float3(0.0), 0.001, float3(0.0, 1.0, 0.0), 10.0));
+    while q.proceed() { }
+    let h = q.committed_hit();
+    @sort_key let key = h.primitive;
+    out_buf[id.x] = twice(key, SCALE) + lib_one() + uint(bounce(1.0));
+}

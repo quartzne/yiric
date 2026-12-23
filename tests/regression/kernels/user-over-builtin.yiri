@@ -1,0 +1,64 @@
+struct Pair {
+    lo: float,
+    hi: float,
+}
+
+resource out_f: buffer<float>;
+resource calls: buffer<uint>;
+
+const SCALE = saturate(1.0);
+const LOWEST = min(1.0, 2.0);
+
+fn saturate(x: float) -> float {
+    calls[0] += 1u;
+    return x + 42.0;
+}
+
+fn min(a: float, b: float, c: float) -> float {
+    return lower(lower(a, b), c) + LOWEST;
+}
+
+fn lower(a: float, b: float) -> float {
+    return min(a, b);
+}
+
+fn length(p: Pair) -> uint {
+    return uint(p.hi - p.lo);
+}
+
+fn sign(x: float) -> Pair {
+    return Pair(x, 0.0 - x);
+}
+
+fn atomic_add(total: uint, by: uint) -> uint {
+    return total + by;
+}
+
+fn clamp(inout x: float, hi: float) {
+    if x > hi { x = hi; }
+}
+
+fn wave_lane() -> uint {
+    return 7u;
+}
+
+@kernel
+@numthreads(8, 1, 1)
+fn shade(@dispatch_id id: uint3) {
+    @uniform let lane = wave_lane();
+    let x = out_f[id.x];
+    let y = saturate(x) * SCALE;
+    if x > 1.0 && saturate(x) > 50.0 { y += 1.0; }
+    y += min(x, 2.0, 3.0) + min(x, 4.0);
+    let p = sign(y);
+    clamp(y, 100.0);
+    let n = length(p) + atomic_add(calls[1], 5u) + lane;
+    out_f[id.x] = y + clamp(x, 0.0, 1.0) + float(n);
+}
+
+@kernel
+@numthreads(8, 1, 1)
+fn wave_active_sum(@dispatch_id id: uint3) {
+    let total = wave_active_sum(out_f[id.x]);
+    out_f[id.x] = total + length(Pair(total, 3.0));
+}

@@ -1,0 +1,7 @@
+module cli_host_import;
+
+import hostliberr;
+
+fn main() -> int {
+    return host_lib_value(2);
+}

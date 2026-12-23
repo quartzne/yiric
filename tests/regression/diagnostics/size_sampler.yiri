@@ -1,0 +1,8 @@
+resource samp: sampler;
+resource sizes: buffer<uint2>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn size_sampler(@dispatch_id id: uint3) {
+    sizes[id.x] = samp.size();
+}

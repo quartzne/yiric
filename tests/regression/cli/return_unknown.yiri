@@ -1,0 +1,11 @@
+resource outf: buffer<float>;
+
+fn tint(x: float) -> Colour {
+    return x;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outf[d.x] = 1.0;
+}

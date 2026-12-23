@@ -1,0 +1,42 @@
+resource src: buffer<uint>;
+resource outp: buffer<uint>;
+
+fn patched(w: uint) -> uint {
+    switch w {
+        case 0u:
+            return 1u;
+        case 1u:
+            break;
+        default:
+            break;
+    }
+    return 7u;
+}
+
+fn stride(w: uint) -> uint {
+    let x = 2u;
+    switch w {
+        case 0u:
+            return 1u;
+        case 1u:
+            x = 3u;
+            break;
+    }
+    return x + 1u;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn switch_default_break(@dispatch_id dtid: uint3) {
+    let i = dtid.x;
+    let m = src[i];
+    let s = 0u;
+    for (let k = 0u; k < 12u; k += stride((k + m) % 3u)) {
+        s += k;
+    }
+    let n = 0u;
+    do {
+        n += 1u;
+    } while n < 6u && stride((n + m) % 4u) > 1u;
+    outp[i] = patched(m) + s * 10u + n * 10000u;
+}

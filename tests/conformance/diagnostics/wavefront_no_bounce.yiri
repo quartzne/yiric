@@ -1,0 +1,8 @@
+resource scene: accel;
+resource out_buf: buffer<uint>;
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits", sort: "material")
+fn path_trace(@dispatch_id d: uint3) {
+    out_buf[d.x] = 1u;
+}

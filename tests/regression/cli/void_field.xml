@@ -1,0 +1,92 @@
+<yiri version="1.0">
+  <resource name="outf">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <resource name="marks">
+    <type name="buffer">
+      <type name="Mark" />
+    </type>
+  </resource>
+  <struct name="Mark">
+    <field name="at">
+      <type name="float" />
+    </field>
+    <field name="gap">
+      <type name="void" />
+    </field>
+  </struct>
+  <struct name="Trail">
+    <field name="head">
+      <type name="Mark" />
+    </field>
+    <field name="length">
+      <type name="float" />
+    </field>
+  </struct>
+  <struct name="Idle">
+    <field name="gap">
+      <type name="void" />
+    </field>
+  </struct>
+  <fn name="reach">
+    <param name="t" inout="false">
+      <type name="Trail" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <return>
+        <member name="length">
+          <ident name="t" />
+        </member>
+      </return>
+    </body>
+  </fn>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="t">
+        <type name="Trail" />
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <call callee="reach">
+              <arg>
+                <ident name="t" />
+              </arg>
+            </call>
+            <member name="at">
+              <index>
+                <ident name="marks" />
+                <member name="x">
+                  <ident name="d" />
+                </member>
+              </index>
+            </member>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

@@ -1,0 +1,27 @@
+resource outf: buffer<float>;
+resource outi: buffer<int>;
+
+const UP = float3(UP.x, UP.y, 1.0);
+const NEXT = NEXT + 1;
+const BOTH = BOTH && BOTH;
+const LEFT = RIGHT * 2 + RIGHT;
+const RIGHT = LEFT;
+const VIA = RIGHT + 1;
+const SHARED = ONE_WAY + OTHER_WAY;
+const ONE_WAY = SHARED;
+const OTHER_WAY = SHARED;
+const L0 = L1; const L1 = L2; const L2 = L3; const L3 = L4; const L4 = L5; const L5 = L6; const L6 = L7;
+const L7 = L8; const L8 = L9; const L9 = L10; const L10 = L11; const L11 = L12; const L12 = L13; const L13 = L14;
+const L14 = L15; const L15 = L16; const L16 = L17; const L17 = L18; const L18 = L19; const L19 = L0;
+const IDLE = IDLE + 1;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outf[0] = UP.x + UP.z;
+    outi[0] = NEXT;
+    if BOTH { outi[1] = NEXT; }
+    outi[2] = VIA + LEFT;
+    outi[3] = OTHER_WAY + SHARED;
+    outi[4] = L7;
+}

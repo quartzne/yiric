@@ -1,0 +1,9 @@
+resource out_buf: buffer<uint>;
+fn rec(n: int) -> int {
+    return rec(n);
+}
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_buf[d.x] = uint(rec(1));
+}

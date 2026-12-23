@@ -1,0 +1,124 @@
+<yiri version="1.0">
+  <resource name="source">
+    <type name="texture2d">
+      <type name="float4" />
+      <type name="rgba16_float" />
+    </type>
+  </resource>
+  <resource name="flags">
+    <type name="texture2d">
+      <type name="uint" />
+      <type name="r16_uint" />
+    </type>
+  </resource>
+  <resource name="output">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <fn name="texture_load">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="tid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="value">
+        <method name="load">
+          <recv>
+            <ident name="source" />
+          </recv>
+          <arg>
+            <call callee="int2">
+              <arg>
+                <call callee="int">
+                  <arg>
+                    <member name="x">
+                      <ident name="tid" />
+                    </member>
+                  </arg>
+                </call>
+              </arg>
+              <arg>
+                <call callee="int">
+                  <arg>
+                    <member name="y">
+                      <ident name="tid" />
+                    </member>
+                  </arg>
+                </call>
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </let>
+      <let name="tag">
+        <method name="load">
+          <recv>
+            <ident name="flags" />
+          </recv>
+          <arg>
+            <call callee="uint2">
+              <arg>
+                <member name="x">
+                  <ident name="tid" />
+                </member>
+              </arg>
+              <arg>
+                <member name="y">
+                  <ident name="tid" />
+                </member>
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="output" />
+            <binary op="add">
+              <binary op="mul">
+                <member name="y">
+                  <ident name="tid" />
+                </member>
+                <lit kind="uint" value="8" />
+              </binary>
+              <member name="x">
+                <ident name="tid" />
+              </member>
+            </binary>
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <ident name="value" />
+            <call callee="float4">
+              <arg>
+                <call callee="float">
+                  <arg>
+                    <ident name="tag" />
+                  </arg>
+                </call>
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+            </call>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

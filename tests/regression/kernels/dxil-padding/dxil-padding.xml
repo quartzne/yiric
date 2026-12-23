@@ -1,0 +1,240 @@
+<yiri version="1.0">
+  <struct name="Particle">
+    <field name="id">
+      <type name="uint" />
+    </field>
+    <field name="vel">
+      <type name="float3" />
+    </field>
+    <field name="mass">
+      <type name="float" />
+    </field>
+  </struct>
+  <struct name="Inner">
+    <field name="a">
+      <type name="float" />
+    </field>
+    <field name="v">
+      <type name="float2" />
+    </field>
+  </struct>
+  <struct name="Outer">
+    <field name="k">
+      <type name="uint" />
+    </field>
+    <field name="inner">
+      <type name="Inner" />
+    </field>
+    <field name="h">
+      <type name="hit" />
+    </field>
+    <field name="tail">
+      <type name="float" />
+    </field>
+  </struct>
+  <resource name="scene">
+    <type name="accel" />
+  </resource>
+  <resource name="parts">
+    <type name="buffer">
+      <type name="Particle" />
+    </type>
+  </resource>
+  <resource name="outs">
+    <type name="buffer">
+      <type name="Outer" />
+    </type>
+  </resource>
+  <resource name="out_f">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <fn name="pad_probe">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="d" />
+        </member>
+      </let>
+      <let name="p">
+        <index>
+          <ident name="parts" />
+          <ident name="i" />
+        </index>
+      </let>
+      <let name="q">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="q" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="ray_make">
+              <arg>
+                <member name="vel">
+                  <ident name="p" />
+                </member>
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <call callee="float3">
+                  <arg>
+                    <lit kind="float" value="0.0" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="0.0" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="1.0" />
+                  </arg>
+                </call>
+              </arg>
+              <arg>
+                <lit kind="float" value="100.0" />
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="q" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+        </body>
+      </while>
+      <let name="h">
+        <method name="committed_hit">
+          <recv>
+            <ident name="q" />
+          </recv>
+        </method>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outs" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <call callee="Outer">
+            <arg>
+              <member name="id">
+                <ident name="p" />
+              </member>
+            </arg>
+            <arg>
+              <call callee="Inner">
+                <arg>
+                  <member name="mass">
+                    <ident name="p" />
+                  </member>
+                </arg>
+                <arg>
+                  <member name="xy">
+                    <member name="vel">
+                      <ident name="p" />
+                    </member>
+                  </member>
+                </arg>
+              </call>
+            </arg>
+            <arg>
+              <ident name="h" />
+            </arg>
+            <arg>
+              <binary op="mul">
+                <member name="mass">
+                  <ident name="p" />
+                </member>
+                <lit kind="float" value="2.0" />
+              </binary>
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out_f" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <binary op="add">
+                <member name="mass">
+                  <index>
+                    <ident name="parts" />
+                    <ident name="i" />
+                  </index>
+                </member>
+                <member name="y">
+                  <member name="v">
+                    <member name="inner">
+                      <index>
+                        <ident name="outs" />
+                        <ident name="i" />
+                      </index>
+                    </member>
+                  </member>
+                </member>
+              </binary>
+              <member name="t">
+                <member name="h">
+                  <index>
+                    <ident name="outs" />
+                    <ident name="i" />
+                  </index>
+                </member>
+              </member>
+            </binary>
+            <call callee="float">
+              <arg>
+                <member name="instance">
+                  <member name="h">
+                    <index>
+                      <ident name="outs" />
+                      <ident name="i" />
+                    </index>
+                  </member>
+                </member>
+              </arg>
+            </call>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

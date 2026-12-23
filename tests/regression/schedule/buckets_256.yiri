@@ -1,0 +1,37 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+resource material_ids: buffer<uint>;
+const TMIN = 0.001;
+const TMAX = 1000.0;
+const MAX_BOUNCE = 3;
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits", sort: "material", sort_buckets: 256)
+fn path_trace(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let o = origins[idx];
+    let accum = float3(0.0, 0.0, 0.0);
+    let pos = o.xyz;
+    let dir = normalize(float3(0.0, 1.0, 0.0));
+    for (let bounce = 0; bounce < MAX_BOUNCE; bounce += 1) {
+        let r = ray_make(pos, TMIN, dir, TMAX);
+        let q = ray_query();
+        q.trace(scene, flags: 0u, mask: 255u, r);
+        while q.proceed() {
+            if q.candidate_is_nonopaque_triangle() {
+                q.commit_candidate();
+            }
+        }
+        if !q.committed() {
+            accum += float3(0.5, 0.7, 1.0);
+            break;
+        } else {
+            let h = q.committed_hit();
+            @sort_key let mat = material_ids[h.primitive];
+            accum += float3(float(mat) * 0.125, 0.0, 0.0);
+            pos = pos + dir * h.t;
+        }
+    }
+    radiance[idx] = float4(accum.x, accum.y, accum.z, 1.0);
+}

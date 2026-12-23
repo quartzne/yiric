@@ -1,0 +1,26 @@
+resource x: buffer<int>;
+resource y: buffer<int>;
+resource v: buffer<int4>;
+resource out_i: buffer<int>;
+resource out_v: buffer<int4>;
+resource out_f: buffer<float>;
+
+const WRAP = -5;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let a = x[d.x];
+    let b = y[d.x];
+    out_i[d.x * 8u] = a % b;
+    out_i[d.x * 8u + 1u] = a % 3;
+    out_i[d.x * 8u + 2u] = 7 % b;
+    out_i[d.x * 8u + 3u] = a % WRAP;
+    a %= b;
+    out_i[d.x * 8u + 4u] = a - 1;
+    out_i[d.x * 8u + 5u] = (b & 1023) % 10;
+    out_i[d.x * 8u + 6u] = -7 % 3 * 10 + 7 % -3;
+    out_i[d.x * 8u + 7u] = int(d.x % 5u);
+    out_v[d.x] = v[d.x] % int4(2, -3, 5, 7) + v[d.x] % b;
+    out_f[d.x] = float(b) % 2.5;
+}

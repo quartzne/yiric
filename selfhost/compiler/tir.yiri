@@ -1,0 +1,1938 @@
+module tir;
+
+import util;
+
+const TOP_CONST = 1;
+const TOP_CONST_COMPOSITE = 2;
+const TOP_CONST_NULL = 3;
+const TOP_UNDEF = 4;
+const TOP_GLOBAL = 5;
+const TOP_PARAM = 6;
+const TOP_ADD = 10;
+const TOP_SUB = 11;
+const TOP_MUL = 12;
+const TOP_DIV = 13;
+const TOP_REM = 14;
+const TOP_AND = 15;
+const TOP_OR = 16;
+const TOP_XOR = 17;
+const TOP_SHL = 18;
+const TOP_SHR = 19;
+const TOP_EQ = 20;
+const TOP_NE = 21;
+const TOP_LT = 22;
+const TOP_LE = 23;
+const TOP_GT = 24;
+const TOP_GE = 25;
+const TOP_NEG = 26;
+const TOP_NOT = 27;
+const TOP_BNOT = 28;
+const TOP_SELECT = 29;
+const TOP_CONVERT = 30;
+const TOP_SPLAT = 31;
+const TOP_CONSTRUCT = 32;
+const TOP_EXTRACT = 33;
+const TOP_INSERT = 34;
+const TOP_EXTRACT_DYN = 35;
+const TOP_INSERT_DYN = 36;
+const TOP_SHUFFLE = 37;
+const TOP_VAR = 40;
+const TOP_LOAD = 41;
+const TOP_STORE = 42;
+const TOP_ACCESS = 43;
+const TOP_RES_ELEM = 44;
+const TOP_BUF_LEN = 45;
+const TOP_CALL = 50;
+const TOP_BUILTIN = 51;
+const TOP_ATOMIC = 52;
+const TOP_IMG_FETCH = 53;
+const TOP_IMG_SAMPLE = 54;
+const TOP_IMG_READ = 55;
+const TOP_IMG_WRITE = 56;
+const TOP_RQ_INIT = 57;
+const TOP_RQ_PROCEED = 58;
+const TOP_RQ_CONFIRM = 59;
+const TOP_RQ_GET = 60;
+const TOP_IMG_SIZE = 65;
+const TOP_PHI = 70;
+const TOP_BR = 80;
+const TOP_BR_COND = 81;
+const TOP_RET = 82;
+const TOP_UNREACHABLE = 83;
+const TOP_SWITCH = 71;
+const TOP_DEAD = 90;
+
+const TIF_NOCONTRACT = 1;
+const TIF_PRECISE_HLSL = 2;
+
+const TTY_VOID = 1;
+const TTY_BOOL = 2;
+const TTY_INT = 3;
+const TTY_FLOAT = 4;
+const TTY_VEC = 5;
+const TTY_MAT = 6;
+const TTY_ARRAY = 7;
+const TTY_RTARRAY = 8;
+const TTY_STRUCT = 9;
+const TTY_PTR = 10;
+const TTY_BUFFER = 11;
+const TTY_CONSTANT = 12;
+const TTY_TEX2D = 13;
+const TTY_RWTEX2D = 14;
+const TTY_SAMPLER = 15;
+const TTY_ACCEL = 16;
+const TTY_RAY_QUERY = 17;
+const TTY_TEX3D = 23;
+const TTY_RWTEX3D = 24;
+const TTY_PUSH = 30;
+
+const TBS_RAY = 1;
+const TBS_HIT = 2;
+
+const TSC_UNIFORM_CONSTANT = 0;
+const TSC_INPUT = 1;
+const TSC_UNIFORM = 2;
+const TSC_WORKGROUP = 4;
+const TSC_PRIVATE = 6;
+const TSC_FUNCTION = 7;
+const TSC_STORAGE_BUFFER = 12;
+const TSC_PUSH_CONSTANT = 9;
+
+const TBI_NONE = 0;
+const TBI_WORKGROUP_ID = 26;
+const TBI_LOCAL_INVOCATION_ID = 27;
+const TBI_GLOBAL_INVOCATION_ID = 28;
+const TBI_LOCAL_INVOCATION_INDEX = 29;
+
+const TFMT_NONE = 0;
+const TFMT_R8_UNORM = 1;
+const TFMT_R8_UINT = 2;
+const TFMT_RG8_UNORM = 3;
+const TFMT_RGBA8_UNORM = 4;
+const TFMT_RGBA8_SNORM = 5;
+const TFMT_R16_FLOAT = 6;
+const TFMT_R16_UNORM = 7;
+const TFMT_R16_UINT = 8;
+const TFMT_RG16_FLOAT = 9;
+const TFMT_RGBA16_FLOAT = 10;
+const TFMT_RGBA16_UNORM = 11;
+const TFMT_RGBA16_SNORM = 12;
+const TFMT_R32_FLOAT = 13;
+const TFMT_R32_UINT = 14;
+const TFMT_RG32_FLOAT = 15;
+const TFMT_RGBA32_FLOAT = 16;
+const TFMT_RGB10A2_UNORM = 17;
+
+const TATOM_ADD = 1;
+const TATOM_MIN = 2;
+const TATOM_MAX = 3;
+const TATOM_AND = 4;
+const TATOM_OR = 5;
+const TATOM_XOR = 6;
+const TATOM_XCHG = 7;
+
+const TRQ_TYPE = 1;
+const TRQ_T = 2;
+const TRQ_PRIM = 3;
+const TRQ_INST = 4;
+const TRQ_BARY = 5;
+
+const THDR_NONE = 0;
+const THDR_SELECTION = 1;
+const THDR_LOOP = 2;
+
+struct TTy {
+    kind: int,
+    a: int,
+    b: int,
+    name: string,
+    f0: int,
+    nf: int,
+}
+
+struct TInst {
+    op: int,
+    ty: int,
+    func: int,
+    blk: int,
+    prev: int,
+    next: int,
+    a: int,
+    b: int,
+    c: int,
+    o0: int,
+    on: int,
+    src: int,
+    lit: int,
+    flit: float,
+    name: string,
+    flags: int,
+}
+
+struct TBlk {
+    func: int,
+    first: int,
+    last: int,
+    prev: int,
+    next: int,
+    hdr: int,
+    merge: int,
+    cont: int,
+}
+
+struct TFn {
+    name: string,
+    ret: int,
+    p0: int,
+    np: int,
+    bfirst: int,
+    blast: int,
+    nblk: int,
+    lastvar: int,
+    kernel: bool,
+    lx: int,
+    ly: int,
+    lz: int,
+    dead: vec<int>,
+}
+
+struct TMod {
+    tys: vec<TTy>,
+    fty: vec<int>,
+    fname: vec<string>,
+    insts: vec<TInst>,
+    ops: vec<int>,
+    blks: vec<TBlk>,
+    fns: vec<TFn>,
+    globals: vec<int>,
+    strs: vec<string>,
+    key: map<int>,
+    cur_fn: int,
+    cur_blk: int,
+    cur_src: int,
+}
+
+fn tir_new() -> TMod {
+    let tys: vec<TTy> = vec_new();
+    let fty: vec<int> = vec_new();
+    let fname: vec<string> = vec_new();
+    let insts: vec<TInst> = vec_new();
+    let ops: vec<int> = vec_new();
+    let blks: vec<TBlk> = vec_new();
+    let fns: vec<TFn> = vec_new();
+    let globals: vec<int> = vec_new();
+    let strs: vec<string> = vec_new();
+    let key: map<int> = map_new();
+    return TMod(tys, fty, fname, insts, ops, blks, fns, globals, strs, key, 0 - 1, 0 - 1, 0 - 1);
+}
+
+fn tir_ints(n: int, v: int) -> vec<int> {
+    let out: vec<int> = vec_new();
+    let i: int = 0;
+    while i < n {
+        out.push(v);
+        i = i + 1;
+    }
+    return out;
+}
+
+fn tir_v0() -> vec<int> {
+    let out: vec<int> = vec_new();
+    return out;
+}
+
+fn tir_v1(a: int) -> vec<int> {
+    let out: vec<int> = vec_new();
+    out.push(a);
+    return out;
+}
+
+fn tir_v2(a: int, b: int) -> vec<int> {
+    let out: vec<int> = tir_v1(a);
+    out.push(b);
+    return out;
+}
+
+fn tir_v3(a: int, b: int, c: int) -> vec<int> {
+    let out: vec<int> = tir_v2(a, b);
+    out.push(c);
+    return out;
+}
+
+fn tir_v4(a: int, b: int, c: int, d: int) -> vec<int> {
+    let out: vec<int> = tir_v3(a, b, c);
+    out.push(d);
+    return out;
+}
+
+fn tir_ty_intern(inout m: TMod, kind: int, a: int, b: int) -> int {
+    let k: string = "t" + int_to_str(kind) + "," + int_to_str(a) + "," + int_to_str(b);
+    if m.key.has(k) { return m.key.get(k); }
+    let id: int = m.tys.len();
+    m.tys.push(TTy(kind, a, b, "", 0, 0));
+    m.key.set(k, id);
+    return id;
+}
+
+fn tir_ty_void(inout m: TMod) -> int { return tir_ty_intern(m, TTY_VOID, 0, 0); }
+fn tir_ty_bool(inout m: TMod) -> int { return tir_ty_intern(m, TTY_BOOL, 0, 0); }
+
+fn tir_ty_int(inout m: TMod, width: int, sgn: bool) -> int {
+    let s: int = 0;
+    if sgn { s = 1; }
+    return tir_ty_intern(m, TTY_INT, width, s);
+}
+
+fn tir_ty_i32(inout m: TMod) -> int { return tir_ty_int(m, 32, true); }
+fn tir_ty_u32(inout m: TMod) -> int { return tir_ty_int(m, 32, false); }
+fn tir_ty_float(inout m: TMod, width: int) -> int { return tir_ty_intern(m, TTY_FLOAT, width, 0); }
+fn tir_ty_f32(inout m: TMod) -> int { return tir_ty_float(m, 32); }
+fn tir_ty_f16(inout m: TMod) -> int { return tir_ty_float(m, 16); }
+fn tir_ty_vec(inout m: TMod, elem: int, n: int) -> int { return tir_ty_intern(m, TTY_VEC, elem, n); }
+fn tir_ty_mat(inout m: TMod, col: int, ncols: int) -> int { return tir_ty_intern(m, TTY_MAT, col, ncols); }
+fn tir_ty_array(inout m: TMod, elem: int, n: int) -> int { return tir_ty_intern(m, TTY_ARRAY, elem, n); }
+fn tir_ty_rtarray(inout m: TMod, elem: int) -> int { return tir_ty_intern(m, TTY_RTARRAY, elem, 0); }
+fn tir_ty_ptr(inout m: TMod, pointee: int, sc: int) -> int { return tir_ty_intern(m, TTY_PTR, pointee, sc); }
+fn tir_ty_buffer(inout m: TMod, elem: int) -> int { return tir_ty_intern(m, TTY_BUFFER, elem, 0); }
+fn tir_ty_constant(inout m: TMod, st: int) -> int { return tir_ty_intern(m, TTY_CONSTANT, st, 0); }
+fn tir_ty_tex2d(inout m: TMod, elem: int, fmt: int) -> int { return tir_ty_intern(m, TTY_TEX2D, elem, fmt); }
+fn tir_ty_rwtex2d(inout m: TMod, elem: int, fmt: int) -> int { return tir_ty_intern(m, TTY_RWTEX2D, elem, fmt); }
+fn tir_ty_tex3d(inout m: TMod, elem: int, fmt: int) -> int { return tir_ty_intern(m, TTY_TEX3D, elem, fmt); }
+fn tir_ty_rwtex3d(inout m: TMod, elem: int, fmt: int) -> int { return tir_ty_intern(m, TTY_RWTEX3D, elem, fmt); }
+
+fn tir_ty_img_dims(inout m: TMod, t: int) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_TEX2D || k == TTY_RWTEX2D { return 2; }
+    if k == TTY_TEX3D || k == TTY_RWTEX3D { return 3; }
+    return 0;
+}
+fn tir_ty_sampler(inout m: TMod) -> int { return tir_ty_intern(m, TTY_SAMPLER, 0, 0); }
+fn tir_ty_accel(inout m: TMod) -> int { return tir_ty_intern(m, TTY_ACCEL, 0, 0); }
+fn tir_ty_ray_query(inout m: TMod) -> int { return tir_ty_intern(m, TTY_RAY_QUERY, 0, 0); }
+fn tir_ty_push(inout m: TMod, st: int) -> int { return tir_ty_intern(m, TTY_PUSH, st, 0); }
+
+fn tir_ty_struct_find(inout m: TMod, name: string) -> int {
+    let k: string = "s" + name;
+    if m.key.has(k) { return m.key.get(k); }
+    return 0 - 1;
+}
+
+fn tir_ty_struct_decl(inout m: TMod, name: string) -> int {
+    let found: int = tir_ty_struct_find(m, name);
+    if found >= 0 { return found; }
+    let id: int = m.tys.len();
+    m.tys.push(TTy(TTY_STRUCT, 0, 0, name, 0, 0 - 1));
+    m.key.set("s" + name, id);
+    return id;
+}
+
+fn tir_ty_struct_define(inout m: TMod, t: int, ftys: vec<int>, fnames: vec<string>) {
+    if t < 0 || t >= m.tys.len() { tir_bug("tir_ty_struct_define: no such type " + int_to_str(t)); }
+    if m.tys[t].kind != TTY_STRUCT { tir_bug("tir_ty_struct_define: type " + int_to_str(t) + " is not a struct"); }
+    if m.tys[t].nf >= 0 { tir_bug("struct `" + m.tys[t].name + "` is defined twice"); }
+    m.tys[t].f0 = m.fty.len();
+    m.tys[t].nf = ftys.len();
+    let i: int = 0;
+    while i < ftys.len() {
+        m.fty.push(ftys[i]);
+        if i < fnames.len() {
+            m.fname.push(fnames[i]);
+        } else {
+            m.fname.push("f" + int_to_str(i));
+        }
+        i = i + 1;
+    }
+}
+
+fn tir_ty_struct(inout m: TMod, name: string, ftys: vec<int>, fnames: vec<string>) -> int {
+    let t: int = tir_ty_struct_decl(m, name);
+    if m.tys[t].nf < 0 { tir_ty_struct_define(m, t, ftys, fnames); }
+    return t;
+}
+
+fn tir_ty_ray(inout m: TMod) -> int {
+    let found: int = tir_ty_struct_find(m, "ray");
+    if found >= 0 { return found; }
+    let tf: int = tir_ty_f32(m);
+    let tv: int = tir_ty_vec(m, tf, 3);
+    let tys: vec<int> = vec_new();
+    tys.push(tv);
+    tys.push(tf);
+    tys.push(tv);
+    tys.push(tf);
+    let ns: vec<string> = vec_new();
+    ns.push("origin");
+    ns.push("tmin");
+    ns.push("dir");
+    ns.push("tmax");
+    let t: int = tir_ty_struct(m, "ray", tys, ns);
+    m.tys[t].a = TBS_RAY;
+    return t;
+}
+
+fn tir_ty_hit(inout m: TMod) -> int {
+    let found: int = tir_ty_struct_find(m, "hit");
+    if found >= 0 { return found; }
+    let tf: int = tir_ty_f32(m);
+    let tu: int = tir_ty_u32(m);
+    let tv: int = tir_ty_vec(m, tf, 2);
+    let tys: vec<int> = vec_new();
+    tys.push(tf);
+    tys.push(tu);
+    tys.push(tu);
+    tys.push(tv);
+    let ns: vec<string> = vec_new();
+    ns.push("t");
+    ns.push("primitive");
+    ns.push("instance");
+    ns.push("bary");
+    let t: int = tir_ty_struct(m, "hit", tys, ns);
+    m.tys[t].a = TBS_HIT;
+    return t;
+}
+
+fn tir_ty_ok(inout m: TMod, t: int) -> bool {
+    return t >= 0 && t < m.tys.len();
+}
+
+fn tir_ty_kind(inout m: TMod, t: int) -> int {
+    if !tir_ty_ok(m, t) { return 0; }
+    return m.tys[t].kind;
+}
+
+fn tir_ty_elem(inout m: TMod, t: int) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_VEC || k == TTY_MAT || k == TTY_ARRAY || k == TTY_RTARRAY || k == TTY_PTR {
+        return m.tys[t].a;
+    }
+    if k == TTY_BUFFER || k == TTY_CONSTANT || k == TTY_TEX2D || k == TTY_RWTEX2D {
+        return m.tys[t].a;
+    }
+    if k == TTY_TEX3D || k == TTY_RWTEX3D { return m.tys[t].a; }
+    if k == TTY_PUSH { return m.tys[t].a; }
+    return 0 - 1;
+}
+
+fn tir_ty_len(inout m: TMod, t: int) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_VEC || k == TTY_MAT || k == TTY_ARRAY { return m.tys[t].b; }
+    return 0;
+}
+
+fn tir_ty_sc(inout m: TMod, t: int) -> int {
+    if tir_ty_kind(m, t) == TTY_PTR { return m.tys[t].b; }
+    return 0 - 1;
+}
+
+fn tir_ty_width(inout m: TMod, t: int) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_INT || k == TTY_FLOAT { return m.tys[t].a; }
+    return 0;
+}
+
+fn tir_ty_signed(inout m: TMod, t: int) -> bool {
+    if tir_ty_kind(m, t) != TTY_INT { return false; }
+    return m.tys[t].b == 1;
+}
+
+fn tir_ty_fmt(inout m: TMod, t: int) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_TEX2D || k == TTY_RWTEX2D { return m.tys[t].b; }
+    if k == TTY_TEX3D || k == TTY_RWTEX3D { return m.tys[t].b; }
+    return TFMT_NONE;
+}
+
+fn tir_ty_nfields(inout m: TMod, t: int) -> int {
+    if tir_ty_kind(m, t) != TTY_STRUCT { return 0; }
+    if m.tys[t].nf < 0 { return 0; }
+    return m.tys[t].nf;
+}
+
+fn tir_ty_field(inout m: TMod, t: int, i: int) -> int {
+    if i < 0 || i >= tir_ty_nfields(m, t) { return 0 - 1; }
+    return m.fty[m.tys[t].f0 + i];
+}
+
+fn tir_ty_field_name(inout m: TMod, t: int, i: int) -> string {
+    if i < 0 || i >= tir_ty_nfields(m, t) { return ""; }
+    return m.fname[m.tys[t].f0 + i];
+}
+
+fn tir_ty_field_index(inout m: TMod, t: int, name: string) -> int {
+    let n: int = tir_ty_nfields(m, t);
+    let i: int = 0;
+    while i < n {
+        if m.fname[m.tys[t].f0 + i] == name { return i; }
+        i = i + 1;
+    }
+    return 0 - 1;
+}
+
+fn tir_ty_struct_name(inout m: TMod, t: int) -> string {
+    if tir_ty_kind(m, t) != TTY_STRUCT { return ""; }
+    return m.tys[t].name;
+}
+
+fn tir_ty_member(inout m: TMod, t: int, i: int) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_STRUCT { return tir_ty_field(m, t, i); }
+    if k == TTY_VEC || k == TTY_MAT || k == TTY_ARRAY {
+        if i < 0 || i >= m.tys[t].b { return 0 - 1; }
+        return m.tys[t].a;
+    }
+    return 0 - 1;
+}
+
+fn tir_ty_scalar(inout m: TMod, t: int) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_BOOL || k == TTY_INT || k == TTY_FLOAT { return t; }
+    if k == TTY_VEC { return m.tys[t].a; }
+    if k == TTY_MAT { return tir_ty_scalar(m, m.tys[t].a); }
+    return 0 - 1;
+}
+
+fn tir_ty_ncomp(inout m: TMod, t: int) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_BOOL || k == TTY_INT || k == TTY_FLOAT { return 1; }
+    if k == TTY_VEC { return m.tys[t].b; }
+    return 0;
+}
+
+fn tir_ty_comps(inout m: TMod, scalar: int, n: int) -> int {
+    if n <= 1 { return scalar; }
+    return tir_ty_vec(m, scalar, n);
+}
+
+fn tir_ty_is_bool(inout m: TMod, t: int) -> bool {
+    if tir_ty_ncomp(m, t) == 0 { return false; }
+    return tir_ty_kind(m, tir_ty_scalar(m, t)) == TTY_BOOL;
+}
+
+fn tir_ty_is_int(inout m: TMod, t: int) -> bool {
+    if tir_ty_ncomp(m, t) == 0 { return false; }
+    return tir_ty_kind(m, tir_ty_scalar(m, t)) == TTY_INT;
+}
+
+fn tir_ty_is_float(inout m: TMod, t: int) -> bool {
+    if tir_ty_ncomp(m, t) == 0 { return false; }
+    return tir_ty_kind(m, tir_ty_scalar(m, t)) == TTY_FLOAT;
+}
+
+fn tir_ty_is_num(inout m: TMod, t: int) -> bool {
+    return tir_ty_is_int(m, t) || tir_ty_is_float(m, t);
+}
+
+fn tir_sc_name(sc: int) -> string {
+    if sc == TSC_UNIFORM_CONSTANT { return "uniform_constant"; }
+    if sc == TSC_INPUT { return "input"; }
+    if sc == TSC_UNIFORM { return "uniform"; }
+    if sc == TSC_WORKGROUP { return "workgroup"; }
+    if sc == TSC_PRIVATE { return "private"; }
+    if sc == TSC_FUNCTION { return "function"; }
+    if sc == TSC_STORAGE_BUFFER { return "storage_buffer"; }
+    if sc == TSC_PUSH_CONSTANT { return "push_constant"; }
+    return "sc" + int_to_str(sc);
+}
+
+fn tir_builtin_var_name(bi: int) -> string {
+    if bi == TBI_WORKGROUP_ID { return "workgroup_id"; }
+    if bi == TBI_LOCAL_INVOCATION_ID { return "local_invocation_id"; }
+    if bi == TBI_GLOBAL_INVOCATION_ID { return "global_invocation_id"; }
+    if bi == TBI_LOCAL_INVOCATION_INDEX { return "local_invocation_index"; }
+    return "builtin" + int_to_str(bi);
+}
+
+fn tir_builtin_from_ann(ann: string) -> int {
+    if ann == "dispatch_id" { return TBI_GLOBAL_INVOCATION_ID; }
+    if ann == "group_id" { return TBI_WORKGROUP_ID; }
+    if ann == "group_thread_id" { return TBI_LOCAL_INVOCATION_ID; }
+    if ann == "group_index" { return TBI_LOCAL_INVOCATION_INDEX; }
+    return TBI_NONE;
+}
+
+fn tir_fmt_name(fmt: int) -> string {
+    if fmt == TFMT_R8_UNORM { return "r8_unorm"; }
+    if fmt == TFMT_R8_UINT { return "r8_uint"; }
+    if fmt == TFMT_RG8_UNORM { return "rg8_unorm"; }
+    if fmt == TFMT_RGBA8_UNORM { return "rgba8_unorm"; }
+    if fmt == TFMT_RGBA8_SNORM { return "rgba8_snorm"; }
+    if fmt == TFMT_R16_FLOAT { return "r16_float"; }
+    if fmt == TFMT_R16_UNORM { return "r16_unorm"; }
+    if fmt == TFMT_R16_UINT { return "r16_uint"; }
+    if fmt == TFMT_RG16_FLOAT { return "rg16_float"; }
+    if fmt == TFMT_RGBA16_FLOAT { return "rgba16_float"; }
+    if fmt == TFMT_RGBA16_UNORM { return "rgba16_unorm"; }
+    if fmt == TFMT_RGBA16_SNORM { return "rgba16_snorm"; }
+    if fmt == TFMT_R32_FLOAT { return "r32_float"; }
+    if fmt == TFMT_R32_UINT { return "r32_uint"; }
+    if fmt == TFMT_RG32_FLOAT { return "rg32_float"; }
+    if fmt == TFMT_RGBA32_FLOAT { return "rgba32_float"; }
+    if fmt == TFMT_RGB10A2_UNORM { return "rgb10a2_unorm"; }
+    return "";
+}
+
+fn tir_fmt_from_name(s: string) -> int {
+    if s == "" { return TFMT_NONE; }
+    let f: int = 1;
+    while f <= TFMT_RGB10A2_UNORM {
+        if tir_fmt_name(f) == s { return f; }
+        f = f + 1;
+    }
+    return 0 - 1;
+}
+
+fn tir_ty_str(inout m: TMod, t: int) -> string {
+    if !tir_ty_ok(m, t) { return "?"; }
+    let k: int = m.tys[t].kind;
+    if k == TTY_VOID { return "void"; }
+    if k == TTY_BOOL { return "bool"; }
+    if k == TTY_INT {
+        if m.tys[t].b == 1 { return "i" + int_to_str(m.tys[t].a); }
+        return "u" + int_to_str(m.tys[t].a);
+    }
+    if k == TTY_FLOAT { return "f" + int_to_str(m.tys[t].a); }
+    if k == TTY_VEC { return tir_ty_str(m, m.tys[t].a) + "x" + int_to_str(m.tys[t].b); }
+    if k == TTY_MAT { return "mat<" + tir_ty_str(m, m.tys[t].a) + ", " + int_to_str(m.tys[t].b) + ">"; }
+    if k == TTY_ARRAY { return "[" + tir_ty_str(m, m.tys[t].a) + "; " + int_to_str(m.tys[t].b) + "]"; }
+    if k == TTY_RTARRAY { return "[" + tir_ty_str(m, m.tys[t].a) + "]"; }
+    if k == TTY_STRUCT { return m.tys[t].name; }
+    if k == TTY_PTR { return "ptr<" + tir_sc_name(m.tys[t].b) + ", " + tir_ty_str(m, m.tys[t].a) + ">"; }
+    if k == TTY_BUFFER { return "buffer<" + tir_ty_str(m, m.tys[t].a) + ">"; }
+    if k == TTY_CONSTANT { return "constant<" + tir_ty_str(m, m.tys[t].a) + ">"; }
+    if k == TTY_PUSH { return "push<" + tir_ty_str(m, m.tys[t].a) + ">"; }
+    if k == TTY_TEX2D || k == TTY_RWTEX2D {
+        let head: string = "texture2d<";
+        if k == TTY_RWTEX2D { head = "rwtexture2d<"; }
+        let fmt: string = "";
+        if m.tys[t].b != TFMT_NONE { fmt = ", " + tir_fmt_name(m.tys[t].b); }
+        return head + tir_ty_str(m, m.tys[t].a) + fmt + ">";
+    }
+    if k == TTY_TEX3D || k == TTY_RWTEX3D { return tir_ty_str_tex3d(m, t); }
+    if k == TTY_SAMPLER { return "sampler"; }
+    if k == TTY_ACCEL { return "accel"; }
+    if k == TTY_RAY_QUERY { return "ray_query"; }
+    return "?";
+}
+
+fn tir_ty_str_tex3d(inout m: TMod, t: int) -> string {
+    let head: string = "texture3d<";
+    if m.tys[t].kind == TTY_RWTEX3D { head = "rwtexture3d<"; }
+    let fmt: string = "";
+    if m.tys[t].b != TFMT_NONE { fmt = ", " + tir_fmt_name(m.tys[t].b); }
+    return head + tir_ty_str(m, m.tys[t].a) + fmt + ">";
+}
+
+fn tir_ty_src(inout m: TMod, t: int) -> string {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_INT {
+        if tir_ty_signed(m, t) { return "int"; }
+        return "uint";
+    }
+    if k == TTY_FLOAT {
+        if tir_ty_width(m, t) == 16 { return "half"; }
+        return "float";
+    }
+    let el: int = tir_ty_elem(m, t);
+    if k == TTY_VEC { return tir_ty_src(m, el) + int_to_str(tir_ty_len(m, t)); }
+    if k == TTY_MAT { return "float" + int_to_str(tir_ty_len(m, el)) + "x" + int_to_str(tir_ty_len(m, t)); }
+    if k == TTY_ARRAY { return tir_ty_src(m, el) + "[" + int_to_str(tir_ty_len(m, t)) + "]"; }
+    if k == TTY_PTR { return tir_ty_src(m, el); }
+    if k == TTY_BUFFER { return "buffer<" + tir_ty_src(m, el) + ">"; }
+    if tir_ty_img_dims(m, t) > 0 {
+        let head: string = "texture" + int_to_str(tir_ty_img_dims(m, t)) + "d<";
+        if k == TTY_RWTEX2D || k == TTY_RWTEX3D { head = "rw" + head; }
+        if tir_ty_fmt(m, t) == TFMT_NONE { return head + tir_ty_src(m, el) + ">"; }
+        return head + tir_ty_src(m, el) + ", " + tir_fmt_name(tir_ty_fmt(m, t)) + ">";
+    }
+    return tir_ty_str(m, t);
+}
+
+fn tir_ty_a(inout m: TMod, t: int) -> string {
+    let s: string = tir_ty_src(m, t);
+    let c: int = s.byte(0);
+    let an: bool = c == 97 || c == 101 || c == 105 || c == 111 || c == 65 || c == 69 || c == 73 || c == 79;
+    if an { return "an `" + s + "`"; }
+    return "a `" + s + "`";
+}
+
+fn tir_bug(msg: string) {
+    fail("yiric: internal compiler error: " + msg + "; please report it with this file");
+}
+
+fn tir_trim(s: string) -> string {
+    let a: int = 0;
+    let b: int = s.len();
+    while a < b && is_space(s.byte(a)) { a = a + 1; }
+    while b > a && is_space(s.byte(b - 1)) { b = b - 1; }
+    return s.slice(a, b);
+}
+
+fn tir_split_args(s: string) -> vec<string> {
+    let out: vec<string> = vec_new();
+    let depth: int = 0;
+    let start: int = 0;
+    let i: int = 0;
+    while i < s.len() {
+        let c: int = s.byte(i);
+        if c == 60 { depth = depth + 1; }
+        if c == 62 { depth = depth - 1; }
+        if c == 44 && depth == 0 {
+            out.push(tir_trim(s.slice(start, i)));
+            start = i + 1;
+        }
+        i = i + 1;
+    }
+    out.push(tir_trim(s.slice(start, s.len())));
+    return out;
+}
+
+fn tir_small_digit(c: int) -> int {
+    if c >= 50 && c <= 52 { return c - 48; }
+    return 0;
+}
+
+fn tir_ty_parse_sema(inout m: TMod, s: string) -> int {
+    if tir_sema_is_array(s) { return tir_ty_array_from_sema(m, s); }
+    if s == "void" { return tir_ty_void(m); }
+    if s == "bool" { return tir_ty_bool(m); }
+    if s == "int" { return tir_ty_i32(m); }
+    if s == "uint" { return tir_ty_u32(m); }
+    if s == "float" { return tir_ty_f32(m); }
+    if s == "half" { return tir_ty_f16(m); }
+    if s == "ray" { return tir_ty_ray(m); }
+    if s == "hit" { return tir_ty_hit(m); }
+    if s == "ray_query" { return tir_ty_ray_query(m); }
+    if s == "accel" { return tir_ty_accel(m); }
+    if s == "sampler" { return tir_ty_sampler(m); }
+    let base: int = 0 - 1;
+    let rest: string = "";
+    if starts_with(s, "float") {
+        base = tir_ty_f32(m);
+        rest = s.slice(5, s.len());
+    } else {
+        if starts_with(s, "uint") {
+            base = tir_ty_u32(m);
+            rest = s.slice(4, s.len());
+        } else {
+            if starts_with(s, "int") {
+                base = tir_ty_i32(m);
+                rest = s.slice(3, s.len());
+            }
+        }
+    }
+    if base >= 0 && rest.len() == 1 {
+        let n: int = tir_small_digit(rest.byte(0));
+        if n > 0 { return tir_ty_vec(m, base, n); }
+    }
+    if base >= 0 && rest.len() == 3 && rest.byte(1) == 120 && starts_with(s, "float") {
+        let r: int = tir_small_digit(rest.byte(0));
+        let c: int = tir_small_digit(rest.byte(2));
+        if r > 0 && c > 0 {
+            let col: int = tir_ty_vec(m, base, r);
+            return tir_ty_mat(m, col, c);
+        }
+    }
+    let lt: int = 0 - 1;
+    let i: int = 0;
+    while i < s.len() && lt < 0 {
+        if s.byte(i) == 60 { lt = i; }
+        i = i + 1;
+    }
+    if lt > 0 && s.byte(s.len() - 1) == 62 {
+        let head: string = s.slice(0, lt);
+        let args: vec<string> = tir_split_args(s.slice(lt + 1, s.len() - 1));
+        if head == "buffer" && args.len() == 1 {
+            let e: int = tir_ty_from_sema(m, args[0]);
+            if e < 0 { return 0 - 1; }
+            return tir_ty_buffer(m, e);
+        }
+        if head == "constant" && args.len() == 1 {
+            let st: int = tir_ty_from_sema(m, args[0]);
+            if tir_ty_kind(m, st) != TTY_STRUCT { return 0 - 1; }
+            return tir_ty_constant(m, st);
+        }
+        if head == "push" && args.len() == 1 { return tir_ty_push_sema(m, args[0]); }
+        if (head == "texture2d" || head == "rwtexture2d") && (args.len() == 1 || args.len() == 2) {
+            let e: int = tir_ty_from_sema(m, args[0]);
+            if e < 0 { return 0 - 1; }
+            let fmt: int = TFMT_NONE;
+            if args.len() == 2 { fmt = tir_fmt_from_name(args[1]); }
+            if fmt < 0 { return 0 - 1; }
+            if head == "texture2d" { return tir_ty_tex2d(m, e, fmt); }
+            return tir_ty_rwtex2d(m, e, fmt);
+        }
+        if (head == "texture3d" || head == "rwtexture3d") && (args.len() == 1 || args.len() == 2) {
+            return tir_ty_parse_tex3d(m, head, args);
+        }
+        return 0 - 1;
+    }
+    if s == "" { return 0 - 1; }
+    return tir_ty_struct_find(m, s);
+}
+
+fn tir_ty_parse_tex3d(inout m: TMod, head: string, args: vec<string>) -> int {
+    let e: int = tir_ty_from_sema(m, args[0]);
+    if e < 0 { return 0 - 1; }
+    let fmt: int = TFMT_NONE;
+    if args.len() == 2 { fmt = tir_fmt_from_name(args[1]); }
+    if fmt < 0 { return 0 - 1; }
+    if head == "texture3d" { return tir_ty_tex3d(m, e, fmt); }
+    return tir_ty_rwtex3d(m, e, fmt);
+}
+
+fn tir_ty_from_sema(inout m: TMod, s: string) -> int {
+    let ck: string = "q" + s;
+    if m.key.has(ck) { return m.key.get(ck); }
+    let t: int = tir_ty_parse_sema(m, s);
+    if t >= 0 { m.key.set(ck, t); }
+    return t;
+}
+
+fn tir_ty_push_sema(inout m: TMod, arg: string) -> int {
+    let st: int = tir_ty_from_sema(m, arg);
+    if tir_ty_kind(m, st) != TTY_STRUCT { return 0 - 1; }
+    return tir_ty_push(m, st);
+}
+
+fn tir_is_term(op: int) -> bool {
+    return op == TOP_BR || op == TOP_BR_COND || op == TOP_RET || op == TOP_UNREACHABLE || op == TOP_SWITCH;
+}
+
+fn tir_is_binop(op: int) -> bool {
+    return op >= TOP_ADD && op <= TOP_GE;
+}
+
+fn tir_is_cmp(op: int) -> bool {
+    return op >= TOP_EQ && op <= TOP_GE;
+}
+
+fn tir_is_module_op(op: int) -> bool {
+    return op >= TOP_CONST && op <= TOP_GLOBAL;
+}
+
+fn tir_op_name(op: int) -> string {
+    if op == TOP_CONST { return "const"; }
+    if op == TOP_CONST_COMPOSITE { return "const_composite"; }
+    if op == TOP_CONST_NULL { return "const_null"; }
+    if op == TOP_UNDEF { return "undef"; }
+    if op == TOP_GLOBAL { return "global"; }
+    if op == TOP_PARAM { return "param"; }
+    if op == TOP_ADD { return "add"; }
+    if op == TOP_SUB { return "sub"; }
+    if op == TOP_MUL { return "mul"; }
+    if op == TOP_DIV { return "div"; }
+    if op == TOP_REM { return "rem"; }
+    if op == TOP_AND { return "and"; }
+    if op == TOP_OR { return "or"; }
+    if op == TOP_XOR { return "xor"; }
+    if op == TOP_SHL { return "shl"; }
+    if op == TOP_SHR { return "shr"; }
+    if op == TOP_EQ { return "eq"; }
+    if op == TOP_NE { return "ne"; }
+    if op == TOP_LT { return "lt"; }
+    if op == TOP_LE { return "le"; }
+    if op == TOP_GT { return "gt"; }
+    if op == TOP_GE { return "ge"; }
+    if op == TOP_NEG { return "neg"; }
+    if op == TOP_NOT { return "not"; }
+    if op == TOP_BNOT { return "bnot"; }
+    if op == TOP_SELECT { return "select"; }
+    if op == TOP_CONVERT { return "convert"; }
+    if op == TOP_SPLAT { return "splat"; }
+    if op == TOP_CONSTRUCT { return "construct"; }
+    if op == TOP_EXTRACT { return "extract"; }
+    if op == TOP_INSERT { return "insert"; }
+    if op == TOP_EXTRACT_DYN { return "extract_dyn"; }
+    if op == TOP_INSERT_DYN { return "insert_dyn"; }
+    if op == TOP_SHUFFLE { return "shuffle"; }
+    if op == TOP_VAR { return "var"; }
+    if op == TOP_LOAD { return "load"; }
+    if op == TOP_STORE { return "store"; }
+    if op == TOP_ACCESS { return "access"; }
+    if op == TOP_RES_ELEM { return "res_elem"; }
+    if op == TOP_BUF_LEN { return "buf_len"; }
+    if op == TOP_CALL { return "call"; }
+    if op == TOP_BUILTIN { return "builtin"; }
+    if op == TOP_ATOMIC { return "atomic"; }
+    if op == TOP_IMG_FETCH { return "img_fetch"; }
+    if op == TOP_IMG_SAMPLE { return "img_sample"; }
+    if op == TOP_IMG_READ { return "img_read"; }
+    if op == TOP_IMG_WRITE { return "img_write"; }
+    if op == TOP_RQ_INIT { return "rq_init"; }
+    if op == TOP_RQ_PROCEED { return "rq_proceed"; }
+    if op == TOP_RQ_CONFIRM { return "rq_confirm"; }
+    if op == TOP_RQ_GET { return "rq_get"; }
+    if op == TOP_IMG_SIZE { return "img_size"; }
+    if op == TOP_PHI { return "phi"; }
+    if op == TOP_BR { return "br"; }
+    if op == TOP_BR_COND { return "br_cond"; }
+    if op == TOP_RET { return "ret"; }
+    if op == TOP_UNREACHABLE { return "unreachable"; }
+    if op == TOP_SWITCH { return "switch"; }
+    if op == TOP_DEAD { return "dead"; }
+    return "op" + int_to_str(op);
+}
+
+fn tir_atom_name(aop: int) -> string {
+    if aop == TATOM_ADD { return "add"; }
+    if aop == TATOM_MIN { return "min"; }
+    if aop == TATOM_MAX { return "max"; }
+    if aop == TATOM_AND { return "and"; }
+    if aop == TATOM_OR { return "or"; }
+    if aop == TATOM_XOR { return "xor"; }
+    if aop == TATOM_XCHG { return "xchg"; }
+    return "atom" + int_to_str(aop);
+}
+
+fn tir_rq_name(what: int) -> string {
+    if what == TRQ_TYPE { return "type"; }
+    if what == TRQ_T { return "t"; }
+    if what == TRQ_PRIM { return "prim"; }
+    if what == TRQ_INST { return "inst"; }
+    if what == TRQ_BARY { return "bary"; }
+    return "rq" + int_to_str(what);
+}
+
+fn tir_val_ok(inout m: TMod, v: int) -> bool {
+    return v >= 0 && v < m.insts.len();
+}
+
+fn tir_val_ty(inout m: TMod, v: int) -> int {
+    if !tir_val_ok(m, v) { return 0 - 1; }
+    return m.insts[v].ty;
+}
+
+fn tir_has_result(inout m: TMod, i: int) -> bool {
+    if !tir_val_ok(m, i) { return false; }
+    let op: int = m.insts[i].op;
+    if tir_is_term(op) { return false; }
+    if op == TOP_STORE || op == TOP_IMG_WRITE || op == TOP_RQ_INIT || op == TOP_RQ_CONFIRM { return false; }
+    if tir_ty_kind(m, m.insts[i].ty) == TTY_VOID { return false; }
+    return true;
+}
+
+fn tir_is_const(inout m: TMod, v: int) -> bool {
+    if !tir_val_ok(m, v) { return false; }
+    let op: int = m.insts[v].op;
+    return op == TOP_CONST || op == TOP_CONST_COMPOSITE || op == TOP_CONST_NULL;
+}
+
+fn tir_nops(inout m: TMod, i: int) -> int { return m.insts[i].on; }
+
+fn tir_opnd(inout m: TMod, i: int, k: int) -> int {
+    if k < 0 || k >= m.insts[i].on { return 0 - 1; }
+    return m.ops[m.insts[i].o0 + k];
+}
+
+fn tir_set_opnd(inout m: TMod, i: int, k: int, v: int) {
+    if k < 0 || k >= m.insts[i].on { tir_bug("tir_set_opnd: operand " + int_to_str(k) + " out of range"); }
+    m.ops[m.insts[i].o0 + k] = v;
+}
+
+fn tir_phi_count(inout m: TMod, i: int) -> int { return m.insts[i].on / 2; }
+fn tir_phi_val(inout m: TMod, i: int, k: int) -> int { return tir_opnd(m, i, 2 * k); }
+fn tir_phi_from(inout m: TMod, i: int, k: int) -> int { return tir_opnd(m, i, 2 * k + 1); }
+
+fn tir_shuffle_comp(inout m: TMod, i: int, k: int) -> int {
+    let a: int = m.insts[i].a;
+    let j: int = 0;
+    while j < k {
+        a = a / 16;
+        j = j + 1;
+    }
+    return a % 16;
+}
+
+fn tir_intern_str(inout m: TMod, s: string) -> int {
+    let k: string = "$" + s;
+    if m.key.has(k) { return m.key.get(k); }
+    let id: int = m.strs.len();
+    m.strs.push(s);
+    m.key.set(k, id);
+    return id;
+}
+
+fn tir_str(inout m: TMod, id: int) -> string {
+    if id < 0 || id >= m.strs.len() { return ""; }
+    return m.strs[id];
+}
+
+fn tir_inst_new(inout m: TMod, op: int, ty: int, func: int, blk: int) -> int {
+    let id: int = m.insts.len();
+    m.insts.push(TInst(op, ty, func, blk, 0 - 1, 0 - 1, 0, 0, 0, m.ops.len(), 0, m.cur_src, 0, 0.0, "", 0));
+    return id;
+}
+
+fn tir_push_op(inout m: TMod, i: int, v: int) {
+    let o0: int = m.insts[i].o0;
+    let on: int = m.insts[i].on;
+    if o0 + on != m.ops.len() {
+        let n0: int = m.ops.len();
+        let k: int = 0;
+        while k < on {
+            let x: int = m.ops[o0 + k];
+            m.ops.push(x);
+            k = k + 1;
+        }
+        m.insts[i].o0 = n0;
+    }
+    m.ops.push(v);
+    m.insts[i].on = on + 1;
+}
+
+fn tir_push_ops(inout m: TMod, i: int, vs: vec<int>) {
+    let k: int = 0;
+    while k < vs.len() {
+        tir_push_op(m, i, vs[k]);
+        k = k + 1;
+    }
+}
+
+fn tir_link_last(inout m: TMod, b: int, id: int) {
+    let last: int = m.blks[b].last;
+    m.insts[id].prev = last;
+    m.insts[id].next = 0 - 1;
+    m.insts[id].blk = b;
+    m.insts[id].func = m.blks[b].func;
+    if last >= 0 {
+        m.insts[last].next = id;
+    } else {
+        m.blks[b].first = id;
+    }
+    m.blks[b].last = id;
+}
+
+fn tir_link_after(inout m: TMod, b: int, after: int, id: int) {
+    m.insts[id].blk = b;
+    m.insts[id].func = m.blks[b].func;
+    if after < 0 {
+        let first: int = m.blks[b].first;
+        m.insts[id].prev = 0 - 1;
+        m.insts[id].next = first;
+        if first >= 0 {
+            m.insts[first].prev = id;
+        } else {
+            m.blks[b].last = id;
+        }
+        m.blks[b].first = id;
+        return;
+    }
+    let nx: int = m.insts[after].next;
+    m.insts[id].prev = after;
+    m.insts[id].next = nx;
+    m.insts[after].next = id;
+    if nx >= 0 {
+        m.insts[nx].prev = id;
+    } else {
+        m.blks[b].last = id;
+    }
+}
+
+fn tir_emit(inout m: TMod, op: int, ty: int) -> int {
+    if m.cur_blk < 0 { tir_bug("no insertion block (call tir_fn_new or tir_set_block first)"); }
+    let b: int = m.cur_blk;
+    let id: int = tir_inst_new(m, op, ty, m.cur_fn, b);
+    tir_link_last(m, b, id);
+    return id;
+}
+
+fn tir_const_new(inout m: TMod, op: int, ty: int, k: string) -> int {
+    if m.key.has(k) { return m.key.get(k); }
+    let id: int = tir_inst_new(m, op, ty, 0 - 1, 0 - 1);
+    m.insts[id].src = 0 - 1;
+    m.key.set(k, id);
+    return id;
+}
+
+fn tir_const_bool(inout m: TMod, v: bool) -> int {
+    let n: int = 0;
+    if v { n = 1; }
+    let t: int = tir_ty_bool(m);
+    let k: string = "cb" + int_to_str(n);
+    let fresh: bool = !m.key.has(k);
+    let id: int = tir_const_new(m, TOP_CONST, t, k);
+    if fresh { m.insts[id].lit = n; }
+    return id;
+}
+
+fn tir_const_int(inout m: TMod, ty: int, v: int) -> int {
+    let x: int = v;
+    if tir_ty_kind(m, ty) == TTY_INT && m.tys[ty].a == 32 {
+        if m.tys[ty].b == 1 {
+            x = i32_wrap(v);
+        } else {
+            x = u32_wrap(v);
+        }
+    }
+    let k: string = "ci" + int_to_str(ty) + ":" + int_to_str(x);
+    let fresh: bool = !m.key.has(k);
+    let id: int = tir_const_new(m, TOP_CONST, ty, k);
+    if fresh { m.insts[id].lit = x; }
+    return id;
+}
+
+fn tir_const_i32(inout m: TMod, v: int) -> int {
+    let t: int = tir_ty_i32(m);
+    return tir_const_int(m, t, v);
+}
+
+fn tir_const_u32(inout m: TMod, v: int) -> int {
+    let t: int = tir_ty_u32(m);
+    return tir_const_int(m, t, v);
+}
+
+fn tir_pow2(n: int) -> int {
+    let r: int = 1;
+    let i: int = 0;
+    while i < n {
+        r = r * 2;
+        i = i + 1;
+    }
+    return r;
+}
+
+fn tir_rne_shift(v: int, s: int) -> int {
+    if s <= 0 { return v; }
+    let d: int = tir_pow2(s);
+    let q: int = v / d;
+    let r: int = v % d;
+    let half: int = d / 2;
+    if r > half || (r == half && q % 2 == 1) { q = q + 1; }
+    return q;
+}
+
+fn tir_f16_bits(x: float) -> int {
+    let b: int = f32_bits(x);
+    let hs: int = ((b / 2147483648) % 2) * 32768;
+    let e: int = (b / 8388608) % 256;
+    let mant: int = b % 8388608;
+    if e == 255 {
+        if mant == 0 { return hs + 31744; }
+        return hs + 31744 + 512;
+    }
+    let he: int = e - 112;
+    if he >= 31 { return hs + 31744; }
+    if he <= 0 {
+        if e == 0 || he < 0 - 10 { return hs; }
+        return hs + tir_rne_shift(mant + 8388608, 14 - he);
+    }
+    return hs + he * 1024 + tir_rne_shift(mant, 13);
+}
+
+fn tir_f16_from_bits(h: int) -> float {
+    let sign: int = ((h / 32768) % 2) * 2147483648;
+    let e: int = (h / 1024) % 32;
+    let mant: int = h % 1024;
+    if e == 31 { return f32_from_bits(sign + 2139095040 + mant * 8192); }
+    if e == 0 {
+        if mant == 0 { return f32_from_bits(sign); }
+        e = 1;
+        while mant < 1024 {
+            mant = mant * 2;
+            e = e - 1;
+        }
+        mant = mant - 1024;
+    }
+    return f32_from_bits(sign + (e + 112) * 8388608 + mant * 8192);
+}
+
+fn tir_const_fval(inout m: TMod, v: int) -> float {
+    if tir_ty_width(m, m.insts[v].ty) == 16 { return tir_f16_from_bits(tir_f16_bits(m.insts[v].flit)); }
+    return m.insts[v].flit;
+}
+
+fn tir_const_float(inout m: TMod, ty: int, v: float) -> int {
+    let x: float = v;
+    if tir_ty_width(m, ty) == 32 { x = f32_round(v); }
+    let bits: int = f32_bits(x);
+    let k: string = "cf" + int_to_str(ty) + ":" + int_to_str(bits);
+    let fresh: bool = !m.key.has(k);
+    let id: int = tir_const_new(m, TOP_CONST, ty, k);
+    if fresh { m.insts[id].flit = x; }
+    return id;
+}
+
+fn tir_const_f32(inout m: TMod, v: float) -> int {
+    let t: int = tir_ty_f32(m);
+    return tir_const_float(m, t, v);
+}
+
+fn tir_const_composite(inout m: TMod, ty: int, parts: vec<int>) -> int {
+    let k: string = "cc" + int_to_str(ty);
+    let i: int = 0;
+    while i < parts.len() {
+        str_push(k, "," + int_to_str(parts[i]));
+        i = i + 1;
+    }
+    let fresh: bool = !m.key.has(k);
+    let id: int = tir_const_new(m, TOP_CONST_COMPOSITE, ty, k);
+    if fresh { tir_push_ops(m, id, parts); }
+    return id;
+}
+
+fn tir_const_null(inout m: TMod, ty: int) -> int {
+    return tir_const_new(m, TOP_CONST_NULL, ty, "cn" + int_to_str(ty));
+}
+
+fn tir_undef(inout m: TMod, ty: int) -> int {
+    return tir_const_new(m, TOP_UNDEF, ty, "cu" + int_to_str(ty));
+}
+
+fn tir_res_sc(inout m: TMod, res: int) -> int {
+    let k: int = tir_ty_kind(m, res);
+    if k == TTY_BUFFER { return TSC_STORAGE_BUFFER; }
+    if k == TTY_CONSTANT { return TSC_UNIFORM; }
+    if k == TTY_TEX2D || k == TTY_RWTEX2D || k == TTY_SAMPLER || k == TTY_ACCEL { return TSC_UNIFORM_CONSTANT; }
+    if k == TTY_TEX3D || k == TTY_RWTEX3D { return TSC_UNIFORM_CONSTANT; }
+    if k == TTY_PUSH { return TSC_PUSH_CONSTANT; }
+    return 0 - 1;
+}
+
+fn tir_global_new(inout m: TMod, name: string, pt: int, set: int, binding: int, bi: int) -> int {
+    let id: int = tir_inst_new(m, TOP_GLOBAL, pt, 0 - 1, 0 - 1);
+    m.insts[id].a = set;
+    m.insts[id].b = binding;
+    m.insts[id].c = bi;
+    m.insts[id].name = name;
+    m.globals.push(id);
+    return id;
+}
+
+fn tir_global_res(inout m: TMod, name: string, res: int, set: int, binding: int) -> int {
+    let sc: int = tir_res_sc(m, res);
+    let pt: int = tir_ty_ptr(m, res, sc);
+    return tir_global_new(m, name, pt, set, binding, TBI_NONE);
+}
+
+fn tir_global_input(inout m: TMod, name: string, ty: int, bi: int) -> int {
+    let k: string = "g" + int_to_str(bi);
+    if m.key.has(k) { return m.key.get(k); }
+    let pt: int = tir_ty_ptr(m, ty, TSC_INPUT);
+    let id: int = tir_global_new(m, name, pt, 0 - 1, 0 - 1, bi);
+    m.key.set(k, id);
+    return id;
+}
+
+fn tir_global_var(inout m: TMod, name: string, ty: int, sc: int) -> int {
+    let pt: int = tir_ty_ptr(m, ty, sc);
+    return tir_global_new(m, name, pt, 0 - 1, 0 - 1, TBI_NONE);
+}
+
+fn tir_fn_ok(inout m: TMod, f: int) -> bool {
+    return f >= 0 && f < m.fns.len();
+}
+
+fn tir_fn_chk(inout m: TMod, f: int, who: string) {
+    if !tir_fn_ok(m, f) { tir_bug(who + ": no such function " + int_to_str(f)); }
+}
+
+fn tir_blk_chk(inout m: TMod, b: int, who: string) {
+    if b < 0 || b >= m.blks.len() { tir_bug(who + ": no such block " + int_to_str(b)); }
+}
+
+fn tir_block_in(inout m: TMod, f: int) -> int {
+    let b: int = m.blks.len();
+    let last: int = m.fns[f].blast;
+    m.blks.push(TBlk(f, 0 - 1, 0 - 1, last, 0 - 1, THDR_NONE, 0 - 1, 0 - 1));
+    if last >= 0 {
+        m.blks[last].next = b;
+    } else {
+        m.fns[f].bfirst = b;
+    }
+    m.fns[f].blast = b;
+    m.fns[f].nblk = m.fns[f].nblk + 1;
+    return b;
+}
+
+fn tir_fn_new(inout m: TMod, name: string, ret: int, ptys: vec<int>) -> int {
+    let f: int = m.fns.len();
+    m.fns.push(TFn(name, ret, m.insts.len(), ptys.len(), 0 - 1, 0 - 1, 0, 0 - 1, false, 0, 0, 0, vec_new()));
+    let i: int = 0;
+    while i < ptys.len() {
+        let p: int = tir_inst_new(m, TOP_PARAM, ptys[i], f, 0 - 1);
+        m.insts[p].a = i;
+        i = i + 1;
+    }
+    let b: int = tir_block_in(m, f);
+    m.cur_fn = f;
+    m.cur_blk = b;
+    m.key.set("f" + name, f);
+    return f;
+}
+
+fn tir_fn_find(inout m: TMod, name: string) -> int {
+    let k: string = "f" + name;
+    if m.key.has(k) { return m.key.get(k); }
+    return 0 - 1;
+}
+
+fn tir_fn_kernel(inout m: TMod, f: int, x: int, y: int, z: int) {
+    tir_fn_chk(m, f, "tir_fn_kernel");
+    m.fns[f].kernel = true;
+    m.fns[f].lx = x;
+    m.fns[f].ly = y;
+    m.fns[f].lz = z;
+}
+
+fn tir_fn_param(inout m: TMod, f: int, i: int) -> int {
+    tir_fn_chk(m, f, "tir_fn_param");
+    if i < 0 || i >= m.fns[f].np { tir_bug("tir_fn_param: `" + m.fns[f].name + "` has no parameter " + int_to_str(i)); }
+    return m.fns[f].p0 + i;
+}
+
+fn tir_fn_entry(inout m: TMod, f: int) -> int {
+    tir_fn_chk(m, f, "tir_fn_entry");
+    return m.fns[f].bfirst;
+}
+
+fn tir_fn_blocks(inout m: TMod, f: int) -> vec<int> {
+    tir_fn_chk(m, f, "tir_fn_blocks");
+    let out: vec<int> = vec_new();
+    let b: int = m.fns[f].bfirst;
+    while b >= 0 {
+        out.push(b);
+        b = m.blks[b].next;
+    }
+    return out;
+}
+
+fn tir_fn_set_layout(inout m: TMod, f: int, order: vec<int>) {
+    tir_fn_chk(m, f, "tir_fn_set_layout");
+    if order.len() != m.fns[f].nblk { tir_bug("tir_fn_set_layout: `" + m.fns[f].name + "` has " + int_to_str(m.fns[f].nblk) + " blocks, the order lists " + int_to_str(order.len())); }
+    if order.len() == 0 { return; }
+    if order[0] != m.fns[f].bfirst { tir_bug("tir_fn_set_layout: the entry block of `" + m.fns[f].name + "` must stay first"); }
+    let seen: vec<bool> = vec_new();
+    let i: int = 0;
+    while i < m.blks.len() {
+        seen.push(false);
+        i = i + 1;
+    }
+    i = 0;
+    while i < order.len() {
+        let b: int = order[i];
+        tir_blk_chk(m, b, "tir_fn_set_layout");
+        if m.blks[b].func != f || seen[b] { tir_bug("tir_fn_set_layout: block " + int_to_str(b) + " is not a single block of `" + m.fns[f].name + "`"); }
+        seen[b] = true;
+        i = i + 1;
+    }
+    i = 0;
+    while i < order.len() {
+        let b: int = order[i];
+        if i > 0 { m.blks[b].prev = order[i - 1]; } else { m.blks[b].prev = 0 - 1; }
+        if i + 1 < order.len() { m.blks[b].next = order[i + 1]; } else { m.blks[b].next = 0 - 1; }
+        i = i + 1;
+    }
+    m.fns[f].bfirst = order[0];
+    m.fns[f].blast = order[order.len() - 1];
+}
+
+fn tir_block(inout m: TMod) -> int {
+    if m.cur_fn < 0 { tir_bug("tir_block: no current function"); }
+    return tir_block_in(m, m.cur_fn);
+}
+
+fn tir_set_block(inout m: TMod, b: int) {
+    tir_blk_chk(m, b, "tir_set_block");
+    m.cur_blk = b;
+    m.cur_fn = m.blks[b].func;
+}
+
+fn tir_cur_block(inout m: TMod) -> int { return m.cur_blk; }
+
+fn tir_terminated(inout m: TMod, b: int) -> bool {
+    tir_blk_chk(m, b, "tir_terminated");
+    let last: int = m.blks[b].last;
+    if last < 0 { return false; }
+    return tir_is_term(m.insts[last].op);
+}
+
+fn tir_selection_merge(inout m: TMod, merge: int) {
+    if m.cur_blk < 0 { tir_bug("tir_selection_merge: no insertion block"); }
+    m.blks[m.cur_blk].hdr = THDR_SELECTION;
+    m.blks[m.cur_blk].merge = merge;
+    m.blks[m.cur_blk].cont = 0 - 1;
+}
+
+fn tir_loop_merge(inout m: TMod, merge: int, cont: int) {
+    if m.cur_blk < 0 { tir_bug("tir_loop_merge: no insertion block"); }
+    m.blks[m.cur_blk].hdr = THDR_LOOP;
+    m.blks[m.cur_blk].merge = merge;
+    m.blks[m.cur_blk].cont = cont;
+}
+
+fn tir_set_src(inout m: TMod, off: int) { m.cur_src = off; }
+
+fn tir_set_name(inout m: TMod, v: int, name: string) {
+    if !tir_val_ok(m, v) { tir_bug("tir_set_name: no such value " + int_to_str(v)); }
+    m.insts[v].name = name;
+}
+
+fn tir_succs(inout m: TMod, b: int) -> vec<int> {
+    let out: vec<int> = vec_new();
+    let last: int = m.blks[b].last;
+    if last < 0 { return out; }
+    let op: int = m.insts[last].op;
+    if op == TOP_BR { out.push(m.insts[last].a); }
+    if op == TOP_BR_COND {
+        out.push(m.insts[last].a);
+        out.push(m.insts[last].b);
+    }
+    if op == TOP_SWITCH { tir_switch_succs(m, last, out); }
+    return out;
+}
+
+fn tir_block_insts(inout m: TMod, b: int) -> vec<int> {
+    let out: vec<int> = vec_new();
+    let x: int = m.blks[b].first;
+    while x >= 0 {
+        out.push(x);
+        x = m.insts[x].next;
+    }
+    return out;
+}
+
+fn tir_number_fn(inout m: TMod, f: int, inout num: vec<int>, inout bnum: vec<int>, inout pos: vec<int>) {
+    let n: int = 0;
+    let i: int = 0;
+    while i < m.fns[f].np {
+        num[m.fns[f].p0 + i] = n;
+        n = n + 1;
+        i = i + 1;
+    }
+    let b: int = m.fns[f].bfirst;
+    let bi: int = 0;
+    while b >= 0 {
+        bnum[b] = bi;
+        bi = bi + 1;
+        let p: int = 0;
+        let x: int = m.blks[b].first;
+        while x >= 0 {
+            pos[x] = p;
+            p = p + 1;
+            if tir_has_result(m, x) {
+                num[x] = n;
+                n = n + 1;
+            }
+            x = m.insts[x].next;
+        }
+        b = m.blks[b].next;
+    }
+}
+
+fn tir_bin(inout m: TMod, op: int, x: int, y: int) -> int {
+    if !tir_is_binop(op) { tir_bug("tir_bin: " + tir_op_name(op) + " is not a binary op"); }
+    let ty: int = tir_val_ty(m, x);
+    if tir_is_cmp(op) {
+        let n: int = tir_ty_ncomp(m, ty);
+        let tb: int = tir_ty_bool(m);
+        ty = tir_ty_comps(m, tb, n);
+    }
+    let id: int = tir_emit(m, op, ty);
+    tir_push_op(m, id, x);
+    tir_push_op(m, id, y);
+    return id;
+}
+
+fn tir_un(inout m: TMod, op: int, x: int) -> int {
+    if op != TOP_NEG && op != TOP_NOT && op != TOP_BNOT { tir_bug("tir_un: " + tir_op_name(op) + " is not a unary op"); }
+    let ty: int = tir_val_ty(m, x);
+    let id: int = tir_emit(m, op, ty);
+    tir_push_op(m, id, x);
+    return id;
+}
+
+fn tir_select(inout m: TMod, c: int, x: int, y: int) -> int {
+    let ty: int = tir_val_ty(m, x);
+    let id: int = tir_emit(m, TOP_SELECT, ty);
+    tir_push_op(m, id, c);
+    tir_push_op(m, id, x);
+    tir_push_op(m, id, y);
+    return id;
+}
+
+fn tir_convert(inout m: TMod, ty: int, x: int) -> int {
+    let id: int = tir_emit(m, TOP_CONVERT, ty);
+    tir_push_op(m, id, x);
+    return id;
+}
+
+fn tir_splat(inout m: TMod, ty: int, x: int) -> int {
+    let id: int = tir_emit(m, TOP_SPLAT, ty);
+    tir_push_op(m, id, x);
+    return id;
+}
+
+fn tir_construct(inout m: TMod, ty: int, parts: vec<int>) -> int {
+    let id: int = tir_emit(m, TOP_CONSTRUCT, ty);
+    tir_push_ops(m, id, parts);
+    return id;
+}
+
+fn tir_extract(inout m: TMod, x: int, idx: int) -> int {
+    let xt: int = tir_val_ty(m, x);
+    let ty: int = tir_ty_member(m, xt, idx);
+    let id: int = tir_emit(m, TOP_EXTRACT, ty);
+    m.insts[id].a = idx;
+    tir_push_op(m, id, x);
+    return id;
+}
+
+fn tir_insert(inout m: TMod, x: int, idx: int, v: int) -> int {
+    let ty: int = tir_val_ty(m, x);
+    let id: int = tir_emit(m, TOP_INSERT, ty);
+    m.insts[id].a = idx;
+    tir_push_op(m, id, x);
+    tir_push_op(m, id, v);
+    return id;
+}
+
+fn tir_extract_dyn(inout m: TMod, x: int, i: int) -> int {
+    let xt: int = tir_val_ty(m, x);
+    let ty: int = 0 - 1;
+    if tir_ty_kind(m, xt) == TTY_VEC { ty = m.tys[xt].a; }
+    let id: int = tir_emit(m, TOP_EXTRACT_DYN, ty);
+    tir_push_op(m, id, x);
+    tir_push_op(m, id, i);
+    return id;
+}
+
+fn tir_insert_dyn(inout m: TMod, x: int, i: int, v: int) -> int {
+    let ty: int = tir_val_ty(m, x);
+    let id: int = tir_emit(m, TOP_INSERT_DYN, ty);
+    tir_push_op(m, id, x);
+    tir_push_op(m, id, i);
+    tir_push_op(m, id, v);
+    return id;
+}
+
+fn tir_shuffle(inout m: TMod, x: int, y: int, comps: vec<int>) -> int {
+    let xt: int = tir_val_ty(m, x);
+    let sc: int = tir_ty_scalar(m, xt);
+    let ty: int = 0 - 1;
+    if sc >= 0 { ty = tir_ty_comps(m, sc, comps.len()); }
+    let packed: int = 0;
+    let scale: int = 1;
+    let k: int = 0;
+    while k < comps.len() {
+        packed = packed + (comps[k] % 16) * scale;
+        scale = scale * 16;
+        k = k + 1;
+    }
+    let id: int = tir_emit(m, TOP_SHUFFLE, ty);
+    m.insts[id].a = packed;
+    m.insts[id].b = comps.len();
+    tir_push_op(m, id, x);
+    tir_push_op(m, id, y);
+    return id;
+}
+
+fn tir_swizzle_comp(c: int) -> int {
+    if c == 120 || c == 114 { return 0; }
+    if c == 121 || c == 103 { return 1; }
+    if c == 122 || c == 98 { return 2; }
+    if c == 119 || c == 97 { return 3; }
+    return 0 - 1;
+}
+
+fn tir_swizzle(inout m: TMod, x: int, s: string) -> int {
+    if s.len() < 1 || s.len() > 4 { tir_bug("tir_swizzle: bad swizzle `" + s + "`"); }
+    let comps: vec<int> = vec_new();
+    let i: int = 0;
+    while i < s.len() {
+        let c: int = tir_swizzle_comp(s.byte(i));
+        if c < 0 { tir_bug("tir_swizzle: bad swizzle `" + s + "`"); }
+        comps.push(c);
+        i = i + 1;
+    }
+    if comps.len() == 1 { return tir_extract(m, x, comps[0]); }
+    return tir_shuffle(m, x, x, comps);
+}
+
+fn tir_var(inout m: TMod, ty: int, name: string) -> int {
+    if m.cur_fn < 0 { tir_bug("tir_var: no current function"); }
+    let f: int = m.cur_fn;
+    let pt: int = tir_ty_ptr(m, ty, TSC_FUNCTION);
+    let entry: int = m.fns[f].bfirst;
+    let id: int = tir_inst_new(m, TOP_VAR, pt, f, entry);
+    m.insts[id].a = TSC_FUNCTION;
+    m.insts[id].name = name;
+    tir_link_after(m, entry, m.fns[f].lastvar, id);
+    m.fns[f].lastvar = id;
+    return id;
+}
+
+fn tir_load(inout m: TMod, p: int) -> int {
+    let pt: int = tir_val_ty(m, p);
+    let ty: int = 0 - 1;
+    if tir_ty_kind(m, pt) == TTY_PTR { ty = m.tys[pt].a; }
+    let id: int = tir_emit(m, TOP_LOAD, ty);
+    tir_push_op(m, id, p);
+    return id;
+}
+
+fn tir_store(inout m: TMod, p: int, v: int) -> int {
+    let tv: int = tir_ty_void(m);
+    let id: int = tir_emit(m, TOP_STORE, tv);
+    tir_push_op(m, id, p);
+    tir_push_op(m, id, v);
+    return id;
+}
+
+fn tir_const_index(inout m: TMod, v: int) -> int {
+    if !tir_val_ok(m, v) { return 0 - 1; }
+    if m.insts[v].op != TOP_CONST { return 0 - 1; }
+    if tir_ty_kind(m, m.insts[v].ty) != TTY_INT { return 0 - 1; }
+    return m.insts[v].lit;
+}
+
+fn tir_access_target(inout m: TMod, base: int, idxs: vec<int>) -> int {
+    let bt: int = tir_val_ty(m, base);
+    if tir_ty_kind(m, bt) != TTY_PTR { return 0 - 1; }
+    let t: int = m.tys[bt].a;
+    let i: int = 0;
+    while i < idxs.len() {
+        let k: int = tir_ty_kind(m, t);
+        if k == TTY_STRUCT {
+            let fi: int = tir_const_index(m, idxs[i]);
+            if fi < 0 { return 0 - 1; }
+            t = tir_ty_field(m, t, fi);
+        } else {
+            if k == TTY_VEC || k == TTY_MAT || k == TTY_ARRAY || k == TTY_RTARRAY {
+                t = m.tys[t].a;
+            } else {
+                return 0 - 1;
+            }
+        }
+        if t < 0 { return 0 - 1; }
+        i = i + 1;
+    }
+    return t;
+}
+
+fn tir_access(inout m: TMod, base: int, idxs: vec<int>) -> int {
+    let target: int = tir_access_target(m, base, idxs);
+    let ty: int = 0 - 1;
+    if target >= 0 {
+        let sc: int = tir_ty_sc(m, tir_val_ty(m, base));
+        ty = tir_ty_ptr(m, target, sc);
+    }
+    let id: int = tir_emit(m, TOP_ACCESS, ty);
+    tir_push_op(m, id, base);
+    tir_push_ops(m, id, idxs);
+    return id;
+}
+
+fn tir_access_field(inout m: TMod, base: int, k: int) -> int {
+    let c: int = tir_const_i32(m, k);
+    let idxs: vec<int> = vec_new();
+    idxs.push(c);
+    return tir_access(m, base, idxs);
+}
+
+fn tir_res_elem(inout m: TMod, res: int, idx: int) -> int {
+    let rp: int = tir_val_ty(m, res);
+    let rt: int = 0 - 1;
+    if tir_ty_kind(m, rp) == TTY_PTR { rt = m.tys[rp].a; }
+    let ty: int = 0 - 1;
+    let k: int = tir_ty_kind(m, rt);
+    if k == TTY_BUFFER { ty = tir_ty_ptr(m, m.tys[rt].a, TSC_STORAGE_BUFFER); }
+    if k == TTY_CONSTANT { ty = tir_ty_ptr(m, m.tys[rt].a, TSC_UNIFORM); }
+    if k == TTY_PUSH { ty = tir_ty_ptr(m, m.tys[rt].a, TSC_PUSH_CONSTANT); }
+    let id: int = tir_emit(m, TOP_RES_ELEM, ty);
+    tir_push_op(m, id, res);
+    if idx >= 0 { tir_push_op(m, id, idx); }
+    return id;
+}
+
+fn tir_buf_len(inout m: TMod, res: int) -> int {
+    let tu: int = tir_ty_u32(m);
+    let id: int = tir_emit(m, TOP_BUF_LEN, tu);
+    tir_push_op(m, id, res);
+    return id;
+}
+
+fn tir_call(inout m: TMod, f: int, args: vec<int>) -> int {
+    tir_fn_chk(m, f, "tir_call");
+    let id: int = tir_emit(m, TOP_CALL, m.fns[f].ret);
+    m.insts[id].a = f;
+    tir_push_ops(m, id, args);
+    return id;
+}
+
+fn tir_builtin(inout m: TMod, name: string, ty: int, args: vec<int>) -> int {
+    let s: int = tir_intern_str(m, name);
+    let id: int = tir_emit(m, TOP_BUILTIN, ty);
+    m.insts[id].a = s;
+    tir_push_ops(m, id, args);
+    return id;
+}
+
+fn tir_builtin_is_wave(name: string) -> bool {
+    if name == "wave_active_sum" || name == "wave_ballot" || name == "wave_ballot_count" { return true; }
+    return name == "wave_prefix_count" || name == "wave_read_first" || name == "wave_is_first";
+}
+
+fn tir_atomic(inout m: TMod, aop: int, p: int, v: int) -> int {
+    let pt: int = tir_val_ty(m, p);
+    let ty: int = 0 - 1;
+    if tir_ty_kind(m, pt) == TTY_PTR { ty = m.tys[pt].a; }
+    let id: int = tir_emit(m, TOP_ATOMIC, ty);
+    m.insts[id].a = aop;
+    tir_push_op(m, id, p);
+    tir_push_op(m, id, v);
+    return id;
+}
+
+fn tir_img_elem(inout m: TMod, img: int) -> int {
+    let it: int = tir_val_ty(m, img);
+    let k: int = tir_ty_kind(m, it);
+    if k == TTY_TEX2D || k == TTY_RWTEX2D { return m.tys[it].a; }
+    if k == TTY_TEX3D || k == TTY_RWTEX3D { return m.tys[it].a; }
+    return 0 - 1;
+}
+
+fn tir_img_size(inout m: TMod, img: int) -> int {
+    let d: int = tir_ty_img_dims(m, tir_val_ty(m, img));
+    let ty: int = 0 - 1;
+    if d > 0 {
+        let tu: int = tir_ty_u32(m);
+        ty = tir_ty_vec(m, tu, d);
+    }
+    let id: int = tir_emit(m, TOP_IMG_SIZE, ty);
+    tir_push_op(m, id, img);
+    return id;
+}
+
+fn tir_img_fetch(inout m: TMod, img: int, coord: int) -> int {
+    let ty: int = tir_img_elem(m, img);
+    let id: int = tir_emit(m, TOP_IMG_FETCH, ty);
+    tir_push_op(m, id, img);
+    tir_push_op(m, id, coord);
+    return id;
+}
+
+fn tir_img_sample(inout m: TMod, img: int, smp: int, coord: int, lod: int) -> int {
+    let ty: int = tir_img_elem(m, img);
+    let id: int = tir_emit(m, TOP_IMG_SAMPLE, ty);
+    tir_push_op(m, id, img);
+    tir_push_op(m, id, smp);
+    tir_push_op(m, id, coord);
+    tir_push_op(m, id, lod);
+    return id;
+}
+
+fn tir_img_read(inout m: TMod, img: int, coord: int) -> int {
+    let ty: int = tir_img_elem(m, img);
+    let id: int = tir_emit(m, TOP_IMG_READ, ty);
+    tir_push_op(m, id, img);
+    tir_push_op(m, id, coord);
+    return id;
+}
+
+fn tir_img_write(inout m: TMod, img: int, coord: int, v: int) -> int {
+    let tv: int = tir_ty_void(m);
+    let id: int = tir_emit(m, TOP_IMG_WRITE, tv);
+    tir_push_op(m, id, img);
+    tir_push_op(m, id, coord);
+    tir_push_op(m, id, v);
+    return id;
+}
+
+fn tir_rq_init(inout m: TMod, q: int, accel: int, flags: int, mask: int, origin: int, tmin: int, dir: int, tmax: int) -> int {
+    let tv: int = tir_ty_void(m);
+    let id: int = tir_emit(m, TOP_RQ_INIT, tv);
+    tir_push_op(m, id, q);
+    tir_push_op(m, id, accel);
+    tir_push_op(m, id, flags);
+    tir_push_op(m, id, mask);
+    tir_push_op(m, id, origin);
+    tir_push_op(m, id, tmin);
+    tir_push_op(m, id, dir);
+    tir_push_op(m, id, tmax);
+    return id;
+}
+
+fn tir_rq_proceed(inout m: TMod, q: int) -> int {
+    let tb: int = tir_ty_bool(m);
+    let id: int = tir_emit(m, TOP_RQ_PROCEED, tb);
+    tir_push_op(m, id, q);
+    return id;
+}
+
+fn tir_rq_confirm(inout m: TMod, q: int) -> int {
+    let tv: int = tir_ty_void(m);
+    let id: int = tir_emit(m, TOP_RQ_CONFIRM, tv);
+    tir_push_op(m, id, q);
+    return id;
+}
+
+fn tir_rq_get_ty(inout m: TMod, what: int) -> int {
+    if what == TRQ_TYPE || what == TRQ_PRIM || what == TRQ_INST { return tir_ty_u32(m); }
+    if what == TRQ_T { return tir_ty_f32(m); }
+    if what == TRQ_BARY {
+        let tf: int = tir_ty_f32(m);
+        return tir_ty_vec(m, tf, 2);
+    }
+    return 0 - 1;
+}
+
+fn tir_rq_get(inout m: TMod, what: int, committed: bool, q: int) -> int {
+    let ty: int = tir_rq_get_ty(m, what);
+    let id: int = tir_emit(m, TOP_RQ_GET, ty);
+    m.insts[id].a = what;
+    if committed { m.insts[id].b = 1; }
+    tir_push_op(m, id, q);
+    return id;
+}
+
+fn tir_phi_at(inout m: TMod, b: int, ty: int) -> int {
+    tir_blk_chk(m, b, "tir_phi_at");
+    let id: int = tir_inst_new(m, TOP_PHI, ty, m.blks[b].func, b);
+    let after: int = 0 - 1;
+    let cur: int = m.blks[b].first;
+    while cur >= 0 && m.insts[cur].op == TOP_PHI {
+        after = cur;
+        cur = m.insts[cur].next;
+    }
+    tir_link_after(m, b, after, id);
+    return id;
+}
+
+fn tir_phi(inout m: TMod, ty: int) -> int {
+    if m.cur_blk < 0 { tir_bug("tir_phi: no insertion block"); }
+    return tir_phi_at(m, m.cur_blk, ty);
+}
+
+fn tir_phi_add(inout m: TMod, phi: int, v: int, from: int) {
+    if !tir_val_ok(m, phi) || m.insts[phi].op != TOP_PHI { tir_bug("tir_phi_add: " + int_to_str(phi) + " is not a phi"); }
+    tir_push_op(m, phi, v);
+    tir_push_op(m, phi, from);
+}
+
+fn tir_br(inout m: TMod, target: int) -> int {
+    let tv: int = tir_ty_void(m);
+    let id: int = tir_emit(m, TOP_BR, tv);
+    m.insts[id].a = target;
+    return id;
+}
+
+fn tir_br_cond(inout m: TMod, c: int, bt: int, bf: int) -> int {
+    let tv: int = tir_ty_void(m);
+    let id: int = tir_emit(m, TOP_BR_COND, tv);
+    m.insts[id].a = bt;
+    m.insts[id].b = bf;
+    tir_push_op(m, id, c);
+    return id;
+}
+
+fn tir_ret(inout m: TMod, v: int) -> int {
+    let tv: int = tir_ty_void(m);
+    let id: int = tir_emit(m, TOP_RET, tv);
+    if v >= 0 { tir_push_op(m, id, v); }
+    return id;
+}
+
+fn tir_unreachable(inout m: TMod) -> int {
+    let tv: int = tir_ty_void(m);
+    return tir_emit(m, TOP_UNREACHABLE, tv);
+}
+
+fn tir_sema_is_array(s: string) -> bool {
+    if s.len() < 4 { return false; }
+    if s.byte(s.len() - 1) != 93 { return false; }
+    let i: int = s.len() - 2;
+    while i > 0 {
+        if s.byte(i) == 91 { return i < s.len() - 2; }
+        if !is_digit(s.byte(i)) { return false; }
+        i = i - 1;
+    }
+    return false;
+}
+
+fn tir_ty_array_from_sema(inout m: TMod, s: string) -> int {
+    let i: int = s.len() - 2;
+    while i > 0 && s.byte(i) != 91 { i = i - 1; }
+    let el: int = tir_ty_from_sema(m, s.slice(0, i));
+    if el < 0 { return 0 - 1; }
+    let n: int = parse_int(s.slice(i + 1, s.len() - 1));
+    if n < 1 { return 0 - 1; }
+    return tir_ty_array(m, el, n);
+}
+
+fn tir_switch(inout m: TMod, sel: int, dflt: int, lits: vec<int>, blks: vec<int>) -> int {
+    let tv: int = tir_ty_void(m);
+    let id: int = tir_emit(m, TOP_SWITCH, tv);
+    tir_push_op(m, id, sel);
+    m.insts[id].a = dflt;
+    tir_switch_set_table(m, id, lits, blks);
+    return id;
+}
+
+fn tir_switch_wrap(inout m: TMod, ty: int, v: int) -> int {
+    if tir_ty_kind(m, ty) == TTY_INT && m.tys[ty].a == 32 {
+        if m.tys[ty].b == 1 { return i32_wrap(v); }
+        return u32_wrap(v);
+    }
+    return v;
+}
+
+fn tir_switch_set_table(inout m: TMod, i: int, lits: vec<int>, blks: vec<int>) {
+    let sty: int = tir_val_ty(m, tir_opnd(m, i, 0));
+    m.insts[i].b = m.ops.len();
+    m.insts[i].c = lits.len();
+    let k: int = 0;
+    while k < lits.len() {
+        let w: int = tir_switch_wrap(m, sty, lits[k]);
+        m.ops.push(w);
+        m.ops.push(blks[k]);
+        k = k + 1;
+    }
+}
+
+fn tir_switch_n(inout m: TMod, i: int) -> int { return m.insts[i].c; }
+fn tir_switch_table_ok(inout m: TMod, i: int) -> bool {
+    let b: int = m.insts[i].b;
+    let c: int = m.insts[i].c;
+    return c >= 0 && b >= 0 && b + 2 * c <= m.ops.len();
+}
+fn tir_switch_lit(inout m: TMod, i: int, k: int) -> int { return m.ops[m.insts[i].b + 2 * k]; }
+fn tir_switch_blk(inout m: TMod, i: int, k: int) -> int { return m.ops[m.insts[i].b + 2 * k + 1]; }
+fn tir_switch_set_blk(inout m: TMod, i: int, k: int, blk: int) { m.ops[m.insts[i].b + 2 * k + 1] = blk; }
+
+fn tir_switch_lits(inout m: TMod, i: int) -> vec<int> {
+    let out: vec<int> = vec_new();
+    let k: int = 0;
+    while k < m.insts[i].c {
+        out.push(tir_switch_lit(m, i, k));
+        k = k + 1;
+    }
+    return out;
+}
+
+fn tir_switch_blks(inout m: TMod, i: int) -> vec<int> {
+    let out: vec<int> = vec_new();
+    let k: int = 0;
+    while k < m.insts[i].c {
+        out.push(tir_switch_blk(m, i, k));
+        k = k + 1;
+    }
+    return out;
+}
+
+fn tir_switch_succs(inout m: TMod, i: int, inout out: vec<int>) {
+    let n: int = 0;
+    if tir_switch_table_ok(m, i) { n = m.insts[i].c; }
+    let k: int = 0;
+    while k <= n {
+        let t: int = m.insts[i].a;
+        if k < n { t = tir_switch_blk(m, i, k); }
+        let dup: bool = false;
+        let j: int = 0;
+        while j < out.len() {
+            if out[j] == t { dup = true; }
+            j = j + 1;
+        }
+        if !dup { out.push(t); }
+        k = k + 1;
+    }
+}

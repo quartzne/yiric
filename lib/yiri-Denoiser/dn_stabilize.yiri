@@ -1,0 +1,132 @@
+import dnlib;
+
+resource camera: constant<CameraParams>;
+resource in_position: buffer<float4>;
+resource in_surface: buffer<float4>;
+resource tmp_color: buffer<float4>;
+resource tmp_g: buffer<float4>;
+resource hist_out_read: buffer<float4>;
+resource hist_out_write: buffer<float4>;
+resource out_radiance: buffer<float4>;
+
+const DN_TAA_NMAX = 32.0;
+const DN_TAA_BOX = 3;
+
+const DN_TAA_EDGE_LO = 0.08;
+const DN_TAA_EDGE_HI = 0.30;
+
+const DN_TAA_GEO_PLANE = 3.0;
+
+const DN_TAA_SPEC_K = 24.0;
+const DN_TAA_SPEED_K = 4.0;
+const DN_TAA_MAX = 1.0;
+
+@kernel
+@numthreads(64, 1, 1)
+fn dn_stabilize(@dispatch_id dtid: uint3) {
+    let w = uint(camera.params.x);
+    let h = uint(camera.params.y);
+    let npx = w * h;
+    let i = dtid.x;
+    if i >= npx { return; }
+    let x = i % w;
+    let y = i / w;
+
+    let c = tmp_color[i].xyz;
+    let pos4 = in_position[i];
+
+    if camera.tuning2.x > 0.5 {
+        out_radiance[i] = float4(c.x, c.y, c.z, 0.0);
+        hist_out_write[i] = float4(c.x, c.y, c.z, 0.0);
+        return;
+    }
+
+    let cur = dn_view(camera.eye, camera.forward, camera.rightv, camera.up,
+                      camera.params);
+    let gc = tmp_g[i];
+    let nc = dn_oct_decode(gc.xy);
+    let pc = dn_pos_from_z(cur, float(x), float(y), gc.z);
+    let gtol = dn_footprint(cur, gc.z) * DN_TAA_GEO_PLANE * float(DN_TAA_BOX);
+
+    let lo = c;
+    let hi = c;
+    let geo = 0.0;
+    for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+            let px = int(x) + dx * DN_TAA_BOX;
+            let py = int(y) + dy * DN_TAA_BOX;
+            if px < 0 || py < 0 || px >= int(w) || py >= int(h) { continue; }
+            let j = uint(py) * w + uint(px);
+            let t = tmp_color[j].xyz;
+            lo = min(lo, t);
+            hi = max(hi, t);
+            let gt = tmp_g[j];
+            if abs(gt.w - gc.w) > 0.5 {
+                geo = 1.0;
+            } else {
+                if gc.w > 0.5 {
+                    let pt = dn_pos_from_z(cur, float(px), float(py), gt.z);
+                    if abs(dot(nc, pt - pc)) > gtol { geo = 1.0; }
+                }
+            }
+        }
+    }
+    let pprm = camera.prev_params;
+    if pprm.x < 1.0 || pprm.y < 1.0 || pprm.z <= 0.0 {
+        pprm = camera.params;
+    }
+    let prv = dn_view(camera.prev_eye, camera.prev_forward, camera.prev_rightv,
+                      camera.prev_up, pprm);
+    let anchor = pos4.xyz;
+    if pos4.w < 0.5 {
+        anchor = cur.eye + normalize(dn_ray_dir(cur, float(x), float(y))) * 1000.0;
+    }
+    let mv = dn_motion(dn_project(prv, anchor), dn_project(cur, anchor),
+                       float(x), float(y));
+
+    let hsum = float3(0.0, 0.0, 0.0);
+    let vsum = 0.0;
+    let wsum = 0.0;
+    if mv.ok {
+        let rsx = clamp(mv.sx, 0.5, prv.vw - 0.5);
+        let rsy = clamp(mv.sy, 0.5, prv.vh - 0.5);
+        let bx = floor(rsx - 0.5);
+        let by = floor(rsy - 0.5);
+        let tx = rsx - 0.5 - bx;
+        let ty = rsy - 0.5 - by;
+        for (let dy = 0; dy < 2; dy++) {
+            for (let dx = 0; dx < 2; dx++) {
+                let px = int(bx) + dx;
+                let py = int(by) + dy;
+                if px < 0 || py < 0 || px >= int(w) || py >= int(h) { continue; }
+                let bw = (dx == 0 ? 1.0 - tx : tx) * (dy == 0 ? 1.0 - ty : ty);
+                if bw < 0.0001 { continue; }
+                let hv = hist_out_read[uint(py) * w + uint(px)];
+                hsum += hv.xyz * bw;
+                vsum += hv.w * bw;
+                wsum += bw;
+            }
+        }
+    }
+
+    let out = c;
+    let nnew = 1.0;
+    if wsum > 0.0001 && dn_finite3(hsum) && dn_finite(vsum) && vsum > wsum * 0.5 {
+        let inv = 1.0 / wsum;
+        let hcl = clamp(hsum * inv, lo, hi);
+        nnew = min(vsum * inv + 1.0, DN_TAA_NMAX);
+        let speed = mv.speed
+                  * lerp(DN_TAA_SPEC_K, 1.0, saturate(in_surface[i].x * 4.0));
+        let a = min(DN_TAA_MAX, max(1.0 / nnew, DN_TAA_SPEED_K * speed));
+        let lspan = dn_luma(hi) - dn_luma(lo);
+        let rel = lspan / (dn_luma(c) + lspan + 0.0001);
+        let edge = saturate((rel - DN_TAA_EDGE_LO) / (DN_TAA_EDGE_HI - DN_TAA_EDGE_LO))
+                 * geo;
+        out = lerp(hcl, c, lerp(1.0, a, edge));
+    }
+
+    if !dn_finite3(out) { out = c; }
+    out = max(out, float3(0.0, 0.0, 0.0));
+    out_radiance[i] = float4(out.x, out.y, out.z, 0.0);
+    hist_out_write[i] = float4(out.x, out.y, out.z, nnew);
+}

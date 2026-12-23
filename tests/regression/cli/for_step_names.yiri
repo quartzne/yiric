@@ -1,0 +1,22 @@
+resource first: buffer<uint>;
+resource late: buffer<uint>;
+resource o: buffer<uint>;
+
+fn p(x: uint) -> bool { return first[x] > 2u; }
+fn q(x: uint) -> bool { return late[x] > 2u; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let hot = false;
+    let i = 0u;
+    for (let c = 0u; c < 9u; hot = c > 1u && p(c)) {
+        i += 1u;
+        if d.x > 3u { break; } else { return; }
+    }
+    o[d.x] = i + (hot ? 1u : 0u);
+    return;
+    for (let c = 0u; c < 9u; hot = c > 1u && q(c)) {
+        if d.x > 3u { break; } else { return; }
+    }
+}

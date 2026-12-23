@@ -1,0 +1,2171 @@
+module tir_build_expr;
+
+import util;
+import parser;
+import types;
+import sema;
+import tir;
+import tir_verify;
+import low_diag;
+
+const TBLD_PTR = 1;
+const TBLD_IMG = 2;
+const TBLD_VAL = 3;
+const TBLD_BAD = 4;
+
+const TBLD_MEM = 1;
+const TBLD_SWZ = 2;
+
+const TBLD_BREAK = 1;
+const TBLD_CONT = 2;
+
+struct TBldConsts {
+    ready: bool,
+    g: ConstRefs,
+    nm: vec<string>,
+    nm0: vec<int>,
+    loops: vec<bool>,
+    open: vec<bool>,
+    busy: vec<bool>,
+    split: vec<bool>,
+    reads: vec<bool>,
+    len: vec<int>,
+    size: vec<int>,
+    mark: vec<int>,
+    turn: int,
+}
+
+struct TBld {
+    tys: vec<string>,
+    errs: vec<LowDiag>,
+    rname: vec<string>,
+    rsty: vec<string>,
+    rglob: vec<int>,
+    cname: vec<string>,
+    citem: vec<int>,
+    csty: vec<string>,
+    fname: vec<string>,
+    fid: vec<int>,
+    fitem: vec<int>,
+    fnp: vec<int>,
+    sname: vec<string>,
+    sitem: vec<int>,
+    vname: vec<string>,
+    vptr: vec<int>,
+    vn: int,
+    depth: int,
+    pblk: vec<int>,
+    pdepth: vec<int>,
+    pkind: vec<int>,
+    dead: bool,
+    cur_item: int,
+    ret_ty: int,
+    mscope: bool,
+    cok: vec<int>,
+    cbad: vec<bool>,
+    cstk: vec<int>,
+    cn: int,
+    cat: map<int>,
+    cg: TBldConsts,
+    cval: vec<int>,
+    cblk: vec<int>,
+    ccall: vec<int>,
+    cvia: vec<int>,
+    cvia0: vec<int>,
+    probe: bool,
+    xd: int,
+}
+
+struct TBldPlace {
+    base: int,
+    ptr: int,
+    coord: int,
+    ty: int,
+    old: int,
+    ci: vec<int>,
+    sk: vec<int>,
+    si: vec<int>,
+    ss: vec<string>,
+}
+
+fn tbld_new(tys: vec<string>) -> TBld {
+    return TBld(tys, vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(),
+                vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(),
+                0, 0, vec_new(), vec_new(), vec_new(), false, 0 - 1, 0 - 1, false, vec_new(), vec_new(),
+                vec_new(), 0, map_new(), tbld_const_none(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), false, 0);
+}
+
+fn tbld_const_decl(inout b: TBld, name: string, item: int, sty: string) {
+    if !b.cat.has(name) { b.cat.set(name, b.cname.len()); }
+    b.cname.push(name);
+    b.citem.push(item);
+    b.csty.push(sty);
+    b.cok.push(0);
+    b.cbad.push(false);
+    b.cval.push(0 - 1);
+    b.cblk.push(0 - 1);
+}
+
+fn tbld_const_at(inout b: TBld, name: string) -> int {
+    if b.cat.has(name) { return b.cat.get(name); }
+    return 0 - 1;
+}
+
+fn tbld_no_place() -> TBldPlace {
+    return TBldPlace(0, 0 - 1, 0 - 1, 0 - 1, 0 - 1, vec_new(), vec_new(), vec_new(), vec_new());
+}
+
+fn tbld_bad_place() -> TBldPlace {
+    let p: TBldPlace = tbld_no_place();
+    p.base = TBLD_BAD;
+    return p;
+}
+
+fn tbld_err(inout b: TBld, off: int, msg: string) {
+    let item: int = b.cur_item;
+    if b.cn > 0 { item = b.citem[b.cstk[b.cn - 1]]; }
+    low_put(b.errs, item, off, "", "error", msg);
+}
+
+fn tbld_no_value(inout b: TBld, off: int, name: string) {
+    if b.errs.len() == 0 { tbld_err(b, off, "`" + name + "` has no value: its initializer uses the result of a function that returns nothing"); }
+}
+
+fn tbld_local(inout b: TBld, name: string) -> int {
+    if b.mscope { return 0 - 1; }
+    let i: int = b.vn - 1;
+    while i >= 0 {
+        if b.vname[i] == name { return i; }
+        i = i - 1;
+    }
+    return 0 - 1;
+}
+
+fn tbld_bind(inout b: TBld, name: string, ptr: int) {
+    if b.vn < b.vname.len() {
+        b.vname[b.vn] = name;
+        b.vptr[b.vn] = ptr;
+    } else {
+        b.vname.push(name);
+        b.vptr.push(ptr);
+    }
+    b.vn = b.vn + 1;
+}
+
+fn tbld_find(inout names: vec<string>, name: string) -> int {
+    let i: int = 0;
+    while i < names.len() {
+        if names[i] == name { return i; }
+        i = i + 1;
+    }
+    return 0 - 1;
+}
+
+fn tbld_res(inout b: TBld, name: string) -> int {
+    return tbld_find(b.rname, name);
+}
+
+fn tbld_call_fn(inout b: TBld, name: string, n: int) -> int {
+    let fi: int = tbld_find(b.fname, name);
+    if fi < 0 || !sema_fn_wins(name, b.fnp[fi], n, false, b.fnp[fi] < 0) { return 0 - 1; }
+    return fi;
+}
+
+fn tbld_is_builtin(name: string) -> bool {
+    if name == "exp2" || name == "isnan" || name == "isinf" || name == "atomic_min" || name == "atomic_add" { return true; }
+    if is_builtin_ctor(name) || name == "ray_make" || name == "ray_query" || name == "wave_lane" || name == "wave_active_sum" { return true; }
+    if name == "normalize" || name == "saturate" || name == "abs" || name == "sqrt" || name == "dot" || name == "length" { return true; }
+    if name == "lerp" || name == "pow" || name == "min" || name == "max" || name == "clamp" { return true; }
+    if name == "sin" || name == "cos" || name == "tan" || name == "asin" || name == "acos" || name == "atan" || name == "atan2" { return true; }
+    if name == "floor" || name == "ceil" || name == "exp" || name == "log" || name == "log2" || name == "rsqrt" { return true; }
+    if name == "frac" || name == "sign" || name == "cross" || name == "reflect" { return true; }
+    return false;
+}
+
+fn tbld_int_ok(name: string) -> bool {
+    return name == "abs" || name == "sign" || name == "min" || name == "max" || name == "clamp" || name == "wave_active_sum";
+}
+
+fn tbld_want(inout b: TBld, inout m: TMod, inout e: Expr) -> int {
+    if e.id < 0 || e.id >= b.tys.len() { return 0 - 1; }
+    let s: string = b.tys[e.id];
+    if s == "" { return 0 - 1; }
+    let t: int = tir_ty_from_sema(m, s);
+    return t;
+}
+
+fn tbld_sty(inout b: TBld, inout e: Expr) -> string {
+    if e.id < 0 || e.id >= b.tys.len() { return ""; }
+    return b.tys[e.id];
+}
+
+fn tbld_rank(inout m: TMod, s: int) -> int {
+    let k: int = tir_ty_kind(m, s);
+    if k == TTY_BOOL { return 0; }
+    if k == TTY_INT {
+        if tir_ty_signed(m, s) { return 1; }
+        return 2;
+    }
+    if k == TTY_FLOAT {
+        if tir_ty_width(m, s) == 16 { return 3; }
+        return 4;
+    }
+    return 0 - 1;
+}
+
+fn tbld_common(inout m: TMod, a: int, c: int) -> int {
+    if a == c { return a; }
+    if a < 0 || c < 0 { return 0 - 1; }
+    let na: int = tir_ty_ncomp(m, a);
+    let nc: int = tir_ty_ncomp(m, c);
+    if na == 0 || nc == 0 { return 0 - 1; }
+    if na > 1 && nc > 1 && na != nc { return 0 - 1; }
+    let n: int = na;
+    if nc > n { n = nc; }
+    let sa: int = tir_ty_scalar(m, a);
+    let sc: int = tir_ty_scalar(m, c);
+    let el: int = sa;
+    if tbld_rank(m, sc) > tbld_rank(m, sa) { el = sc; }
+    return tir_ty_comps(m, el, n);
+}
+
+fn tbld_floatify(inout m: TMod, t: int) -> int {
+    if tir_ty_is_float(m, t) { return t; }
+    let n: int = tir_ty_ncomp(m, t);
+    if n == 0 { return t; }
+    let tf: int = tir_ty_f32(m);
+    return tir_ty_comps(m, tf, n);
+}
+
+fn tbld_is_scalar_const(inout m: TMod, v: int) -> bool {
+    if v < 0 || v >= m.insts.len() { return false; }
+    return m.insts[v].op == TOP_CONST;
+}
+
+fn tbld_fold_scalar(inout m: TMod, v: int, to: int) -> int {
+    let from: int = m.insts[v].ty;
+    let fk: int = tir_ty_kind(m, from);
+    let tk: int = tir_ty_kind(m, to);
+    let lit: int = m.insts[v].lit;
+    let fl: float = 0.0;
+    if fk == TTY_FLOAT { fl = tir_const_fval(m, v); }
+    if tk == TTY_BOOL {
+        if fk == TTY_FLOAT { return tir_const_bool(m, fl != 0.0); }
+        return tir_const_bool(m, lit != 0);
+    }
+    if tk == TTY_INT {
+        if fk == TTY_FLOAT { return 0 - 1; }
+        let r: int = tir_const_int(m, to, lit);
+        return r;
+    }
+    if tk == TTY_FLOAT {
+        if fk == TTY_FLOAT {
+            let r1: int = tir_const_float(m, to, fl);
+            return r1;
+        }
+        let x: float = parse_float(int_to_str(lit));
+        let r2: int = tir_const_float(m, to, x);
+        return r2;
+    }
+    return 0 - 1;
+}
+
+fn tbld_compose(inout m: TMod, ty: int, parts: vec<int>) -> int {
+    let all: bool = parts.len() > 0;
+    let i: int = 0;
+    while i < parts.len() {
+        if !tir_is_const(m, parts[i]) { all = false; }
+        if tir_ty_kind(m, ty) == TTY_VEC && !tbld_is_scalar_const(m, parts[i]) { all = false; }
+        i = i + 1;
+    }
+    if all {
+        let c: int = tir_const_composite(m, ty, parts);
+        return c;
+    }
+    let r: int = tir_construct(m, ty, parts);
+    return r;
+}
+
+fn tbld_conv_x(inout b: TBld, inout m: TMod, v: int, to: int, trunc: bool) -> int {
+    if v < 0 || to < 0 { return v; }
+    let from: int = tir_val_ty(m, v);
+    if from == to { return v; }
+    let fnc: int = tir_ty_ncomp(m, from);
+    let tnc: int = tir_ty_ncomp(m, to);
+    if !tbld_conv_ok(m, from, to, trunc) {
+        tbld_err(b, m.cur_src, tir_ty_a(m, from) + " does not convert to " + tir_ty_a(m, to));
+        return 0 - 1;
+    }
+    if fnc == tnc {
+        if tbld_is_scalar_const(m, v) {
+            let f: int = tbld_fold_scalar(m, v, to);
+            if f >= 0 { return f; }
+        }
+        if m.insts[v].op == TOP_CONST_COMPOSITE && tir_ty_kind(m, to) == TTY_VEC {
+            let parts: vec<int> = vec_new();
+            let ok: bool = true;
+            let k: int = 0;
+            let ts: int = tir_ty_scalar(m, to);
+            while k < m.insts[v].on {
+                let pv: int = tir_opnd(m, v, k);
+                let fp: int = 0 - 1;
+                if tbld_is_scalar_const(m, pv) { fp = tbld_fold_scalar(m, pv, ts); }
+                if fp < 0 { ok = false; }
+                parts.push(fp);
+                k = k + 1;
+            }
+            if ok {
+                let cc: int = tir_const_composite(m, to, parts);
+                return cc;
+            }
+        }
+        let r: int = tir_convert(m, to, v);
+        return r;
+    }
+    if fnc == 1 {
+        let ts2: int = tir_ty_scalar(m, to);
+        let s: int = tbld_conv_x(b, m, v, ts2, false);
+        if tir_is_const(m, s) {
+            let reps: vec<int> = vec_new();
+            let j: int = 0;
+            while j < tnc {
+                reps.push(s);
+                j = j + 1;
+            }
+            let c2: int = tir_const_composite(m, to, reps);
+            return c2;
+        }
+        let sp: int = tir_splat(m, to, s);
+        return sp;
+    }
+    let x: int = 0 - 1;
+    if tnc == 1 {
+        x = tir_extract(m, v, 0);
+    } else {
+        let comps: vec<int> = vec_new();
+        let j2: int = 0;
+        while j2 < tnc {
+            comps.push(j2);
+            j2 = j2 + 1;
+        }
+        x = tir_shuffle(m, v, v, comps);
+    }
+    return tbld_conv_x(b, m, x, to, false);
+}
+
+fn tbld_conv_ok(inout m: TMod, from: int, to: int, trunc: bool) -> bool {
+    if from == to { return true; }
+    let fnc: int = tir_ty_ncomp(m, from);
+    let tnc: int = tir_ty_ncomp(m, to);
+    if fnc == 0 || tnc == 0 { return false; }
+    return fnc == tnc || fnc == 1 || (trunc && fnc > tnc);
+}
+
+fn tbld_conv(inout b: TBld, inout m: TMod, v: int, to: int) -> int {
+    return tbld_conv_x(b, m, v, to, false);
+}
+
+fn tbld_to_bool(inout b: TBld, inout m: TMod, v: int) -> int {
+    let t: int = tir_val_ty(m, v);
+    if tir_ty_is_bool(m, t) { return v; }
+    let n: int = tir_ty_ncomp(m, t);
+    if n == 0 {
+        if v >= 0 { tbld_err(b, m.cur_src, "a condition must be a `bool` or a number, not " + tir_ty_a(m, t)); }
+        return 0 - 1;
+    }
+    let tb: int = tir_ty_bool(m);
+    let to: int = tir_ty_comps(m, tb, n);
+    return tbld_conv(b, m, v, to);
+}
+
+fn tbld_cond(inout b: TBld, inout m: TMod, v: int, what: string, off: int) -> int {
+    let n: int = tir_ty_ncomp(m, tir_val_ty(m, v));
+    if n == 1 { return tbld_to_bool(b, m, v); }
+    if v >= 0 {
+        let fix: string = "";
+        if n > 1 { fix = "; test the components, as in `v.x != 0 && v.y != 0`"; }
+        tbld_err(b, off, "the condition of `" + what + "` must be a `bool` or a number, not " + tir_ty_a(m, tir_val_ty(m, v)) + fix);
+    }
+    return tir_const_bool(m, true);
+}
+
+fn tbld_place_push(inout p: TBldPlace, kind: int, idx: int, swz: string, ty: int) {
+    p.sk.push(kind);
+    p.si.push(idx);
+    p.ss.push(swz);
+    p.ty = ty;
+}
+
+fn tbld_place_addr(inout m: TMod, inout p: TBldPlace) -> int {
+    if p.ci.len() > 0 {
+        let a: int = tir_access(m, p.ptr, p.ci);
+        p.ptr = a;
+        p.ci.clear();
+    }
+    return p.ptr;
+}
+
+fn tbld_place_base_read(inout m: TMod, inout p: TBldPlace) -> int {
+    if p.base == TBLD_PTR {
+        let pa: int = tbld_place_addr(m, p);
+        let v: int = tir_load(m, pa);
+        return v;
+    }
+    if p.base == TBLD_IMG {
+        let v2: int = tir_img_read(m, p.ptr, p.coord);
+        return v2;
+    }
+    return p.ptr;
+}
+
+fn tbld_step_read(inout m: TMod, inout p: TBldPlace, k: int, x: int) -> int {
+    if p.sk[k] == TBLD_DYN { return tir_extract_dyn(m, x, p.si[k]); }
+    if p.sk[k] == TBLD_MEM {
+        let v: int = tir_extract(m, x, p.si[k]);
+        return v;
+    }
+    let v2: int = tir_swizzle(m, x, p.ss[k]);
+    return v2;
+}
+
+fn tbld_place_read(inout b: TBld, inout m: TMod, inout p: TBldPlace) -> int {
+    let v: int = tbld_place_base_read(m, p);
+    if p.sk.len() > 0 { p.old = v; }
+    let k: int = 0;
+    while k < p.sk.len() {
+        v = tbld_step_read(m, p, k, v);
+        k = k + 1;
+    }
+    return v;
+}
+
+fn tbld_step_write(inout m: TMod, inout p: TBldPlace, k: int, x: int, v: int) -> int {
+    if p.sk[k] == TBLD_DYN { return tir_insert_dyn(m, x, p.si[k], v); }
+    if p.sk[k] == TBLD_MEM {
+        let r: int = tir_insert(m, x, p.si[k], v);
+        return r;
+    }
+    let n: int = tir_ty_ncomp(m, tir_val_ty(m, x));
+    let comps: vec<int> = vec_new();
+    let j: int = 0;
+    while j < n {
+        comps.push(j);
+        j = j + 1;
+    }
+    let s: string = p.ss[k];
+    let i: int = 0;
+    while i < s.len() {
+        let c: int = tir_swizzle_comp(s.byte(i));
+        if c >= 0 && c < n { comps[c] = n + i; }
+        i = i + 1;
+    }
+    let r2: int = tir_shuffle(m, x, v, comps);
+    return r2;
+}
+
+fn tbld_insert_path(inout m: TMod, inout p: TBldPlace, x: int, k: int, v: int) -> int {
+    let nv: int = v;
+    if k + 1 < p.sk.len() {
+        let inner: int = tbld_step_read(m, p, k, x);
+        nv = tbld_insert_path(m, p, inner, k + 1, v);
+    }
+    let r: int = tbld_step_write(m, p, k, x, nv);
+    return r;
+}
+
+fn tbld_place_write(inout b: TBld, inout m: TMod, inout p: TBldPlace, v: int) {
+    if p.base != TBLD_PTR && p.base != TBLD_IMG {
+        tbld_err(b, m.cur_src, "left-hand side is not assignable");
+        return;
+    }
+    if p.base == TBLD_PTR {
+        let sc: int = tir_ty_sc(m, tir_val_ty(m, p.ptr));
+        if sc == TSC_UNIFORM || sc == TSC_PUSH_CONSTANT {
+            let kind: string = "constant<T>";
+            if sc == TSC_PUSH_CONSTANT { kind = "push<T>"; }
+            tbld_err(b, m.cur_src, "cannot assign to `" + tbld_root_name(m, p.ptr) + "`: only the host writes a `" + kind + "`; copy the field into a `let` and change the copy");
+            return;
+        }
+        tbld_place_addr(m, p);
+    }
+    let nv: int = v;
+    if p.sk.len() > 0 {
+        let old: int = p.old;
+        if old < 0 { old = tbld_place_base_read(m, p); }
+        nv = tbld_insert_path(m, p, old, 0, v);
+        p.old = 0 - 1;
+    }
+    if p.base == TBLD_PTR {
+        tir_store(m, p.ptr, nv);
+    } else {
+        tir_img_write(m, p.ptr, p.coord, nv);
+    }
+}
+
+fn tbld_root_name(inout m: TMod, p: int) -> string {
+    let v: int = p;
+    while v >= 0 && (m.insts[v].op == TOP_ACCESS || m.insts[v].op == TOP_RES_ELEM) { v = tir_opnd(m, v, 0); }
+    if v < 0 { return ""; }
+    return m.insts[v].name;
+}
+
+fn tbld_place_ptr(ptr: int, ty: int) -> TBldPlace {
+    return TBldPlace(TBLD_PTR, ptr, 0 - 1, ty, 0 - 1, vec_new(), vec_new(), vec_new(), vec_new());
+}
+
+fn tbld_push_place(inout m: TMod, g: int, rt: int, off: int) -> TBldPlace {
+    let saved: int = m.cur_src;
+    tir_set_src(m, off);
+    let ep: int = tir_res_elem(m, g, 0 - 1);
+    tir_set_src(m, saved);
+    return tbld_place_ptr(ep, tir_ty_elem(m, rt));
+}
+
+fn tbld_pointee(inout m: TMod, p: int) -> int {
+    let pt: int = tir_val_ty(m, p);
+    if tir_ty_kind(m, pt) != TTY_PTR { return 0 - 1; }
+    return m.tys[pt].a;
+}
+
+fn tbld_index(inout b: TBld, inout m: TMod, v: int, off: int) -> int {
+    let t: int = tir_val_ty(m, v);
+    if tir_ty_ncomp(m, t) == 1 && tir_ty_is_int(m, t) { return v; }
+    let tu: int = tir_ty_u32(m);
+    if v >= 0 && !tbld_conv_ok(m, t, tu, false) {
+        let fix: string = "";
+        if tir_ty_ncomp(m, t) > 1 { fix = "; pick a component, as in `buf[i.x]`"; }
+        tbld_err(b, off, "an index must be one `int` or `uint`, not " + tir_ty_a(m, t) + fix);
+        return 0 - 1;
+    }
+    return tbld_conv(b, m, v, tu);
+}
+
+fn tbld_coord(inout b: TBld, inout m: TMod, v: int, off: int) -> int {
+    let t: int = tir_val_ty(m, v);
+    if tir_ty_ncomp(m, t) == 2 && tir_ty_is_int(m, t) { return v; }
+    let tu: int = tir_ty_u32(m);
+    let tu2: int = tir_ty_vec(m, tu, 2);
+    if v >= 0 && !tbld_conv_ok(m, t, tu2, false) {
+        let fix: string = "";
+        if tir_ty_ncomp(m, t) > 2 { fix = "; pick two components, as in `img[p.xy]`"; }
+        tbld_err(b, off, "a 2D texture is addressed with an `int2` or `uint2`, not " + tir_ty_a(m, t) + fix);
+        return 0 - 1;
+    }
+    return tbld_conv(b, m, v, tu2);
+}
+
+fn tbld_coord3(inout b: TBld, inout m: TMod, v: int) -> int {
+    let t: int = tir_val_ty(m, v);
+    if tir_ty_ncomp(m, t) == 3 && tir_ty_is_int(m, t) { return v; }
+    let tu: int = tir_ty_u32(m);
+    let tu3: int = tir_ty_vec(m, tu, 3);
+    return tbld_conv(b, m, v, tu3);
+}
+
+fn tbld_place_tex3d(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr, g: int, rt: int) -> TBldPlace {
+    let cv: int = tbld_expr(b, m, u, e.kids[1]);
+    let saved: int = m.cur_src;
+    tir_set_src(m, e.start);
+    let img: int = tir_load(m, g);
+    let cd: int = tbld_coord3(b, m, cv);
+    tir_set_src(m, saved);
+    if cd < 0 { return tbld_bad_place(); }
+    let el: int = tir_ty_elem(m, rt);
+    return TBldPlace(TBLD_IMG, img, cd, el, 0 - 1, vec_new(), vec_new(), vec_new(), vec_new());
+}
+
+fn tbld_place(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr) -> TBldPlace {
+    if e.kind == EX_IDENT {
+        let li: int = tbld_local(b, e.name);
+        if li >= 0 {
+            let p: int = b.vptr[li];
+            if p < 0 {
+                tbld_no_value(b, e.start, e.name);
+                return tbld_bad_place();
+            }
+            let pt: int = tbld_pointee(m, p);
+            return tbld_place_ptr(p, pt);
+        }
+        let ri: int = tbld_res(b, e.name);
+        if ri >= 0 {
+            let g: int = b.rglob[ri];
+            let rt: int = tbld_pointee(m, g);
+            if tir_ty_kind(m, rt) == TTY_CONSTANT {
+                let saved: int = m.cur_src;
+                tir_set_src(m, e.start);
+                let ep: int = tir_res_elem(m, g, 0 - 1);
+                tir_set_src(m, saved);
+                return tbld_place_ptr(ep, tir_ty_elem(m, rt));
+            }
+            if tir_ty_kind(m, rt) == TTY_PUSH { return tbld_push_place(m, g, rt, e.start); }
+            return tbld_no_place();
+        }
+        let ci: int = tbld_const_at(b, e.name);
+        if ci >= 0 {
+            let cv: int = tbld_const_value(b, m, u, ci);
+            if cv < 0 {
+                tbld_no_value(b, e.start, e.name);
+                return tbld_bad_place();
+            }
+            let ct: int = tir_val_ty(m, cv);
+            return TBldPlace(TBLD_VAL, cv, 0 - 1, ct, 0 - 1, vec_new(), vec_new(), vec_new(), vec_new());
+        }
+        return tbld_no_place();
+    }
+    if e.kind == EX_INDEX {
+        if tbld_is_value_index(b, e) { return tbld_place_value_index(b, m, u, e); }
+        if e.kids[0].kind != EX_IDENT { return tbld_no_place(); }
+        let bi: int = tbld_local(b, e.kids[0].name);
+        if bi >= 0 {
+            if b.vptr[bi] < 0 { return tbld_bad_place(); }
+            return tbld_no_place();
+        }
+        let ri2: int = tbld_res(b, e.kids[0].name);
+        if ri2 < 0 { return tbld_no_place(); }
+        let g2: int = b.rglob[ri2];
+        let rt2: int = tbld_pointee(m, g2);
+        let rk: int = tir_ty_kind(m, rt2);
+        if rk == TTY_BUFFER {
+            let iv: int = tbld_expr(b, m, u, e.kids[1]);
+            let saved2: int = m.cur_src;
+            tir_set_src(m, e.start);
+            let ix: int = tbld_index(b, m, iv, e.kids[1].start);
+            if ix < 0 {
+                tir_set_src(m, saved2);
+                return tbld_bad_place();
+            }
+            let ep2: int = tir_res_elem(m, g2, ix);
+            tir_set_src(m, saved2);
+            if tir_ty_kind(m, tir_ty_elem(m, rt2)) == TTY_VOID {
+                tbld_err(b, e.start, "the elements of `" + e.kids[0].name + "` are `void`, which holds no value; declare the buffer with the type of its data");
+                return tbld_bad_place();
+            }
+            return tbld_place_ptr(ep2, tir_ty_elem(m, rt2));
+        }
+        if rk == TTY_RWTEX2D {
+            let cv2: int = tbld_expr(b, m, u, e.kids[1]);
+            let saved3: int = m.cur_src;
+            tir_set_src(m, e.start);
+            let img: int = tir_load(m, g2);
+            let cd: int = tbld_coord(b, m, cv2, e.kids[1].start);
+            tir_set_src(m, saved3);
+            if cd < 0 { return tbld_bad_place(); }
+            let el: int = tir_ty_elem(m, rt2);
+            return TBldPlace(TBLD_IMG, img, cd, el, 0 - 1, vec_new(), vec_new(), vec_new(), vec_new());
+        }
+        if rk == TTY_RWTEX3D { return tbld_place_tex3d(b, m, u, e, g2, rt2); }
+        return tbld_no_place();
+    }
+    if e.kind == EX_MEMBER {
+        let p2: TBldPlace = tbld_place(b, m, u, e.kids[0]);
+        if p2.base == 0 || p2.base == TBLD_BAD { return p2; }
+        let saved4: int = m.cur_src;
+        tir_set_src(m, e.start);
+        tbld_place_member(b, m, p2, e.name);
+        tir_set_src(m, saved4);
+        return p2;
+    }
+    return tbld_no_place();
+}
+
+fn tbld_place_member(inout b: TBld, inout m: TMod, inout p: TBldPlace, name: string) {
+    let t: int = p.ty;
+    let k: int = tir_ty_kind(m, t);
+    let chain: bool = p.base == TBLD_PTR && p.sk.len() == 0;
+    if k == TTY_VEC {
+        if name.len() == 1 {
+            let c: int = tir_swizzle_comp(name.byte(0));
+            if c < 0 || c >= tir_ty_len(m, t) {
+                tbld_bad_swz(b, m, t, name);
+                p.base = TBLD_BAD;
+                return;
+            }
+            let el: int = tir_ty_elem(m, t);
+            if chain {
+                let ci: int = tir_const_i32(m, c);
+                p.ci.push(ci);
+                p.ty = el;
+                return;
+            }
+            tbld_place_push(p, TBLD_MEM, c, "", el);
+            return;
+        }
+        if tbld_bad_swz(b, m, t, name) {
+            p.base = TBLD_BAD;
+            return;
+        }
+        let el2: int = tir_ty_elem(m, t);
+        let wt: int = tir_ty_comps(m, el2, name.len());
+        tbld_place_push(p, TBLD_SWZ, 0 - 1, name, wt);
+        return;
+    }
+    if k == TTY_STRUCT {
+        let fi: int = tir_ty_field_index(m, t, name);
+        if fi < 0 {
+            tbld_err(b, m.cur_src, "`" + tir_ty_src(m, t) + "` has no field `" + name + "`");
+            p.base = TBLD_BAD;
+            return;
+        }
+        let ft: int = tir_ty_field(m, t, fi);
+        if chain {
+            let cf: int = tir_const_i32(m, fi);
+            p.ci.push(cf);
+            p.ty = ft;
+            return;
+        }
+        tbld_place_push(p, TBLD_MEM, fi, "", ft);
+        return;
+    }
+    tbld_err(b, m.cur_src, tir_ty_a(m, t) + " has no `." + name + "`");
+    p.base = TBLD_BAD;
+}
+
+fn tbld_bad_swz(inout b: TBld, inout m: TMod, t: int, name: string) -> bool {
+    let ok: bool = name.len() >= 1 && name.len() <= 4;
+    let i: int = 0;
+    while i < name.len() {
+        if tir_swizzle_comp(name.byte(i)) < 0 { ok = false; }
+        i = i + 1;
+    }
+    if ok && name.len() == 1 { ok = tir_swizzle_comp(name.byte(0)) < tir_ty_len(m, t); }
+    if !ok { tbld_err(b, m.cur_src, "invalid swizzle `" + name + "` on " + tir_ty_a(m, t)); }
+    return !ok;
+}
+
+fn tbld_member_val(inout b: TBld, inout m: TMod, x: int, name: string) -> int {
+    let t: int = tir_val_ty(m, x);
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_VEC {
+        if tbld_bad_swz(b, m, t, name) { return 0 - 1; }
+        let r: int = tir_swizzle(m, x, name);
+        return r;
+    }
+    if k == TTY_STRUCT {
+        let fi: int = tir_ty_field_index(m, t, name);
+        if fi < 0 {
+            tbld_err(b, m.cur_src, "`" + tir_ty_src(m, t) + "` has no field `" + name + "`");
+            return 0 - 1;
+        }
+        let r2: int = tir_extract(m, x, fi);
+        return r2;
+    }
+    tbld_err(b, m.cur_src, tir_ty_a(m, t) + " has no `." + name + "`");
+    return 0 - 1;
+}
+
+fn tbld_const_none() -> TBldConsts {
+    return TBldConsts(false, ConstRefs(vec_new(), vec_new(), vec_new()), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), 0);
+}
+
+const TBLD_CONST_CHAIN = 16;
+const TBLD_CONST_WIDE = 4096;
+const TBLD_CONST_NEST = 400;
+const TBLD_CONST_DEEP = 150000;
+const TBLD_CONST_MANY = 16777216;
+
+fn tbld_const_look(inout b: TBld, inout e: Expr, n: int) {
+    if tbld_sty(b, e) == "" { b.cg.open[n] = true; }
+    if e.kind == EX_IDENT {
+        b.cg.nm.push(e.name);
+        if tbld_res(b, e.name) >= 0 { b.cg.reads[n] = true; }
+    }
+    if e.kind == EX_CALL {
+        if e.name == "atomic_min" || e.name == "atomic_add" || tbld_call_fn(b, e.name, e.kids.len()) >= 0 { b.cg.busy[n] = true; }
+    }
+    if e.kind == EX_BIN && (e.bop == BOP_AND || e.bop == BOP_OR) {
+        if tbld_has_effect(b, e.kids[1]) {
+            b.cg.busy[n] = true;
+            b.cg.split[n] = true;
+        }
+    }
+    let i: int = 0;
+    while i < e.kids.len() {
+        tbld_const_look(b, e.kids[i], n);
+        i = i + 1;
+    }
+}
+
+fn tbld_const_graph(inout b: TBld, inout u: Unit) {
+    if b.cg.ready { return; }
+    b.cg.ready = true;
+    b.cg.g = const_refs(u, b.citem);
+    let outer: bool = b.mscope;
+    b.mscope = true;
+    let n: int = 0;
+    while n < b.cname.len() {
+        b.cg.open.push(false);
+        b.cg.busy.push(false);
+        b.cg.split.push(false);
+        b.cg.reads.push(false);
+        b.cg.loops.push(true);
+        b.cg.len.push(1);
+        b.cg.size.push(1);
+        b.cg.mark.push(0);
+        b.cg.nm0.push(b.cg.nm.len());
+        tbld_const_look(b, u.items[b.citem[n]].cst, n);
+        n = n + 1;
+    }
+    b.cg.nm0.push(b.cg.nm.len());
+    b.mscope = outer;
+    let w: int = 0;
+    while w < b.cg.g.order.len() {
+        let x: int = b.cg.g.order[w];
+        b.cg.loops[x] = false;
+        let k: int = b.cg.g.ref0[x];
+        while k < b.cg.g.ref0[x + 1] {
+            let y: int = b.cg.g.ref[k];
+            if b.cg.open[y] { b.cg.open[x] = true; }
+            if b.cg.busy[y] { b.cg.busy[x] = true; }
+            if b.cg.split[y] { b.cg.split[x] = true; }
+            if b.cg.reads[y] { b.cg.reads[x] = true; }
+            if b.cg.len[y] + 1 > b.cg.len[x] { b.cg.len[x] = b.cg.len[y] + 1; }
+            b.cg.size[x] = b.cg.size[x] + b.cg.size[y];
+            if b.cg.size[x] > TBLD_CONST_MANY { b.cg.size[x] = TBLD_CONST_MANY; }
+            k = k + 1;
+        }
+        w = w + 1;
+    }
+}
+
+fn tbld_const_reach(inout b: TBld, ci: int) -> vec<int> {
+    let out: vec<int> = vec_new();
+    let way: vec<int> = vec_new();
+    let at: vec<int> = vec_new();
+    let d: int = 0;
+    let next: int = ci;
+    b.cg.turn = b.cg.turn + 1;
+    while next >= 0 || d > 0 {
+        if next >= 0 {
+            b.cg.mark[next] = b.cg.turn;
+            if d < way.len() {
+                way[d] = next;
+                at[d] = b.cg.g.ref0[next];
+            } else {
+                way.push(next);
+                at.push(b.cg.g.ref0[next]);
+            }
+            d = d + 1;
+            next = 0 - 1;
+        }
+        if at[d - 1] < b.cg.g.ref0[way[d - 1] + 1] {
+            let y: int = b.cg.g.ref[at[d - 1]];
+            at[d - 1] = at[d - 1] + 1;
+            if b.cg.mark[y] != b.cg.turn { next = y; }
+        } else {
+            d = d - 1;
+            out.push(way[d]);
+        }
+    }
+    return out;
+}
+
+fn tbld_const_hidden(inout b: TBld, ci: int) -> bool {
+    if b.vn == 0 || b.cg.nm0[ci] == b.cg.nm0[ci + 1] { return false; }
+    let all: vec<int> = tbld_const_reach(b, ci);
+    let i: int = 0;
+    while i < all.len() {
+        let k: int = b.cg.nm0[all[i]];
+        while k < b.cg.nm0[all[i] + 1] {
+            if tbld_local(b, b.cg.nm[k]) >= 0 { return true; }
+            k = k + 1;
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn tbld_refs_expr(inout b: TBld, inout e: Expr, inout out: vec<int>) {
+    if e.kind == EX_IDENT && tbld_local(b, e.name) < 0 {
+        let ci: int = tbld_const_at(b, e.name);
+        if ci >= 0 { out.push(ci); }
+    }
+    if e.kind == EX_CALL {
+        let fi: int = tbld_call_fn(b, e.name, e.kids.len());
+        if fi >= 0 { out.push(b.cname.len() + fi); }
+    }
+    let i: int = 0;
+    while i < e.kids.len() {
+        tbld_refs_expr(b, e.kids[i], out);
+        i = i + 1;
+    }
+}
+
+fn tbld_dead_refs(inout b: TBld, inout u: Unit, inout e: Expr, inout seen: vec<int>, inout out: vec<int>) {
+    if e.kind == EX_IDENT && tbld_local(b, e.name) < 0 {
+        let ri: int = tbld_res(b, e.name);
+        let ci: int = tbld_find(b.cname, e.name);
+        if ri >= 0 { out.push(b.rglob[ri]); }
+        if ri < 0 && ci >= 0 && seen[ci] == 0 {
+            seen[ci] = 1;
+            let outer: bool = b.mscope;
+            b.mscope = true;
+            tbld_dead_refs(b, u, u.items[b.citem[ci]].cst, seen, out);
+            b.mscope = outer;
+        }
+    }
+    if e.kind == EX_CALL {
+        let fi: int = tbld_call_fn(b, e.name, e.kids.len());
+        if fi >= 0 { out.push(0 - 1 - b.fid[fi]); }
+    }
+    let i: int = 0;
+    while i < e.kids.len() {
+        tbld_dead_refs(b, u, e.kids[i], seen, out);
+        i = i + 1;
+    }
+}
+
+fn tbld_refs_stmt(inout b: TBld, inout st: Stmt, inout out: vec<int>) {
+    let mark: int = b.vn;
+    if st.kind == ST_FOR && st.init.len() > 0 { tbld_refs_stmt(b, st.init[0], out); }
+    tbld_refs_expr(b, st.e, out);
+    tbld_refs_expr(b, st.e2, out);
+    if st.kind == ST_LET || st.kind == ST_CONST {
+        tbld_bind(b, st.name, 0);
+        return;
+    }
+    tbld_refs_stmts(b, st.body, out);
+    tbld_refs_stmts(b, st.else_b, out);
+    if st.kind == ST_FOR && st.step.len() > 0 { tbld_refs_stmt(b, st.step[0], out); }
+    b.vn = mark;
+}
+
+fn tbld_refs_stmts(inout b: TBld, inout sts: vec<Stmt>, inout out: vec<int>) {
+    let mark: int = b.vn;
+    let i: int = 0;
+    while i < sts.len() {
+        tbld_refs_stmt(b, sts[i], out);
+        i = i + 1;
+    }
+    b.vn = mark;
+}
+
+fn tbld_refs_of(inout b: TBld, inout u: Unit, n: int, inout out: vec<int>) {
+    let nc: int = b.cname.len();
+    b.vn = 0;
+    if n < nc {
+        tbld_refs_expr(b, u.items[b.citem[n]].cst, out);
+        return;
+    }
+    let item: int = b.fitem[n - nc];
+    let p: int = 0;
+    while p < u.items[item].func.params.len() {
+        tbld_bind(b, u.items[item].func.params[p].name, 0);
+        p = p + 1;
+    }
+    tbld_refs_stmts(b, u.items[item].func.body, out);
+}
+
+fn tbld_refs_loop(inout b: TBld, inout u: Unit, n: int, inout seen: vec<int>) -> bool {
+    let way: vec<int> = vec_new();
+    let uses: vec<vec<int>> = vec_new();
+    let at: vec<int> = vec_new();
+    let d: int = 0;
+    let next: int = n;
+    while next >= 0 || d > 0 {
+        if next >= 0 {
+            let out: vec<int> = vec_new();
+            tbld_refs_of(b, u, next, out);
+            seen[next] = 1;
+            if d < way.len() {
+                way[d] = next;
+                uses[d] = out;
+                at[d] = 0;
+            } else {
+                way.push(next);
+                uses.push(out);
+                at.push(0);
+            }
+            d = d + 1;
+            next = 0 - 1;
+        }
+        if at[d - 1] < uses[d - 1].len() {
+            let y: int = uses[d - 1][at[d - 1]];
+            at[d - 1] = at[d - 1] + 1;
+            if seen[y] == 1 { return true; }
+            if seen[y] == 0 { next = y; }
+        } else {
+            d = d - 1;
+            seen[way[d]] = 2;
+        }
+    }
+    return false;
+}
+
+fn tbld_const_scope(inout b: TBld, inout m: TMod, inout u: Unit, ci: int) -> bool {
+    if b.mscope { return true; }
+    tbld_const_graph(b, u);
+    if b.cok[ci] == 0 {
+        if !tbld_const_hidden(b, ci) { return true; }
+        b.cok[ci] = 2;
+        if b.cg.open[ci] || b.cg.loops[ci] { return false; }
+        let b2: TBld = b;
+        let refs: vec<int> = tir_ints(b.cname.len() + b.fname.len(), 0);
+        if tbld_refs_loop(b2, u, ci, refs) { return false; }
+        let m2: TMod = m;
+        b2.mscope = true;
+        b2.cn = 0;
+        b2.errs.clear();
+        let tv: int = tir_ty_void(m2);
+        let f: int = tir_fn_new(m2, "", tv, tir_v0());
+        let v: int = tbld_const_value(b2, m2, u, ci);
+        if v >= 0 && b2.errs.len() == 0 {
+            tir_ret(m2, 0 - 1);
+            let verrs: vec<string> = tir_verify_one(m2, f);
+            if verrs.len() == 0 { b.cok[ci] = 1; }
+        }
+    }
+    return b.cok[ci] == 1;
+}
+
+fn tbld_const_value(inout b: TBld, inout m: TMod, inout u: Unit, ci: int) -> int {
+    if b.probe && b.errs.len() > 0 { return 0 - 1; }
+    if b.cbad[ci] { return 0 - 1; }
+    let outer: bool = b.mscope;
+    b.mscope = tbld_const_scope(b, m, u, ci);
+    if b.mscope && tbld_const_kept(b, m, ci) {
+        b.mscope = outer;
+        return b.cval[ci];
+    }
+    let v: int = 0 - 1;
+    if tbld_const_ok(b, u, ci) {
+        if b.mscope && !b.cg.busy[ci] && (b.cg.len[ci] > TBLD_CONST_CHAIN || b.cg.size[ci] > TBLD_CONST_WIDE) {
+            v = tbld_const_once(b, m, u, ci);
+        } else {
+            v = tbld_const_lower(b, m, u, ci);
+        }
+    }
+    b.mscope = outer;
+    if v < 0 { b.cbad[ci] = true; }
+    return v;
+}
+
+fn tbld_const_lower(inout b: TBld, inout m: TMod, inout u: Unit, ci: int) -> int {
+    let to: int = tir_ty_from_sema(m, b.csty[ci]);
+    if b.cn < b.cstk.len() { b.cstk[b.cn] = ci; } else { b.cstk.push(ci); }
+    b.cn = b.cn + 1;
+    let v: int = tbld_expr(b, m, u, u.items[b.citem[ci]].cst);
+    b.cn = b.cn - 1;
+    if v < 0 { return v; }
+    if to < 0 {
+        tbld_err(b, m.cur_src, "const `" + b.cname[ci] + "` cannot be used: its type `" + b.csty[ci] + "` does not exist in kernels");
+        return 0 - 1;
+    }
+    if !tbld_conv_ok(m, tir_val_ty(m, v), to, false) {
+        tbld_err(b, m.cur_src, "const `" + b.cname[ci] + "` cannot be used: it is declared as " + tir_ty_a(m, to) + ", but its initializer is " + tir_ty_a(m, tir_val_ty(m, v)));
+        return 0 - 1;
+    }
+    return tbld_conv(b, m, v, to);
+}
+
+fn tbld_const_kept(inout b: TBld, inout m: TMod, ci: int) -> bool {
+    return b.cval[ci] >= 0 && b.cblk[ci] == tir_cur_block(m);
+}
+
+fn tbld_const_once(inout b: TBld, inout m: TMod, inout u: Unit, ci: int) -> int {
+    let all: vec<int> = tbld_const_reach(b, ci);
+    let v: int = 0;
+    let i: int = 0;
+    while i < all.len() && v >= 0 {
+        if tbld_const_kept(b, m, all[i]) {
+            v = b.cval[all[i]];
+        } else {
+            v = tbld_const_lower(b, m, u, all[i]);
+            b.cval[all[i]] = v;
+            b.cblk[all[i]] = tir_cur_block(m);
+            if v < 0 { b.cbad[all[i]] = true; }
+        }
+        i = i + 1;
+    }
+    i = 0;
+    while i < all.len() {
+        if b.cg.reads[all[i]] { b.cval[all[i]] = 0 - 1; }
+        i = i + 1;
+    }
+    return v;
+}
+
+fn tbld_const_ok(inout b: TBld, inout u: Unit, ci: int) -> bool {
+    if b.mscope && b.cg.loops[ci] {
+        tbld_const_loop(b, u, ci);
+        return false;
+    }
+    let k: int = b.cn - 1;
+    while !b.mscope && k >= 0 && b.cstk[k] != ci { k = k - 1; }
+    if !b.mscope && k >= 0 {
+        let way: vec<int> = vec_new();
+        while k < b.cn {
+            way.push(b.cstk[k]);
+            k = k + 1;
+        }
+        tbld_const_ring(b, u, way);
+        return false;
+    }
+    let hd: int = ci;
+    if b.cn > 0 { hd = b.cstk[0]; }
+    let what: string = "";
+    if b.cn >= TBLD_CONST_NEST {
+        what = "` leads through more than " + int_to_str(TBLD_CONST_NEST) + " other consts";
+        if b.mscope { what = what + " that call functions or skip the right side of `&&` or `||`"; }
+    }
+    if b.xd > TBLD_CONST_DEEP { what = "` nests more than " + int_to_str(TBLD_CONST_DEEP / 10) + " levels deep, counting the other consts it uses"; }
+    if b.mscope && b.cg.busy[ci] && b.cg.size[ci] >= TBLD_CONST_MANY { what = "` uses other consts that call functions more than " + int_to_str(TBLD_CONST_MANY) + " times"; }
+    if what == "" { return true; }
+    low_put(b.errs, b.citem[hd], u.items[b.citem[hd]].cst.start, "", "error", "const `" + b.cname[hd] + what + ", and each use computes them again; write a function instead");
+    return false;
+}
+
+fn tbld_const_loop(inout b: TBld, inout u: Unit, ci: int) {
+    let pos: vec<int> = tir_ints(b.cname.len(), 0);
+    let way: vec<int> = vec_new();
+    let at: vec<int> = vec_new();
+    let d: int = 0;
+    let next: int = ci;
+    while next >= 0 || d > 0 {
+        if next >= 0 {
+            if d < way.len() {
+                way[d] = next;
+                at[d] = b.cg.g.ref0[next];
+            } else {
+                way.push(next);
+                at.push(b.cg.g.ref0[next]);
+            }
+            d = d + 1;
+            pos[next] = d;
+            next = 0 - 1;
+        }
+        let x: int = way[d - 1];
+        if at[d - 1] < b.cg.g.ref0[x + 1] {
+            let y: int = b.cg.g.ref[at[d - 1]];
+            at[d - 1] = at[d - 1] + 1;
+            if pos[y] > 0 {
+                let ring: vec<int> = vec_new();
+                let i: int = pos[y] - 1;
+                while i < d {
+                    ring.push(way[i]);
+                    i = i + 1;
+                }
+                tbld_const_ring(b, u, ring);
+                return;
+            }
+            if pos[y] == 0 && b.cg.loops[y] { next = y; }
+        } else {
+            d = d - 1;
+            pos[x] = 0 - 1;
+        }
+    }
+}
+
+fn tbld_const_ring(inout b: TBld, inout u: Unit, inout ring: vec<int>) {
+    let n: int = ring.len();
+    let first: int = 0;
+    let i: int = 0;
+    while i < n {
+        if b.citem[ring[i]] < b.citem[ring[first]] { first = i; }
+        b.cbad[ring[i]] = true;
+        i = i + 1;
+    }
+    let top: int = ring[first];
+    let way: string = "`" + b.cname[top] + "`";
+    i = 1;
+    while i <= n {
+        way = way + " -> `" + b.cname[ring[(first + i) % n]] + "`";
+        i = i + 1;
+    }
+    let fix: string = "give one of them a value that does not lead back";
+    if n == 1 { fix = "write its value without `" + b.cname[top] + "`"; }
+    low_put(b.errs, b.citem[top], u.items[b.citem[top]].cst.start, "", "error", "const `" + b.cname[top] + "` refers to itself (" + way + "); " + fix);
+}
+
+fn tbld_has_effect(inout b: TBld, inout e: Expr) -> bool {
+    if e.kind == EX_METHOD { return true; }
+    if e.kind == EX_CALL {
+        if e.name == "atomic_min" || e.name == "atomic_add" { return true; }
+        if tbld_call_fn(b, e.name, e.kids.len()) >= 0 { return true; }
+    }
+    if e.kind == EX_IDENT {
+        if tbld_local(b, e.name) < 0 && tbld_res(b, e.name) >= 0 { return true; }
+    }
+    let i: int = 0;
+    while i < e.kids.len() {
+        if tbld_has_effect(b, e.kids[i]) { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn tbld_needs_cf(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr, depth: int, inout seen: vec<int>) -> bool {
+    if e.kind == EX_BIN && (e.bop == BOP_AND || e.bop == BOP_OR) {
+        if tbld_has_effect(b, e.kids[1]) { return true; }
+    }
+    if e.kind == EX_IDENT && tbld_local(b, e.name) < 0 && tbld_res(b, e.name) < 0 {
+        let ci: int = tbld_const_at(b, e.name);
+        if ci >= 0 {
+            let outer: bool = b.mscope;
+            b.mscope = tbld_const_scope(b, m, u, ci);
+            let cf: bool = false;
+            if b.mscope {
+                cf = b.cg.split[ci];
+            } else {
+                if seen.len() == 0 { seen = tir_ints(b.cname.len(), 0); }
+                if seen[ci] == 0 && depth < TBLD_CONST_NEST {
+                    seen[ci] = 1;
+                    cf = tbld_needs_cf(b, m, u, u.items[b.citem[ci]].cst, depth + 1, seen);
+                }
+            }
+            b.mscope = outer;
+            if cf { return true; }
+        }
+    }
+    let i: int = 0;
+    while i < e.kids.len() {
+        if tbld_needs_cf(b, m, u, e.kids[i], depth, seen) { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn tbld_expr(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr) -> int {
+    let v: int = 0;
+    b.xd = b.xd + 10;
+    if e.kind == EX_BIN {
+        v = tbld_chain(b, m, u, e);
+    } else {
+        let saved: int = m.cur_src;
+        tir_set_src(m, e.start);
+        v = tbld_expr_raw(b, m, u, e);
+        v = tbld_to_want(b, m, e, v);
+        tir_set_src(m, saved);
+    }
+    b.xd = b.xd - 10;
+    return v;
+}
+
+fn tbld_to_want(inout b: TBld, inout m: TMod, inout e: Expr, v: int) -> int {
+    if v >= 0 && tir_has_result(m, v) {
+        let want: int = tbld_want(b, m, e);
+        if want >= 0 && tir_ty_kind(m, want) != TTY_VOID && tir_val_ty(m, v) != want {
+            let c: int = tbld_conv(b, m, v, want);
+            return c;
+        }
+    }
+    return v;
+}
+
+fn tbld_chain(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr) -> int {
+    let saved: int = m.cur_src;
+    let x: int = 0;
+    tir_set_src(m, e.start);
+    if e.kids[0].kind == EX_BIN {
+        b.xd = b.xd + 1;
+        x = tbld_chain(b, m, u, e.kids[0]);
+        b.xd = b.xd - 1;
+    } else {
+        x = tbld_expr(b, m, u, e.kids[0]);
+    }
+    x = tbld_chain_op(b, m, u, e, x);
+    tir_set_src(m, saved);
+    return x;
+}
+
+fn tbld_chain_op(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr, x: int) -> int {
+    let r: int = 0 - 1;
+    if e.bop == BOP_AND || e.bop == BOP_OR {
+        r = tbld_logic(b, m, u, e, x);
+    } else {
+        let y: int = tbld_expr(b, m, u, e.kids[1]);
+        if x >= 0 && y >= 0 { r = tbld_binop(b, m, e.bop, x, y); }
+    }
+    r = tbld_to_want(b, m, e, r);
+    return r;
+}
+
+fn tbld_lit(inout b: TBld, inout m: TMod, inout e: Expr) -> int {
+    let t: int = tbld_want(b, m, e);
+    if e.litk == LIT_BOOL {
+        let c0: int = tir_const_bool(m, e.b);
+        return c0;
+    }
+    if e.litk == LIT_FLOAT {
+        if t < 0 || !tir_ty_is_float(m, t) || tir_ty_ncomp(m, t) != 1 { t = tir_ty_f32(m); }
+        let c1: int = tir_const_float(m, t, e.f);
+        return c1;
+    }
+    if e.litk == LIT_INT || e.litk == LIT_UINT {
+        if t >= 0 && tir_ty_ncomp(m, t) == 1 && tir_ty_is_float(m, t) {
+            let x: float = parse_float(int_to_str(e.u));
+            let c2: int = tir_const_float(m, t, x);
+            return c2;
+        }
+        if t < 0 || tir_ty_ncomp(m, t) != 1 || !tir_ty_is_int(m, t) {
+            t = tir_ty_i32(m);
+            if e.litk == LIT_UINT { t = tir_ty_u32(m); }
+        }
+        let c3: int = tir_const_int(m, t, e.u);
+        return c3;
+    }
+    tbld_err(b, e.start, "string literals do not exist in kernels");
+    return 0 - 1;
+}
+
+fn tbld_expr_raw(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr) -> int {
+    if e.kind == EX_LIT { return tbld_lit(b, m, e); }
+    if e.kind == EX_ARRAY { return tbld_array_ctor(b, m, u, e); }
+    if e.kind == EX_IDENT || e.kind == EX_MEMBER || e.kind == EX_INDEX {
+        if e.kind == EX_IDENT && tbld_res_alone(b, m, e) { return 0 - 1; }
+        let p: TBldPlace = tbld_place(b, m, u, e);
+        if p.base == TBLD_BAD { return 0 - 1; }
+        if p.base != 0 {
+            let r: int = tbld_place_read(b, m, p);
+            return r;
+        }
+        if e.kind == EX_MEMBER {
+            let x: int = tbld_expr(b, m, u, e.kids[0]);
+            if x < 0 { return x; }
+            let r2: int = tbld_member_val(b, m, x, e.name);
+            return r2;
+        }
+        if e.kind == EX_IDENT {
+            tbld_err(b, e.start, "undefined name `" + e.name + "`");
+            return 0 - 1;
+        }
+        tbld_err(b, e.start, "`[]` needs a buffer or a read-write texture named directly, an array or a vector");
+        return 0 - 1;
+    }
+    if e.kind == EX_UN { return tbld_unary(b, m, u, e); }
+    if e.kind == EX_TERN { return tbld_ternary(b, m, u, e); }
+    if e.kind == EX_CALL { return tbld_call(b, m, u, e); }
+    if e.kind == EX_METHOD { return tbld_method(b, m, u, e); }
+    if e.kind == 0 {
+        tbld_err(b, e.start, "an expression of an unknown kind: the XML has an element there that is not an expression, or none; correct it");
+        return 0 - 1;
+    }
+    tbld_err(b, e.start, "internal compiler error: an expression of kind " + int_to_str(e.kind) + " is not known here; please report it with this file");
+    return 0 - 1;
+}
+
+fn tbld_res_alone(inout b: TBld, inout m: TMod, inout e: Expr) -> bool {
+    let g: int = tbld_res_global(b, e);
+    if g < 0 { return false; }
+    let rt: int = tbld_pointee(m, g);
+    let k: int = tir_ty_kind(m, rt);
+    if k == TTY_CONSTANT || k == TTY_PUSH {
+        let ex: string = "";
+        let st: int = tir_ty_elem(m, rt);
+        if tir_ty_nfields(m, st) > 0 { ex = ", as in `" + e.name + "." + tir_ty_field_name(m, st, 0) + "`"; }
+        tbld_err(b, e.start, "`" + e.name + "` is a `" + tir_ty_src(m, rt) + "` resource, which is read one field at a time" + ex);
+        return true;
+    }
+    tbld_err(b, e.start, "`" + e.name + "` is a resource, not a value: it cannot be kept in a variable, passed to a function or returned; use it by its name where it is needed");
+    return true;
+}
+
+fn tbld_unary(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr) -> int {
+    let x: int = tbld_expr(b, m, u, e.kids[0]);
+    if x < 0 { return x; }
+    let t: int = tir_val_ty(m, x);
+    if e.uop == UOP_NOT {
+        let xb: int = tbld_to_bool(b, m, x);
+        if xb < 0 { return xb; }
+        if tbld_is_scalar_const(m, xb) {
+            let cb: int = tir_const_bool(m, m.insts[xb].lit == 0);
+            return cb;
+        }
+        let r: int = tir_un(m, TOP_NOT, xb);
+        return r;
+    }
+    if e.uop == UOP_BNOT {
+        if !tir_ty_is_int(m, t) {
+            tbld_err(b, e.start, "`~` needs an `int` or `uint` operand, not `" + tir_ty_src(m, t) + "`");
+            return 0 - 1;
+        }
+        let r2: int = tir_un(m, TOP_BNOT, x);
+        return r2;
+    }
+    if tir_ty_kind(m, t) == TTY_MAT {
+        tbld_err(b, e.start, "`-` does not take a matrix (`" + tir_ty_src(m, t) + "`); subtract it from a zero matrix, as in `let z: " + tir_ty_src(m, t) + "; z - m`");
+        return 0 - 1;
+    }
+    if tbld_is_scalar_const(m, x) {
+        if tir_ty_is_int(m, t) {
+            let ci: int = tir_const_int(m, t, 0 - m.insts[x].lit);
+            return ci;
+        }
+        if tir_ty_is_float(m, t) {
+            let cf: int = tir_const_float(m, t, 0.0 - m.insts[x].flit);
+            return cf;
+        }
+    }
+    let r3: int = tir_un(m, TOP_NEG, x);
+    return r3;
+}
+
+fn tbld_bop_op(bop: int) -> int {
+    if bop == BOP_ADD { return TOP_ADD; }
+    if bop == BOP_SUB { return TOP_SUB; }
+    if bop == BOP_MUL { return TOP_MUL; }
+    if bop == BOP_DIV { return TOP_DIV; }
+    if bop == BOP_MOD { return TOP_REM; }
+    if bop == BOP_EQ { return TOP_EQ; }
+    if bop == BOP_NE { return TOP_NE; }
+    if bop == BOP_LT { return TOP_LT; }
+    if bop == BOP_LE { return TOP_LE; }
+    if bop == BOP_GT { return TOP_GT; }
+    if bop == BOP_GE { return TOP_GE; }
+    if bop == BOP_AND { return TOP_AND; }
+    if bop == BOP_OR { return TOP_OR; }
+    if bop == BOP_BAND { return TOP_AND; }
+    if bop == BOP_BOR { return TOP_OR; }
+    if bop == BOP_BXOR { return TOP_XOR; }
+    if bop == BOP_SHL { return TOP_SHL; }
+    if bop == BOP_SHR { return TOP_SHR; }
+    return 0;
+}
+
+fn tbld_bop_src(bop: int) -> string {
+    if bop == BOP_ADD { return "`+`"; }
+    if bop == BOP_SUB { return "`-`"; }
+    if bop == BOP_MUL { return "`*`"; }
+    if bop == BOP_DIV { return "`/`"; }
+    if bop == BOP_MOD { return "`%`"; }
+    if bop == BOP_EQ { return "`==`"; }
+    if bop == BOP_NE { return "`!=`"; }
+    if bop == BOP_LT { return "`<`"; }
+    if bop == BOP_LE { return "`<=`"; }
+    if bop == BOP_GT { return "`>`"; }
+    if bop == BOP_GE { return "`>=`"; }
+    if bop == BOP_BAND { return "`&`"; }
+    if bop == BOP_BOR { return "`|`"; }
+    if bop == BOP_BXOR { return "`^`"; }
+    if bop == BOP_SHL { return "`<<`"; }
+    return "`>>`";
+}
+
+fn tbld_mix_msg(inout m: TMod, what: string, a: int, c: int) -> string {
+    let as: string = "`" + tir_ty_src(m, a) + "`";
+    let cs: string = "`" + tir_ty_src(m, c) + "`";
+    if tir_ty_ncomp(m, a) > 1 && tir_ty_ncomp(m, c) > 1 {
+        return what + " needs vectors of the same width, not " + as + " and " + cs + "; cut the wider one, as in `v.xy`, or fill up the other";
+    }
+    if tir_ty_kind(m, a) == TTY_MAT || tir_ty_kind(m, c) == TTY_MAT {
+        return what + " works on two matrices of the same type, component by component, not on " + as + " and " + cs + "; for a matrix product keep the rows as vectors and use `dot`";
+    }
+    return what + " does not take " + as + " and " + cs;
+}
+
+fn tbld_cmp_msg(inout m: TMod, bop: int, t: int) -> string {
+    let op: string = tbld_bop_src(bop);
+    if tir_ty_kind(m, t) == TTY_MAT { return op + " compares numbers, not a matrix (`" + tir_ty_src(m, t) + "`)"; }
+    let o: string = op.slice(1, op.len() - 1);
+    let join: string = " && ";
+    if bop == BOP_NE { join = " || "; }
+    return op + " compares numbers, not a vector (`" + tir_ty_src(m, t) + "`); compare the components, as in `a.x " + o + " b.x" + join + "a.y " + o + " b.y`";
+}
+
+fn tbld_aop_bop(aop: int) -> int {
+    if aop == AOP_ADD { return BOP_ADD; }
+    if aop == AOP_SUB { return BOP_SUB; }
+    if aop == AOP_MUL { return BOP_MUL; }
+    if aop == AOP_DIV { return BOP_DIV; }
+    if aop == AOP_MOD { return BOP_MOD; }
+    if aop == AOP_BAND { return BOP_BAND; }
+    if aop == AOP_BOR { return BOP_BOR; }
+    if aop == AOP_BXOR { return BOP_BXOR; }
+    if aop == AOP_SHL { return BOP_SHL; }
+    if aop == AOP_SHR { return BOP_SHR; }
+    return 0;
+}
+
+fn tbld_binop(inout b: TBld, inout m: TMod, bop: int, x: int, y: int) -> int {
+    let tx: int = tir_val_ty(m, x);
+    let ty: int = tir_val_ty(m, y);
+    let op: int = tbld_bop_op(bop);
+    if bop == BOP_SHL || bop == BOP_SHR {
+        let n: int = tir_ty_ncomp(m, tx);
+        let ny: int = tir_ty_ncomp(m, ty);
+        if ny > n { n = ny; }
+        let lx: int = tir_ty_scalar(m, tx);
+        if !tir_ty_is_int(m, tx) {
+            tbld_err(b, m.cur_src, tbld_bop_src(bop) + " shifts an `int` or `uint`, not " + tir_ty_a(m, tx));
+            return 0 - 1;
+        }
+        if ny == 0 || (tir_ty_ncomp(m, tx) > 1 && ny > 1 && ny != tir_ty_ncomp(m, tx)) {
+            tbld_err(b, m.cur_src, tbld_mix_msg(m, tbld_bop_src(bop), tx, ty));
+            return 0 - 1;
+        }
+        let lt: int = tir_ty_comps(m, lx, n);
+        let ys: int = tir_ty_scalar(m, ty);
+        if !tir_ty_is_int(m, ty) { ys = lx; }
+        let rt: int = tir_ty_comps(m, ys, n);
+        let x1: int = tbld_conv(b, m, x, lt);
+        let y1: int = tbld_conv(b, m, y, rt);
+        let r: int = tir_bin(m, op, x1, y1);
+        return r;
+    }
+    let ct: int = tbld_common(m, tx, ty);
+    if ct < 0 {
+        tbld_err(b, m.cur_src, tbld_mix_msg(m, tbld_bop_src(bop), tx, ty));
+        return 0 - 1;
+    }
+    if (bop == BOP_BAND || bop == BOP_BOR || bop == BOP_BXOR) && !tir_ty_is_int(m, ct) {
+        tbld_err(b, m.cur_src, tbld_bop_src(bop) + " needs `int` or `uint` operands, not `" + tir_ty_src(m, ct) + "`");
+        return 0 - 1;
+    }
+    if tir_is_cmp(op) && tir_ty_ncomp(m, ct) != 1 {
+        tbld_err(b, m.cur_src, tbld_cmp_msg(m, bop, ct));
+        return 0 - 1;
+    }
+    if op == TOP_REM && tir_ty_kind(m, ct) == TTY_MAT {
+        tbld_err(b, m.cur_src, "`%` does not take a matrix (`" + tir_ty_src(m, ct) + "`); matrices have `+`, `-`, `*` and `/`, component by component");
+        return 0 - 1;
+    }
+    let x2: int = tbld_conv(b, m, x, ct);
+    let y2: int = tbld_conv(b, m, y, ct);
+    let r2: int = tir_bin(m, op, x2, y2);
+    return r2;
+}
+
+fn tbld_logic(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr, x: int) -> int {
+    let is_and: bool = e.bop == BOP_AND;
+    if !tbld_has_effect(b, e.kids[1]) {
+        let y: int = tbld_expr(b, m, u, e.kids[1]);
+        if x < 0 || y < 0 { return 0 - 1; }
+        let xb: int = tbld_to_bool(b, m, x);
+        let yb: int = tbld_to_bool(b, m, y);
+        if xb < 0 || yb < 0 { return 0 - 1; }
+        let op: int = TOP_OR;
+        if is_and { op = TOP_AND; }
+        let r: int = tir_bin(m, op, xb, yb);
+        return r;
+    }
+    if x < 0 { return x; }
+    let xb2: int = tbld_to_bool(b, m, x);
+    if xb2 < 0 { return xb2; }
+    let hdr: int = tir_cur_block(m);
+    let brhs: int = tir_block(m);
+    tir_set_block(m, brhs);
+    let y2: int = tbld_expr(b, m, u, e.kids[1]);
+    if y2 < 0 { return y2; }
+    let yb2: int = tbld_to_bool(b, m, y2);
+    if yb2 < 0 { return yb2; }
+    let rend: int = tir_cur_block(m);
+    let bm: int = tir_block(m);
+    tir_br(m, bm);
+    tir_set_block(m, hdr);
+    tir_selection_merge(m, bm);
+    if is_and {
+        tir_br_cond(m, xb2, brhs, bm);
+    } else {
+        tir_br_cond(m, xb2, bm, brhs);
+    }
+    tir_set_block(m, bm);
+    let tb: int = tir_ty_bool(m);
+    let ph: int = tir_phi(m, tb);
+    let cut: int = tir_const_bool(m, !is_and);
+    tir_phi_add(m, ph, cut, hdr);
+    tir_phi_add(m, ph, yb2, rend);
+    return ph;
+}
+
+fn tbld_ternary(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr) -> int {
+    let c: int = tbld_expr(b, m, u, e.kids[0]);
+    let x: int = tbld_expr(b, m, u, e.kids[1]);
+    let y: int = tbld_expr(b, m, u, e.kids[2]);
+    if c < 0 || x < 0 || y < 0 { return 0 - 1; }
+    let cb: int = tbld_to_bool(b, m, c);
+    if cb < 0 { return cb; }
+    let tx: int = tir_val_ty(m, x);
+    let ty: int = tir_val_ty(m, y);
+    if tx != ty && (tbld_common(m, tx, ty) < 0 || tir_ty_ncomp(m, tx) < tir_ty_ncomp(m, ty)) {
+        tbld_err(b, e.start, "`?:` has the type of its first arm, `" + tir_ty_src(m, tx) + "`, and the second arm is " + tir_ty_a(m, ty) + "; give both arms the same type");
+        return 0 - 1;
+    }
+    let nc: int = tir_ty_ncomp(m, tir_val_ty(m, cb));
+    if nc > 1 && nc != tir_ty_ncomp(m, tx) {
+        tbld_err(b, e.start, "a vector condition of `?:` chooses component by component, so its arms need the same width: the condition is " + tir_ty_a(m, tir_val_ty(m, c)) + ", the first arm " + tir_ty_a(m, tx));
+        return 0 - 1;
+    }
+    if tx != ty {
+        let ct: int = tbld_common(m, tx, ty);
+        x = tbld_conv(b, m, x, ct);
+        y = tbld_conv(b, m, y, ct);
+    }
+    let r: int = tir_select(m, cb, x, y);
+    return r;
+}
+
+fn tbld_args(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr, k0: int) -> vec<int> {
+    let out: vec<int> = vec_new();
+    let k: int = k0;
+    while k < e.kids.len() {
+        let v: int = tbld_expr(b, m, u, e.kids[k]);
+        out.push(v);
+        k = k + 1;
+    }
+    return out;
+}
+
+fn tbld_all_ok(vs: vec<int>) -> bool {
+    let i: int = 0;
+    while i < vs.len() {
+        if vs[i] < 0 { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+
+fn tbld_call(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr) -> int {
+    let name: string = e.name;
+    let fi: int = tbld_call_fn(b, name, e.kids.len());
+    if fi >= 0 { return tbld_user_call(b, m, u, e, fi); }
+    if name == "ray_query" {
+        tbld_err(b, e.start, "`ray_query()` only makes a new query in a `let`; write `let q = ray_query();`");
+        return 0 - 1;
+    }
+    if name == "atomic_min" || name == "atomic_add" { return tbld_atomic(b, m, u, e); }
+    if tbld_is_builtin(name) {
+        let args: vec<int> = tbld_args(b, m, u, e, 0);
+        if !tbld_all_ok(args) { return 0 - 1; }
+        if is_builtin_ctor(name) { return tbld_ctor(b, m, name, args); }
+        if name == "ray_make" { return tbld_ray_make(b, m, e, args); }
+        return tbld_builtin(b, m, name, args);
+    }
+    let si: int = tbld_find(b.sname, name);
+    if si >= 0 {
+        let sargs: vec<int> = tbld_args(b, m, u, e, 0);
+        if !tbld_all_ok(sargs) { return 0 - 1; }
+        return tbld_struct_ctor(b, m, e, sargs);
+    }
+    tbld_err(b, e.start, "undefined name `" + name + "`");
+    return 0 - 1;
+}
+
+fn tbld_atomic(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr) -> int {
+    if e.kids.len() != 2 {
+        tbld_err(b, e.start, "`" + e.name + "` takes a buffer element `buf[i]` and a value");
+        return 0 - 1;
+    }
+    let p: TBldPlace = tbld_place(b, m, u, e.kids[0]);
+    if p.base == TBLD_BAD { return 0 - 1; }
+    if p.base != TBLD_PTR || p.sk.len() > 0 || tir_ty_sc(m, tir_val_ty(m, p.ptr)) != TSC_STORAGE_BUFFER {
+        tbld_err(b, e.start, "`" + e.name + "` takes a buffer element `buf[i]`");
+        return 0 - 1;
+    }
+    let v: int = tbld_expr(b, m, u, e.kids[1]);
+    if v < 0 { return v; }
+    let v2: int = tbld_conv(b, m, v, p.ty);
+    if v2 < 0 { return v2; }
+    let aop: int = TATOM_MIN;
+    if e.name == "atomic_add" { aop = TATOM_ADD; }
+    let pa: int = tbld_place_addr(m, p);
+    let r: int = tir_atomic(m, aop, pa, v2);
+    return r;
+}
+
+fn tbld_ctor(inout b: TBld, inout m: TMod, name: string, args: vec<int>) -> int {
+    let to: int = tir_ty_from_sema(m, name);
+    if to < 0 {
+        tbld_err(b, m.cur_src, "internal compiler error: no type for the constructor `" + name + "`; please report it with this file");
+        return 0 - 1;
+    }
+    let el: int = tir_ty_scalar(m, to);
+    let parts: vec<int> = vec_new();
+    let k: int = 0;
+    while k < args.len() {
+        let n: int = tir_ty_ncomp(m, tir_val_ty(m, args[k]));
+        if n == 0 {
+            tbld_err(b, m.cur_src, "`" + name + "` takes numbers and vectors, not " + tir_ty_a(m, tir_val_ty(m, args[k])));
+            return 0 - 1;
+        }
+        if args.len() == 1 {
+            if n > 1 && n < tir_ty_ncomp(m, to) {
+                tbld_err(b, m.cur_src, "`" + name + "` needs " + int_to_str(tir_ty_ncomp(m, to)) + " components and " + tir_ty_a(m, tir_val_ty(m, args[0])) + " has " + int_to_str(n) + "; give the rest too, as in " + tbld_fill_ex(m, name, el, tir_ty_ncomp(m, to) - n));
+                return 0 - 1;
+            }
+            return tbld_conv_x(b, m, args[0], to, true);
+        }
+        let pt: int = tir_ty_comps(m, el, n);
+        parts.push(tbld_conv(b, m, args[k], pt));
+        k = k + 1;
+    }
+    return tbld_compose(m, to, parts);
+}
+
+fn tbld_fill_ex(inout m: TMod, name: string, el: int, n: int) -> string {
+    let zero: string = "0.0";
+    if tir_ty_kind(m, el) == TTY_INT {
+        zero = "0u";
+        if tir_ty_signed(m, el) { zero = "0"; }
+    }
+    let o: string = "`" + name + "(v";
+    let i: int = 0;
+    while i < n {
+        o = o + ", " + zero;
+        i = i + 1;
+    }
+    return o + ")`";
+}
+
+fn tbld_struct_ctor(inout b: TBld, inout m: TMod, inout e: Expr, args: vec<int>) -> int {
+    let t: int = tir_ty_struct_find(m, e.name);
+    let nf: int = tir_ty_nfields(m, t);
+    if t < 0 || nf != args.len() {
+        tbld_err(b, m.cur_src, "`" + e.name + "` has " + int_to_str(nf) + " field(s), but the call gives " + int_to_str(args.len()) + "; give one value for every field, in the order they are declared");
+        return 0 - 1;
+    }
+    let parts: vec<int> = vec_new();
+    let k: int = 0;
+    while k < nf {
+        let ft: int = tir_ty_field(m, t, k);
+        if !tbld_conv_ok(m, tir_val_ty(m, args[k]), ft, false) {
+            tbld_err(b, e.kids[k].start, "field `" + tir_ty_field_name(m, t, k) + "` of `" + e.name + "` is " + tir_ty_a(m, ft) + ", not " + tir_ty_a(m, tir_val_ty(m, args[k])));
+            return 0 - 1;
+        }
+        parts.push(tbld_conv(b, m, args[k], ft));
+        k = k + 1;
+    }
+    return tbld_compose(m, t, parts);
+}
+
+fn tbld_ray_make(inout b: TBld, inout m: TMod, inout e: Expr, args: vec<int>) -> int {
+    let rt: int = tir_ty_ray(m);
+    if args.len() != 4 {
+        tbld_err(b, m.cur_src, "`ray_make` takes origin, tmin, dir, tmax");
+        return 0 - 1;
+    }
+    let parts: vec<int> = vec_new();
+    let k: int = 0;
+    while k < 4 {
+        let ft: int = tir_ty_field(m, rt, k);
+        if !tbld_conv_ok(m, tir_val_ty(m, args[k]), ft, false) {
+            tbld_err(b, e.kids[k].start, "argument `" + tir_ty_field_name(m, rt, k) + "` of `ray_make` is " + tir_ty_a(m, ft) + ", not " + tir_ty_a(m, tir_val_ty(m, args[k])));
+            return 0 - 1;
+        }
+        parts.push(tbld_conv(b, m, args[k], ft));
+        k = k + 1;
+    }
+    return tbld_compose(m, rt, parts);
+}
+
+fn tbld_builtin(inout b: TBld, inout m: TMod, name: string, args: vec<int>) -> int {
+    if name == "wave_lane" {
+        let tu: int = tir_ty_u32(m);
+        let r0: int = tir_builtin(m, name, tu, tir_v0());
+        return r0;
+    }
+    if !builtin_arity_ok(name, args.len()) {
+        tbld_err(b, m.cur_src, "`" + name + "` takes " + int_to_str(builtin_arity(name)) + " argument(s), not " + int_to_str(args.len()));
+        return 0 - 1;
+    }
+    let ct: int = tir_val_ty(m, args[0]);
+    let k: int = 0;
+    while k < args.len() {
+        let at: int = tir_val_ty(m, args[k]);
+        if tir_ty_ncomp(m, at) == 0 {
+            tbld_err(b, m.cur_src, "`" + name + "` takes numbers and vectors, not " + tir_ty_a(m, at));
+            return 0 - 1;
+        }
+        let nt: int = tbld_common(m, ct, at);
+        if nt < 0 {
+            tbld_err(b, m.cur_src, tbld_mix_msg(m, "`" + name + "`", ct, at));
+            return 0 - 1;
+        }
+        if name != "dot" && tir_ty_ncomp(m, at) > tir_ty_ncomp(m, tir_val_ty(m, args[0])) {
+            tbld_err(b, m.cur_src, "`" + name + "` gives the type of its first argument, `" + tir_ty_src(m, tir_val_ty(m, args[0])) + "`, and argument " + int_to_str(k + 1) + " is " + tir_ty_a(m, at) + "; make the first argument a vector too, as in `" + tir_ty_src(m, at) + "(x)`");
+            return 0 - 1;
+        }
+        ct = nt;
+        k = k + 1;
+    }
+    if name == "dot" && tir_ty_ncomp(m, ct) < 2 {
+        tbld_err(b, m.cur_src, "`dot` takes two vectors, not `" + tir_ty_src(m, ct) + "`; multiply numbers with `*`");
+        return 0 - 1;
+    }
+    if !tbld_int_ok(name) || tir_ty_is_bool(m, ct) { ct = tbld_floatify(m, ct); }
+    let conv: vec<int> = vec_new();
+    k = 0;
+    while k < args.len() {
+        conv.push(tbld_conv(b, m, args[k], ct));
+        k = k + 1;
+    }
+    let rt: int = ct;
+    if name == "isnan" || name == "isinf" {
+        let tb: int = tir_ty_bool(m);
+        rt = tir_ty_comps(m, tb, tir_ty_ncomp(m, ct));
+    }
+    if name == "dot" || name == "length" { rt = tir_ty_scalar(m, ct); }
+    let r: int = tir_builtin(m, name, rt, conv);
+    return r;
+}
+
+fn tbld_user_call(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr, fi: int) -> int {
+    let f: int = b.fid[fi];
+    let item: int = b.fitem[fi];
+    let np: int = u.items[item].func.params.len();
+    let callee_kernel: bool = false;
+    let ka: int = 0;
+    while ka < u.items[item].func.anns.len() {
+        if u.items[item].func.anns[ka].name == "kernel" { callee_kernel = true; }
+        ka = ka + 1;
+    }
+    if np > 0 && callee_kernel {
+        tbld_err(b, e.start, "cannot call @kernel function `" + e.name + "`: its parameters are system values; move the body into a plain function and call that");
+        return 0 - 1;
+    }
+    if e.kids.len() != np {
+        tbld_err(b, e.start, "`" + e.name + "` takes " + int_to_str(np) + " argument(s)");
+        return 0 - 1;
+    }
+    let args: vec<int> = vec_new();
+    let wb_tmp: vec<int> = vec_new();
+    let wb_place: vec<TBldPlace> = vec_new();
+    let k: int = 0;
+    while k < np {
+        let pt: int = m.insts[m.fns[f].p0 + k].ty;
+        if u.items[item].func.params[k].is_inout {
+            let want: int = tbld_pointee(m, m.fns[f].p0 + k);
+            let p: TBldPlace = tbld_place(b, m, u, e.kids[k]);
+            if p.base == TBLD_BAD { return 0 - 1; }
+            if p.base != TBLD_PTR && p.base != TBLD_IMG {
+                tbld_err(b, e.kids[k].start, "the `inout` parameter `" + u.items[item].func.params[k].name + "` of `" + e.name + "` needs a variable, or a part of one, that can be assigned to");
+                return 0 - 1;
+            }
+            let direct: bool = false;
+            if p.base == TBLD_PTR && p.sk.len() == 0 && p.ci.len() == 0 && p.ty == want {
+                let pop: int = m.insts[p.ptr].op;
+                if pop == TOP_VAR || pop == TOP_PARAM { direct = true; }
+            }
+            if direct {
+                args.push(p.ptr);
+            } else {
+                let tmp: int = tir_var(m, want, u.items[item].func.params[k].name);
+                let cur: int = tbld_place_read(b, m, p);
+                p.old = 0 - 1;
+                tir_store(m, tmp, tbld_conv(b, m, cur, want));
+                args.push(tmp);
+                wb_tmp.push(tmp);
+                wb_place.push(p);
+            }
+        } else {
+            let v: int = tbld_expr(b, m, u, e.kids[k]);
+            if v < 0 { return v; }
+            args.push(tbld_conv(b, m, v, pt));
+        }
+        k = k + 1;
+    }
+    if !tbld_all_ok(args) { return 0 - 1; }
+    let r: int = tir_call(m, f, args);
+    if b.probe && b.cn > 0 {
+        b.ccall.push(r);
+        b.cvia0.push(b.cvia.len());
+        let ck: int = 0;
+        while ck < b.cn {
+            b.cvia.push(b.cstk[ck]);
+            ck = ck + 1;
+        }
+    }
+    let w: int = 0;
+    while w < wb_tmp.len() {
+        let back: int = tir_load(m, wb_tmp[w]);
+        let bv: int = tbld_conv(b, m, back, wb_place[w].ty);
+        tbld_place_write(b, m, wb_place[w], bv);
+        w = w + 1;
+    }
+    if tir_ty_kind(m, m.fns[f].ret) == TTY_VOID { return 0 - 1; }
+    return r;
+}
+
+fn tbld_res_global(inout b: TBld, inout e: Expr) -> int {
+    if e.kind != EX_IDENT { return 0 - 1; }
+    if tbld_local(b, e.name) >= 0 { return 0 - 1; }
+    let ri: int = tbld_res(b, e.name);
+    if ri < 0 { return 0 - 1; }
+    return b.rglob[ri];
+}
+
+fn tbld_method(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr) -> int {
+    let name: string = e.name;
+    if tbld_v11_method_here(b, m, e) { return tbld_v11_method(b, m, u, e); }
+    if name == "load" {
+        let g: int = tbld_res_global(b, e.kids[0]);
+        if g < 0 || e.kids.len() != 2 {
+            tbld_err(b, e.start, "`.load` takes a texture2d resource and one coordinate");
+            return 0 - 1;
+        }
+        let cv: int = tbld_expr(b, m, u, e.kids[1]);
+        if cv < 0 { return cv; }
+        let img: int = tir_load(m, g);
+        let cd: int = tbld_coord(b, m, cv, e.kids[1].start);
+        if cd < 0 { return cd; }
+        let r: int = tir_img_fetch(m, img, cd);
+        return r;
+    }
+    if name == "sample" {
+        let gt: int = tbld_res_global(b, e.kids[0]);
+        let gs: int = 0 - 1;
+        if e.kids.len() == 3 { gs = tbld_res_global(b, e.kids[1]); }
+        if gt < 0 || tir_ty_kind(m, tbld_pointee(m, gt)) != TTY_TEX2D {
+            tbld_err(b, e.start, "`.sample` reads a `texture2d` or `texture3d` resource named directly; read a texel of a read-write texture with `img[p]`");
+            return 0 - 1;
+        }
+        if gs < 0 || tir_ty_kind(m, tbld_pointee(m, gs)) != TTY_SAMPLER {
+            tbld_err(b, e.start, "`.sample` takes a `sampler` resource and a `float2` coordinate, as in `tex.sample(smp, uv)`");
+            return 0 - 1;
+        }
+        let uv: int = tbld_expr(b, m, u, e.kids[2]);
+        if uv < 0 { return uv; }
+        let img2: int = tir_load(m, gt);
+        let smp: int = tir_load(m, gs);
+        let tf: int = tir_ty_f32(m);
+        let tf2: int = tir_ty_vec(m, tf, 2);
+        if !tbld_conv_ok(m, tir_val_ty(m, uv), tf2, false) {
+            tbld_err(b, e.kids[2].start, "`.sample` on a `texture2d` takes a `float2` coordinate, not " + tir_ty_a(m, tir_val_ty(m, uv)));
+            return 0 - 1;
+        }
+        let uv2: int = tbld_conv(b, m, uv, tf2);
+        let lod: int = tir_const_f32(m, 0.0);
+        let r2: int = tir_img_sample(m, img2, smp, uv2, lod);
+        return r2;
+    }
+    let q: int = 0 - 1;
+    if e.kids[0].kind == EX_IDENT {
+        let li: int = tbld_local(b, e.kids[0].name);
+        if li >= 0 {
+            if b.vptr[li] < 0 { return 0 - 1; }
+            let qt: int = tbld_pointee(m, b.vptr[li]);
+            if tir_ty_kind(m, qt) == TTY_RAY_QUERY { q = b.vptr[li]; }
+        }
+    }
+    if q < 0 {
+        tbld_err(b, e.start, "unknown method `" + name + "`");
+        return 0 - 1;
+    }
+    if name == "trace" { return tbld_trace(b, m, u, e, q); }
+    if name == "proceed" {
+        let r3: int = tir_rq_proceed(m, q);
+        return r3;
+    }
+    if name == "commit_candidate" {
+        tir_rq_confirm(m, q);
+        return 0 - 1;
+    }
+    if name == "candidate_is_nonopaque_triangle" {
+        let ct: int = tir_rq_get(m, TRQ_TYPE, false, q);
+        let z: int = tir_const_u32(m, 0);
+        let r4: int = tir_bin(m, TOP_EQ, ct, z);
+        return r4;
+    }
+    if name == "committed" {
+        let st: int = tir_rq_get(m, TRQ_TYPE, true, q);
+        let one: int = tir_const_u32(m, 1);
+        let r5: int = tir_bin(m, TOP_EQ, st, one);
+        return r5;
+    }
+    if name == "committed_hit" {
+        let parts: vec<int> = vec_new();
+        parts.push(tir_rq_get(m, TRQ_T, true, q));
+        parts.push(tir_rq_get(m, TRQ_PRIM, true, q));
+        parts.push(tir_rq_get(m, TRQ_INST, true, q));
+        parts.push(tir_rq_get(m, TRQ_BARY, true, q));
+        let ht: int = tir_ty_hit(m);
+        let r6: int = tir_construct(m, ht, parts);
+        return r6;
+    }
+    tbld_err(b, e.start, "unknown ray query method `" + name + "`");
+    return 0 - 1;
+}
+
+fn tbld_v11_method_here(inout b: TBld, inout m: TMod, inout e: Expr) -> bool {
+    if e.name == "len" || e.name == "size" { return true; }
+    let g: int = tbld_res_global(b, e.kids[0]);
+    if g < 0 { return false; }
+    return tir_ty_img_dims(m, tbld_pointee(m, g)) == 3;
+}
+
+fn tbld_v11_method(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr) -> int {
+    let name: string = e.name;
+    let g: int = tbld_res_global(b, e.kids[0]);
+    let rt: int = 0 - 1;
+    if g >= 0 { rt = tbld_pointee(m, g); }
+    if name == "len" {
+        if g < 0 || tir_ty_kind(m, rt) != TTY_BUFFER || e.kids.len() != 1 {
+            tbld_err(b, e.start, "`.len()` takes a buffer resource and no arguments");
+            return 0 - 1;
+        }
+        let n: int = tir_buf_len(m, g);
+        return n;
+    }
+    if name == "size" {
+        if g < 0 || tir_ty_img_dims(m, rt) == 0 || e.kids.len() != 1 {
+            tbld_err(b, e.start, "`.size()` takes a texture resource and no arguments");
+            return 0 - 1;
+        }
+        let img: int = tir_load(m, g);
+        let r: int = tir_img_size(m, img);
+        return r;
+    }
+    if name == "load" {
+        if tir_ty_kind(m, rt) != TTY_TEX3D || e.kids.len() != 2 {
+            tbld_err(b, e.start, "`.load` takes a texture3d resource and one coordinate");
+            return 0 - 1;
+        }
+        let cv: int = tbld_expr(b, m, u, e.kids[1]);
+        if cv < 0 { return cv; }
+        let img2: int = tir_load(m, g);
+        let cd: int = tbld_coord3(b, m, cv);
+        if cd < 0 { return cd; }
+        let r2: int = tir_img_fetch(m, img2, cd);
+        return r2;
+    }
+    if name == "sample" {
+        let gs: int = 0 - 1;
+        if e.kids.len() == 3 { gs = tbld_res_global(b, e.kids[1]); }
+        if tir_ty_kind(m, rt) != TTY_TEX3D || gs < 0 {
+            tbld_err(b, e.start, "`.sample` takes a texture3d resource, a sampler resource and a coordinate");
+            return 0 - 1;
+        }
+        let pv: int = tbld_expr(b, m, u, e.kids[2]);
+        if pv < 0 { return pv; }
+        let img3: int = tir_load(m, g);
+        let smp: int = tir_load(m, gs);
+        let tf: int = tir_ty_f32(m);
+        let tf3: int = tir_ty_vec(m, tf, 3);
+        let p3: int = tbld_conv(b, m, pv, tf3);
+        let lod: int = tir_const_f32(m, 0.0);
+        let r3: int = tir_img_sample(m, img3, smp, p3, lod);
+        return r3;
+    }
+    tbld_err(b, e.start, "unknown method `" + name + "` on a texture3d resource");
+    return 0 - 1;
+}
+
+fn tbld_trace(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr, q: int) -> int {
+    if e.kids.len() != 5 {
+        tbld_err(b, e.start, "`.trace` takes four arguments, not " + int_to_str(e.kids.len() - 1) + ": the `accel` resource, flags, mask and a `ray`");
+        return 0 - 1;
+    }
+    let ga: int = tbld_res_global(b, e.kids[1]);
+    if ga < 0 || tir_ty_kind(m, tbld_pointee(m, ga)) != TTY_ACCEL {
+        tbld_err(b, e.kids[1].start, "the first argument of `.trace` must be an `accel` resource");
+        return 0 - 1;
+    }
+    let fl: int = tbld_expr(b, m, u, e.kids[2]);
+    let mk: int = tbld_expr(b, m, u, e.kids[3]);
+    let r: int = tbld_expr(b, m, u, e.kids[4]);
+    if fl < 0 || mk < 0 || r < 0 { return 0 - 1; }
+    let rt: int = tir_ty_ray(m);
+    if tir_val_ty(m, r) != rt {
+        tbld_err(b, e.kids[4].start, "the last argument of `.trace` must be a `ray`, not " + tir_ty_a(m, tir_val_ty(m, r)) + "; build one with `ray_make`");
+        return 0 - 1;
+    }
+    let tu: int = tir_ty_u32(m);
+    if !tbld_conv_ok(m, tir_val_ty(m, fl), tu, false) || !tbld_conv_ok(m, tir_val_ty(m, mk), tu, false) {
+        tbld_err(b, e.kids[2].start, "the flags and the mask of `.trace` must be one `uint` each, not " + tir_ty_a(m, tir_val_ty(m, fl)) + " and " + tir_ty_a(m, tir_val_ty(m, mk)));
+        return 0 - 1;
+    }
+    let acc: int = tir_load(m, ga);
+    let fl2: int = tbld_conv(b, m, fl, tu);
+    let mk2: int = tbld_conv(b, m, mk, tu);
+    let o: int = tir_extract(m, r, 0);
+    let tmin: int = tir_extract(m, r, 1);
+    let d: int = tir_extract(m, r, 2);
+    let tmax: int = tir_extract(m, r, 3);
+    tir_rq_init(m, q, acc, fl2, mk2, o, tmin, d, tmax);
+    return 0 - 1;
+}
+
+const TBLD_DYN = 3;
+
+fn tbld_is_value_index(inout b: TBld, inout e: Expr) -> bool {
+    if e.kids.len() != 2 { return false; }
+    let t: string = tbld_sty(b, e.kids[0]);
+    return is_arr_ty(t) || is_vec_ty(t);
+}
+
+fn tbld_clamp_index(inout b: TBld, inout m: TMod, iv: int, n: int) -> int {
+    let ix: int = tbld_index(b, m, iv, m.cur_src);
+    if ix < 0 { return ix; }
+    let c: int = tir_const_index(m, ix);
+    if m.insts[ix].op == TOP_CONST && c >= 0 && c < n {
+        let k: int = tir_const_i32(m, c);
+        return k;
+    }
+    let tu: int = tir_ty_u32(m);
+    let ux: int = tbld_conv(b, m, ix, tu);
+    let lim: int = tir_const_u32(m, n - 1);
+    let r: int = tir_builtin(m, "min", tu, tir_v2(ux, lim));
+    return r;
+}
+
+fn tbld_place_value_index(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr) -> TBldPlace {
+    let p: TBldPlace = tbld_place(b, m, u, e.kids[0]);
+    if p.base == TBLD_BAD { return p; }
+    if p.base == 0 {
+        let x: int = tbld_expr(b, m, u, e.kids[0]);
+        if x < 0 { return tbld_bad_place(); }
+        p = TBldPlace(TBLD_VAL, x, 0 - 1, tir_val_ty(m, x), 0 - 1, vec_new(), vec_new(), vec_new(), vec_new());
+    }
+    let iv: int = tbld_expr(b, m, u, e.kids[1]);
+    if iv < 0 { return tbld_bad_place(); }
+    let saved: int = m.cur_src;
+    tir_set_src(m, e.start);
+    let t: int = p.ty;
+    let tk: int = tir_ty_kind(m, t);
+    if tk != TTY_ARRAY && tk != TTY_VEC {
+        tbld_err(b, e.start, tir_ty_a(m, t) + " cannot be indexed");
+        tir_set_src(m, saved);
+        return tbld_bad_place();
+    }
+    let el: int = tir_ty_elem(m, t);
+    let ix: int = tbld_clamp_index(b, m, iv, tir_ty_len(m, t));
+    if ix < 0 {
+        tir_set_src(m, saved);
+        return tbld_bad_place();
+    }
+    let ci: int = 0 - 1;
+    if m.insts[ix].op == TOP_CONST { ci = tir_const_index(m, ix); }
+    if p.base == TBLD_PTR && p.sk.len() == 0 {
+        p.ci.push(ix);
+        p.ty = el;
+    } else {
+        if ci >= 0 {
+            tbld_place_push(p, TBLD_MEM, ci, "", el);
+        } else {
+            if tk == TTY_VEC {
+                tbld_place_push(p, TBLD_DYN, ix, "", el);
+            } else {
+                let whole: int = tbld_place_read(b, m, p);
+                let tmp: int = tir_var(m, t, "");
+                tir_store(m, tmp, whole);
+                let a: int = tir_access(m, tmp, tir_v1(ix));
+                let ev: int = tir_load(m, a);
+                p = TBldPlace(TBLD_VAL, ev, 0 - 1, el, 0 - 1, vec_new(), vec_new(), vec_new(), vec_new());
+            }
+        }
+    }
+    tir_set_src(m, saved);
+    return p;
+}
+
+fn tbld_array_ctor(inout b: TBld, inout m: TMod, inout u: Unit, inout e: Expr) -> int {
+    let ty: int = tbld_want(b, m, e);
+    if ty < 0 || tir_ty_kind(m, ty) != TTY_ARRAY {
+        tbld_err(b, e.start, "`" + e.name + "(...)` has an element type that does not exist in kernels");
+        return 0 - 1;
+    }
+    let el: int = tir_ty_elem(m, ty);
+    if e.kids.len() != tir_ty_len(m, ty) {
+        tbld_err(b, e.start, "`" + e.name + "(...)` takes " + int_to_str(tir_ty_len(m, ty)) + " element(s), got " + int_to_str(e.kids.len()));
+        return 0 - 1;
+    }
+    let parts: vec<int> = vec_new();
+    let k: int = 0;
+    while k < e.kids.len() {
+        let v: int = tbld_expr(b, m, u, e.kids[k]);
+        if v < 0 { return 0 - 1; }
+        parts.push(tbld_conv(b, m, v, el));
+        k = k + 1;
+    }
+    if !tbld_all_ok(parts) { return 0 - 1; }
+    let r: int = tbld_compose(m, ty, parts);
+    return r;
+}

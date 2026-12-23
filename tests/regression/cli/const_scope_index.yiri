@@ -1,0 +1,16 @@
+resource outf: buffer<float>;
+
+const AT = J;
+const J = 5;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let w = float[4](10.0, 20.0, 30.0, 40.0);
+    let J = 1;
+    outf[0] = w[AT] + float(J);
+    switch int(d.x) {
+        case AT: outf[1] = 1.0; break;
+        default: outf[1] = 2.0; break;
+    }
+}

@@ -1,0 +1,10 @@
+struct Particle { id: uint, vel: float3, mass: float }
+resource parts: buffer<Particle>;
+resource out_f: buffer<float>;
+@kernel
+@numthreads(64,1,1)
+fn advance(@dispatch_id d: uint3) {
+    let p = parts[d.x];
+    out_f[d.x] = p.mass * p.vel.x + p.vel.y;
+    parts[d.x] = Particle(p.id + 1u, p.vel * 0.5, p.mass);
+}

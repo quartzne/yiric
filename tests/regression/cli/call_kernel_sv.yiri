@@ -1,0 +1,13 @@
+resource out_u: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k2(@dispatch_id d: uint3) {
+    out_u[d.x] = 1u;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn k1(@dispatch_id d: uint3) {
+    k2(d);
+}

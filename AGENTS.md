@@ -222,7 +222,7 @@ the output, and which tests ran. One subject per commit. Do not commit `.spv`, `
 
 | for | files | languages |
 |---|---|---|
-| people | `README.md`, `CHANGELOG.md`, `docs/en/`, `docs/ko/`, `docs/ja/`, `examples/README.md`, `tools/vscode-yiri/README.md` | English, Korean, Japanese |
+| people | `README.md`, `CHANGELOG.md`, `docs/en/`, `docs/ko/`, `docs/ja/`, `examples/README.md`, `lib/yiri-Denoiser/README.md`, `tools/vscode-yiri/README.md` | English, Korean, Japanese |
 | agents | `AGENTS.md`, `docs/agents/`, `tests/**/README.md` | English |
 
 - The three versions have the same headings, tables and code. In `docs/en/`, `docs/ko/`, `docs/ja/` the files have the same names; elsewhere the

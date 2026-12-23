@@ -1,0 +1,255 @@
+<yiri version="1.0">
+  <resource name="src">
+    <type name="texture2d">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="dst">
+    <type name="rwtexture2d">
+      <type name="float4" />
+    </type>
+  </resource>
+  <const name="B3">
+    <array type="float[5]">
+      <lit kind="float" value="0.0625" />
+      <lit kind="float" value="0.25" />
+      <lit kind="float" value="0.375" />
+      <lit kind="float" value="0.25" />
+      <lit kind="float" value="0.0625" />
+    </array>
+  </const>
+  <fn name="blur_x">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="size">
+        <method name="size">
+          <recv>
+            <ident name="src" />
+          </recv>
+        </method>
+      </let>
+      <if>
+        <cond>
+          <binary op="or">
+            <binary op="ge">
+              <member name="x">
+                <ident name="d" />
+              </member>
+              <member name="x">
+                <ident name="size" />
+              </member>
+            </binary>
+            <binary op="ge">
+              <member name="y">
+                <ident name="d" />
+              </member>
+              <member name="y">
+                <ident name="size" />
+              </member>
+            </binary>
+          </binary>
+        </cond>
+        <then>
+          <return />
+        </then>
+      </if>
+      <let name="p">
+        <call callee="int2">
+          <arg>
+            <member name="xy">
+              <ident name="d" />
+            </member>
+          </arg>
+        </call>
+      </let>
+      <let name="last">
+        <binary op="sub">
+          <call callee="int">
+            <arg>
+              <member name="x">
+                <ident name="size" />
+              </member>
+            </arg>
+          </call>
+          <lit kind="int" value="1" />
+        </binary>
+      </let>
+      <let name="taps">
+        <type name="float4[5]" />
+      </let>
+      <for>
+        <init>
+          <let name="k">
+            <lit kind="int" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="k" />
+            <lit kind="int" value="5" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="k" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="taps" />
+                <ident name="k" />
+              </index>
+            </target>
+            <value>
+              <method name="load">
+                <recv>
+                  <ident name="src" />
+                </recv>
+                <arg>
+                  <call callee="int2">
+                    <arg>
+                      <call callee="clamp">
+                        <arg>
+                          <binary op="sub">
+                            <binary op="add">
+                              <member name="x">
+                                <ident name="p" />
+                              </member>
+                              <ident name="k" />
+                            </binary>
+                            <lit kind="int" value="2" />
+                          </binary>
+                        </arg>
+                        <arg>
+                          <lit kind="int" value="0" />
+                        </arg>
+                        <arg>
+                          <ident name="last" />
+                        </arg>
+                      </call>
+                    </arg>
+                    <arg>
+                      <member name="y">
+                        <ident name="p" />
+                      </member>
+                    </arg>
+                  </call>
+                </arg>
+              </method>
+            </value>
+          </assign>
+        </body>
+      </for>
+      <let name="sum">
+        <call callee="float4">
+          <arg>
+            <lit kind="float" value="0.0" />
+          </arg>
+          <arg>
+            <lit kind="float" value="0.0" />
+          </arg>
+          <arg>
+            <lit kind="float" value="0.0" />
+          </arg>
+          <arg>
+            <lit kind="float" value="0.0" />
+          </arg>
+        </call>
+      </let>
+      <for>
+        <init>
+          <let name="k">
+            <lit kind="int" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="k" />
+            <lit kind="int" value="5" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="k" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="add">
+            <target>
+              <ident name="sum" />
+            </target>
+            <value>
+              <binary op="mul">
+                <index>
+                  <ident name="taps" />
+                  <ident name="k" />
+                </index>
+                <index>
+                  <ident name="B3" />
+                  <ident name="k" />
+                </index>
+              </binary>
+            </value>
+          </assign>
+        </body>
+      </for>
+      <let name="center">
+        <index>
+          <ident name="taps" />
+          <lit kind="int" value="2" />
+        </index>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="dst" />
+            <member name="xy">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <call callee="float4">
+            <arg>
+              <member name="xyz">
+                <ident name="sum" />
+              </member>
+            </arg>
+            <arg>
+              <index>
+                <ident name="center" />
+                <binary op="mod">
+                  <member name="x">
+                    <ident name="d" />
+                  </member>
+                  <lit kind="uint" value="4" />
+                </binary>
+              </index>
+            </arg>
+          </call>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

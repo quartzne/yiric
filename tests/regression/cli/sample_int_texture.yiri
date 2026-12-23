@@ -1,0 +1,15 @@
+resource ids: texture2d<uint, r16_uint>;
+resource cells: texture2d<int2>;
+resource albedo: texture2d<float4>;
+resource smp: sampler;
+resource out_f: buffer<float4>;
+
+@kernel
+@numthreads(8, 8, 1)
+fn k(@dispatch_id d: uint3) {
+    let uv = float2(0.5);
+    let id = ids.sample(smp, uv);
+    let cell = cells.sample(smp, uv);
+    let color = albedo.sample(smp, uv);
+    out_f[d.x] = color * float(id + ids.load(d.xy)) + float4(float(cell.x));
+}

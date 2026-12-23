@@ -1,0 +1,4 @@
+fn lib_lookup(i: uint) -> float {
+    let v = lib_table[i];
+    return v.x + v.w;
+}

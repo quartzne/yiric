@@ -1,0 +1,15 @@
+const UP = cross(float2(1.0, 0.0), float2(0.0, 1.0));
+
+resource a: buffer<float4>;
+resource h: buffer<half>;
+resource out_buf: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let wide = cross(a[0], a[1]);
+    let flat = cross(a[0].xy, a[1].xy);
+    let one = cross(a[0].x, a[1].x);
+    let small = cross(h[0], h[1]);
+    out_buf[d.x] = wide + float4(flat, one, float(small)) * UP.x;
+}

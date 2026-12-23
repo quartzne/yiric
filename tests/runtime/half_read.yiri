@@ -1,0 +1,9 @@
+resource src: buffer<half>;
+resource dst: buffer<float>;
+
+@kernel
+@numthreads(8, 1, 1)
+fn half_read(@dispatch_id d: uint3) {
+    if d.x >= src.len() { return; }
+    dst[d.x] = float(src[d.x]) * 2.0;
+}

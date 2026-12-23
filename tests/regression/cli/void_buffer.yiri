@@ -1,0 +1,10 @@
+resource outf: buffer<float>;
+resource nothing: buffer<void>;
+resource IDLE: buffer<void>;
+resource nested: buffer<buffer<float>>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outf[d.x] = float(nothing.len() + nested.len());
+}

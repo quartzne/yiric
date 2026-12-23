@@ -1,0 +1,13 @@
+resource out_buf: buffer<float4>;
+
+const TMIN = 1e-3;
+const SCALE = 2.5e2;
+const TINY = 5E-4;
+
+@kernel
+@numthreads(64, 1, 1)
+fn float_exponent(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let t = TMIN * float(idx + 1u);
+    out_buf[idx] = float4(t, SCALE, TINY, 1e2f);
+}

@@ -1,0 +1,21 @@
+struct Inner {
+    x: float,
+    y: float,
+}
+
+struct Outer {
+    a: Inner,
+    b: float,
+}
+
+resource out_buf: buffer<float4>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let o = Outer(Inner(1.0, 2.0), 3.0);
+    o.a.x += 4.0;
+    o.a.y = o.a.x * 2.0;
+    out_buf[d.x] = float4(o.a.x, o.a.y, o.b, 1.0);
+    out_buf[d.x].y += 10.0;
+}

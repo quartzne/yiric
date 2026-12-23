@@ -1,0 +1,1425 @@
+module compiler;
+
+import util;
+import types;
+import lexer;
+import parser;
+import hostcpp;
+import kernel;
+import diagnostics;
+import sema;
+import xml;
+import spv;
+import tir_selftest;
+import tir_build;
+import tir_spv_selftest;
+import hlsl_new;
+import tir_hlsl_selftest;
+import tir_opt;
+import tir_wave;
+import reach;
+import const_rec;
+import low_diag;
+import lower;
+
+fn parent_dir(p: string) -> string {
+    let i = p.len() - 1;
+    while i >= 0 {
+        let c = p.byte(i);
+        if c == 47 || c == 92 {
+            return p.slice(0, i);
+        }
+        i = i - 1;
+    }
+    return ".";
+}
+
+fn join_yiri(dir: string, name: string) -> string {
+    if dir == "." {
+        return name + ".yiri";
+    }
+    return dir + "/" + name + ".yiri";
+}
+
+fn dir_label(dir: string) -> string {
+    if dir == "" { return "/"; }
+    return dir;
+}
+
+fn root_key(root: string) -> string {
+    if root.len() < 5 || root.slice(root.len() - 5, root.len()) != ".yiri" { return root; }
+    return join_yiri(parent_dir(root), stem_of(root));
+}
+
+fn stem_of(p: string) -> string {
+    let end = p.len();
+    let i = p.len() - 1;
+    while i >= 0 {
+        if p.byte(i) == 46 {
+            end = i;
+            break;
+        }
+        if p.byte(i) == 47 || p.byte(i) == 92 {
+            break;
+        }
+        i = i - 1;
+    }
+    let start = 0;
+    i = end - 1;
+    while i >= 0 {
+        if p.byte(i) == 47 || p.byte(i) == 92 {
+            start = i + 1;
+            break;
+        }
+        i = i - 1;
+    }
+    return p.slice(start, end);
+}
+
+fn seen_has(seen: vec<string>, name: string) -> bool {
+    let j = 0;
+    while j < seen.len() {
+        if seen[j] == name {
+            return true;
+        }
+        j = j + 1;
+    }
+    return false;
+}
+
+fn lib_dirs() -> vec<string> {
+    return dir_list_split(env_get("YIRI_LIB"), true, true);
+}
+
+fn resolve_import(name: string, dir: string) -> string {
+    let local = join_yiri(dir, name);
+    if file_exists(local) { return local; }
+    let dirs = lib_dirs();
+    let i = 0;
+    while i < dirs.len() {
+        let cand = join_yiri(dirs[i], name);
+        if file_exists(cand) { return cand; }
+        i = i + 1;
+    }
+    return "";
+}
+
+fn import_not_found(name: string, from: string, from_src: string, at: int, up: vec<string>) {
+    let notes: vec<string> = vec_new();
+    notes.push("searched " + dir_label(parent_dir(from)) + " (the importing file's directory)");
+    let dirs = lib_dirs();
+    let i = 0;
+    while i < dirs.len() {
+        notes.push("searched " + dirs[i] + " (YIRI_LIB)");
+        i = i + 1;
+    }
+    if dirs.len() == 0 {
+        notes.push("YIRI_LIB is not set; it adds directories to search after the importing file's own, separated by `;` or `:`");
+    } else {
+        notes.push("YIRI_LIB adds directories to search after the importing file's own, separated by `;` or `:`");
+    }
+    let iend = 0 - 1;
+    if at > 0 {
+        iend = at + name.len();
+    }
+    emit_diag_full(from, from_src, at, iend, "error", "cannot find module `" + name + "`: no " + name + ".yiri in the directories searched", diag_chain_json(up), notes);
+}
+
+const IMPORT_NEST_MAX = 5000;
+
+fn load_one(name: string, from: string, from_src: string, at: int, up: vec<string>, inout seen: vec<string>, inout files: vec<Unit>, inout errs: int, inout sm: SrcMap) {
+    let path = resolve_import(name, parent_dir(from));
+    if path == "" {
+        import_not_found(name, from, from_src, at, up);
+        errs = errs + 1;
+        return;
+    }
+    if seen_has(seen, path) {
+        return;
+    }
+    if up.len() > IMPORT_NEST_MAX {
+        let none: vec<string> = vec_new();
+        emit_diag_full(from, from_src, at, at + name.len(), "error", "imports lead through more than " + int_to_str(IMPORT_NEST_MAX) + " files here, each importing the next; import `" + name + "` from a file nearer to the main one", diag_chain_json(up), none);
+        errs = errs + 1;
+        return;
+    }
+    seen.push(path);
+    let here: vec<string> = vec_new();
+    let u = 0;
+    while u < up.len() {
+        here.push(up[u]);
+        u = u + 1;
+    }
+    here.push(path);
+    let chain: string = diag_chain_json(here);
+    let src = read_file(path);
+    let perr = 0;
+    let child = parse_unit_via(path, src, chain, perr, sm.warns);
+    errs = errs + perr;
+    if child.module_name == "" { child.module_name = name; }
+    let k = 0;
+    while k < child.imports.len() {
+        load_one(child.imports[k], path, src, import_off(child, k), here, seen, files, errs, sm);
+        k = k + 1;
+    }
+    files.push(child);
+    srcmap_add(sm, path, src, child.items.len(), chain);
+}
+
+fn import_off(inout u: Unit, k: int) -> int {
+    if k < u.import_at.len() { return u.import_at[k]; }
+    return 0;
+}
+
+fn load_imports(inout u: Unit, root: string, src: string, inout errs: int, inout sm: SrcMap) -> vec<Unit> {
+    let files: vec<Unit> = vec_new();
+    let seen: vec<string> = vec_new();
+    seen.push(root);
+    let rk: string = root_key(root);
+    if rk != root { seen.push(rk); }
+    let top: vec<string> = vec_new();
+    top.push(root);
+    let i = 0;
+    while i < u.imports.len() {
+        load_one(u.imports[i], root, src, import_off(u, i), top, seen, files, errs, sm);
+        i = i + 1;
+    }
+    srcmap_add(sm, root, src, u.items.len(), "");
+    return files;
+}
+
+fn merge_kernel_units(inout files: vec<Unit>, inout main: Unit, inout sm: SrcMap, inout errs: int) -> Unit {
+    let no_notes: vec<string> = vec_new();
+    let all: Unit = Unit(main.module_name, main.imports, vec_new(), main.host, main.import_at, main.module_at);
+    let i = 0;
+    while i < files.len() {
+        let j = 0;
+        while j < files[i].items.len() {
+            let name: string = files[i].items[j].name;
+            let at: int = files[i].items[j].at;
+            if files[i].items[j].kind == IT_RES {
+                emit_diag_full(sm.paths[i], sm.srcs[i], at, 0 - 1, "error", "imported `" + files[i].module_name + "` declares resource `" +
+                               name + "`; an imported file may only hold fn, struct and const", sm.chains[i], no_notes);
+                errs = errs + 1;
+            } else {
+                if files[i].items[j].kind == IT_FN && is_kernel_fn(files[i].items[j].func) {
+                    emit_diag_full(sm.paths[i], sm.srcs[i], at, 0 - 1, "error", "imported `" + files[i].module_name + "` declares @kernel `" +
+                                   name + "`; the kernel belongs to the importing file", sm.chains[i], no_notes);
+                    errs = errs + 1;
+                } else {
+                    all.items.push(files[i].items[j]);
+                }
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    let k = 0;
+    while k < main.items.len() {
+        all.items.push(main.items[k]);
+        k = k + 1;
+    }
+    return all;
+}
+
+fn is_matrix_ty(n: string) -> bool {
+    return n == "float2x2" || n == "float3x3" || n == "float4x4" ||
+           n == "float2x3" || n == "float3x2" || n == "float2x4" ||
+           n == "float4x2" || n == "float3x4" || n == "float4x3";
+}
+
+fn dxil_layout_agrees(tys: vec<string>) -> bool {
+    let d = 0;
+    let s = 0;
+    let worst = 4;
+    let i = 0;
+    while i < tys.len() {
+        let sz = pack_size(tys[i]);
+        if sz == 0 { return false; }
+        if is_matrix_ty(tys[i]) || tys[i] == "hit" { return false; }
+        let a = pack_align(tys[i]);
+        if a > worst { worst = a; }
+        s = (s + a - 1) / a * a;
+        d = (d + 3) / 4 * 4;
+        if d != s { return false; }
+        s = s + sz;
+        d = d + sz;
+        i = i + 1;
+    }
+    return (s + worst - 1) / worst * worst == d;
+}
+
+fn dxil_unsafe_elem(inout u: Unit, n: string) -> bool {
+    if !struct_named(u, n) {
+        if pack_size(n) == 0 { return false; }
+        if is_matrix_ty(n) || n == "hit" { return true; }
+        return scalar_elem_stride(n) != pack_size(n);
+    }
+    let i = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_STRUCT && u.items[i].name == n {
+            let tys: vec<string> = vec_new();
+            let j = 0;
+            while j < u.items[i].fields.len() {
+                tys.push(u.items[i].fields[j].ty.name);
+                j = j + 1;
+            }
+            return !dxil_layout_agrees(tys);
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn struct_named(inout u: Unit, n: string) -> bool {
+    let i = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_STRUCT && u.items[i].name == n { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn dxil_reject(inout u: Unit) -> string {
+    let i = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_RES {
+            let t: TypeN = u.items[i].ty;
+            if t.args.len() > 0 {
+                if t.name == "buffer" && dxil_buffer_unsafe(u, t.args[0].name) { return u.items[i].name; }
+                if t.name == "constant" && dxil_unsafe_elem(u, t.args[0].name) { return u.items[i].name; }
+            }
+        }
+        i = i + 1;
+    }
+    return "";
+}
+
+fn dxil_group_errors(inout x: LowCtx, inout u: Unit) -> int {
+    let n: int = 0;
+    let i: int = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_FN && is_kernel_fn(u.items[i].func) {
+            let nx: int = nt_dim_sema(u.items[i].func, 0);
+            let ny: int = nt_dim_sema(u.items[i].func, 1);
+            let nz: int = nt_dim_sema(u.items[i].func, 2);
+            let why: string = "";
+            if nz > 64 { why = "has " + int_to_str(nz) + " threads in z, and Direct3D 12 takes at most 64"; }
+            if nx * ny * nz > 1024 { why = "is a group of " + int_to_str(nx * ny * nz) + " threads, and Direct3D 12 takes at most 1024"; }
+            if why != "" {
+                let at: int = u.items[i].at;
+                let a: int = 0;
+                while a < u.items[i].func.anns.len() {
+                    if u.items[i].func.anns[a].name == "numthreads" && u.items[i].func.anns[a].args.len() > 0 { at = u.items[i].func.anns[a].args[0].start; }
+                    a = a + 1;
+                }
+                emit_error(x.path, x.src, at, "`@numthreads(" + int_to_str(nx) + ", " + int_to_str(ny) + ", " + int_to_str(nz) + ")` of `" + u.items[i].func.name + "` " + why + ", so --target dxil refuses it; use a smaller group");
+                n = n + 1;
+            }
+        }
+        i = i + 1;
+    }
+    return n;
+}
+
+fn dxil_buffer_unsafe(inout u: Unit, n: string) -> bool {
+    if struct_named(u, n) { return !dxil_pad_fixes(u, n, 0); }
+    if pack_size(n) == 0 { return false; }
+    if is_matrix_ty(n) { return true; }
+    if n == "hit" { return false; }
+    return scalar_elem_stride(n) != pack_size(n);
+}
+
+fn dxil_pad_fixes(inout u: Unit, n: string, depth: int) -> bool {
+    if depth > 8 { return false; }
+    if is_arr_ty(n) {
+        let e: string = arr_elem(n);
+        if !arr_buffer_elem_ok(e) { return false; }
+        return dxil_pad_fixes(u, e, depth + 1);
+    }
+    if is_matrix_ty(n) { return false; }
+    let i = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_STRUCT && u.items[i].name == n {
+            let j = 0;
+            while j < u.items[i].fields.len() {
+                let ft: TypeN = u.items[i].fields[j].ty;
+                if ft.args.len() > 0 { return false; }
+                if !dxil_pad_fixes(u, ft.name, depth + 1) { return false; }
+                j = j + 1;
+            }
+            return true;
+        }
+        i = i + 1;
+    }
+    return pack_size(n) > 0;
+}
+
+fn host_push_reject(path: string, src: string, inout u: Unit) -> bool {
+    let i = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_RES && u.items[i].ty.name == "push" {
+            emit_error(path, src, u.items[i].at, "push constants exist only in kernels: `" + u.items[i].name + "` is declared in a host file");
+            eprint("yiric: 1 error(s), 0 warning(s)\n");
+            return true;
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn merge_host_units(inout files: vec<Unit>, inout main: Unit) -> Unit {
+    let all: Unit = Unit(main.module_name, main.imports, vec_new(), main.host, main.import_at, main.module_at);
+    let i = 0;
+    while i < files.len() {
+        let j = 0;
+        while j < files[i].items.len() {
+            all.items.push(files[i].items[j]);
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    let k = 0;
+    while k < main.items.len() {
+        all.items.push(main.items[k]);
+        k = k + 1;
+    }
+    return all;
+}
+
+fn usage() {
+    print("yiric 1.0.0 (language v1)\n");
+    print("\n");
+    print("usage: yiric <input.yiri> [options]\n");
+    print("\n");
+    print("A file with kernels compiles to the manifest <prefix>.yiri.json and <prefix>.<entry>.spv per entry\n");
+    print("(--target dxil: .dxil per entry; --target hlsl: <prefix>.hlsl). A host file, one with a `module`\n");
+    print("line, compiles to C++ with --target cpp.\n");
+    print("\n");
+    print("options:\n");
+    print("  --help                 show this help\n");
+    print("  -V, --version          print version\n");
+    print("  -o, --output <path>    output prefix\n");
+    print("  -t, --target <name>    spirv (default) | dxil | hlsl | cpp (host files)\n");
+    print("  --schedule <name>      auto | megakernel\n");
+    print("  --emit-spvasm          with --target spirv: also print each entry's SPIR-V assembly to stdout,\n");
+    print("                         entries in name order, each after a `; entry <name>` line\n");
+    print("  --emit-xml <path>      write AST XML\n");
+    print("  --from-xml             read XML interchange\n");
+    print("  --spirv-entry-main     name every SPIR-V entry `main` (Godot)\n");
+    print("  --deny-warnings        treat warnings as errors\n");
+    print("  --check                find the errors that compiling would, without writing files; of a host file\n");
+    print("                         or a library without kernels, check the names and the types\n");
+    print("  --diag-json            also print each file:line:col diagnostic as one JSON object per line\n");
+    print("                         on stderr, after its text\n");
+    print("  --dump-types           print the type of every expression: id start end type\n");
+    print("  --emit-tir             print the kernels in the form the compiler works on (its IR), with\n");
+    print("                         @wavefront kernels in one piece\n");
+    print("  --emit-tir-wave        like --emit-tir, but cut @wavefront kernels into their stages the way\n");
+    print("                         compiling does; --opt defaults to 0\n");
+    print("  --emit-hlsl            with --target dxil|hlsl: also write the HLSL to stdout\n");
+    print("  --opt 0|1              1: inline functions, fold constants, remove dead code; default 1 when\n");
+    print("                         compiling, 0 for --emit-tir (env YIRI_OPT when the flag is absent;\n");
+    print("                         compiling, --check)\n");
+    print("  --fp-contract on|off   off: keep the driver from joining a multiply and an add into one step,\n");
+    print("                         by marking every float add/sub/mul (default on; env YIRI_FP_CONTRACT=off\n");
+    print("                         when the flag is absent, compiling only)\n");
+    print("  --tir-verify-each      check the IR after every step of --opt 1 (also env YIRI_TIR_VERIFY_EACH=1)\n");
+    print("  --wave-queue parity|wave  how sorted @wavefront stages fill their queue: wave (default) = one atomic\n");
+    print("                         per wave and per sort key, items trimmed to what shading reads; parity =\n");
+    print("                         one atomic per hit, whole items\n");
+    print("                         (env YIRI_WAVE_QUEUE when the flag is absent; compiling, --check,\n");
+    print("                         --emit-tir-wave)\n");
+    print("  --wave-state parity|live  what @wavefront stages keep of a ray between dispatches: live (default) =\n");
+    print("                         what a later stage reads, packed, field by field; parity = the variables\n");
+    print("                         in the order of the source, read and written as a whole\n");
+    print("                         (env YIRI_WAVE_STATE when the flag is absent; compiling, --check,\n");
+    print("                         --emit-tir-wave)\n");
+    print("\n");
+    print("self tests of the compiler, without an input file:\n");
+    print("  --tir-selftest         build, check and print the test functions of the IR\n");
+    print("  --spv-selftest <out.spv>  write a minimal SPIR-V compute module, print its assembly\n");
+    print("  --tir-spv-selftest <dir>  write the IR test modules as SPIR-V into <dir>, print the assembly\n");
+    print("  --tir-hlsl-selftest <dir>  write the IR test modules as HLSL into <dir>, print it\n");
+}
+
+fn is_target(s: string) -> bool {
+    return s == "hlsl" || s == "spirv" || s == "dxil" || s == "cpp";
+}
+
+fn need_val(argv: vec<string>, i: int, flag: string) -> bool {
+    if i + 1 >= argv.len() {
+        eprint("yiric: missing value for " + flag + "\n");
+        return false;
+    }
+    if starts_with(argv[i + 1], "-") {
+        eprint("yiric: missing value for " + flag + "\n");
+        return false;
+    }
+    return true;
+}
+
+fn main() -> int {
+    let argv = args();
+    let input = "";
+    let output = "";
+    let target = "spirv";
+    let target_set = false;
+    let sched_set = false;
+    let emit_spvasm: bool = false;
+    let emit_xml_path = "";
+    let from_xml_mode = false;
+    let deny_warnings: bool = false;
+    let check_only: bool = false;
+    let force_mega = false;
+    let spirv_entry_main: bool = false;
+    let dump_types: bool = false;
+    let spv_selftest_out: string = "";
+    let emit_tir: bool = false;
+    let emit_tir_wave: bool = false;
+    let emit_hlsl: bool = false;
+    let opt_level: int = 0 - 1;
+    let fp_contract_set: bool = false;
+    let fp_off: bool = false;
+    let verify_each: bool = false;
+    let wave_queue: string = "";
+    let wave_state: string = "";
+    let i = 1;
+    while i < argv.len() {
+        let a: string = argv[i];
+        if a == "--help" || a == "-h" {
+            usage();
+            return 0;
+        }
+        if a == "--version" || a == "-V" {
+            print("yiric 1.0.0 (language v1)\n");
+            return 0;
+        }
+        if a == "--tir-selftest" {
+            return tir_selftest();
+        }
+        if a == "--tir-spv-selftest" {
+            if !need_val(argv, i, a) { return 2; }
+            return tir_spv_selftest(argv[i + 1]);
+        }
+        if a == "--tir-hlsl-selftest" {
+            if !need_val(argv, i, a) { return 2; }
+            return tir_hlsl_selftest(argv[i + 1]);
+        }
+        if a == "--emit-spvasm" {
+            emit_spvasm = true;
+            i = i + 1;
+            continue;
+        }
+        if a == "-o" || a == "--output" {
+            if !need_val(argv, i, a) { return 2; }
+            output = argv[i + 1];
+            i = i + 2;
+            continue;
+        }
+        if a == "-t" || a == "--target" {
+            if !need_val(argv, i, a) { return 2; }
+            if target_set {
+                eprint("yiric: duplicate --target\n");
+                return 2;
+            }
+            target = argv[i + 1];
+            if !is_target(target) {
+                eprint("yiric: unknown target `" + target + "`\n");
+                return 2;
+            }
+            target_set = true;
+            i = i + 2;
+            continue;
+        }
+        if a == "--schedule" {
+            if !need_val(argv, i, a) { return 2; }
+            if sched_set {
+                eprint("yiric: duplicate --schedule\n");
+                return 2;
+            }
+            let sch: string = argv[i + 1];
+            if sch == "megakernel" {
+                force_mega = true;
+            } else {
+                if sch != "auto" {
+                    eprint("yiric: unknown schedule `" + sch + "`\n");
+                    return 2;
+                }
+            }
+            sched_set = true;
+            i = i + 2;
+            continue;
+        }
+        if a == "--emit-xml" {
+            if !need_val(argv, i, a) { return 2; }
+            emit_xml_path = argv[i + 1];
+            i = i + 2;
+            continue;
+        }
+        if a == "--spirv-entry-main" {
+            spirv_entry_main = true;
+            i = i + 1;
+            continue;
+        }
+        if a == "--from-xml" {
+            from_xml_mode = true;
+            i = i + 1;
+            continue;
+        }
+        if a == "--deny-warnings" {
+            deny_warnings = true;
+            i = i + 1;
+            continue;
+        }
+        if a == "--check" {
+            check_only = true;
+            i = i + 1;
+            continue;
+        }
+        if a == "--diag-json" {
+            i = i + 1;
+            continue;
+        }
+        if a == "--dump-types" {
+            dump_types = true;
+            i = i + 1;
+            continue;
+        }
+        if a == "--spv-selftest" {
+            if !need_val(argv, i, a) { return 2; }
+            spv_selftest_out = argv[i + 1];
+            i = i + 2;
+            continue;
+        }
+        if a == "--emit-tir" {
+            emit_tir = true;
+            i = i + 1;
+            continue;
+        }
+        if a == "--emit-tir-wave" {
+            emit_tir_wave = true;
+            i = i + 1;
+            continue;
+        }
+        if a == "--emit-hlsl" {
+            emit_hlsl = true;
+            i = i + 1;
+            continue;
+        }
+        if a == "--opt" {
+            if !need_val(argv, i, a) { return 2; }
+            let ov: string = argv[i + 1];
+            if ov != "0" && ov != "1" {
+                eprint("yiric: unknown --opt level `" + ov + "` (0 | 1)\n");
+                return 2;
+            }
+            opt_level = 0;
+            if ov == "1" { opt_level = 1; }
+            i = i + 2;
+            continue;
+        }
+        if a == "--fp-contract" {
+            if !need_val(argv, i, a) { return 2; }
+            let fv: string = argv[i + 1];
+            if fv != "on" && fv != "off" {
+                eprint("yiric: unknown --fp-contract mode `" + fv + "` (on | off)\n");
+                return 2;
+            }
+            fp_contract_set = true;
+            fp_off = fv == "off";
+            i = i + 2;
+            continue;
+        }
+        if a == "--tir-verify-each" {
+            verify_each = true;
+            i = i + 1;
+            continue;
+        }
+        if a == "--wave-queue" {
+            if !need_val(argv, i, a) { return 2; }
+            let wq: string = argv[i + 1];
+            if wq != "parity" && wq != "wave" {
+                eprint("yiric: unknown --wave-queue mode `" + wq + "` (parity | wave)\n");
+                return 2;
+            }
+            wave_queue = wq;
+            i = i + 2;
+            continue;
+        }
+        if a == "--wave-state" {
+            if !need_val(argv, i, a) { return 2; }
+            let wsv: string = argv[i + 1];
+            if wsv != "parity" && wsv != "live" {
+                eprint("yiric: unknown --wave-state mode `" + wsv + "` (parity | live)\n");
+                return 2;
+            }
+            wave_state = wsv;
+            i = i + 2;
+            continue;
+        }
+        if starts_with(a, "-") {
+            eprint("yiric: unknown flag " + a + "\n");
+            return 2;
+        }
+        if input == "" {
+            input = a;
+        } else {
+            eprint("yiric: unexpected argument " + a + "\n");
+            return 2;
+        }
+        i = i + 1;
+    }
+    if spv_selftest_out != "" {
+        let sm: SpvMod = spv_selftest_module();
+        let bin: string = spv_encode(sm);
+        if !write_output(spv_selftest_out, bin) { return 1; }
+        let text: string = spv_asm(sm);
+        print(text);
+        eprint("yiric: wrote " + spv_selftest_out + "\n");
+        return 0;
+    }
+    if input == "" {
+        eprint("yiric: missing input\n");
+        return 2;
+    }
+    if !file_exists(input) {
+        eprint("yiric: cannot read " + input + "\n");
+        return 1;
+    }
+    let nman: string = "";
+    if !check_only && !dump_types && !emit_tir && !emit_tir_wave && target != "cpp" {
+        nman = out_dir_of(input, output) + "/" + out_stem_of(input, output) + ".yiri.json";
+    }
+    let mwarn: int = 0;
+    if emit_xml_path != "" {
+        let mode: string = "";
+        if check_only { mode = "--check"; }
+        if emit_tir_wave { mode = "--emit-tir-wave"; }
+        if emit_tir { mode = "--emit-tir"; }
+        if dump_types { mode = "--dump-types"; }
+        if mode != "" {
+            eprint("yiric: warning: --emit-xml has no effect with " + mode + ", which writes no files\n");
+            mwarn = 1;
+        }
+    }
+    let src = read_file(input);
+    let no_imp: vec<string> = vec_new();
+    let no_it: vec<Item> = vec_new();
+    let unit = Unit("", no_imp, no_it, false, vec_new(), 0);
+    let perr = 0;
+    let pwarn = mwarn;
+    if from_xml_mode {
+        unit = from_xml(input, src, perr, pwarn);
+    } else {
+        unit = parse_unit_ex(input, src, perr, pwarn);
+    }
+    if perr > 0 {
+        eprint("yiric: " + int_to_str(perr) + " error(s), " + int_to_str(pwarn) + " warning(s)\n");
+        return drop_manifest(nman, 1);
+    }
+    let host = unit_is_host(unit);
+    if host { nman = ""; }
+    let rocfg: TOptCfg = new_backend_opt_cfg(opt_level, fp_contract_set, fp_off, verify_each, false);
+    let rwcfg: TWCfg = new_backend_wave_cfg(wave_queue, wave_state, false);
+    let rcfg: CRecCfg = CRecCfg(force_mega, target == "hlsl" || target == "dxil", rocfg.level, rwcfg);
+    if dump_types {
+        return dump_types_run(input, src, unit, host, force_mega, deny_warnings, pwarn, rcfg);
+    }
+    if emit_tir && wave_queue != "" {
+        eprint("yiric: --wave-queue applies to compiling and --emit-tir-wave only\n");
+        return 2;
+    }
+    if emit_tir && wave_state != "" {
+        eprint("yiric: --wave-state applies to compiling and --emit-tir-wave only\n");
+        return 2;
+    }
+    if emit_tir {
+        let eol: int = opt_level;
+        if eol < 0 { eol = 0; }
+        let ecfg: TOptCfg = TOptCfg(eol, fp_off, verify_each);
+        return emit_tir_run(input, src, unit, host, ecfg, deny_warnings, pwarn);
+    }
+    if emit_tir_wave {
+        let wol: int = opt_level;
+        if wol < 0 { wol = 0; }
+        let wcfg: TOptCfg = TOptCfg(wol, fp_off, verify_each);
+        let wqcfg: TWCfg = new_backend_wave_cfg(wave_queue, wave_state, true);
+        return emit_tir_wave_run(input, src, unit, host, force_mega, wcfg, wqcfg, deny_warnings, pwarn);
+    }
+    if check_only {
+        if host {
+            let hierr = 0;
+            let hsm: SrcMap = srcmap_from(pwarn);
+            let hlibs = load_imports(unit, input, src, hierr, hsm);
+            if hierr > 0 {
+                eprint("yiric: " + int_to_str(hierr) + " error(s), " + int_to_str(hsm.warns) + " warning(s)\n");
+                return 1;
+            }
+            let hall: Unit = merge_host_units(hlibs, unit);
+            let hres = check_unit(input, src, hsm, hall, false, true);
+            hres.warns = hres.warns + hsm.warns;
+            if hres.errs > 0 {
+                eprint("yiric: " + int_to_str(hres.errs) + " error(s), " + int_to_str(hres.warns) + " warning(s)\n");
+                return 1;
+            }
+            if deny_warnings && hres.warns > 0 {
+                eprint("yiric: 0 error(s), " + int_to_str(hres.warns) + " warning(s)\n");
+                return 1;
+            }
+            return 0;
+        }
+        let ierr = 0;
+        let ksm: SrcMap = srcmap_from(pwarn);
+        let klibs = load_imports(unit, input, src, ierr, ksm);
+        if ierr > 0 {
+            eprint("yiric: " + int_to_str(ierr) + " error(s), " + int_to_str(ksm.warns) + " warning(s)\n");
+            return 1;
+        }
+        let clen: vec<string> = lib_unreached(klibs, unit);
+        let merged = merge_kernel_units(klibs, unit, ksm, ierr);
+        if ierr > 0 {
+            eprint("yiric: " + int_to_str(ierr) + " error(s), " + int_to_str(ksm.warns) + " warning(s)\n");
+            return 1;
+        }
+        let sr: SemaLib = check_unit_lib(input, src, ksm, merged, force_mega, clen);
+        sr.warns = sr.warns + ksm.warns;
+        crec_check(input, src, ksm, merged, clen, sr, rcfg);
+        if sr.errs > 0 {
+            eprint("yiric: " + int_to_str(sr.errs) + " error(s), " + int_to_str(sr.warns) + " warning(s)\n");
+            return 1;
+        }
+        if deny_warnings && sr.warns > 0 {
+            eprint("yiric: 0 error(s), " + int_to_str(sr.warns) + " warning(s)\n");
+            return 1;
+        }
+        if kernel_entries(merged, force_mega).len() > 0 {
+            let kx: LowCtx = LowCtx(input, src, ksm, sr.warns, deny_warnings);
+            low_drop_dangling(kx, merged, clen, sr.dangling);
+            let km: TMod = tir_new();
+            let kman: string = "";
+            let kws: vec<LowDiag> = vec_new();
+            let kerrs: vec<LowDiag> = low_kernels(merged, km, force_mega, rwcfg, kman, kws);
+            if low_stop(kx, merged, kerrs, kws) { return 1; }
+        }
+        return 0;
+    }
+    if host {
+        if host_push_reject(input, src, unit) { return 1; }
+        if target != "cpp" {
+            host_target_error(input, src, unit, target);
+            return 2;
+        }
+        let hw: int = warn_host_flag(emit_hlsl, "--emit-hlsl");
+        hw = hw + warn_host_flag(emit_spvasm, "--emit-spvasm");
+        hw = hw + warn_host_flag(spirv_entry_main, "--spirv-entry-main");
+        hw = hw + warn_host_flag(emit_xml_path != "", "--emit-xml");
+        let ierr = 0;
+        let esm: SrcMap = srcmap_from(pwarn);
+        let extras = load_imports(unit, input, src, ierr, esm);
+        hw = hw + esm.warns;
+        if ierr > 0 {
+            eprint("yiric: " + int_to_str(ierr) + " error(s), " + int_to_str(hw) + " warning(s)\n");
+            return 1;
+        }
+        hw = hw + warn_host_import_push(extras, esm);
+        let hunit: Unit = merge_host_units(extras, unit);
+        let nerr: int = check_host_names(input, src, esm, hunit);
+        if nerr > 0 {
+            eprint("yiric: " + int_to_str(nerr) + " error(s), " + int_to_str(hw) + " warning(s)\n");
+            return 1;
+        }
+        extras.push(unit);
+        if host_array_item(extras, esm) {
+            eprint("yiric: 1 error(s), " + int_to_str(hw) + " warning(s)\n");
+            return 1;
+        }
+        if deny_warnings && hw > 0 {
+            eprint("yiric: 0 error(s), " + int_to_str(hw) + " warning(s)\n");
+            return 1;
+        }
+        let cpp = emit_host(extras);
+        let dest: string = output;
+        if dest == "" {
+            dest = stem_of(input) + ".cpp";
+        } else {
+            if dest.len() < 4 || dest.slice(dest.len() - 4, dest.len()) != ".cpp" {
+                dest = dest + ".cpp";
+            }
+        }
+        if !write_output(dest, cpp) { return 1; }
+        eprint("yiric: wrote " + dest + "\n");
+        return 0;
+    }
+    if target == "cpp" {
+        kernel_target_error(input, src, unit);
+        return 2;
+    }
+    let ierr = 0;
+    let csm: SrcMap = srcmap_from(pwarn);
+    let klibs = load_imports(unit, input, src, ierr, csm);
+    if ierr > 0 {
+        eprint("yiric: " + int_to_str(ierr) + " error(s), " + int_to_str(csm.warns) + " warning(s)\n");
+        return drop_manifest(nman, 1);
+    }
+    let ulen: vec<string> = lib_unreached(klibs, unit);
+    unit = merge_kernel_units(klibs, unit, csm, ierr);
+    if ierr > 0 {
+        eprint("yiric: " + int_to_str(ierr) + " error(s), " + int_to_str(csm.warns) + " warning(s)\n");
+        return drop_manifest(nman, 1);
+    }
+    let sr: SemaLib = check_unit_lib(input, src, csm, unit, force_mega, ulen);
+    sr.warns = sr.warns + csm.warns;
+    crec_check(input, src, csm, unit, ulen, sr, rcfg);
+    if sr.errs > 0 {
+        eprint("yiric: " + int_to_str(sr.errs) + " error(s), " + int_to_str(sr.warns) + " warning(s)\n");
+        return drop_manifest(nman, 1);
+    }
+    if deny_warnings && sr.warns > 0 {
+        eprint("yiric: 0 error(s), " + int_to_str(sr.warns) + " warning(s)\n");
+        return drop_manifest(nman, 1);
+    }
+    let cx: LowCtx = LowCtx(input, src, csm, sr.warns, deny_warnings);
+    low_drop_dangling(cx, unit, ulen, sr.dangling);
+    if emit_hlsl && target != "dxil" && target != "hlsl" {
+        eprint("yiric: --emit-hlsl needs --target dxil|hlsl\n");
+        return drop_manifest(nman, 2);
+    }
+    if emit_spvasm && target != "spirv" {
+        eprint("yiric: --emit-spvasm needs --target spirv\n");
+        return drop_manifest(nman, 2);
+    }
+    if emit_xml_path != "" {
+        if !write_output(emit_xml_path, to_xml(unit)) { return drop_manifest(nman, 1); }
+        eprint("yiric: wrote " + emit_xml_path + "\n");
+    }
+    if target == "hlsl" || target == "dxil" {
+        let rn: string = "";
+        if target == "hlsl" { rn = hlsl_reserved_entry(unit, force_mega); }
+        if rn != "" {
+            decl_error(cx, unit, IT_FN, rn, "`" + rn + "` is an HLSL reserved word, and the name of a kernel is the name of its HLSL entry; rename the kernel");
+            return drop_manifest(nman, 1);
+        }
+        cx.warns = cx.warns + warn_hlsl_reserved_decls(unit);
+    }
+    let dir = out_dir_of(input, output);
+    let stem = out_stem_of(input, output);
+    cx.warns = cx.warns + warn_output_suffix(output);
+    if target == "dxil" {
+        let nbad = dxil_reject(unit);
+        if nbad != "" {
+            decl_error(cx, unit, IT_RES, nbad, "the elements of `" + nbad + "` are laid out differently in DXIL than the manifest says, so --target dxil refuses it; use fields that need no padding (4-component vectors, or a `float3` followed by one number), and no `half` and no matrix");
+            return drop_manifest(nman, 1);
+        }
+        let ngrp: int = dxil_group_errors(cx, unit);
+        if ngrp > 0 {
+            eprint("yiric: " + int_to_str(ngrp) + " error(s), " + int_to_str(cx.warns) + " warning(s)\n");
+            return drop_manifest(nman, 1);
+        }
+    }
+    let nents: vec<string> = kernel_entries(unit, force_mega);
+    if nents.len() == 0 {
+        eprint("yiric: no @kernel entry point to compile\n");
+        return drop_manifest(nman, 1);
+    }
+    let ncfg: TOptCfg = new_backend_opt_cfg(opt_level, fp_contract_set, fp_off, verify_each, true);
+    let nqcfg: TWCfg = new_backend_wave_cfg(wave_queue, wave_state, true);
+    let nrc: int = 0;
+    if target == "dxil" || target == "hlsl" {
+        nrc = hlsl_new_backend_w(cx, unit, nents, dir, stem, target == "dxil", emit_hlsl, ncfg, force_mega, nqcfg);
+    } else {
+        nrc = spv_new_backend(cx, unit, nents, dir, stem, spirv_entry_main, ncfg, force_mega, nqcfg, emit_spvasm);
+    }
+    if nrc != 0 {
+        return drop_manifest(nman, nrc);
+    }
+    return nrc;
+}
+
+fn drop_manifest(nman: string, rc: int) -> int {
+    if nman != "" { remove_file(nman); }
+    return rc;
+}
+
+fn out_dir_of(input: string, output: string) -> string {
+    if output != "" { return parent_dir(output); }
+    return parent_dir(input);
+}
+
+fn out_stem_of(input: string, output: string) -> string {
+    if output != "" { return stem_of(output); }
+    return stem_of(input);
+}
+
+fn warn_output_suffix(output: string) -> int {
+    if output == "" { return 0; }
+    let stem: string = stem_of(output);
+    let dir: string = parent_dir(output);
+    let pre: string = stem;
+    if dir != "." { pre = dir + "/" + stem; }
+    let last: int = output.len() - 1;
+    while last >= 0 && output.byte(last) != 47 && output.byte(last) != 92 { last = last - 1; }
+    let comp: string = output.slice(last + 1, output.len());
+    if comp.len() <= stem.len() { return 0; }
+    let suf: string = comp.slice(stem.len() + 1, comp.len());
+    if suf == "spv" || suf == "dxil" || suf == "hlsl" || suf == "json" || suf == "yiri" || suf == "xml" { return 0; }
+    eprint("yiric: warning: -o `" + output + "`: the output prefix is `" + pre + "` (the last `." + suf + "` is cut off)\n");
+    return 1;
+}
+
+fn host_target_error(path: string, src: string, inout u: Unit, target: string) {
+    let kernel: string = "";
+    let at: int = u.module_at;
+    let why: string = "it has a `module` line";
+    let i: int = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_FN && is_kernel_fn(u.items[i].func) && kernel == "" { kernel = u.items[i].name; }
+        i = i + 1;
+    }
+    if u.module_name == "" {
+        i = u.items.len() - 1;
+        while i >= 0 {
+            let host_fn: bool = u.items[i].kind == IT_FN && tbld_fn_has_ann(u.items[i].func, "host");
+            if u.items[i].kind == IT_ENUM || host_fn { at = u.items[i].at; }
+            i = i - 1;
+        }
+        why = "it has an `enum` or an `@host` function, and no @kernel function";
+    }
+    if kernel != "" {
+        emit_error(path, src, at, "the `module` line makes this a host file, which compiles to C++ only, not to " + target + "; remove the line to compile the kernel `" + kernel + "`");
+    } else {
+        emit_error(path, src, at, "this is a host file (" + why + "), which compiles to C++ only, not to " + target + "; give --target cpp");
+    }
+}
+
+fn kernel_target_error(path: string, src: string, inout u: Unit) {
+    let i: int = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_FN && is_kernel_fn(u.items[i].func) {
+            emit_error(path, src, u.items[i].at, "`" + u.items[i].name + "` is a kernel, which compiles to spirv, dxil or hlsl; --target cpp is for host files, which have a `module` line");
+            return;
+        }
+        i = i + 1;
+    }
+    emit_error(path, src, 0, "--target cpp is for host files, and this file has no `module` line; add one, or import the file from a host file");
+}
+
+fn decl_error(inout x: LowCtx, inout u: Unit, kind: int, name: string, msg: string) {
+    let i: int = find_item(u, kind, name);
+    let at: int = 0;
+    if i >= 0 { at = u.items[i].at; }
+    emit_error(x.path, x.src, at, msg);
+    eprint("yiric: 1 error(s), " + int_to_str(x.warns) + " warning(s)\n");
+}
+
+fn warn_host_flag(set: bool, flag: string) -> int {
+    if !set { return 0; }
+    eprint("yiric: warning: " + flag + " has no effect for a host file\n");
+    return 1;
+}
+
+fn warn_host_import_push(inout libs: vec<Unit>, inout sm: SrcMap) -> int {
+    let no_notes: vec<string> = vec_new();
+    let n: int = 0;
+    let i: int = 0;
+    while i < libs.len() {
+        let j: int = 0;
+        while j < libs[i].items.len() {
+            if libs[i].items[j].kind == IT_RES && libs[i].items[j].ty.name == "push" {
+                emit_diag_full(sm.paths[i], sm.srcs[i], libs[i].items[j].at, 0 - 1, "warning", "imported `" + libs[i].module_name + "` declares push constant `" + libs[i].items[j].name + "`; push constants exist only in kernels and --target cpp drops it", sm.chains[i], no_notes);
+                n = n + 1;
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return n;
+}
+
+fn hlsl_reserved_entry(inout u: Unit, force_mega: bool) -> string {
+    let i: int = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_FN && is_kernel_fn(u.items[i].func) && is_hlsl_reserved(u.items[i].func.name) {
+            return u.items[i].func.name;
+        }
+        i = i + 1;
+    }
+    let ents: vec<string> = kernel_entries(u, force_mega);
+    let k: int = 0;
+    while k < ents.len() {
+        if is_hlsl_reserved(ents[k]) || thl_bad_entry(ents[k]) { return ents[k]; }
+        k = k + 1;
+    }
+    return "";
+}
+
+fn warn_hlsl_reserved_decls(inout u: Unit) -> int {
+    let n: int = 0;
+    let i: int = 0;
+    while i < u.items.len() {
+        let k: int = u.items[i].kind;
+        if k == IT_RES || k == IT_STRUCT { n = n + warn_hlsl_renamed(u.items[i].name); }
+        if k == IT_STRUCT {
+            let j: int = 0;
+            while j < u.items[i].fields.len() {
+                n = n + warn_hlsl_renamed(u.items[i].fields[j].name);
+                j = j + 1;
+            }
+        }
+        if k == IT_FN && !is_kernel_fn(u.items[i].func) { n = n + warn_hlsl_renamed(u.items[i].func.name); }
+        i = i + 1;
+    }
+    return n;
+}
+
+fn warn_hlsl_renamed(n: string) -> int {
+    if !is_hlsl_reserved(n) { return 0; }
+    eprint("yiric: warning: `" + n + "` is an HLSL reserved word; the HLSL gives it another name\n");
+    return 1;
+}
+
+fn dump_types_run(input: string, src: string, inout unit: Unit, host: bool, force_mega: bool, deny_warnings: bool, pwarn: int, rcfg: CRecCfg) -> int {
+    let ierr = 0;
+    let lsm: SrcMap = srcmap_from(pwarn);
+    let libs: vec<Unit> = load_imports(unit, input, src, ierr, lsm);
+    if ierr > 0 {
+        eprint("yiric: " + int_to_str(ierr) + " error(s), " + int_to_str(lsm.warns) + " warning(s)\n");
+        return 1;
+    }
+    let merged: Unit = unit;
+    let dlen: vec<string> = vec_new();
+    if host {
+        merged = merge_host_units(libs, unit);
+    } else {
+        dlen = lib_unreached(libs, unit);
+        merged = merge_kernel_units(libs, unit, lsm, ierr);
+        if ierr > 0 {
+            eprint("yiric: " + int_to_str(ierr) + " error(s), " + int_to_str(lsm.warns) + " warning(s)\n");
+            return 1;
+        }
+    }
+    let sr: SemaResult = SemaResult(0, 0);
+    if host {
+        sr = check_unit(input, src, lsm, merged, force_mega, host);
+    } else {
+        let dsr: SemaLib = check_unit_lib(input, src, lsm, merged, force_mega, dlen);
+        crec_check(input, src, lsm, merged, dlen, dsr, rcfg);
+        sr = SemaResult(dsr.errs, dsr.warns);
+        if dsr.errs == 0 { merged = drop_dangling(merged, dlen, dsr.dangling); }
+    }
+    sr.warns = sr.warns + lsm.warns;
+    if sr.errs > 0 {
+        eprint("yiric: " + int_to_str(sr.errs) + " error(s), " + int_to_str(sr.warns) + " warning(s)\n");
+        return 1;
+    }
+    if deny_warnings && sr.warns > 0 {
+        eprint("yiric: 0 error(s), " + int_to_str(sr.warns) + " warning(s)\n");
+        return 1;
+    }
+    number_exprs(merged);
+    let tt: TypeTable = type_unit(merged);
+    print(type_table_dump(merged, tt));
+    return 0;
+}
+
+fn emit_tir_run(input: string, src: string, inout unit: Unit, host: bool, ocfg: TOptCfg, deny_warnings: bool, pwarn: int) -> int {
+    if host {
+        eprint("yiric: --emit-tir takes a file with kernels, not a host file\n");
+        return 1;
+    }
+    let ierr = 0;
+    let lsm: SrcMap = srcmap_from(pwarn);
+    let libs: vec<Unit> = load_imports(unit, input, src, ierr, lsm);
+    if ierr > 0 {
+        eprint("yiric: " + int_to_str(ierr) + " error(s), " + int_to_str(lsm.warns) + " warning(s)\n");
+        return 1;
+    }
+    let tlen: vec<string> = lib_unreached(libs, unit);
+    let merged: Unit = merge_kernel_units(libs, unit, lsm, ierr);
+    if ierr > 0 {
+        eprint("yiric: " + int_to_str(ierr) + " error(s), " + int_to_str(lsm.warns) + " warning(s)\n");
+        return 1;
+    }
+    let sr: SemaLib = check_unit_lib(input, src, lsm, merged, true, tlen);
+    sr.warns = sr.warns + lsm.warns;
+    crec_check(input, src, lsm, merged, tlen, sr, CRecCfg(true, false, ocfg.level, twave_cfg()));
+    if sr.errs > 0 {
+        eprint("yiric: " + int_to_str(sr.errs) + " error(s), " + int_to_str(sr.warns) + " warning(s)\n");
+        return 1;
+    }
+    if deny_warnings && sr.warns > 0 {
+        eprint("yiric: 0 error(s), " + int_to_str(sr.warns) + " warning(s)\n");
+        return 1;
+    }
+    let x: LowCtx = LowCtx(input, src, lsm, sr.warns, deny_warnings);
+    low_drop_dangling(x, merged, tlen, sr.dangling);
+    number_exprs(merged);
+    let tt: TypeTable = type_unit(merged);
+    let m: TMod = tir_new();
+    let ws: vec<LowDiag> = vec_new();
+    let berrs: vec<LowDiag> = tir_from_unit(merged, tt, m);
+    if low_stop(x, merged, berrs, ws) { return 1; }
+    let verrs: vec<LowDiag> = low_verify(m, merged, "");
+    if verrs.len() == 0 && (ocfg.level > 0 || ocfg.contract_off) {
+        tir_opt_run(m, ocfg);
+        verrs = low_verify(m, merged, " after --opt " + int_to_str(ocfg.level));
+    }
+    let text: string = tir_dump(m);
+    print(text);
+    if low_stop(x, merged, verrs, ws) { return 1; }
+    return 0;
+}
+
+fn spv_new_backend(inout x: LowCtx, inout u: Unit, ents: vec<string>, dir: string, stem: string, entry_main: bool, ocfg: TOptCfg, force_mega: bool, wcfg: TWCfg, show_asm: bool) -> int {
+    let m: TMod = tir_new();
+    let wman: string = "";
+    let ws: vec<LowDiag> = vec_new();
+    let errs: vec<LowDiag> = low_kernels(u, m, force_mega, wcfg, wman, ws);
+    if low_stop(x, u, errs, ws) { return 1; }
+    if ocfg.level > 0 || ocfg.contract_off {
+        tir_opt_run(m, ocfg);
+        errs = low_verify(m, u, " after --opt " + int_to_str(ocfg.level));
+        ws.clear();
+        if low_stop(x, u, errs, ws) { return 1; }
+    }
+    let opts: SpvOpts = SpvOpts(entry_main);
+    if !write_output(dir + "/" + stem + ".yiri.json", wman) { return 1; }
+    let asm_names: vec<string> = vec_new();
+    let asm_texts: vec<string> = vec_new();
+    let ei = 0;
+    while ei < ents.len() {
+        let sm: SpvMod = spv_from_tir_entry(m, opts, ents[ei]);
+        let bin: string = spv_encode(sm);
+        let path: string = dir + "/" + stem + "." + ents[ei] + ".spv";
+        if !write_output(path, bin) { return 1; }
+        eprint("yiric: wrote " + path + "\n");
+        if show_asm {
+            asm_names.push(ents[ei]);
+            asm_texts.push(spv_asm(sm));
+        }
+        ei = ei + 1;
+    }
+    if show_asm {
+        spvasm_print(asm_names, asm_texts);
+    }
+    return 0;
+}
+
+fn spvasm_name_before(a: string, b: string) -> bool {
+    let n: int = a.len();
+    if b.len() < n { n = b.len(); }
+    let i: int = 0;
+    while i < n {
+        let x: int = a.byte(i);
+        let y: int = b.byte(i);
+        if x != y { return x < y; }
+        i = i + 1;
+    }
+    return a.len() < b.len();
+}
+
+fn spvasm_print(names: vec<string>, texts: vec<string>) {
+    let order: vec<int> = vec_new();
+    let i: int = 0;
+    while i < names.len() {
+        order.push(i);
+        let j: int = order.len() - 1;
+        while j > 0 && spvasm_name_before(names[order[j]], names[order[j - 1]]) {
+            let sw: int = order[j];
+            order[j] = order[j - 1];
+            order[j - 1] = sw;
+            j = j - 1;
+        }
+        i = i + 1;
+    }
+    let k: int = 0;
+    while k < order.len() {
+        print("; entry " + names[order[k]] + "\n");
+        print(texts[order[k]]);
+        k = k + 1;
+    }
+}
+
+fn emit_tir_wave_run(input: string, src: string, inout unit: Unit, host: bool, force_mega: bool, ocfg: TOptCfg, qcfg: TWCfg, deny_warnings: bool, pwarn: int) -> int {
+    if host {
+        eprint("yiric: --emit-tir-wave takes a file with kernels, not a host file\n");
+        return 1;
+    }
+    let ierr = 0;
+    let lsm: SrcMap = srcmap_from(pwarn);
+    let libs: vec<Unit> = load_imports(unit, input, src, ierr, lsm);
+    if ierr > 0 {
+        eprint("yiric: " + int_to_str(ierr) + " error(s), " + int_to_str(lsm.warns) + " warning(s)\n");
+        return 1;
+    }
+    let wlen: vec<string> = lib_unreached(libs, unit);
+    let merged: Unit = merge_kernel_units(libs, unit, lsm, ierr);
+    if ierr > 0 {
+        eprint("yiric: " + int_to_str(ierr) + " error(s), " + int_to_str(lsm.warns) + " warning(s)\n");
+        return 1;
+    }
+    let sr: SemaLib = check_unit_lib(input, src, lsm, merged, force_mega, wlen);
+    sr.warns = sr.warns + lsm.warns;
+    crec_check(input, src, lsm, merged, wlen, sr, CRecCfg(force_mega, false, ocfg.level, qcfg));
+    if sr.errs > 0 {
+        eprint("yiric: " + int_to_str(sr.errs) + " error(s), " + int_to_str(sr.warns) + " warning(s)\n");
+        return 1;
+    }
+    if deny_warnings && sr.warns > 0 {
+        eprint("yiric: 0 error(s), " + int_to_str(sr.warns) + " warning(s)\n");
+        return 1;
+    }
+    let x: LowCtx = LowCtx(input, src, lsm, sr.warns, deny_warnings);
+    low_drop_dangling(x, merged, wlen, sr.dangling);
+    number_exprs(merged);
+    let tt: TypeTable = type_unit(merged);
+    let m: TMod = tir_new();
+    let ws: vec<LowDiag> = vec_new();
+    let berrs: vec<LowDiag> = tir_from_unit(merged, tt, m);
+    if low_stop(x, merged, berrs, ws) { return 1; }
+    let verrs: vec<LowDiag> = low_verify(m, merged, "");
+    if verrs.len() == 0 {
+        let wman: string = "";
+        let werrs: vec<LowDiag> = twave_lower_cfg(m, merged, force_mega, qcfg, wman, ws);
+        if low_stop(x, merged, werrs, ws) { return 1; }
+        ws.clear();
+        verrs = low_verify(m, merged, " after the @wavefront kernels were cut into stages");
+        if verrs.len() == 0 && (ocfg.level > 0 || ocfg.contract_off) {
+            tir_opt_run(m, ocfg);
+            verrs = low_verify(m, merged, " after --opt " + int_to_str(ocfg.level));
+        }
+    }
+    let text: string = tir_dump(m);
+    print(text);
+    if low_stop(x, merged, verrs, ws) { return 1; }
+    return 0;
+}
+
+fn new_backend_opt_cfg(opt_level: int, fp_set: bool, fp_off: bool, verify_each: bool, say: bool) -> TOptCfg {
+    let lv: int = opt_level;
+    if lv < 0 {
+        lv = 1;
+        let eo: string = env_get("YIRI_OPT");
+        if eo == "0" || eo == "1" {
+            if eo == "0" { lv = 0; }
+            if say { eprint("yiric: opt " + eo + " (YIRI_OPT)\n"); }
+        } else {
+            if say && eo != "" { eprint("yiric: ignoring YIRI_OPT=`" + eo + "` (0 | 1)\n"); }
+        }
+    }
+    let off: bool = fp_off;
+    if !fp_set {
+        let ef: string = env_get("YIRI_FP_CONTRACT");
+        if ef == "on" || ef == "off" {
+            off = ef == "off";
+            if say { eprint("yiric: fp-contract " + ef + " (YIRI_FP_CONTRACT)\n"); }
+        } else {
+            if say && ef != "" { eprint("yiric: ignoring YIRI_FP_CONTRACT=`" + ef + "` (on | off)\n"); }
+        }
+    }
+    return TOptCfg(lv, off, verify_each);
+}
+
+fn new_backend_wave_cfg(flag: string, sflag: string, say: bool) -> TWCfg {
+    let c: TWCfg = twave_cfg();
+    let v: string = flag;
+    if v == "" {
+        let ev: string = env_get("YIRI_WAVE_QUEUE");
+        if ev == "parity" || ev == "wave" {
+            v = ev;
+            if say { eprint("yiric: wave-queue " + ev + " (YIRI_WAVE_QUEUE)\n"); }
+        } else {
+            if say && ev != "" { eprint("yiric: ignoring YIRI_WAVE_QUEUE=`" + ev + "` (parity | wave)\n"); }
+        }
+    }
+    if v == "parity" { c.queue = TWQ_PARITY; }
+    if v == "wave" { c.queue = TWQ_WAVE; }
+    let sv: string = sflag;
+    if sv == "" {
+        let es: string = env_get("YIRI_WAVE_STATE");
+        if es == "parity" || es == "live" {
+            sv = es;
+            if say { eprint("yiric: wave-state " + es + " (YIRI_WAVE_STATE)\n"); }
+        } else {
+            if say && es != "" { eprint("yiric: ignoring YIRI_WAVE_STATE=`" + es + "` (parity | live)\n"); }
+        }
+    }
+    if sv == "parity" { c.state = TWST_PARITY; }
+    if sv == "live" { c.state = TWST_LIVE; }
+    let er: string = env_get("YIRI_WAVE_SORT_ROUNDS");
+    if er != "" {
+        let ok: bool = er.len() <= 2;
+        let n: int = 0;
+        let k: int = 0;
+        while k < er.len() {
+            let d: int = er.byte(k);
+            if d < 48 || d > 57 { ok = false; }
+            n = n * 10 + d - 48;
+            k = k + 1;
+        }
+        if ok && n <= 64 {
+            c.sort_rounds = n;
+            if say { eprint("yiric: wave-sort-rounds " + int_to_str(n) + " (YIRI_WAVE_SORT_ROUNDS)\n"); }
+        } else {
+            if say { eprint("yiric: ignoring YIRI_WAVE_SORT_ROUNDS=`" + er + "` (0..64)\n"); }
+        }
+    }
+    let ea: string = env_get("YIRI_WAVE_SORT_ADAPT");
+    if ea == "0" || ea == "1" {
+        c.sort_adapt = ea == "1";
+        if say { eprint("yiric: wave-sort-adapt " + ea + " (YIRI_WAVE_SORT_ADAPT)\n"); }
+    } else {
+        if say && ea != "" { eprint("yiric: ignoring YIRI_WAVE_SORT_ADAPT=`" + ea + "` (0 | 1)\n"); }
+    }
+    return c;
+}
+
+fn host_array_stmts(inout sts: vec<Stmt>) -> int {
+    let i = 0;
+    while i < sts.len() {
+        if sts[i].has_ty && sema_arr_tyn_has(sts[i].ty) { return sts[i].ty.start; }
+        if sema_arr_expr_has(sts[i].e) || sema_arr_expr_has(sts[i].e2) { return sts[i].start; }
+        let at: int = host_array_stmts(sts[i].init);
+        if at < 0 { at = host_array_stmts(sts[i].body); }
+        if at < 0 { at = host_array_stmts(sts[i].else_b); }
+        if at < 0 { at = host_array_stmts(sts[i].step); }
+        if at >= 0 { return at; }
+        i = i + 1;
+    }
+    return 0 - 1;
+}
+
+fn host_array_at(inout it: Item) -> int {
+    if sema_arr_tyn_has(it.ty) { return it.ty.start; }
+    if it.has_cst && sema_arr_expr_has(it.cst) { return it.cst.start; }
+    let j = 0;
+    while j < it.fields.len() {
+        if sema_arr_tyn_has(it.fields[j].ty) { return it.fields[j].ty.start; }
+        j = j + 1;
+    }
+    j = 0;
+    while j < it.func.params.len() {
+        if sema_arr_tyn_has(it.func.params[j].ty) { return it.func.params[j].ty.start; }
+        j = j + 1;
+    }
+    if it.func.has_ret && sema_arr_tyn_has(it.func.ret) { return it.func.ret.start; }
+    return host_array_stmts(it.func.body);
+}
+
+fn host_array_item(inout files: vec<Unit>, inout sm: SrcMap) -> bool {
+    let no_notes: vec<string> = vec_new();
+    let f = 0;
+    while f < files.len() {
+        let i = 0;
+        while i < files[f].items.len() {
+            let at: int = host_array_at(files[f].items[i]);
+            if at >= 0 {
+                emit_diag_full(sm.paths[f], sm.srcs[f], at, 0 - 1, "error", "`" + files[f].items[i].name + "` uses a fixed-size array; " + sema_arr_host_msg(), sm.chains[f], no_notes);
+                return true;
+            }
+            i = i + 1;
+        }
+        f = f + 1;
+    }
+    return false;
+}

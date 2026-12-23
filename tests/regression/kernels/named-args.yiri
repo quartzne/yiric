@@ -1,0 +1,59 @@
+struct Cell {
+    weight: float,
+    count: uint,
+}
+
+resource scene: accel;
+resource out_f: buffer<float>;
+resource out_v: buffer<float4>;
+resource counter: buffer<uint>;
+resource albedo: texture2d<float4>;
+resource volume: texture3d<float4>;
+resource smp: sampler;
+
+const BIAS = mix3(a: 1.0, 2.0, c: 3.0);
+
+fn mix3(a: float, b: float, c: float) -> float {
+    return a * 100.0 + b * 10.0 + c;
+}
+
+fn bump(inout total: float, by: float) {
+    total += by;
+}
+
+@kernel
+@numthreads(x: 8, 4, z: 1)
+fn named(@dispatch_id id: uint3) {
+    let c = Cell(weight: 0.5, 7u);
+    let d = Cell(1.5, count: uint(x: 2.5));
+    let total = mix3(c.weight, b: d.weight, c: BIAS);
+    bump(total: total, by: 1.0);
+
+    let from = float3(out_f[0], out_f[1], out_f[2]);
+    let r = ray_make(origin: from, tmin: 0.001, dir: float3(0.0, 1.0, 0.0), tmax: 100.0);
+    let q = ray_query();
+    q.trace(scene, flags: 0u, mask: 0xFFu, r);
+    while q.proceed() { }
+    if q.committed() { total += q.committed_hit().t; }
+    q.trace(scene: scene, 1u, mask: 1u, r: r);
+    while q.proceed() { }
+    if q.committed() { total += 1.0; }
+    q.trace(scene, flags: 4u, 2u, ray: r);
+    while q.proceed() { }
+    if q.committed() { total += 2.0; }
+
+    let x = out_f[id.x];
+    let s = abs(x: x) + sign(x: x) + min(a: x, b: 1.0) + max(a: x, b: 2.0) + clamp(x: x, lo: 0.0, hi: 1.0);
+    s += saturate(x: x) + lerp(a: 1.0, b: 2.0, t: x) + floor(x: x) + ceil(x: x) + frac(x: x);
+    s += sqrt(x: x) + rsqrt(x: x) + pow(x: x, y: 2.0) + exp(x: x) + exp2(x: x) + log(x: x) + log2(x: x);
+    s += sin(x: x) + cos(x: x) + tan(x: x) + asin(x: x) + acos(x: x) + atan(x: x) + atan2(y: x, x: 1.0);
+    let v = cross(a: from, b: normalize(v: from)) + reflect(i: from, n: normalize(from));
+    s += dot(a: v, b: from) + length(v: v) + wave_active_sum(x: x);
+    if isnan(x: s) || isinf(x: s) { s = float(x: int(x: bool(x: 1))); }
+
+    let slot = atomic_add(counter[0], v: 1u) + atomic_min(counter[1], v: id.x);
+    let texel = albedo.load(p: int2(id.xy)) + albedo.sample(s: smp, uv: float2(0.5));
+    texel += volume.load(p: int3(id)) + volume.sample(smp, uvw: float3(0.5));
+    out_v[slot % out_v.len()] = texel;
+    out_f[id.x] = total + s;
+}

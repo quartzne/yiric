@@ -1,0 +1,290 @@
+module vm_semantics;
+
+struct Pt {
+    x: float,
+    y: float,
+}
+
+struct Bag {
+    name: string,
+    tags: map<string>,
+}
+
+struct Acc {
+    w: map<float>,
+}
+
+struct Wrap {
+    p: Pt,
+    tag: string,
+    items: vec<int>,
+}
+
+const K: float = 1;
+const KI = 4;
+
+fn half(x: float) -> float {
+    return x / 2;
+}
+
+fn one() -> float {
+    return 1;
+}
+
+fn bump(inout x: int) -> int {
+    x = x + 10;
+    return 1;
+}
+
+fn next(inout j: int) -> int {
+    j = j + 1;
+    return 7;
+}
+
+fn mk() -> vec<int> {
+    let v: vec<int> = vec_new();
+    v.push(7);
+    v.push(8);
+    return v;
+}
+
+fn mkmap() -> map<string> {
+    let m: map<string> = map_new();
+    m.set("a", "A");
+    return m;
+}
+
+fn touch(m: map<string>) -> int {
+    m.set("z", "Z");
+    return m.len();
+}
+
+fn addk(inout m: map<string>) {
+    m.set("k", "v");
+}
+
+fn line(s: string) {
+    print(s + "\n");
+}
+
+fn want(c: string, name: string) -> bool {
+    return c == "" || c == name;
+}
+
+fn case_tmp_vec() {
+    line("tmp-vec " + int_to_str(mk().get(1)));
+}
+
+fn case_tmp_map() {
+    line("tmp-map [" + mkmap().get("a") + "]");
+}
+
+fn case_copy() {
+    let m: map<string> = map_new();
+    m.set("a", "1");
+    let c: map<string> = m;
+    c.set("a", "2");
+    c.set("b", "3");
+    line("copy " + m.get("a") + " " + int_to_str(m.len()) + " " + c.get("a") + " " + int_to_str(c.len()));
+}
+
+fn case_clear() {
+    let m: map<string> = map_new();
+    m.set("a", "1");
+    let c: map<string> = m;
+    c.clear();
+    line("clear " + int_to_str(m.len()) + " " + int_to_str(c.len()));
+}
+
+fn case_byval() {
+    let m: map<string> = map_new();
+    m.set("a", "1");
+    let n = touch(m);
+    line("byval " + int_to_str(n) + " " + int_to_str(m.len()) + " " + (m.has("z") ? "yes" : "no"));
+}
+
+fn case_inout_map() {
+    let m: map<string> = map_new();
+    let c: map<string> = m;
+    addk(m);
+    line("inout-map " + int_to_str(m.len()) + " " + int_to_str(c.len()));
+}
+
+fn case_field() {
+    let m: map<string> = map_new();
+    m.set("a", "1");
+    let bag: Bag = Bag("b", m);
+    let bag2: Bag = bag;
+    bag2.tags.set("x", "y");
+    line("field " + int_to_str(bag.tags.len()) + " " + int_to_str(bag2.tags.len()));
+}
+
+fn case_field_miss() {
+    let m: map<string> = map_new();
+    let bag: Bag = Bag("b", m);
+    let bag2: Bag = bag;
+    let kp: string = bag2.tags.get("p");
+    let kq: string = bag2.tags.get("q");
+    let kz: string = bag.tags["zz"];
+    line("field-miss " + int_to_str(bag.tags.len()) + " " + int_to_str(bag2.tags.len()));
+}
+
+fn case_miss_str() {
+    let ms: map<string> = map_new();
+    let k1: string = ms.get("nope");
+    line("miss-str [" + k1 + "] " + int_to_str(ms.len()));
+}
+
+fn case_miss_idx() {
+    let mi: map<int> = map_new();
+    let r: int = mi["missing"];
+    line("miss-idx " + int_to_str(r) + " " + int_to_str(mi.len()) + " " + (mi.has("missing") ? "yes" : "no"));
+}
+
+fn case_miss_float() {
+    let mf: map<float> = map_new();
+    let zq: float = (mf.get("q") + 1) / 2;
+    line("miss-float " + float_to_str(zq) + " " + int_to_str(mf.len()));
+}
+
+fn case_miss_struct() {
+    let mp: map<Pt> = map_new();
+    let pt: Pt = mp.get("q");
+    line("miss-struct " + float_to_str(pt.x) + " " + float_to_str(pt.y) + " " + int_to_str(mp.len()));
+}
+
+fn case_miss_field_float() {
+    let acc: Acc = Acc(map_new());
+    let q: float = (acc.w["z"] + 1) / 2;
+    line("miss-field-float " + float_to_str(q) + " " + int_to_str(acc.w.len()));
+}
+
+fn case_param() {
+    line("param " + float_to_str(half(1)));
+}
+
+fn case_ret() {
+    line("ret " + float_to_str(one() / 2));
+}
+
+fn case_const() {
+    line("const " + float_to_str(K / 2) + " " + int_to_str(KI / 3));
+}
+
+fn case_lconst() {
+    const LK: float = 1;
+    line("lconst " + float_to_str(LK / 2));
+}
+
+fn case_assign() {
+    let a: float = 0.5;
+    a = 1;
+    line("assign " + float_to_str(a / 2));
+}
+
+fn case_addassign() {
+    let a: float = 0.5;
+    a += 2;
+    line("addassign " + float_to_str(a / 2));
+}
+
+fn case_ctor() {
+    let p: Pt = Pt(1, 2);
+    line("ctor " + float_to_str(p.x / 2) + " " + float_to_str(p.y / 4));
+}
+
+fn case_field_assign() {
+    let p: Pt = Pt(1, 2);
+    p.y = 3;
+    line("field-assign " + float_to_str(p.y / 2));
+}
+
+fn case_map_set() {
+    let mf: map<float> = map_new();
+    mf.set("w", 3);
+    line("map-set " + float_to_str(mf.get("w") / 2));
+}
+
+fn case_let_str() {
+    let s: string;
+    s = s + "z";
+    line("let-str " + s);
+}
+
+fn case_let_vec() {
+    let vv: vec<int>;
+    vv.push(5);
+    line("let-vec " + int_to_str(vv.len()));
+}
+
+fn case_let_map() {
+    let mm: map<int>;
+    mm.set("k", 3);
+    line("let-map " + int_to_str(mm.get("k")));
+}
+
+fn case_let_struct() {
+    let pp: Pt;
+    pp.x = 2;
+    line("let-struct " + float_to_str(pp.x / 4));
+}
+
+fn case_let_nested() {
+    let w: Wrap;
+    w.items.push(1);
+    w.tag = w.tag + "t";
+    line("let-nested " + int_to_str(w.items.len()) + " [" + w.tag + "]");
+}
+
+fn case_order() {
+    let x = 0;
+    x += bump(x);
+    line("order " + int_to_str(x));
+}
+
+fn case_order_index() {
+    let arr: vec<int> = vec_new();
+    arr.push(0);
+    arr.push(0);
+    let ai = 0;
+    arr[ai] = next(ai);
+    line("order-index " + int_to_str(arr[0]) + " " + int_to_str(arr[1]));
+}
+
+fn main() -> int {
+    let a = args();
+    let c = "";
+    if a.len() > 1 {
+        c = a[1];
+    }
+    if want(c, "tmp-vec") { case_tmp_vec(); }
+    if want(c, "tmp-map") { case_tmp_map(); }
+    if want(c, "copy") { case_copy(); }
+    if want(c, "clear") { case_clear(); }
+    if want(c, "byval") { case_byval(); }
+    if want(c, "inout-map") { case_inout_map(); }
+    if want(c, "field") { case_field(); }
+    if want(c, "field-miss") { case_field_miss(); }
+    if want(c, "miss-str") { case_miss_str(); }
+    if want(c, "miss-idx") { case_miss_idx(); }
+    if want(c, "miss-float") { case_miss_float(); }
+    if want(c, "miss-struct") { case_miss_struct(); }
+    if want(c, "miss-field-float") { case_miss_field_float(); }
+    if want(c, "param") { case_param(); }
+    if want(c, "ret") { case_ret(); }
+    if want(c, "const") { case_const(); }
+    if want(c, "lconst") { case_lconst(); }
+    if want(c, "assign") { case_assign(); }
+    if want(c, "addassign") { case_addassign(); }
+    if want(c, "ctor") { case_ctor(); }
+    if want(c, "field-assign") { case_field_assign(); }
+    if want(c, "map-set") { case_map_set(); }
+    if want(c, "let-str") { case_let_str(); }
+    if want(c, "let-vec") { case_let_vec(); }
+    if want(c, "let-map") { case_let_map(); }
+    if want(c, "let-struct") { case_let_struct(); }
+    if want(c, "let-nested") { case_let_nested(); }
+    if want(c, "order") { case_order(); }
+    if want(c, "order-index") { case_order_index(); }
+    return 0;
+}

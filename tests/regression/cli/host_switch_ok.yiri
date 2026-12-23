@@ -1,0 +1,19 @@
+module cli_host_switch;
+
+fn pick(x: int) -> int {
+    switch x {
+        case 0:
+        case 1:
+            return 10;
+        default:
+            return 20;
+    }
+}
+
+fn main() -> int {
+    let n = 0;
+    do {
+        n += pick(n);
+    } while n < 50;
+    return 0;
+}

@@ -1,0 +1,6 @@
+module cli_host_array;
+
+fn main() -> int {
+    let a: int[4];
+    return 0;
+}

@@ -1,0 +1,4 @@
+fn lib_shade(i: uint, k: float) -> float3 {
+    let n = lib_nrm[i].xyz * k;
+    return normalize(n);
+}

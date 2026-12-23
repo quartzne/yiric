@@ -1,0 +1,47 @@
+if(NOT DEFINED YIRIC OR NOT DEFINED SPIRV_DIS OR NOT DEFINED SPIRV_VAL OR NOT DEFINED SRC
+   OR NOT DEFINED OUT_DIR OR NOT DEFINED MIN)
+  message(FATAL_ERROR "YiriNoContractCheck: missing YIRIC/SPIRV_DIS/SPIRV_VAL/SRC/OUT_DIR/MIN")
+endif()
+
+file(REMOVE_RECURSE "${OUT_DIR}")
+get_filename_component(STEM "${SRC}" NAME_WE)
+foreach(MODE on off)
+  file(MAKE_DIRECTORY "${OUT_DIR}/${MODE}")
+  execute_process(
+    COMMAND "${YIRIC}" "${SRC}" --target spirv --schedule megakernel
+            --fp-contract ${MODE} -o "${OUT_DIR}/${MODE}/${STEM}"
+    RESULT_VARIABLE RC OUTPUT_VARIABLE SOUT ERROR_VARIABLE SERR)
+  if(NOT RC EQUAL 0)
+    message(FATAL_ERROR "yiric --fp-contract ${MODE} exited ${RC}\n${SOUT}${SERR}")
+  endif()
+  file(GLOB SPVS "${OUT_DIR}/${MODE}/*.spv")
+  list(LENGTH SPVS NS)
+  if(NS EQUAL 0)
+    message(FATAL_ERROR "yiric --fp-contract ${MODE} wrote no .spv")
+  endif()
+  set(N 0)
+  foreach(SPV IN LISTS SPVS)
+    execute_process(COMMAND "${SPIRV_VAL}" --target-env vulkan1.3 "${SPV}"
+      RESULT_VARIABLE VRC OUTPUT_VARIABLE VOUT ERROR_VARIABLE VERR)
+    if(NOT VRC EQUAL 0)
+      message(FATAL_ERROR "spirv-val rejected ${SPV}\n${VOUT}${VERR}")
+    endif()
+    execute_process(COMMAND "${SPIRV_DIS}" "${SPV}"
+      RESULT_VARIABLE DRC OUTPUT_VARIABLE DIS ERROR_VARIABLE DERR)
+    if(NOT DRC EQUAL 0)
+      message(FATAL_ERROR "spirv-dis failed on ${SPV}\n${DERR}")
+    endif()
+    string(REGEX MATCHALL "OpDecorate %[A-Za-z_0-9]+ NoContraction" HITS "${DIS}")
+    list(LENGTH HITS H)
+    math(EXPR N "${N} + ${H}")
+  endforeach()
+  set(N_${MODE} ${N})
+endforeach()
+
+message(STATUS "new_backend_nocontract: --fp-contract off ${N_off} NoContraction, on ${N_on}")
+if(N_on GREATER 0)
+  message(FATAL_ERROR "--fp-contract on (the default) emitted ${N_on} NoContraction decoration(s)")
+endif()
+if(N_off LESS MIN)
+  message(FATAL_ERROR "--fp-contract off emitted ${N_off} NoContraction decoration(s), expected at least ${MIN}")
+endif()

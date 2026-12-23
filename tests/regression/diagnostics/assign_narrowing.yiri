@@ -1,0 +1,9 @@
+resource out_buf: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn narrow(@dispatch_id dtid: uint3) {
+    let n: int = 0;
+    n = 0.5;
+    out_buf[dtid.x] = uint(n);
+}

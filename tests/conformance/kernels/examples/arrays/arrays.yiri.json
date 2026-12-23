@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "blur_x",
+      "schedule": "megakernel",
+      "numthreads": [8, 8, 1],
+      "stages": [
+        { "entry": "blur_x", "dispatch": "extent", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "src", "kind": "texture2d", "generated": false },
+        { "slot": 1, "name": "dst", "kind": "rwtexture2d", "generated": false }
+      ]
+    }
+  ]
+}

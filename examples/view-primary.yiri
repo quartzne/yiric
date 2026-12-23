@@ -1,0 +1,76 @@
+struct CameraParams {
+    eye: float4,
+    forward: float4,
+    rightv: float4,
+    up: float4,
+    params: float4,
+}
+
+resource scene: accel;
+resource camera: constant<CameraParams>;
+resource radiance: rwtexture2d<float4>;
+resource material_ids: buffer<uint>;
+
+const TMIN = 0.05;
+const TMAX = 100000.0;
+
+fn sky(dir: float3) -> float3 {
+    let t = saturate(dir.y * 0.5 + 0.5);
+    return lerp(float3(0.55, 0.62, 0.72), float3(0.22, 0.38, 0.72), t);
+}
+
+fn albedo(id: uint) -> float3 {
+    let f = float(id % 8u) * 0.125;
+    return float3(0.82 - f * 0.35, 0.74 - f * 0.22, 0.62 + f * 0.18);
+}
+
+@kernel
+@numthreads(8, 8, 1)
+fn view_primary(@dispatch_id dtid: uint3) {
+    let w = uint(camera.params.x);
+    let h = uint(camera.params.y);
+    if dtid.x >= w || dtid.y >= h {
+        return;
+    }
+
+    let eye = camera.eye.xyz;
+    let forward = camera.forward.xyz;
+    let rightv = camera.rightv.xyz;
+    let up = camera.up.xyz;
+    let tan_half = camera.params.z;
+    let fw = float(w);
+    let fh = float(h);
+    let u = (2.0 * (float(dtid.x) + 0.5) / fw - 1.0) * (fw / fh) * tan_half;
+    let v = (1.0 - 2.0 * (float(dtid.y) + 0.5) / fh) * tan_half;
+    let d = normalize(forward + rightv * u + up * v);
+    let r = ray_make(eye, TMIN, d, TMAX);
+
+    let q = ray_query();
+    q.trace(scene, flags: 0u, mask: 0xFFu, r);
+    while q.proceed() {
+        if q.candidate_is_nonopaque_triangle() {
+            q.commit_candidate();
+        }
+    }
+
+    let pix = uint2(dtid.x, dtid.y);
+    if !q.committed() {
+        let s = sky(d);
+        radiance[pix] = float4(s.x, s.y, s.z, 0.0);
+    } else {
+        let hit = q.committed_hit();
+        let color = albedo(material_ids[hit.primitive]);
+        let hit_pos = eye + d * hit.t;
+        let sun = normalize(float3(0.35, 0.85, 0.18));
+        let sr = ray_make(hit_pos, 0.4, sun, TMAX);
+        let sq = ray_query();
+        sq.trace(scene, flags: 0u, mask: 0xFFu, sr);
+        while sq.proceed() {
+            if sq.candidate_is_nonopaque_triangle() {
+                sq.commit_candidate();
+            }
+        }
+        let lit = sq.committed() ? 0.22 : 1.0;
+        radiance[pix] = float4(color.x * lit, color.y * lit, color.z * lit, 1.0);
+    }
+}

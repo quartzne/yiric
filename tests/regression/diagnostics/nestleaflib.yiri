@@ -1,0 +1,3 @@
+fn leaf_value(x: uint) -> uint {
+    return x * 2u + leaf_missing_n4;
+}

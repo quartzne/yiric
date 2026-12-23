@@ -1,0 +1,9 @@
+import lexwarnlib;
+
+resource hits: buffer<uint>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    hits[id.x] = lex_warn_value();
+}

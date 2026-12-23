@@ -1,0 +1,331 @@
+<yiri version="1.0">
+  <resource name="vol">
+    <type name="texture3d">
+      <type name="float4" />
+      <type name="rgba16_float" />
+    </type>
+  </resource>
+  <resource name="ids">
+    <type name="texture3d">
+      <type name="uint" />
+      <type name="r32_uint" />
+    </type>
+  </resource>
+  <resource name="density">
+    <type name="rwtexture3d">
+      <type name="float" />
+      <type name="r32_float" />
+    </type>
+  </resource>
+  <resource name="scratch">
+    <type name="rwtexture3d">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="result">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <fn name="texture3d_load">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="id" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="n">
+        <method name="size">
+          <recv>
+            <ident name="density" />
+          </recv>
+        </method>
+      </let>
+      <let name="i">
+        <member name="x">
+          <ident name="id" />
+        </member>
+      </let>
+      <if>
+        <cond>
+          <binary op="ge">
+            <ident name="i" />
+            <binary op="mul">
+              <binary op="mul">
+                <member name="x">
+                  <ident name="n" />
+                </member>
+                <member name="y">
+                  <ident name="n" />
+                </member>
+              </binary>
+              <member name="z">
+                <ident name="n" />
+              </member>
+            </binary>
+          </binary>
+        </cond>
+        <then>
+          <return />
+        </then>
+      </if>
+      <let name="p">
+        <call callee="uint3">
+          <arg>
+            <binary op="mod">
+              <ident name="i" />
+              <member name="x">
+                <ident name="n" />
+              </member>
+            </binary>
+          </arg>
+          <arg>
+            <binary op="mod">
+              <binary op="div">
+                <ident name="i" />
+                <member name="x">
+                  <ident name="n" />
+                </member>
+              </binary>
+              <member name="y">
+                <ident name="n" />
+              </member>
+            </binary>
+          </arg>
+          <arg>
+            <binary op="div">
+              <ident name="i" />
+              <binary op="mul">
+                <member name="x">
+                  <ident name="n" />
+                </member>
+                <member name="y">
+                  <ident name="n" />
+                </member>
+              </binary>
+            </binary>
+          </arg>
+        </call>
+      </let>
+      <let name="vs">
+        <method name="size">
+          <recv>
+            <ident name="vol" />
+          </recv>
+        </method>
+      </let>
+      <let name="q">
+        <call callee="int3">
+          <arg>
+            <call callee="int">
+              <arg>
+                <call callee="min">
+                  <arg>
+                    <member name="x">
+                      <ident name="p" />
+                    </member>
+                  </arg>
+                  <arg>
+                    <binary op="sub">
+                      <member name="x">
+                        <ident name="vs" />
+                      </member>
+                      <lit kind="uint" value="1" />
+                    </binary>
+                  </arg>
+                </call>
+              </arg>
+            </call>
+          </arg>
+          <arg>
+            <call callee="int">
+              <arg>
+                <call callee="min">
+                  <arg>
+                    <member name="y">
+                      <ident name="p" />
+                    </member>
+                  </arg>
+                  <arg>
+                    <binary op="sub">
+                      <member name="y">
+                        <ident name="vs" />
+                      </member>
+                      <lit kind="uint" value="1" />
+                    </binary>
+                  </arg>
+                </call>
+              </arg>
+            </call>
+          </arg>
+          <arg>
+            <call callee="int">
+              <arg>
+                <call callee="min">
+                  <arg>
+                    <member name="z">
+                      <ident name="p" />
+                    </member>
+                  </arg>
+                  <arg>
+                    <binary op="sub">
+                      <member name="z">
+                        <ident name="vs" />
+                      </member>
+                      <lit kind="uint" value="1" />
+                    </binary>
+                  </arg>
+                </call>
+              </arg>
+            </call>
+          </arg>
+        </call>
+      </let>
+      <let name="a">
+        <method name="load">
+          <recv>
+            <ident name="vol" />
+          </recv>
+          <arg>
+            <ident name="q" />
+          </arg>
+        </method>
+      </let>
+      <let name="k">
+        <method name="load">
+          <recv>
+            <ident name="ids" />
+          </recv>
+          <arg>
+            <call callee="min">
+              <arg>
+                <ident name="p" />
+              </arg>
+              <arg>
+                <binary op="sub">
+                  <method name="size">
+                    <recv>
+                      <ident name="ids" />
+                    </recv>
+                  </method>
+                  <call callee="uint3">
+                    <arg>
+                      <lit kind="uint" value="1" />
+                    </arg>
+                    <arg>
+                      <lit kind="uint" value="1" />
+                    </arg>
+                    <arg>
+                      <lit kind="uint" value="1" />
+                    </arg>
+                  </call>
+                </binary>
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="density" />
+            <ident name="p" />
+          </index>
+        </target>
+        <value>
+          <binary op="mul">
+            <member name="w">
+              <ident name="a" />
+            </member>
+            <call callee="float">
+              <arg>
+                <ident name="k" />
+              </arg>
+            </call>
+          </binary>
+        </value>
+      </assign>
+      <assign op="add">
+        <target>
+          <index>
+            <ident name="density" />
+            <ident name="p" />
+          </index>
+        </target>
+        <value>
+          <lit kind="float" value="1.0" />
+        </value>
+      </assign>
+      <let name="old">
+        <index>
+          <ident name="scratch" />
+          <ident name="q" />
+        </index>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="scratch" />
+            <ident name="p" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <ident name="old" />
+            <ident name="a" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="result" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <call callee="float4">
+            <arg>
+              <index>
+                <ident name="density" />
+                <ident name="p" />
+              </index>
+            </arg>
+            <arg>
+              <call callee="float">
+                <arg>
+                  <member name="x">
+                    <ident name="n" />
+                  </member>
+                </arg>
+              </call>
+            </arg>
+            <arg>
+              <call callee="float">
+                <arg>
+                  <member name="y">
+                    <ident name="n" />
+                  </member>
+                </arg>
+              </call>
+            </arg>
+            <arg>
+              <call callee="float">
+                <arg>
+                  <member name="z">
+                    <ident name="n" />
+                  </member>
+                </arg>
+              </call>
+            </arg>
+          </call>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

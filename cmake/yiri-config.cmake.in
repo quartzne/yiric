@@ -1,0 +1,27 @@
+@PACKAGE_INIT@
+
+if(@YIRI_EXPORT_VK@ AND NOT TARGET Vulkan::Vulkan)
+  find_package(Vulkan QUIET)
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/yiri-targets.cmake")
+
+if(NOT TARGET yiri::manifest)
+  message(FATAL_ERROR "yiri::manifest was not imported from yiri-targets.cmake")
+endif()
+
+set(yiri_manifest_FOUND TRUE)
+if(TARGET yiri::runtime_vk AND TARGET Vulkan::Vulkan)
+  set(yiri_runtime_vk_FOUND TRUE)
+elseif(yiri_FIND_REQUIRED_runtime_vk)
+  if(TARGET yiri::runtime_vk)
+    set(yiri_NOT_FOUND_MESSAGE "the component runtime_vk needs Vulkan, and find_package(Vulkan) did not find it")
+  else()
+    set(yiri_NOT_FOUND_MESSAGE "this package was built without the component runtime_vk")
+  endif()
+endif()
+if(TARGET yiri::runtime_dx12)
+  set(yiri_runtime_dx12_FOUND TRUE)
+endif()
+
+check_required_components(yiri)

@@ -1,0 +1,375 @@
+<yiri version="1.0">
+  <struct name="vertices">
+    <field name="position">
+      <type name="float3" />
+    </field>
+    <field name="weight">
+      <type name="float" />
+    </field>
+  </struct>
+  <struct name="Twice">
+    <field name="x">
+      <type name="uint" />
+    </field>
+    <field name="y">
+      <type name="float2" />
+    </field>
+    <field name="x">
+      <type name="float3" />
+    </field>
+  </struct>
+  <resource name="indices">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <resource name="points">
+    <type name="buffer">
+      <type name="vertices" />
+    </type>
+  </resource>
+  <resource name="pairs">
+    <type name="buffer">
+      <type name="Twice" />
+    </type>
+  </resource>
+  <resource name="outp">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <fn name="float3x3">
+    <param name="x" inout="false">
+      <type name="float" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <return>
+        <binary op="mul">
+          <ident name="x" />
+          <lit kind="float" value="2.0" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="Texture1D">
+    <param name="x" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <return>
+        <index>
+          <ident name="indices" />
+          <binary op="mod">
+            <ident name="x" />
+            <lit kind="uint" value="4" />
+          </binary>
+        </index>
+      </return>
+    </body>
+  </fn>
+  <fn name="typeid">
+    <param name="x" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <return>
+        <binary op="add">
+          <ident name="x" />
+          <lit kind="uint" value="1" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="log10">
+    <param name="x" inout="false">
+      <type name="float" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <return>
+        <binary op="add">
+          <ident name="x" />
+          <lit kind="float" value="10.0" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="clip">
+    <param name="x" inout="false">
+      <type name="float" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <return>
+        <ternary>
+          <binary op="lt">
+            <ident name="x" />
+            <lit kind="float" value="0.0" />
+          </binary>
+          <lit kind="float" value="0.0" />
+          <ident name="x" />
+        </ternary>
+      </return>
+    </body>
+  </fn>
+  <fn name="hlsl_names">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <call callee="typeid">
+          <arg>
+            <call callee="Texture1D">
+              <arg>
+                <member name="x">
+                  <ident name="dtid" />
+                </member>
+              </arg>
+            </call>
+          </arg>
+        </call>
+      </let>
+      <let name="v">
+        <index>
+          <ident name="points" />
+          <ident name="i" />
+        </index>
+      </let>
+      <assign op="assign">
+        <target>
+          <member name="weight">
+            <ident name="v" />
+          </member>
+        </target>
+        <value>
+          <call callee="clip">
+            <arg>
+              <call callee="log10">
+                <arg>
+                  <call callee="float3x3">
+                    <arg>
+                      <member name="weight">
+                        <ident name="v" />
+                      </member>
+                    </arg>
+                  </call>
+                </arg>
+              </call>
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="points" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <ident name="v" />
+        </value>
+      </assign>
+      <assign op="add">
+        <target>
+          <member name="x">
+            <index>
+              <ident name="pairs" />
+              <ident name="i" />
+            </index>
+          </member>
+        </target>
+        <value>
+          <lit kind="uint" value="1" />
+        </value>
+      </assign>
+      <let name="t">
+        <index>
+          <ident name="pairs" />
+          <binary op="add">
+            <ident name="i" />
+            <lit kind="uint" value="1" />
+          </binary>
+        </index>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <call callee="float4">
+            <arg>
+              <binary op="mul">
+                <member name="position">
+                  <ident name="v" />
+                </member>
+                <call callee="float">
+                  <arg>
+                    <member name="x">
+                      <ident name="t" />
+                    </member>
+                  </arg>
+                </call>
+              </binary>
+            </arg>
+            <arg>
+              <member name="x">
+                <member name="y">
+                  <ident name="t" />
+                </member>
+              </member>
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <exprstmt>
+        <call callee="mark">
+        </call>
+      </exprstmt>
+      <exprstmt>
+        <call callee="Buffer">
+        </call>
+      </exprstmt>
+    </body>
+  </fn>
+  <fn name="mark">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="4" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <body>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <call callee="float4">
+            <arg>
+              <lit kind="float" value="1.0" />
+            </arg>
+            <arg>
+              <lit kind="float" value="2.0" />
+            </arg>
+            <arg>
+              <lit kind="float" value="3.0" />
+            </arg>
+            <arg>
+              <lit kind="float" value="4.0" />
+            </arg>
+          </call>
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="Buffer">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="4" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <body>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="indices" />
+            <lit kind="int" value="3" />
+          </index>
+        </target>
+        <value>
+          <lit kind="uint" value="1" />
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="dot">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="v">
+        <index>
+          <ident name="outp" />
+          <binary op="add">
+            <member name="x">
+              <ident name="dtid" />
+            </member>
+            <lit kind="uint" value="1" />
+          </binary>
+        </index>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <binary op="add">
+              <member name="x">
+                <ident name="dtid" />
+              </member>
+              <lit kind="uint" value="1" />
+            </binary>
+          </index>
+        </target>
+        <value>
+          <call callee="float4">
+            <arg>
+              <call callee="dot">
+                <arg>
+                  <ident name="v" />
+                </arg>
+                <arg>
+                  <ident name="v" />
+                </arg>
+              </call>
+            </arg>
+            <arg>
+              <lit kind="float" value="0.0" />
+            </arg>
+            <arg>
+              <lit kind="float" value="0.0" />
+            </arg>
+            <arg>
+              <lit kind="float" value="1.0" />
+            </arg>
+          </call>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

@@ -1,0 +1,4 @@
+const SCALE: float = 2;
+fn twice(x: float) -> float {
+    return x * 2.0;
+}

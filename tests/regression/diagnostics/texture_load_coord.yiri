@@ -1,0 +1,7 @@
+resource source: texture2d<float4>;
+resource output: buffer<float4>;
+@kernel
+@numthreads(64, 1, 1)
+fn main(@dispatch_id tid: uint3) {
+    output[tid.x] = source.load(float2(0.0, 0.0));
+}

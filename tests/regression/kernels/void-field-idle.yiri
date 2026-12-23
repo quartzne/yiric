@@ -1,0 +1,13 @@
+resource outf: buffer<float>;
+resource empty: buffer<void>;
+
+struct Mark { at: float, gap: void }
+struct Trail { head: Mark, length: float }
+
+fn reach(t: Trail) -> float { return t.length; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outf[d.x] = 1.0;
+}

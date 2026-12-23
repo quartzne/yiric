@@ -1,0 +1,19 @@
+resource out_f: buffer<float>;
+resource cnt: buffer<uint>;
+
+fn probe() -> float {
+    atomic_add(cnt[0], 1u);
+    return 1.0;
+}
+
+const READY: bool = out_f[0] > 0.0 && probe() > 0.5;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let i: uint = 0u;
+    while i < 4u && READY {
+        i = i + 1u;
+    }
+    out_f[d.x] = float(i);
+}

@@ -1,0 +1,7 @@
+struct LibPass { gain: float, world: float4x4 }
+
+fn lib_pair(x: float) -> float[2] {
+    return float[2](x, x);
+}
+
+fn shared_name() -> float { return 1.0; }

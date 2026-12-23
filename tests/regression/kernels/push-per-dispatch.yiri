@@ -1,0 +1,19 @@
+const N = 256u;
+
+struct Pass {
+    index: uint,
+    value: float,
+}
+
+resource out_buf: buffer<float>;
+resource params: push<Pass>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn per_dispatch(@dispatch_id d: uint3) {
+    let i = d.x;
+    if i >= N {
+        return;
+    }
+    out_buf[params.index * N + i] = params.value * float(i) + float(params.index);
+}

@@ -1,0 +1,11 @@
+// (리뷰 batch-09+x3) 닫히지 않은 `/*` 는 경고다 — 예전에는 진단 없이 파일의 나머지를 버렸다. 받던
+// 소스이므로 오류로 바꾸지 않는다: 커널은 예전처럼 컴파일된다.
+resource out_buf: buffer<uint>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_buf[d.x] = 1u;
+}
+
+/* this comment is never closed

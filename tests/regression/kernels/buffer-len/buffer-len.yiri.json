@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "buffer_len",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "buffer_len", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "lights", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 1, "name": "dirs", "kind": "buffer", "stride": 8, "generated": false },
+        { "slot": 2, "name": "counts", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

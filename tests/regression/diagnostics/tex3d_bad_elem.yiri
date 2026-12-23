@@ -1,0 +1,13 @@
+struct Cell {
+    a: float,
+    b: uint,
+}
+
+resource vol: texture3d<Cell>;
+resource values: buffer<float>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn tex3d_bad_elem(@dispatch_id id: uint3) {
+    values[id.x] = 0.0;
+}

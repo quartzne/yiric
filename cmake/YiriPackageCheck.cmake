@@ -1,0 +1,63 @@
+foreach(_v BUILD SOURCE OUT GENERATOR)
+  if("${${_v}}" STREQUAL "")
+    message(FATAL_ERROR "YiriPackageCheck: ${_v} is not set")
+  endif()
+endforeach()
+if("${CONFIG}" STREQUAL "")
+  set(CONFIG Release)
+endif()
+
+function(run_step WHAT EXPECT_OK OUT_TEXT)
+  execute_process(COMMAND ${ARGN} RESULT_VARIABLE _rc OUTPUT_VARIABLE _o ERROR_VARIABLE _e)
+  if(EXPECT_OK AND NOT _rc EQUAL 0)
+    message(FATAL_ERROR "package_consume: ${WHAT} failed (${_rc})\n${_o}\n${_e}")
+  elseif(NOT EXPECT_OK AND _rc EQUAL 0)
+    message(FATAL_ERROR "package_consume: ${WHAT} should have failed\n${_o}\n${_e}")
+  endif()
+  set(${OUT_TEXT} "${_o}\n${_e}" PARENT_SCOPE)
+endfunction()
+
+file(REMOVE_RECURSE "${OUT}")
+file(MAKE_DIRECTORY "${OUT}")
+run_step("installing the devel component" TRUE _t
+  "${CMAKE_COMMAND}" --install "${BUILD}" --config "${CONFIG}" --component devel --prefix "${OUT}/prefix")
+
+set(_configure "${CMAKE_COMMAND}" -G "${GENERATOR}" "-DCMAKE_BUILD_TYPE=${CONFIG}" "-DCMAKE_PREFIX_PATH=${OUT}/prefix"
+  -DCMAKE_DISABLE_FIND_PACKAGE_Vulkan=ON)
+if(NOT "${PLATFORM}" STREQUAL "")
+  list(APPEND _configure -A "${PLATFORM}")
+endif()
+if(NOT "${TOOLSET}" STREQUAL "")
+  list(APPEND _configure -T "${TOOLSET}")
+endif()
+if(NOT "${CXX}" STREQUAL "")
+  list(APPEND _configure "-DCMAKE_CXX_COMPILER=${CXX}")
+endif()
+
+run_step("configuring samples/host-plan against the package" TRUE _t
+  ${_configure} -S "${SOURCE}/samples/host-plan" -B "${OUT}/sample")
+run_step("building samples/host-plan" TRUE _t
+  "${CMAKE_COMMAND}" --build "${OUT}/sample" --config "${CONFIG}")
+file(GLOB _exe "${OUT}/sample/yiri_host_plan" "${OUT}/sample/yiri_host_plan.exe"
+  "${OUT}/sample/${CONFIG}/yiri_host_plan" "${OUT}/sample/${CONFIG}/yiri_host_plan.exe")
+list(LENGTH _exe _n)
+if(NOT _n EQUAL 1)
+  message(FATAL_ERROR "package_consume: expected one yiri_host_plan below ${OUT}/sample, found: ${_exe}")
+endif()
+run_step("running yiri_host_plan" TRUE _t "${_exe}" "${SOURCE}/samples/host-plan/fixture.yiri.json" 64)
+if(NOT _t MATCHES "sequence trace_visibility")
+  message(FATAL_ERROR "package_consume: yiri_host_plan printed something else\n${_t}")
+endif()
+
+file(WRITE "${OUT}/need-vk/CMakeLists.txt" "cmake_minimum_required(VERSION 3.20)\nproject(need_vk LANGUAGES CXX)\n\
+find_package(yiri 1.0 CONFIG REQUIRED COMPONENTS manifest runtime_vk)\n")
+run_step("asking for runtime_vk without Vulkan" FALSE _t ${_configure} -S "${OUT}/need-vk" -B "${OUT}/need-vk/build")
+string(REGEX REPLACE "[ \t\r\n]+" " " _t "${_t}")
+if(HAS_VK)
+  set(_want "the component runtime_vk needs Vulkan")
+else()
+  set(_want "this package was built without the component runtime_vk")
+endif()
+if(NOT _t MATCHES "${_want}")
+  message(FATAL_ERROR "package_consume: the reason \"${_want}\" is missing\n${_t}")
+endif()

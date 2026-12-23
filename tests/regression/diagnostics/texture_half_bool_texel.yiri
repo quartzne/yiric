@@ -1,0 +1,15 @@
+resource depth: texture2d<half>;
+resource shade: rwtexture2d<half>;
+resource solid: texture2d<bool>;
+resource dirty: rwtexture2d<bool>;
+resource out_buf: buffer<float>;
+
+@kernel
+@numthreads(8, 8, 1)
+fn k(@dispatch_id d: uint3) {
+    if solid.load(d.xy) {
+        shade[d.xy] = depth.load(d.xy);
+        dirty[d.xy] = true;
+    }
+    out_buf[d.x] = float(depth.load(d.xy));
+}

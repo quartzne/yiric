@@ -1,0 +1,3 @@
+const HALFWAY = DEPTH / 2;
+
+const DEPTH = descend(2);

@@ -1,0 +1,12 @@
+resource outf: buffer<float>;
+
+fn named(label: string, x: float) -> float { return x; }
+fn mixed(a: float, tint: Colour, inout seen: vec<float>) -> float { return a; }
+fn copied(b: buffer<float>, q: ray_query, n: void) -> float { return 1.0; }
+fn title(x: float) -> string { return "x"; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outf[d.x] = 1.0;
+}

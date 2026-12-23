@@ -1,0 +1,33 @@
+struct Pair {
+    a: float3,
+    n: uint,
+}
+
+resource acc: buffer<Pair>;
+resource counts: buffer<uint>;
+
+fn bump(inout x: uint) {
+    x += 1u;
+}
+
+fn grow(inout v: float3, k: float) -> bool {
+    v = v * k;
+    return v.x > 1.0;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let i = d.x;
+    let s = Pair(float3(1.0, 2.0, 3.0), 0u);
+    bump(s.n);
+    let c = 0u;
+    bump(c);
+    bump(counts[i]);
+    s.a.zx = float2(0.5, 0.25);
+    if c > 0u && grow(s.a, 2.0) {
+        s.n += 1u;
+    }
+    acc[i].n = s.n;
+    acc[i].a = s.a;
+}

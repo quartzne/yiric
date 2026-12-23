@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "scale_all",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "scale_all", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "src_vals", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 1, "name": "out_vals", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

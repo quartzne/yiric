@@ -1,0 +1,7 @@
+resource t: texture2d<float4>;
+resource s: sampler;
+@kernel
+@numthreads(8, 8, 1)
+fn k(@dispatch_id d: uint3) {
+    let x = t[uint2(0u, 0u)];
+}

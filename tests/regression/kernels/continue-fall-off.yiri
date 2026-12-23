@@ -1,0 +1,71 @@
+struct Item { next: uint, w: float3 }
+resource items: buffer<Item>;
+resource tex: texture2d<float4>;
+resource outp: buffer<uint>;
+
+fn stride(k: uint) -> uint {
+    switch k & 3u {
+        case 0u:
+            return 1u;
+        case 1u:
+            return 2u;
+        case 2u:
+        case 3u:
+            return 3u;
+    }
+}
+
+fn weight(k: uint) -> uint {
+    if k < 64u {
+        let t = tex.load(uint2(k, 0u));
+        return items[k].next + uint(t.x) + uint(items[k].w.y);
+    }
+}
+
+fn total(k: uint) -> uint {
+    if k < 64u {
+        let s = 1u;
+        for (let i = 0u; i < 3u; i += 1u) { s += items[k + i & 63u].next; }
+        return s;
+    }
+}
+
+fn chain(k: uint) -> uint {
+    let n = k;
+    for (let i = 0u; i < 3u; i += 1u) {
+        n = weight(n) & 63u;
+        if n == 0u { return i; }
+    }
+    if n < 64u { return n; }
+}
+
+fn forgot(k: uint) -> uint {
+    outp[k + 192u] = k;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn continue_fall_off(@dispatch_id dtid: uint3) {
+    let i = dtid.x;
+    let a = 0u;
+    for (let c = i & 3u; c < 20u; c += stride(c + i)) { a += c; }
+    let b = 0u;
+    let n = 0u;
+    for (let c = i & 63u; n < 4u; c = (weight(c) + items[c].next + uint(items[c].w.y) + uint(tex.load(uint2(c, 0u)).z) + uint(tex.load(uint2(n, 0u)).x)) & 63u) {
+        b += c;
+        n += 1u;
+    }
+    let e = 0u;
+    do {
+        e += 1u;
+    } while e < 6u && chain(e + i & 63u) > 2u;
+    let g = 0u;
+    for (let c = i & 63u; g < 300u; c = total(c) & 63u) { g += c + 40u; }
+    let f = 0u;
+    for (let c = 0u; c < 9u; c += forgot(c)) {
+        f += 2u;
+        if i < 64u || f > 6u { break; }
+    }
+    outp[i] = a + b * 1000u;
+    outp[i + 64u] = e + f * 10u + g * 1000u;
+}

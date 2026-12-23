@@ -1,0 +1,26 @@
+struct Surface {
+    albedo: float3,
+    roughness: float,
+}
+
+resource src: buffer<float4>;
+resource dst: buffer<float4>;
+
+const GAIN = 1.5;
+
+fn surface_of(v: float4) -> Surface {
+    return Surface(float3(v.x, v.y, v.z), v.w);
+}
+
+fn tone(s: Surface) -> float3 {
+    return s.albedo * (1.0 - s.roughness) * GAIN;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn xml_roundtrip(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let surf = surface_of(src[idx]);
+    let c = tone(surf);
+    dst[idx] = float4(c.x, c.y, c.z, 1.0);
+}

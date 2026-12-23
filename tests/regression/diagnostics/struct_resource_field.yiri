@@ -1,0 +1,28 @@
+struct Light {
+    dir: float3,
+    count: uint,
+}
+
+struct Scene {
+    exposure: float,
+    lights: buffer<Light>,
+    sun: constant<Light>,
+    pass: push<Light>,
+    albedo: texture2d<float4>,
+    target: rwtexture2d<float4>,
+    fog: texture3d<float>,
+    grid: rwtexture3d<float>,
+    smp: sampler,
+    world: accel,
+    query: ray_query,
+    pair: sampler[2],
+}
+
+resource out_buf: buffer<float>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let s: Scene;
+    out_buf[d.x] = s.exposure;
+}

@@ -1,0 +1,27 @@
+resource counts: buffer<uint>;
+
+@kernel
+@numthreads(8, 1, 1)
+fn for_step_ops(@dispatch_id dtid: uint3) {
+    let add_n = 0u;
+    for (let a = 1u; a < 5u; a += 1u) {
+        add_n += 1u;
+    }
+
+    let sub_n = 0u;
+    for (let s = 16u; s > 0u; s -= 4u) {
+        sub_n += 1u;
+    }
+
+    let mul_n = 0u;
+    for (let m = 1u; m < 64u; m *= 2u) {
+        mul_n += 1u;
+    }
+
+    let div_n = 0u;
+    for (let d = 64u; d > 0u; d /= 4u) {
+        div_n += 1u;
+    }
+
+    counts[dtid.x] = add_n + sub_n * 10u + mul_n * 100u + div_n * 1000u;
+}

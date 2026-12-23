@@ -1,0 +1,14 @@
+resource out_u: buffer<uint>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let n: uint = 0u;
+    for (let i: int = 2.5; i < 4; i++) {
+        n = n + 1u;
+    }
+    for (let j: float = 0; j < 2.0; j += 1.0) {
+        n = n + 1u;
+    }
+    out_u[d.x] = n;
+}

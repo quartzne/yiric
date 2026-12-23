@@ -1,0 +1,7 @@
+module let_host;
+
+fn main() -> int {
+    let bonus;
+    bonus = 40;
+    return bonus;
+}

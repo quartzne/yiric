@@ -1,0 +1,45 @@
+// gate: --opt 0
+resource scene: accel;
+resource src: buffer<uint>;
+resource outp: buffer<uint>;
+
+fn alone(x: uint) -> uint {
+    let q = ray_query();
+    return x + 1u;
+}
+
+fn ignores(x: uint, inout q: ray_query, y: uint) -> uint { return x * y; }
+
+fn hands_on(inout q: ray_query, x: uint) -> uint { return ignores(x, q, 3u); }
+
+fn traces(inout q: ray_query, inout spare: ray_query) -> uint {
+    q.trace(scene, flags: 0u, mask: 0xFFu, ray_make(float3(0.0, 0.0, 0.0), 0.001, float3(0.0, 1.0, 0.0), 100.0));
+    while q.proceed() { }
+    return q.committed() ? 1u : 0u;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn declared_only(@dispatch_id dtid: uint3) {
+    let q = ray_query();
+    let p: ray_query;
+    let r = ray_query();
+    outp[dtid.x] = alone(src[dtid.x]) + hands_on(r, src[dtid.y]);
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn after_return(@dispatch_id dtid: uint3) {
+    let q = ray_query();
+    outp[dtid.x] = src[dtid.x];
+    return;
+    q.trace(scene, flags: 0u, mask: 0xFFu, ray_make(float3(0.0, 0.0, 0.0), 0.001, float3(0.0, 1.0, 0.0), 100.0));
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn one_of_two(@dispatch_id dtid: uint3) {
+    let q = ray_query();
+    let spare = ray_query();
+    outp[dtid.x] = traces(q, spare);
+}

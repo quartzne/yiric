@@ -1,0 +1,37 @@
+resource b: buffer<uint>;
+resource direct: buffer<uint>;
+resource called: buffer<uint>;
+resource viaconst: buffer<uint>;
+resource shadowed: buffer<uint>;
+resource never: buffer<uint>;
+resource o: buffer<uint>;
+
+const LIMIT = viaconst[0];
+
+fn p(x: uint) -> bool { return called[x] > 2u; }
+
+fn unused(x: uint) -> bool { return never[x] > 2u; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn dead_loop(@dispatch_id d: uint3) {
+    let r = b[d.x];
+    o[d.x] = r;
+    return;
+    do {
+        r += 5u;
+        if r > 9u { break; } else { return; }
+    } while r < 4u && p(r);
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn dead_cond(@dispatch_id d: uint3) {
+    let r = b[d.x];
+    let shadowed = 3u;
+    do {
+        r += 5u;
+        break;
+    } while direct[r] > LIMIT + shadowed;
+    o[d.x] = r;
+}

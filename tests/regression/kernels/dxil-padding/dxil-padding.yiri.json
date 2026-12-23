@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "pad_probe",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "pad_probe", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "parts", "kind": "buffer", "stride": 32, "generated": false },
+        { "slot": 2, "name": "outs", "kind": "buffer", "stride": 56, "generated": false },
+        { "slot": 3, "name": "out_f", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

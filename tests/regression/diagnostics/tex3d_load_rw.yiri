@@ -1,0 +1,8 @@
+resource vol: rwtexture3d<float4>;
+resource values: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn tex3d_load_rw(@dispatch_id id: uint3) {
+    values[id.x] = vol.load(int3(0, 0, 0));
+}

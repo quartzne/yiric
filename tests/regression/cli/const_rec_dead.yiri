@@ -1,0 +1,22 @@
+resource outi: buffer<int>;
+
+const DEAD = g(1);
+const TAIL = h(1);
+
+fn g(x: int) -> int {
+    if false {
+        return DEAD;
+    }
+    return x + 1;
+}
+
+fn h(x: int) -> int {
+    return x + 2;
+    outi[1] = TAIL;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outi[d.x] = DEAD + TAIL;
+}

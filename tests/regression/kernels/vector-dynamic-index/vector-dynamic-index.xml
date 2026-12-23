@@ -1,0 +1,241 @@
+<yiri version="1.0">
+  <struct name="Params">
+    <field name="axis_w">
+      <type name="float4" />
+    </field>
+    <field name="tint">
+      <type name="float3" />
+    </field>
+    <field name="gain">
+      <type name="float" />
+    </field>
+  </struct>
+  <resource name="params">
+    <type name="constant">
+      <type name="Params" />
+    </type>
+  </resource>
+  <resource name="vecs">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="tex">
+    <type name="rwtexture2d">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="dst">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <fn name="by_ternary">
+    <param name="v" inout="false">
+      <type name="float3" />
+    </param>
+    <param name="k" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <return>
+        <ternary>
+          <binary op="eq">
+            <ident name="k" />
+            <lit kind="uint" value="0" />
+          </binary>
+          <member name="x">
+            <ident name="v" />
+          </member>
+          <ternary>
+            <binary op="eq">
+              <ident name="k" />
+              <lit kind="uint" value="1" />
+            </binary>
+            <member name="y">
+              <ident name="v" />
+            </member>
+            <member name="z">
+              <ident name="v" />
+            </member>
+          </ternary>
+        </ternary>
+      </return>
+    </body>
+  </fn>
+  <fn name="vector_index">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="d" />
+        </member>
+      </let>
+      <let name="k">
+        <binary op="mod">
+          <ident name="i" />
+          <lit kind="uint" value="3" />
+        </binary>
+      </let>
+      <let name="n">
+        <call callee="normalize">
+          <arg>
+            <call callee="float3">
+              <arg>
+                <lit kind="float" value="1.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="2.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="2.0" />
+              </arg>
+            </call>
+          </arg>
+        </call>
+      </let>
+      <let name="v">
+        <call callee="float3">
+          <arg>
+            <lit kind="float" value="4.0" />
+          </arg>
+          <arg>
+            <lit kind="float" value="5.0" />
+          </arg>
+          <arg>
+            <lit kind="float" value="6.0" />
+          </arg>
+        </call>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="v" />
+            <ident name="k" />
+          </index>
+        </target>
+        <value>
+          <index>
+            <ident name="n" />
+            <ident name="k" />
+          </index>
+        </value>
+      </assign>
+      <assign op="add">
+        <target>
+          <index>
+            <index>
+              <ident name="vecs" />
+              <ident name="i" />
+            </index>
+            <ident name="k" />
+          </index>
+        </target>
+        <value>
+          <index>
+            <member name="axis_w">
+              <ident name="params" />
+            </member>
+            <ident name="k" />
+          </index>
+        </value>
+      </assign>
+      <let name="c">
+        <call callee="uint2">
+          <arg>
+            <ident name="i" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="0" />
+          </arg>
+        </call>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <index>
+              <ident name="tex" />
+              <ident name="c" />
+            </index>
+            <ident name="k" />
+          </index>
+        </target>
+        <value>
+          <index>
+            <member name="tint">
+              <ident name="params" />
+            </member>
+            <ident name="k" />
+          </index>
+        </value>
+      </assign>
+      <let name="sw">
+        <index>
+          <member name="zyx">
+            <ident name="v" />
+          </member>
+          <ident name="k" />
+        </index>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="dst" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <binary op="add">
+                <binary op="add">
+                  <index>
+                    <ident name="v" />
+                    <ident name="k" />
+                  </index>
+                  <ident name="sw" />
+                </binary>
+                <call callee="by_ternary">
+                  <arg>
+                    <ident name="v" />
+                  </arg>
+                  <arg>
+                    <ident name="k" />
+                  </arg>
+                </call>
+              </binary>
+              <index>
+                <ident name="v" />
+                <lit kind="int" value="2" />
+              </index>
+            </binary>
+            <binary op="mul">
+              <index>
+                <index>
+                  <ident name="tex" />
+                  <ident name="c" />
+                </index>
+                <lit kind="int" value="3" />
+              </index>
+              <member name="gain">
+                <ident name="params" />
+              </member>
+            </binary>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

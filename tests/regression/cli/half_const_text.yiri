@@ -1,0 +1,11 @@
+resource outh: buffer<half>;
+resource outf: buffer<float>;
+
+const H: half = 50001;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outh[d.x] = H;
+    outf[d.x] = float(H);
+}

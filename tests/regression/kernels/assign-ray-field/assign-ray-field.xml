@@ -1,0 +1,86 @@
+<yiri version="1.0">
+  <resource name="out_buf">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="r">
+        <call callee="ray_make">
+          <arg>
+            <call callee="float3">
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+            </call>
+          </arg>
+          <arg>
+            <lit kind="float" value="0.001" />
+          </arg>
+          <arg>
+            <call callee="float3">
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="1.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+            </call>
+          </arg>
+          <arg>
+            <lit kind="float" value="1000.0" />
+          </arg>
+        </call>
+      </let>
+      <assign op="assign">
+        <target>
+          <member name="y">
+            <member name="origin">
+              <ident name="r" />
+            </member>
+          </member>
+        </target>
+        <value>
+          <lit kind="float" value="1000.0" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out_buf" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <member name="y">
+            <member name="origin">
+              <ident name="r" />
+            </member>
+          </member>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

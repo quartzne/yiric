@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "texture_size",
+      "schedule": "megakernel",
+      "numthreads": [8, 8, 1],
+      "stages": [
+        { "entry": "texture_size", "dispatch": "extent", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "src", "kind": "texture2d", "generated": false },
+        { "slot": 1, "name": "samp", "kind": "sampler", "generated": false },
+        { "slot": 2, "name": "mask", "kind": "texture2d", "format": "r16_uint", "generated": false },
+        { "slot": 3, "name": "dst", "kind": "rwtexture2d", "format": "rgba16_float", "generated": false }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+const W = float[2](1.0, 2.0);
+resource result: buffer<float>;
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    W[d.x % 2u] = 3.0;
+    result[d.x] = W[0];
+}

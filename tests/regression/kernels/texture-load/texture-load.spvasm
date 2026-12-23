@@ -1,0 +1,76 @@
+; entry texture_load
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 47
+; Schema: 0
+               OpCapability Shader
+               OpCapability StorageImageExtendedFormats
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %17 "texture_load" %4 %8 %13 %16
+               OpExecutionMode %17 LocalSize 8 8 1
+               OpName %4 "source"
+               OpName %8 "flags"
+               OpName %11 "buffer<f32x4>"
+               OpName %13 "output"
+               OpName %16 "dispatch_id"
+               OpName %17 "texture_load"
+               OpDecorate %4 Binding 0
+               OpDecorate %4 DescriptorSet 0
+               OpDecorate %8 Binding 1
+               OpDecorate %8 DescriptorSet 0
+               OpDecorate %10 ArrayStride 16
+               OpDecorate %11 Block
+               OpMemberDecorate %11 0 Offset 0
+               OpDecorate %13 Binding 2
+               OpDecorate %13 DescriptorSet 0
+               OpDecorate %16 BuiltIn GlobalInvocationId
+          %1 = OpTypeFloat 32
+          %2 = OpTypeImage %1 2D 2 0 0 1 Rgba16f
+          %3 = OpTypePointer UniformConstant %2
+          %4 = OpVariable %3 UniformConstant
+          %5 = OpTypeInt 32 0
+          %6 = OpTypeImage %5 2D 2 0 0 1 R16ui
+          %7 = OpTypePointer UniformConstant %6
+          %8 = OpVariable %7 UniformConstant
+          %9 = OpTypeVector %1 4
+         %10 = OpTypeRuntimeArray %9
+         %11 = OpTypeStruct %10
+         %12 = OpTypePointer StorageBuffer %11
+         %13 = OpVariable %12 StorageBuffer
+         %14 = OpTypeVector %5 3
+         %15 = OpTypePointer Input %14
+         %16 = OpVariable %15 Input
+         %19 = OpTypeVoid
+         %20 = OpTypeFunction %19
+         %23 = OpTypeInt 32 1
+         %27 = OpTypeVector %23 2
+         %30 = OpConstant %23 0
+         %32 = OpTypeVector %5 2
+         %35 = OpTypeVector %5 4
+         %39 = OpConstant %1 0
+         %42 = OpConstant %5 8
+         %45 = OpTypePointer StorageBuffer %9
+         %17 = OpFunction %19 None %20
+         %18 = OpLabel
+         %21 = OpLoad %14 %16
+         %22 = OpCompositeExtract %5 %21 0
+         %24 = OpBitcast %23 %22
+         %25 = OpCompositeExtract %5 %21 1
+         %26 = OpBitcast %23 %25
+         %28 = OpCompositeConstruct %27 %24 %26
+         %29 = OpLoad %2 %4
+         %31 = OpImageFetch %9 %29 %28 Lod %30
+         %33 = OpCompositeConstruct %32 %22 %25
+         %34 = OpLoad %6 %8
+         %36 = OpImageFetch %35 %34 %33 Lod %30
+         %37 = OpCompositeExtract %5 %36 0
+         %38 = OpConvertUToF %1 %37
+         %40 = OpCompositeConstruct %9 %38 %39 %39 %39
+         %41 = OpFAdd %9 %31 %40
+         %43 = OpIMul %5 %25 %42
+         %44 = OpIAdd %5 %43 %22
+         %46 = OpAccessChain %45 %13 %30 %44
+               OpStore %46 %41
+               OpReturn
+               OpFunctionEnd

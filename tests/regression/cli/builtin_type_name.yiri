@@ -1,0 +1,20 @@
+resource scene: accel;
+resource out_f: buffer<float>;
+
+fn float3(x: float, y: float, z: float) -> float { return x + 100.0; }
+fn uint(x: float) -> float { return x + 200.0; }
+fn ray_query() -> float { return 300.0; }
+
+fn ray(x: float) -> float { return x + 400.0; }
+fn half(x: float) -> float { return x + 500.0; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let v = float3(1.0, 2.0, 3.0);
+    let n = uint(2.5);
+    let q = ray_query();
+    q.trace(scene, flags: 0u, mask: 0xFFu, ray_make(v, 0.0, v, 1.0));
+    while q.proceed() { }
+    out_f[n] = ray(v.x) + half(v.y);
+}

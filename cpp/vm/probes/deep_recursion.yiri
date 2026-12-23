@@ -1,0 +1,14 @@
+module deep_recursion;
+
+fn f(n: int) -> int {
+    if n == 0 {
+        return 0;
+    }
+    return 1 + f(n - 1);
+}
+
+fn main() -> int {
+    let a = args();
+    print(int_to_str(f(parse_int(a[1]))) + "\n");
+    return 0;
+}

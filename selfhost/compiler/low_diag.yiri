@@ -1,0 +1,121 @@
+module low_diag;
+
+import util;
+import parser;
+import diagnostics;
+
+struct LowDiag {
+    item: int,
+    at: int,
+    part: string,
+    sev: string,
+    msg: string,
+}
+
+fn low_put(inout ds: vec<LowDiag>, item: int, at: int, part: string, sev: string, msg: string) {
+    let i: int = 0;
+    while i < ds.len() {
+        if ds[i].item == item && ds[i].at == at && ds[i].part == part && ds[i].msg == msg { return; }
+        i = i + 1;
+    }
+    ds.push(LowDiag(item, at, part, sev, msg));
+}
+
+fn low_report(path: string, src: string, inout sm: SrcMap, inout u: Unit, inout ds: vec<LowDiag>, inout warns: int) -> int {
+    let errs: int = 0;
+    let no_notes: vec<string> = vec_new();
+    let mapped: bool = srcmap_items(sm) == u.items.len();
+    let fi: vec<int> = vec_new();
+    let ats: vec<int> = vec_new();
+    let ord: vec<int> = vec_new();
+    let i: int = 0;
+    while i < ds.len() {
+        let it: int = ds[i].item;
+        let k: int = 0 - 1;
+        if it >= 0 && mapped { k = srcmap_file(sm, it); }
+        let at: int = ds[i].at;
+        if at < 0 && it >= 0 { at = low_decl_at(u.items[it], ds[i].part); }
+        if at < 0 { at = 0; }
+        fi.push(k);
+        ats.push(at);
+        let j: int = ord.len();
+        let seen: bool = false;
+        let q: int = 0;
+        while q < ord.len() {
+            if fi[ord[q]] == k {
+                seen = true;
+                j = q + 1;
+            }
+            q = q + 1;
+        }
+        while seen && j > 0 && fi[ord[j - 1]] == k && ats[ord[j - 1]] > at { j = j - 1; }
+        ord.push(i);
+        q = ord.len() - 1;
+        while q > j {
+            ord[q] = ord[q - 1];
+            q = q - 1;
+        }
+        ord[j] = i;
+        i = i + 1;
+    }
+    let n: int = 0;
+    while n < ord.len() {
+        let d: int = ord[n];
+        let f: int = fi[d];
+        if f >= 0 {
+            emit_diag_full(sm.paths[f], sm.srcs[f], ats[d], 0 - 1, ds[d].sev, ds[d].msg, sm.chains[f], no_notes);
+        } else {
+            emit_diag_full(path, src, ats[d], 0 - 1, ds[d].sev, ds[d].msg, "", no_notes);
+        }
+        if ds[d].sev == "error" { errs = errs + 1; } else { warns = warns + 1; }
+        n = n + 1;
+    }
+    return errs;
+}
+
+struct LowCtx {
+    path: string,
+    src: string,
+    sm: SrcMap,
+    warns: int,
+    deny: bool,
+}
+
+fn low_stop(inout x: LowCtx, inout u: Unit, inout errs: vec<LowDiag>, inout ws: vec<LowDiag>) -> bool {
+    low_report(x.path, x.src, x.sm, u, ws, x.warns);
+    let n: int = low_report(x.path, x.src, x.sm, u, errs, x.warns);
+    if n == 0 && !(x.deny && x.warns > 0) { return false; }
+    eprint("yiric: " + int_to_str(n) + " error(s), " + int_to_str(x.warns) + " warning(s)\n");
+    return true;
+}
+
+fn low_drop_items(inout sm: SrcMap, inout before: Unit, inout after: Unit) {
+    if before.items.len() == after.items.len() || srcmap_items(sm) != before.items.len() { return; }
+    let i: int = 0;
+    let j: int = 0;
+    let k: int = 0;
+    while k < sm.ends.len() {
+        while i < sm.ends[k] {
+            if j < after.items.len() && after.items[j].kind == before.items[i].kind && after.items[j].name == before.items[i].name {
+                j = j + 1;
+            }
+            i = i + 1;
+        }
+        sm.ends[k] = j;
+        k = k + 1;
+    }
+}
+
+fn low_decl_at(inout it: Item, part: string) -> int {
+    let i: int = 0;
+    while part != "" && i < it.fields.len() {
+        if it.fields[i].name == part { return it.fields[i].at; }
+        i = i + 1;
+    }
+    i = 0;
+    while part != "" && i < it.func.params.len() {
+        if it.func.params[i].name == part { return it.func.params[i].at; }
+        i = i + 1;
+    }
+    return it.at;
+}

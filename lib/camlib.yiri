@@ -1,0 +1,39 @@
+struct CameraParams {
+    eye: float4,
+    forward: float4,
+    rightv: float4,
+    up: float4,
+    params: float4,
+    prev_eye: float4,
+    prev_forward: float4,
+    prev_rightv: float4,
+    prev_up: float4,
+    prev_params: float4,
+    tuning: float4,
+    tuning2: float4,
+}
+
+fn oct_encode(n: float3) -> float2 {
+    let a = abs(n.x) + abs(n.y) + abs(n.z);
+    let px = n.x / a;
+    let py = n.y / a;
+    if n.z < 0.0 {
+        let fx = (1.0 - abs(py)) * (px >= 0.0 ? 1.0 : -1.0);
+        let fy = (1.0 - abs(px)) * (py >= 0.0 ? 1.0 : -1.0);
+        return float2(fx, fy);
+    }
+    return float2(px, py);
+}
+
+fn oct_decode(e: float2) -> float3 {
+    let z = 1.0 - abs(e.x) - abs(e.y);
+    let x = e.x;
+    let y = e.y;
+    if z < 0.0 {
+        let fx = (1.0 - abs(y)) * (x >= 0.0 ? 1.0 : -1.0);
+        let fy = (1.0 - abs(x)) * (y >= 0.0 ? 1.0 : -1.0);
+        x = fx;
+        y = fy;
+    }
+    return normalize(float3(x, y, z));
+}

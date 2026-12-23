@@ -1,0 +1,25 @@
+resource vol: texture3d<float4, rgba16_float>;
+resource ids: texture3d<uint, r32_uint>;
+resource density: rwtexture3d<float, r32_float>;
+resource scratch: rwtexture3d<float4>;
+resource result: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn texture3d_load(@dispatch_id id: uint3) {
+    let n = density.size();
+    let i = id.x;
+    if i >= n.x * n.y * n.z {
+        return;
+    }
+    let p = uint3(i % n.x, (i / n.x) % n.y, i / (n.x * n.y));
+    let vs = vol.size();
+    let q = int3(int(min(p.x, vs.x - 1u)), int(min(p.y, vs.y - 1u)), int(min(p.z, vs.z - 1u)));
+    let a = vol.load(q);
+    let k = ids.load(min(p, ids.size() - uint3(1u, 1u, 1u)));
+    density[p] = a.w * float(k);
+    density[p] += 1.0;
+    let old = scratch[q];
+    scratch[p] = old + a;
+    result[i] = float4(density[p], float(n.x), float(n.y), float(n.z));
+}

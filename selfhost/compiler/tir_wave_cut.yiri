@@ -1,0 +1,2346 @@
+module tir_wave_cut;
+
+import util;
+import parser;
+import tir;
+import tir_opt_core;
+import tir_spv_ty;
+import low_diag;
+
+const TWI_BLOCK = 1;
+const TWI_SEL = 2;
+const TWI_LOOP = 3;
+
+const TWCS_UNKNOWN = 0;
+const TWCS_HIT_THEN = 1;
+const TWCS_MISS_THEN = 2;
+const TWCS_COMB_HIT = 3;
+const TWCS_COMB_MISS = 4;
+
+struct TWSlice {
+    kfn: int,
+    item: int,
+    name: string,
+    material: bool,
+    kb: int,
+    bounces: int,
+    never: bool,
+    lh: int,
+    lx: int,
+    lc: int,
+    body: int,
+    carried: bool,
+    guard: int,
+    gmerge: int,
+    hc: int,
+    hmerge: int,
+    thit: int,
+    tmiss: int,
+    cutb: int,
+    cutb2: int,
+    hitv: int,
+    skv: int,
+    hitname: string,
+    skname: string,
+    proceed: int,
+    vname: vec<string>,
+    vsplit: vec<bool>,
+    skip: vec<bool>,
+    pvars: vec<int>,
+    ovars: vec<int>,
+    oglobs: vec<int>,
+    uname: vec<string>,
+    uty: vec<int>,
+    ukey: map<int>,
+    plu: vec<int>,
+    plv: vec<int>,
+    plp: vec<int>,
+    vpkey: map<int>,
+    fu: vec<int>,
+    fpro: vec<bool>,
+    gen_load: vec<bool>,
+    gen_store: vec<bool>,
+    shade_load: vec<bool>,
+    shade_store: vec<bool>,
+    fused_load: vec<bool>,
+    fused_store: vec<bool>,
+    resolve_load: vec<bool>,
+    fvar: vec<int>,
+    fpart: vec<int>,
+    errs: vec<LowDiag>,
+    live: bool,
+    falive: int,
+    lsplit: vec<bool>,
+    lbi: vec<int>,
+    lbl: vec<int>,
+    lb_use: vec<bool>,
+    lb_kill: vec<bool>,
+    lb_mdef: vec<bool>,
+    lv_h: vec<bool>,
+    lv_x: vec<bool>,
+    lv_p: vec<bool>,
+    lu_inv: vec<bool>,
+    lu_param: vec<bool>,
+    lu_item: vec<bool>,
+    lu_field: vec<int>,
+    lu_remat: vec<bool>,
+    lu_rdef: vec<int>,
+    lx_key: vec<int>,
+    lx_to: vec<int>,
+    lx_ws: vec<bool>,
+    early_ret: bool,
+    warns: vec<LowDiag>,
+}
+
+fn tw_slice_new(kfn: int, item: int, name: string) -> TWSlice {
+    return TWSlice(kfn, item, name, false, 8, 0, false,
+                   0 - 1, 0 - 1, 0 - 1, 0 - 1, false,
+                   0 - 1, 0 - 1,
+                   0 - 1, 0 - 1, 0 - 1, 0 - 1,
+                   0 - 1, 0 - 1, 0 - 1, 0 - 1, "h", "", 0 - 1,
+                   vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(),
+                   vec_new(), vec_new(), map_new(), vec_new(), vec_new(), vec_new(), map_new(),
+                   vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(),
+                   vec_new(), vec_new(), vec_new(),
+                   false, 0,
+                   vec_new(), vec_new(), vec_new(),
+                   vec_new(), vec_new(), vec_new(),
+                   vec_new(), vec_new(), vec_new(),
+                   vec_new(), vec_new(), vec_new(),
+                   vec_new(), vec_new(), vec_new(),
+                   vec_new(), vec_new(), vec_new(),
+                   false, vec_new());
+}
+
+fn tw_bools(n: int) -> vec<bool> {
+    let out: vec<bool> = vec_new();
+    let i: int = 0;
+    while i < n {
+        out.push(false);
+        i = i + 1;
+    }
+    return out;
+}
+
+fn tw_strs(n: int) -> vec<string> {
+    let out: vec<string> = vec_new();
+    let i: int = 0;
+    while i < n {
+        out.push("");
+        i = i + 1;
+    }
+    return out;
+}
+
+fn tw_err(inout sl: TWSlice, at: int, msg: string) {
+    low_put(sl.errs, sl.item, at, "", "error", msg);
+}
+
+fn tw_warn(inout sl: TWSlice, at: int, msg: string) {
+    low_put(sl.warns, sl.item, at, "", "warning", msg);
+}
+
+fn tw_term(inout m: TMod, b: int) -> int {
+    return topt_term(m, b);
+}
+
+fn tw_is_sc(inout m: TMod, b: int) -> bool {
+    if m.blks[b].hdr != THDR_SELECTION { return false; }
+    let mg: int = m.blks[b].merge;
+    if mg < 0 { return false; }
+    let x: int = m.blks[mg].first;
+    return x >= 0 && m.insts[x].op == TOP_PHI;
+}
+
+fn tw_spine(inout m: TMod, start: int, inout stops: vec<bool>, inout kinds: vec<int>, inout blks: vec<int>) {
+    let b: int = start;
+    let guard: int = 0;
+    while b >= 0 && !stops[b] {
+        guard = guard + 1;
+        if guard > 100000 { return; }
+        let h: int = m.blks[b].hdr;
+        if h == THDR_LOOP {
+            kinds.push(TWI_LOOP);
+            blks.push(b);
+            b = m.blks[b].merge;
+            continue;
+        }
+        kinds.push(TWI_BLOCK);
+        blks.push(b);
+        let t: int = tw_term(m, b);
+        if t < 0 { return; }
+        if h == THDR_SELECTION {
+            let mg: int = m.blks[b].merge;
+            if tw_is_sc(m, b) {
+                let was: bool = stops[mg];
+                stops[mg] = true;
+                if m.insts[t].a != mg { tw_spine(m, m.insts[t].a, stops, kinds, blks); }
+                if m.insts[t].b != mg { tw_spine(m, m.insts[t].b, stops, kinds, blks); }
+                stops[mg] = was;
+            } else {
+                kinds.push(TWI_SEL);
+                blks.push(b);
+            }
+            b = mg;
+            continue;
+        }
+        if m.insts[t].op == TOP_BR {
+            b = m.insts[t].a;
+            continue;
+        }
+        return;
+    }
+}
+
+fn tw_construct(inout m: TMod, hdr: int, inout stops: vec<bool>) -> vec<int> {
+    let out: vec<int> = vec_new();
+    let seen: vec<bool> = tw_bools(m.blks.len());
+    let mg: int = m.blks[hdr].merge;
+    seen[hdr] = true;
+    out.push(hdr);
+    let wi: int = 0;
+    while wi < out.len() {
+        let b: int = out[wi];
+        let ss: vec<int> = tir_succs(m, b);
+        let k: int = 0;
+        while k < ss.len() {
+            let s: int = ss[k];
+            if s >= 0 && s != mg && !seen[s] && !stops[s] {
+                seen[s] = true;
+                out.push(s);
+            }
+            k = k + 1;
+        }
+        wi = wi + 1;
+    }
+    return out;
+}
+
+fn tw_blocks_have(inout m: TMod, inout bl: vec<int>, op: int) -> bool {
+    let i: int = 0;
+    while i < bl.len() {
+        let x: int = m.blks[bl[i]].first;
+        while x >= 0 {
+            if m.insts[x].op == op { return true; }
+            x = m.insts[x].next;
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn tw_block_count(inout m: TMod, b: int, op: int) -> int {
+    let n: int = 0;
+    let x: int = m.blks[b].first;
+    while x >= 0 {
+        if m.insts[x].op == op { n = n + 1; }
+        x = m.insts[x].next;
+    }
+    return n;
+}
+
+fn tw_order_into(inout m: TMod, start: int, inout stops: vec<bool>, inout seen: vec<bool>, inout out: vec<int>, skip_hdr: int) {
+    let b: int = start;
+    while b >= 0 && !stops[b] && !seen[b] {
+        seen[b] = true;
+        if b == skip_hdr {
+            b = m.blks[b].merge;
+            continue;
+        }
+        out.push(b);
+        let t: int = tw_term(m, b);
+        if t < 0 { return; }
+        let h: int = m.blks[b].hdr;
+        if h == THDR_SELECTION || h == THDR_LOOP {
+            let mg: int = m.blks[b].merge;
+            let was: bool = stops[mg];
+            stops[mg] = true;
+            let ss: vec<int> = tir_succs(m, b);
+            let k: int = 0;
+            while k < ss.len() {
+                tw_order_into(m, ss[k], stops, seen, out, skip_hdr);
+                k = k + 1;
+            }
+            stops[mg] = was;
+            b = mg;
+            continue;
+        }
+        let ss2: vec<int> = tir_succs(m, b);
+        if ss2.len() == 0 { return; }
+        let j: int = 0;
+        while j + 1 < ss2.len() {
+            tw_order_into(m, ss2[j], stops, seen, out, skip_hdr);
+            j = j + 1;
+        }
+        b = ss2[ss2.len() - 1];
+    }
+}
+
+fn tw_order(inout m: TMod, start: int, inout stops: vec<bool>, skip_hdr: int) -> vec<int> {
+    let out: vec<int> = vec_new();
+    if start < 0 { return out; }
+    let seen: vec<bool> = tw_bools(m.blks.len());
+    tw_order_into(m, start, stops, seen, out, skip_hdr);
+    return out;
+}
+
+fn tw_stops(inout m: TMod, list: vec<int>) -> vec<bool> {
+    let s: vec<bool> = tw_bools(m.blks.len());
+    let i: int = 0;
+    while i < list.len() {
+        if list[i] >= 0 && list[i] < s.len() { s[list[i]] = true; }
+        i = i + 1;
+    }
+    return s;
+}
+
+fn tw_fn_ann(inout f: Func, name: string) -> int {
+    let i: int = 0;
+    while i < f.anns.len() {
+        if f.anns[i].name == name { return i; }
+        i = i + 1;
+    }
+    return 0 - 1;
+}
+
+fn tw_ann_arg(inout f: Func, key: string, fallback: string) -> string {
+    let ai: int = tw_fn_ann(f, "wavefront");
+    if ai < 0 { return fallback; }
+    let i: int = 0;
+    while i < f.anns[ai].args.len() {
+        if f.anns[ai].args[i].key == key {
+            if f.anns[ai].args[i].litk == LIT_STR { return f.anns[ai].args[i].s; }
+            return int_to_str(f.anns[ai].args[i].u);
+        }
+        i = i + 1;
+    }
+    return fallback;
+}
+
+fn tw_ann_int(inout f: Func, key: string, fallback: int) -> int {
+    let ai: int = tw_fn_ann(f, "wavefront");
+    if ai < 0 { return fallback; }
+    let i: int = 0;
+    while i < f.anns[ai].args.len() {
+        if f.anns[ai].args[i].key == key { return f.anns[ai].args[i].u; }
+        i = i + 1;
+    }
+    return fallback;
+}
+
+fn tw_nt(inout f: Func, idx: int) -> int {
+    let i: int = 0;
+    while i < f.anns.len() {
+        if f.anns[i].name == "numthreads" {
+            if idx < f.anns[i].args.len() { return f.anns[i].args[idx].u; }
+        }
+        i = i + 1;
+    }
+    if idx == 0 { return 64; }
+    return 1;
+}
+
+fn tw_is_kernel(inout f: Func) -> bool {
+    return tw_fn_ann(f, "kernel") >= 0;
+}
+
+fn tw_is_wave(inout f: Func) -> bool {
+    return tw_fn_ann(f, "wavefront") >= 0;
+}
+
+fn tw_is_material(inout f: Func) -> bool {
+    return tw_ann_arg(f, "sort", "none") == "material";
+}
+
+struct TWNames {
+    glob: map<int>,
+    taken: map<int>,
+    env: vec<string>,
+    en: int,
+    keys: map<int>,
+    emitted: vec<string>,
+    pnames: vec<string>,
+    skkeys: map<int>,
+}
+
+fn twn_live(inout nm: TWNames, name: string) -> bool {
+    let i: int = 0;
+    while i < nm.en {
+        if nm.env[i] == name { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn twn_fresh(inout nm: TWNames, name: string) -> string {
+    let k: int = 1;
+    while k < 4096 {
+        let cand: string = name + "_" + int_to_str(k);
+        if !nm.glob.has(cand) && !nm.taken.has(cand) { return cand; }
+        k = k + 1;
+    }
+    return name;
+}
+
+fn twn_declare(inout nm: TWNames, name: string) -> string {
+    let em: string = name;
+    if twn_live(nm, name) || nm.glob.has(name) { em = twn_fresh(nm, name); }
+    nm.taken.set(em, 1);
+    if nm.en < nm.env.len() {
+        nm.env[nm.en] = name;
+    } else {
+        nm.env.push(name);
+    }
+    nm.en = nm.en + 1;
+    return em;
+}
+
+fn twn_has_ann(inout anns: vec<string>, name: string) -> bool {
+    let i: int = 0;
+    while i < anns.len() {
+        if anns[i] == name { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn twn_walk(inout nm: TWNames, inout sts: vec<Stmt>) {
+    let i: int = 0;
+    while i < sts.len() {
+        let k: int = sts[i].kind;
+        if k == ST_LET || k == ST_CONST {
+            let em: string = twn_declare(nm, sts[i].name);
+            let key: string = int_to_str(sts[i].start) + ":" + sts[i].name;
+            nm.keys.set(key, nm.emitted.len());
+            nm.emitted.push(em);
+            if k == ST_LET && twn_has_ann(sts[i].anns, "sort_key") { nm.skkeys.set(key, 1); }
+        }
+        if k == ST_IF {
+            let mark: int = nm.en;
+            twn_walk(nm, sts[i].body);
+            nm.en = mark;
+            twn_walk(nm, sts[i].else_b);
+            nm.en = mark;
+        }
+        if k == ST_WHILE {
+            let mark2: int = nm.en;
+            twn_walk(nm, sts[i].body);
+            nm.en = mark2;
+        }
+        if k == ST_FOR {
+            let mark3: int = nm.en;
+            twn_walk(nm, sts[i].init);
+            twn_walk(nm, sts[i].body);
+            twn_walk(nm, sts[i].step);
+            nm.en = mark3;
+        }
+        if k == ST_SWITCH || k == ST_DO { twn_walk_v11(nm, sts[i]); }
+        i = i + 1;
+    }
+}
+
+fn twn_walk_v11(inout nm: TWNames, inout st: Stmt) {
+    if st.kind == ST_DO {
+        let mark: int = nm.en;
+        twn_walk(nm, st.body);
+        nm.en = mark;
+        return;
+    }
+    let j: int = 0;
+    while j < st.body.len() {
+        let mark2: int = nm.en;
+        twn_walk(nm, st.body[j].body);
+        nm.en = mark2;
+        j = j + 1;
+    }
+}
+
+fn tw_old_names(inout m: TMod, inout u: Unit, fitem: int, inout sl: TWSlice) {
+    let nm: TWNames = TWNames(map_new(), map_new(), vec_new(), 0, map_new(), vec_new(), vec_new(), map_new());
+    let i: int = 0;
+    while i < u.items.len() {
+        let k: int = u.items[i].kind;
+        if k == IT_RES || k == IT_CONST || k == IT_FN { nm.glob.set(u.items[i].name, 1); }
+        if k == IT_FN { nm.glob.set(u.items[i].func.name, 1); }
+        if k == IT_STRUCT && u.items[i].fields.len() > 0 { nm.glob.set(u.items[i].name, 1); }
+        i = i + 1;
+    }
+    let p: int = 0;
+    while p < u.items[fitem].func.params.len() {
+        let pe: string = twn_declare(nm, u.items[fitem].func.params[p].name);
+        nm.pnames.push(pe);
+        p = p + 1;
+    }
+    twn_walk(nm, u.items[fitem].func.body);
+    sl.vname = tw_strs(m.insts.len());
+    let x: int = m.blks[m.fns[sl.kfn].bfirst].first;
+    while x >= 0 {
+        if m.insts[x].op == TOP_VAR {
+            let n: string = m.insts[x].name;
+            if m.insts[x].src < 0 {
+                let q: int = 0;
+                while q < u.items[fitem].func.params.len() {
+                    if u.items[fitem].func.params[q].name == n { sl.vname[x] = nm.pnames[q]; }
+                    q = q + 1;
+                }
+            } else {
+                let key: string = int_to_str(m.insts[x].src) + ":" + n;
+                if nm.keys.has(key) {
+                    sl.vname[x] = nm.emitted[nm.keys.get(key)];
+                    if nm.skkeys.has(key) && sl.skv < 0 { sl.skv = x; }
+                }
+            }
+        }
+        x = m.insts[x].next;
+    }
+}
+
+fn tw_is_var(inout m: TMod, inout sl: TWSlice, v: int) -> bool {
+    if v < 0 || v >= m.insts.len() { return false; }
+    return m.insts[v].op == TOP_VAR && m.insts[v].func == sl.kfn;
+}
+
+fn tw_struct_var(inout m: TMod, inout sl: TWSlice, v: int) -> bool {
+    if !tw_is_var(m, sl, v) { return false; }
+    let t: int = tir_ty_elem(m, m.insts[v].ty);
+    return tir_ty_kind(m, t) == TTY_STRUCT && m.tys[t].a == 0;
+}
+
+fn tw_uf_find(inout par: vec<int>, x: int) -> int {
+    let r: int = x;
+    while par[r] != r { r = par[r]; }
+    return r;
+}
+
+fn tw_sroa(inout m: TMod, inout sl: TWSlice) {
+    let n: int = m.insts.len();
+    let par: vec<int> = vec_new();
+    let i: int = 0;
+    while i < n {
+        par.push(i);
+        i = i + 1;
+    }
+    let bad: vec<bool> = tw_bools(n);
+    let b: int = m.fns[sl.kfn].bfirst;
+    while b >= 0 {
+        let x: int = m.blks[b].first;
+        while x >= 0 {
+            let op: int = m.insts[x].op;
+            let step: int = 1;
+            if op == TOP_PHI { step = 2; }
+            let k: int = 0;
+            while k < m.insts[x].on {
+                let v: int = m.ops[m.insts[x].o0 + k];
+                if tw_struct_var(m, sl, v) {
+                    let ok: bool = k == 0 && (op == TOP_LOAD || op == TOP_STORE || op == TOP_ACCESS);
+                    if !ok { bad[v] = true; }
+                    if op == TOP_STORE && k == 0 {
+                        let val: int = tir_opnd(m, x, 1);
+                        let vop: int = m.insts[val].op;
+                        if vop == TOP_CONSTRUCT || vop == TOP_CONST_COMPOSITE {
+                        } else {
+                            let src: int = 0 - 1;
+                            if vop == TOP_LOAD { src = tir_opnd(m, val, 0); }
+                            if tw_struct_var(m, sl, src) {
+                                let ra: int = tw_uf_find(par, v);
+                                let rb: int = tw_uf_find(par, src);
+                                if ra != rb { par[ra] = rb; }
+                            } else {
+                                bad[v] = true;
+                            }
+                        }
+                    }
+                }
+                if v >= 0 && v < n && m.insts[v].op == TOP_LOAD {
+                    let w: int = tir_opnd(m, v, 0);
+                    if tw_struct_var(m, sl, w) {
+                        let ok2: bool = op == TOP_EXTRACT;
+                        if op == TOP_STORE && k == 1 && tw_struct_var(m, sl, tir_opnd(m, x, 0)) { ok2 = true; }
+                        if !ok2 { bad[w] = true; }
+                    }
+                }
+                k = k + step;
+            }
+            x = m.insts[x].next;
+        }
+        b = m.blks[b].next;
+    }
+    let rbad: vec<bool> = tw_bools(n);
+    i = 0;
+    while i < n {
+        if bad[i] { rbad[tw_uf_find(par, i)] = true; }
+        i = i + 1;
+    }
+    sl.vsplit = tw_bools(n);
+    let x2: int = m.blks[m.fns[sl.kfn].bfirst].first;
+    while x2 >= 0 {
+        if tw_struct_var(m, sl, x2) && !rbad[tw_uf_find(par, x2)] { sl.vsplit[x2] = true; }
+        x2 = m.insts[x2].next;
+    }
+}
+
+fn tw_unit_add(inout sl: TWSlice, name: string, ty: int, v: int, part: int) -> int {
+    let u: int = 0 - 1;
+    if sl.ukey.has(name) {
+        u = sl.ukey.get(name);
+    } else {
+        u = sl.uname.len();
+        sl.uname.push(name);
+        sl.uty.push(ty);
+        sl.ukey.set(name, u);
+    }
+    sl.plu.push(u);
+    sl.plv.push(v);
+    sl.plp.push(part);
+    sl.vpkey.set(int_to_str(v) + "." + int_to_str(part), u);
+    return u;
+}
+
+fn tw_units(inout m: TMod, inout sl: TWSlice) {
+    let x: int = m.blks[m.fns[sl.kfn].bfirst].first;
+    while x >= 0 {
+        if m.insts[x].op == TOP_VAR && sl.vname[x] != "" {
+            let t: int = tir_ty_elem(m, m.insts[x].ty);
+            if tir_ty_kind(m, t) != TTY_RAY_QUERY {
+                if sl.vsplit[x] {
+                    let k: int = 0;
+                    while k < tir_ty_nfields(m, t) {
+                        tw_unit_add(sl, sl.vname[x] + "_" + tir_ty_field_name(m, t, k), tir_ty_field(m, t, k), x, k);
+                        k = k + 1;
+                    }
+                } else {
+                    tw_unit_add(sl, sl.vname[x], t, x, 0 - 1);
+                }
+            }
+        }
+        x = m.insts[x].next;
+    }
+}
+
+fn tw_unit_of(inout sl: TWSlice, v: int, part: int) -> int {
+    let key: string = int_to_str(v) + "." + int_to_str(part);
+    if sl.vpkey.has(key) { return sl.vpkey.get(key); }
+    return 0 - 1;
+}
+
+fn tw_root(inout m: TMod, p: int, inout first: int, inout plen: int) -> int {
+    if p < 0 || p >= m.insts.len() { return 0 - 1; }
+    let op: int = m.insts[p].op;
+    if op == TOP_VAR { return p; }
+    if op == TOP_ACCESS {
+        let r: int = tw_root(m, tir_opnd(m, p, 0), first, plen);
+        let k: int = 1;
+        while k < m.insts[p].on {
+            if plen == 0 { first = tir_const_index(m, tir_opnd(m, p, k)); }
+            plen = plen + 1;
+            k = k + 1;
+        }
+        return r;
+    }
+    return 0 - 1;
+}
+
+struct TWUd {
+    used: vec<bool>,
+    defd: vec<bool>,
+    dord: vec<int>,
+}
+
+fn tw_ud_new(inout sl: TWSlice) -> TWUd {
+    return TWUd(tw_bools(sl.uname.len()), tw_bools(sl.uname.len()), vec_new());
+}
+
+fn tw_use_u(inout ud: TWUd, u: int) {
+    if u >= 0 { ud.used[u] = true; }
+}
+
+fn tw_def_u(inout ud: TWUd, u: int) {
+    if u < 0 { return; }
+    if !ud.defd[u] {
+        ud.defd[u] = true;
+        ud.dord.push(u);
+    }
+}
+
+fn tw_all_units(inout m: TMod, inout sl: TWSlice, inout ud: TWUd, v: int, use: bool, def: bool, except: int) {
+    if sl.vsplit[v] {
+        let t: int = tir_ty_elem(m, m.insts[v].ty);
+        let k: int = 0;
+        while k < tir_ty_nfields(m, t) {
+            if k != except {
+                let u: int = tw_unit_of(sl, v, k);
+                if use { tw_use_u(ud, u); }
+                if def { tw_def_u(ud, u); }
+            }
+            k = k + 1;
+        }
+        return;
+    }
+    let u2: int = tw_unit_of(sl, v, 0 - 1);
+    if use { tw_use_u(ud, u2); }
+    if def { tw_def_u(ud, u2); }
+}
+
+fn tw_ud_inst(inout m: TMod, inout sl: TWSlice, inout ud: TWUd, x: int) {
+    if sl.skip[x] { return; }
+    let op: int = m.insts[x].op;
+    if op == TOP_LOAD {
+        let first: int = 0 - 1;
+        let plen: int = 0;
+        let r: int = tw_root(m, tir_opnd(m, x, 0), first, plen);
+        if !tw_is_var(m, sl, r) { return; }
+        if sl.vsplit[r] && plen >= 1 {
+            tw_use_u(ud, tw_unit_of(sl, r, first));
+        } else {
+            tw_all_units(m, sl, ud, r, true, false, 0 - 1);
+        }
+        return;
+    }
+    if op == TOP_STORE {
+        let first2: int = 0 - 1;
+        let plen2: int = 0;
+        let r2: int = tw_root(m, tir_opnd(m, x, 0), first2, plen2);
+        if !tw_is_var(m, sl, r2) { return; }
+        if plen2 == 0 {
+            tw_all_units(m, sl, ud, r2, false, true, 0 - 1);
+            return;
+        }
+        if sl.vsplit[r2] {
+            if plen2 == 1 {
+                tw_all_units(m, sl, ud, r2, true, false, first2);
+            } else {
+                tw_all_units(m, sl, ud, r2, true, false, 0 - 1);
+            }
+            tw_all_units(m, sl, ud, r2, false, true, 0 - 1);
+            return;
+        }
+        tw_all_units(m, sl, ud, r2, true, true, 0 - 1);
+        return;
+    }
+    if op == TOP_CALL {
+        let k: int = 0;
+        while k < m.insts[x].on {
+            let v: int = tir_opnd(m, x, k);
+            if tw_is_var(m, sl, v) { tw_all_units(m, sl, ud, v, true, true, 0 - 1); }
+            k = k + 1;
+        }
+    }
+}
+
+fn tw_ud_blocks(inout m: TMod, inout sl: TWSlice, inout ud: TWUd, inout bl: vec<int>) {
+    let i: int = 0;
+    while i < bl.len() {
+        let x: int = m.blks[bl[i]].first;
+        while x >= 0 {
+            tw_ud_inst(m, sl, ud, x);
+            x = m.insts[x].next;
+        }
+        i = i + 1;
+    }
+}
+
+fn tw_param_setup(inout m: TMod, inout sl: TWSlice) {
+    sl.skip = tw_bools(m.insts.len());
+    let x: int = m.blks[m.fns[sl.kfn].bfirst].first;
+    while x >= 0 {
+        if m.insts[x].op == TOP_STORE {
+            let p: int = tir_opnd(m, x, 0);
+            let v: int = tir_opnd(m, x, 1);
+            if tw_is_var(m, sl, p) && m.insts[p].src < 0 && m.insts[v].op == TOP_LOAD {
+                let g: int = tir_opnd(m, v, 0);
+                if m.insts[g].op == TOP_GLOBAL && m.insts[g].c != TBI_NONE {
+                    sl.skip[x] = true;
+                    sl.skip[v] = true;
+                    if m.insts[g].c == TBI_GLOBAL_INVOCATION_ID {
+                        sl.pvars.push(p);
+                    } else {
+                        sl.ovars.push(p);
+                        sl.oglobs.push(g);
+                    }
+                }
+            }
+        }
+        x = m.insts[x].next;
+    }
+}
+
+fn tw_cs_flip(s: int) -> int {
+    if s == TWCS_HIT_THEN { return TWCS_MISS_THEN; }
+    if s == TWCS_MISS_THEN { return TWCS_HIT_THEN; }
+    if s == TWCS_COMB_HIT { return TWCS_COMB_MISS; }
+    if s == TWCS_COMB_MISS { return TWCS_COMB_HIT; }
+    return TWCS_UNKNOWN;
+}
+
+fn tw_cs_comb(s: int) -> int {
+    if s == TWCS_HIT_THEN || s == TWCS_COMB_HIT { return TWCS_COMB_HIT; }
+    if s == TWCS_MISS_THEN || s == TWCS_COMB_MISS { return TWCS_COMB_MISS; }
+    return TWCS_UNKNOWN;
+}
+
+fn tw_cs_and_or(sa: int, sb: int) -> int {
+    if sa != TWCS_UNKNOWN && sb == TWCS_UNKNOWN { return tw_cs_comb(sa); }
+    if sb != TWCS_UNKNOWN && sa == TWCS_UNKNOWN { return tw_cs_comb(sb); }
+    return TWCS_UNKNOWN;
+}
+
+fn tw_reaching(inout m: TMod, inout bl: vec<int>, w: int, upto: int) -> int {
+    let got: int = 0 - 1;
+    let i: int = 0;
+    while i < bl.len() {
+        let x: int = m.blks[bl[i]].first;
+        while x >= 0 {
+            if x == upto { return got; }
+            if m.insts[x].op == TOP_STORE && tir_opnd(m, x, 0) == w { got = tir_opnd(m, x, 1); }
+            x = m.insts[x].next;
+        }
+        i = i + 1;
+    }
+    return got;
+}
+
+fn tw_cshape(inout m: TMod, inout bl: vec<int>, v: int, depth: int) -> int {
+    if depth > 16 || v < 0 || v >= m.insts.len() { return TWCS_UNKNOWN; }
+    let op: int = m.insts[v].op;
+    if op == TOP_EQ {
+        let a: int = tir_opnd(m, v, 0);
+        let c: int = tir_opnd(m, v, 1);
+        if m.insts[a].op == TOP_RQ_GET && m.insts[a].a == TRQ_TYPE && m.insts[a].b == 1 && m.insts[c].op == TOP_CONST && m.insts[c].lit == 1 {
+            return TWCS_HIT_THEN;
+        }
+        return TWCS_UNKNOWN;
+    }
+    if op == TOP_NOT { return tw_cs_flip(tw_cshape(m, bl, tir_opnd(m, v, 0), depth + 1)); }
+    if (op == TOP_AND || op == TOP_OR) && tir_ty_is_bool(m, m.insts[v].ty) {
+        let sa: int = tw_cshape(m, bl, tir_opnd(m, v, 0), depth + 1);
+        let sb: int = tw_cshape(m, bl, tir_opnd(m, v, 1), depth + 1);
+        return tw_cs_and_or(sa, sb);
+    }
+    if op == TOP_PHI && tir_phi_count(m, v) == 2 {
+        let lhs: int = 0 - 1;
+        let rhs: int = 0 - 1;
+        let k: int = 0;
+        while k < 2 {
+            let pv: int = tir_phi_val(m, v, k);
+            let pb: int = tir_phi_from(m, v, k);
+            if m.insts[pv].op == TOP_CONST && tir_ty_kind(m, m.insts[pv].ty) == TTY_BOOL {
+                let t: int = tw_term(m, pb);
+                if t >= 0 && m.insts[t].op == TOP_BR_COND { lhs = tir_opnd(m, t, 0); }
+            } else {
+                rhs = pv;
+            }
+            k = k + 1;
+        }
+        if lhs < 0 || rhs < 0 { return TWCS_UNKNOWN; }
+        return tw_cs_and_or(tw_cshape(m, bl, lhs, depth + 1), tw_cshape(m, bl, rhs, depth + 1));
+    }
+    if op == TOP_LOAD {
+        let w: int = tir_opnd(m, v, 0);
+        if m.insts[w].op != TOP_VAR { return TWCS_UNKNOWN; }
+        let src: int = tw_reaching(m, bl, w, v);
+        if src < 0 { return TWCS_UNKNOWN; }
+        return tw_cshape(m, bl, src, depth + 1);
+    }
+    return TWCS_UNKNOWN;
+}
+
+fn tw_eval(inout m: TMod, x: int, v: int, cur: int, inout ok: bool) -> int {
+    if x < 0 {
+        ok = false;
+        return 0;
+    }
+    let ty: int = m.insts[x].ty;
+    let isb: bool = tir_ty_kind(m, ty) == TTY_BOOL;
+    let op: int = m.insts[x].op;
+    let arith: bool = op == TOP_ADD || op == TOP_SUB || op == TOP_MUL || op == TOP_DIV || op == TOP_REM || op == TOP_SHL || op == TOP_SHR || op == TOP_AND || op == TOP_OR || op == TOP_XOR;
+    let fun: string = "";
+    if op == TOP_BUILTIN { fun = tir_str(m, m.insts[x].a); }
+    if fun == "min" || fun == "max" { arith = true; }
+    if !isb && (tir_ty_kind(m, ty) != TTY_INT || m.tys[ty].a != 32) { ok = false; }
+    if ok && op == TOP_CONST { return m.insts[x].lit; }
+    if ok && tw_load_of(m, x, v) { return cur; }
+    let lo: int = 0 - 2147483648;
+    let hi: int = 2147483647;
+    if m.tys[ty].b != 1 {
+        lo = 0;
+        hi = 4294967295;
+    }
+    if ok && !isb && op == TOP_CONVERT {
+        let c: int = tw_eval(m, tir_opnd(m, x, 0), 0 - 1, 0, ok);
+        if c < lo || c > hi { ok = false; }
+        return c;
+    }
+    if ok && op == TOP_SELECT {
+        let k: int = 2;
+        if tw_eval(m, tir_opnd(m, x, 0), v, cur, ok) != 0 { k = 1; }
+        return tw_eval(m, tir_opnd(m, x, k), v, cur, ok);
+    }
+    if ok && (op == TOP_NOT || op == TOP_NEG) {
+        let n: int = tw_eval(m, tir_opnd(m, x, 0), v, cur, ok);
+        if op == TOP_NOT { return 1 - n; }
+        if 0 - n < lo || 0 - n > hi { ok = false; }
+        return 0 - n;
+    }
+    if !arith && !tir_is_cmp(op) { ok = false; }
+    if !ok { return 0; }
+    let a: int = tw_eval(m, tir_opnd(m, x, 0), v, cur, ok);
+    let b: int = tw_eval(m, tir_opnd(m, x, 1), v, cur, ok);
+    if !ok { return 0; }
+    if tir_is_cmp(op) {
+        let yes: bool = a == b;
+        if op == TOP_NE { yes = a != b; }
+        if op == TOP_LT { yes = a < b; }
+        if op == TOP_LE { yes = a <= b; }
+        if op == TOP_GT { yes = a > b; }
+        if op == TOP_GE { yes = a >= b; }
+        if yes { return 1; }
+        return 0;
+    }
+    let r: int = a + b;
+    if op == TOP_SUB { r = a - b; }
+    if op == TOP_AND { r = a & b; }
+    if op == TOP_OR { r = a | b; }
+    if op == TOP_XOR { r = a ^ b; }
+    if op == TOP_SHL { r = a << (b & 31); }
+    if op == TOP_SHR { r = a >> (b & 31); }
+    if fun != "" {
+        r = a;
+        if (fun == "min" && b < a) || (fun == "max" && b > a) { r = b; }
+    }
+    if op == TOP_MUL {
+        let room: int = hi;
+        if a > 0 { room = hi / a; }
+        if a < 0 { room = hi / (0 - a) + 1; }
+        if b > room || b < 0 - room - 1 { ok = false; } else { r = a * b; }
+    }
+    if op == TOP_DIV || op == TOP_REM {
+        if b == 0 {
+            ok = false;
+        } else {
+            r = a / b;
+            if op == TOP_REM { r = a % b; }
+        }
+    }
+    if r < lo || r > hi { ok = false; }
+    return r;
+}
+
+fn tw_read_var(inout m: TMod, x: int) -> int {
+    if x < 0 || m.insts[x].op == TOP_PHI { return 0 - 1; }
+    if m.insts[x].op == TOP_LOAD { return tir_opnd(m, x, 0); }
+    let k: int = 0;
+    while k < m.insts[x].on {
+        let r: int = tw_read_var(m, tir_opnd(m, x, k));
+        if r >= 0 { return r; }
+        k = k + 1;
+    }
+    return 0 - 1;
+}
+
+fn tw_start_of(inout m: TMod, inout sl: TWSlice, h: int, v: int, inout inpro: vec<bool>, inout ok: bool) -> int {
+    let si: int = 0 - 1;
+    if !tw_is_var(m, sl, v) { ok = false; }
+    let none: vec<bool> = tw_bools(m.blks.len());
+    let inl: vec<bool> = tw_stops(m, tw_construct(m, h, none));
+    let b: int = m.fns[sl.kfn].bfirst;
+    while b >= 0 && ok {
+        let x: int = m.blks[b].first;
+        while x >= 0 && !inl[b] {
+            let k: int = 0;
+            while k < m.insts[x].on && m.insts[x].op != TOP_PHI {
+                if m.ops[m.insts[x].o0 + k] == v && m.insts[x].op != TOP_LOAD {
+                    if m.insts[x].op != TOP_STORE || k != 0 || si >= 0 || !inpro[b] { ok = false; }
+                    si = x;
+                }
+                k = k + 1;
+            }
+            x = m.insts[x].next;
+        }
+        b = m.blks[b].next;
+    }
+    if si < 0 { ok = false; }
+    if !ok { return 0; }
+    return tw_eval(m, tir_opnd(m, si, 1), 0 - 1, 0, ok);
+}
+
+fn tw_bound_of(inout m: TMod, inout sl: TWSlice, h: int, inout inpro: vec<bool>) -> int {
+    let b: int = h;
+    let mg: int = m.blks[h].merge;
+    let guard: int = 0;
+    while b >= 0 && guard < 1000 {
+        guard = guard + 1;
+        let t: int = tw_term(m, b);
+        if t < 0 { return 0 - 1; }
+        if m.insts[t].op == TOP_BR_COND && (m.insts[t].a == mg || m.insts[t].b == mg) {
+            let c: int = tir_opnd(m, t, 0);
+            let cop: int = m.insts[c].op;
+            if tir_is_cmp(cop) {
+                let ok: bool = true;
+                let x: int = tir_opnd(m, c, 0);
+                let n: int = tw_eval(m, tir_opnd(m, c, 1), 0 - 1, 0, ok);
+                if !ok {
+                    ok = true;
+                    x = tir_opnd(m, c, 1);
+                    n = tw_eval(m, tir_opnd(m, c, 0), 0 - 1, 0, ok);
+                    if cop == TOP_LT || cop == TOP_LE { cop = cop + 2; } else { if cop == TOP_GT || cop == TOP_GE { cop = cop - 2; } }
+                }
+                if !ok || cop == TOP_EQ { return 0 - 1; }
+                if cop == TOP_LT { return n; }
+                if cop == TOP_LE { return n + 1; }
+                if m.insts[x].op != TOP_LOAD { return 0 - 1; }
+                let s0: int = tw_start_of(m, sl, h, tir_opnd(m, x, 0), inpro, ok);
+                if !ok { return 0 - 1; }
+                if cop == TOP_GE { return s0 - n + 1; }
+                if cop == TOP_NE && s0 < n { return n - s0; }
+                return s0 - n;
+            }
+            if m.insts[c].op == TOP_CONVERT {
+                let r2: int = tir_opnd(m, c, 0);
+                if m.insts[r2].op == TOP_CONST && tir_ty_kind(m, m.insts[r2].ty) == TTY_INT { return m.insts[r2].lit; }
+            }
+            return 0 - 1;
+        }
+        if m.blks[b].hdr == THDR_SELECTION && b != h {
+            b = m.blks[b].merge;
+            continue;
+        }
+        if m.insts[t].op == TOP_BR {
+            b = m.insts[t].a;
+            continue;
+        }
+        return 0 - 1;
+    }
+    return 0 - 1;
+}
+
+fn tw_load_of(inout m: TMod, x: int, v: int) -> bool {
+    if x < 0 || x >= m.insts.len() { return false; }
+    return m.insts[x].op == TOP_LOAD && tir_opnd(m, x, 0) == v;
+}
+
+const TW_ROUNDS_MAX = 65536;
+
+fn tw_head_cond(inout m: TMod, h: int) -> int {
+    let t: int = tw_term(m, h);
+    if t < 0 || m.blks[h].merge < 0 { return 0 - 1; }
+    if m.insts[t].op != TOP_BR_COND || m.insts[t].b != m.blks[h].merge || m.insts[t].a == m.blks[h].merge { return 0 - 1; }
+    return tir_opnd(m, t, 0);
+}
+
+fn tw_never_runs(inout m: TMod, inout sl: TWSlice, h: int, inout inpro: vec<bool>) -> bool {
+    let c: int = tw_head_cond(m, h);
+    let v: int = tw_read_var(m, c);
+    let ok: bool = true;
+    let s0: int = 0;
+    if v >= 0 { s0 = tw_start_of(m, sl, h, v, inpro, ok); }
+    return tw_eval(m, c, v, s0, ok) == 0 && ok;
+}
+
+fn tw_trip_of(inout m: TMod, inout sl: TWSlice, h: int, inout inpro: vec<bool>) -> int {
+    let cb: int = m.blks[h].cont;
+    let c: int = tw_head_cond(m, h);
+    if c < 0 || cb < 0 || cb == h { return 0 - 1; }
+    let v: int = tw_read_var(m, c);
+    if !tw_is_var(m, sl, v) { return 0 - 1; }
+    let vt: int = tir_ty_elem(m, m.insts[v].ty);
+    if tir_ty_kind(m, vt) != TTY_INT || m.tys[vt].a != 32 { return 0 - 1; }
+    let si: int = 0 - 1;
+    let ss: int = 0 - 1;
+    let nst: int = 0;
+    let b: int = m.fns[sl.kfn].bfirst;
+    while b >= 0 {
+        let x: int = m.blks[b].first;
+        while x >= 0 {
+            let op: int = m.insts[x].op;
+            let step: int = 1;
+            if op == TOP_PHI { step = 2; }
+            let k: int = 0;
+            while k < m.insts[x].on {
+                if m.ops[m.insts[x].o0 + k] == v {
+                    if k != 0 { return 0 - 1; }
+                    if op == TOP_STORE {
+                        nst = nst + 1;
+                        if m.insts[x].blk == cb {
+                            ss = x;
+                        } else {
+                            si = x;
+                        }
+                    } else {
+                        if op != TOP_LOAD { return 0 - 1; }
+                    }
+                }
+                k = k + step;
+            }
+            x = m.insts[x].next;
+        }
+        b = m.blks[b].next;
+    }
+    if nst != 2 || si < 0 || ss < 0 { return 0 - 1; }
+    if !inpro[m.insts[si].blk] { return 0 - 1; }
+    let ok: bool = true;
+    let s0: int = tw_eval(m, tir_opnd(m, si, 1), 0 - 1, 0, ok);
+    if !ok { return 0 - 1; }
+    let ct: int = tw_term(m, cb);
+    if ct < 0 || m.insts[ct].op != TOP_BR || m.insts[ct].a != h { return 0 - 1; }
+    b = m.fns[sl.kfn].bfirst;
+    while b >= 0 {
+        if b != cb && !inpro[b] {
+            let ss2: vec<int> = tir_succs(m, b);
+            let j: int = 0;
+            while j < ss2.len() {
+                if ss2[j] == h { return 0 - 1; }
+                j = j + 1;
+            }
+        }
+        b = m.blks[b].next;
+    }
+    let trip: int = 0;
+    let i: int = s0;
+    let av: int = tir_opnd(m, ss, 1);
+    if (m.insts[c].op == TOP_LT || m.insts[c].op == TOP_LE) && tw_load_of(m, tir_opnd(m, c, 0), v) && m.insts[av].op == TOP_ADD {
+        let n: int = tw_eval(m, tir_opnd(m, c, 1), 0 - 1, 0, ok);
+        if m.insts[c].op == TOP_LE { n = n + 1; }
+        let kc: int = tir_opnd(m, av, 1);
+        if !tw_load_of(m, tir_opnd(m, av, 0), v) {
+            kc = tir_opnd(m, av, 0);
+            if !tw_load_of(m, tir_opnd(m, av, 1), v) { ok = false; }
+        }
+        let kv: int = tw_eval(m, kc, 0 - 1, 0, ok);
+        if ok && kv > 0 && n > s0 {
+            trip = (n - s0 + kv - 1) / kv - 1;
+            i = s0 + trip * kv;
+        }
+        ok = true;
+    }
+    let end: int = trip + TW_ROUNDS_MAX;
+    while tw_eval(m, c, v, i, ok) != 0 && ok && trip < end {
+        i = tw_eval(m, av, v, i, ok);
+        trip = trip + 1;
+    }
+    if !ok || trip >= end || trip == 0 { return 0 - 1; }
+    return trip;
+}
+
+fn tw_body_start(inout m: TMod, h: int) -> int {
+    let b: int = h;
+    let mg: int = m.blks[h].merge;
+    let guard: int = 0;
+    while b >= 0 && guard < 1000 {
+        guard = guard + 1;
+        let t: int = tw_term(m, b);
+        if t < 0 { return 0 - 1; }
+        if m.insts[t].op == TOP_BR_COND {
+            if m.insts[t].a == mg { return m.insts[t].b; }
+            if m.insts[t].b == mg { return m.insts[t].a; }
+            if m.blks[b].hdr == THDR_SELECTION {
+                b = m.blks[b].merge;
+                continue;
+            }
+            return 0 - 1;
+        }
+        if m.insts[t].op == TOP_BR {
+            b = m.insts[t].a;
+            continue;
+        }
+        return 0 - 1;
+    }
+    return 0 - 1;
+}
+
+fn tw_top_traces(inout m: TMod, inout kinds: vec<int>, inout blks: vec<int>, inout at: int) -> int {
+    let n: int = 0;
+    let i: int = 0;
+    while i < kinds.len() {
+        if kinds[i] == TWI_BLOCK {
+            let c: int = tw_block_count(m, blks[i], TOP_RQ_INIT);
+            if c > 0 {
+                if n == 0 { at = i; }
+                n = n + c;
+            }
+        }
+        i = i + 1;
+    }
+    return n;
+}
+
+fn tw_first_store(inout m: TMod, b: int) -> int {
+    let x: int = m.blks[b].first;
+    while x >= 0 {
+        if m.insts[x].op == TOP_STORE { return x; }
+        x = m.insts[x].next;
+    }
+    return 0 - 1;
+}
+
+fn tw_is_hit_store(inout m: TMod, inout sl: TWSlice, x: int) -> bool {
+    if x < 0 { return false; }
+    let p: int = tir_opnd(m, x, 0);
+    let v: int = tir_opnd(m, x, 1);
+    if !tw_is_var(m, sl, p) { return false; }
+    if m.insts[v].op != TOP_CONSTRUCT { return false; }
+    let ht: int = m.insts[v].ty;
+    if tir_ty_kind(m, ht) != TTY_STRUCT || m.tys[ht].a != TBS_HIT { return false; }
+    let k: int = 0;
+    while k < m.insts[v].on {
+        let g: int = tir_opnd(m, v, k);
+        if m.insts[g].op != TOP_RQ_GET || m.insts[g].b != 1 { return false; }
+        k = k + 1;
+    }
+    return true;
+}
+
+fn tw_split_after(inout m: TMod, x: int) -> int {
+    let b: int = m.insts[x].blk;
+    let f: int = m.blks[b].func;
+    let nb: int = topt_block_new(m, f);
+    let nx: int = m.insts[x].next;
+    if nx >= 0 { topt_move_tail(m, nx, nb); }
+    m.blks[nb].hdr = m.blks[b].hdr;
+    m.blks[nb].merge = m.blks[b].merge;
+    m.blks[nb].cont = m.blks[b].cont;
+    m.blks[b].hdr = THDR_NONE;
+    m.blks[b].merge = 0 - 1;
+    m.blks[b].cont = 0 - 1;
+    topt_retarget_succs(m, nb, b);
+    topt_emit_br(m, b, nb, m.insts[x].src);
+    return nb;
+}
+
+fn tw_trace_src(inout m: TMod, inout bl: vec<int>, n: int) -> int {
+    let left: int = n;
+    let i: int = 0;
+    while i < bl.len() {
+        let x: int = m.blks[bl[i]].first;
+        while x >= 0 {
+            if m.insts[x].op == TOP_RQ_INIT {
+                if left == 0 { return m.insts[x].src; }
+                left = left - 1;
+            }
+            x = m.insts[x].next;
+        }
+        i = i + 1;
+    }
+    return 0 - 1;
+}
+
+fn tw_block_src(inout m: TMod, b: int) -> int {
+    let x: int = m.blks[b].first;
+    while x >= 0 {
+        if m.insts[x].src >= 0 { return m.insts[x].src; }
+        x = m.insts[x].next;
+    }
+    return 0 - 1;
+}
+
+fn tw_term_src(inout m: TMod, b: int) -> int {
+    let t: int = tw_term(m, b);
+    if t < 0 { return 0 - 1; }
+    return m.insts[t].src;
+}
+
+fn tw_spine_blocks(inout kinds: vec<int>, inout blks: vec<int>) -> vec<int> {
+    let out: vec<int> = vec_new();
+    let i: int = 0;
+    while i < kinds.len() {
+        if kinds[i] == TWI_BLOCK { out.push(blks[i]); }
+        i = i + 1;
+    }
+    return out;
+}
+
+fn tw_shape(inout m: TMod, inout sl: TWSlice) {
+    let f: string = sl.name;
+    let nb: int = m.blks.len();
+    let none: vec<bool> = tw_bools(nb);
+    let kk: vec<int> = vec_new();
+    let kb: vec<int> = vec_new();
+    tw_spine(m, m.fns[sl.kfn].bfirst, none, kk, kb);
+    let li: int = 0 - 1;
+    let i: int = 0;
+    while i < kk.len() {
+        if kk[i] == TWI_LOOP {
+            let cb: vec<int> = tw_construct(m, kb[i], none);
+            if tw_blocks_have(m, cb, TOP_RQ_INIT) { li = i; }
+        }
+        i = i + 1;
+    }
+    if li < 0 {
+        tw_err(sl, 0 - 1, "`" + f + "` has no bounce loop: a @wavefront kernel needs a `for` or `while` at its top level, always reached, whose body traces a ray (`q.trace(...)`)");
+        return;
+    }
+    let lsrc: int = tw_term_src(m, kb[li]);
+    sl.lh = kb[li];
+    sl.lx = m.blks[sl.lh].merge;
+    sl.lc = m.blks[sl.lh].cont;
+    let inpro: vec<bool> = tw_bools(nb);
+    i = 0;
+    while i < li {
+        if kk[i] == TWI_BLOCK { inpro[kb[i]] = true; }
+        i = i + 1;
+    }
+    let shape_note: string = "write it as a `for` loop whose start, bound and step are constants of one type, as in `for (let i = 0; i < 4; i += 1)`, and ";
+    sl.never = tw_never_runs(m, sl, sl.lh, inpro);
+    sl.bounces = tw_trip_of(m, sl, sl.lh, inpro);
+    if sl.never {
+        sl.bounces = 1;
+        tw_warn(sl, lsrc, "the bounce loop of `" + f + "` never runs: its condition is false from the start; the manifest's `bounces` is 1, the least it can be, and the stages skip the body of the loop as the megakernel does");
+    }
+    if sl.bounces < 0 {
+        let nlit: int = tw_bound_of(m, sl, sl.lh, inpro);
+        if nlit < 0 {
+            tw_err(sl, lsrc, "the number of rounds of `" + f + "`'s bounce loop must be known when the kernel is compiled; " + shape_note + "leave it early with `break`");
+            return;
+        }
+        sl.bounces = nlit;
+        let from: string = int_to_str(nlit) + ", as if it went to its bound in steps of 1";
+        if nlit == 0 {
+            sl.bounces = 1;
+            from = "1, the least it can be";
+        }
+        tw_warn(sl, lsrc, "the number of rounds of `" + f + "`'s bounce loop cannot be counted, so the manifest's `bounces` is " + from + ": the stages run that many rounds without testing the condition, which can differ from the megakernel; " + shape_note + "do not change `i` in its body");
+    }
+    sl.body = tw_body_start(m, sl.lh);
+    if sl.body < 0 {
+        tw_err(sl, lsrc, "internal compiler error: the bounce loop of `" + f + "` has no body");
+        return;
+    }
+    let lstops: vec<bool> = tw_stops(m, tir_v3(sl.lh, sl.lc, sl.lx));
+    let bk: vec<int> = vec_new();
+    let bb: vec<int> = vec_new();
+    tw_spine(m, sl.body, lstops, bk, bb);
+    let at: int = 0 - 1;
+    let ntop: int = tw_top_traces(m, bk, bb, at);
+    let lk: vec<int> = bk;
+    let lb: vec<int> = bb;
+    let bcons: vec<int> = tw_construct(m, sl.lh, lstops);
+    let tsrc: int = tw_trace_src(m, bcons, 0);
+    if ntop == 0 {
+        let gi: int = 0 - 1;
+        let ng: int = 0;
+        let ng_src: int = 0 - 1;
+        i = 0;
+        while i < bk.len() {
+            if bk[i] == TWI_SEL || bk[i] == TWI_LOOP {
+                let cb3: vec<int> = tw_construct(m, bb[i], lstops);
+                if tw_blocks_have(m, cb3, TOP_RQ_INIT) {
+                    ng = ng + 1;
+                    if ng == 2 { ng_src = tw_trace_src(m, cb3, 0); }
+                    if gi < 0 { gi = i; }
+                }
+            }
+            i = i + 1;
+        }
+        if ng > 1 {
+            tw_err(sl, ng_src, "the bounce loop of `" + f + "` traces in more than one of its branches, so it is not clear which trace starts the round; leave one `q.trace(...)` in the loop body and move the others into functions");
+            return;
+        }
+        if ng == 1 {
+            let g: int = bb[gi];
+            let gt: int = tw_term(m, g);
+            let has_else: bool = gt >= 0 && m.insts[gt].op == TOP_BR_COND && m.insts[gt].b != m.blks[g].merge;
+            if bk[gi] != TWI_SEL || has_else {
+                tw_err(sl, tsrc, "the trace that starts a round of `" + f + "` is inside an inner loop or an `if` with an `else`; put it at the top level of the bounce loop's body, or in an `if` with no `else`");
+                return;
+            }
+            let gm: int = m.blks[g].merge;
+            let after: bool = false;
+            if gi + 1 < bk.len() {
+                if gi + 2 < bk.len() { after = true; }
+                if bk[gi + 1] != TWI_BLOCK || bb[gi + 1] != gm { after = true; }
+            }
+            let gmt: int = tw_term(m, gm);
+            if m.blks[gm].first != gmt { after = true; }
+            if gmt >= 0 && (m.insts[gmt].op != TOP_BR || m.insts[gmt].a != sl.lc) { after = true; }
+            if after {
+                tw_err(sl, tw_block_src(m, gm), "the bounce loop of `" + f + "` has statements after the `if` that holds the trace; move them inside it");
+                return;
+            }
+            sl.guard = g;
+            sl.gmerge = gm;
+            let istops: vec<bool> = tw_stops(m, tir_v4(sl.lh, sl.lc, sl.lx, gm));
+            let ik: vec<int> = vec_new();
+            let ib: vec<int> = vec_new();
+            tw_spine(m, m.insts[gt].a, istops, ik, ib);
+            ntop = tw_top_traces(m, ik, ib, at);
+            lk = ik;
+            lb = ib;
+        }
+    }
+    if ntop == 0 {
+        tw_err(sl, tsrc, "the trace that starts a round of `" + f + "` is nested too deep; leave it at the top level of the bounce loop's body, or inside one `if` with no `else`");
+        return;
+    }
+    if ntop > 1 {
+        let tops: vec<int> = tw_spine_blocks(lk, lb);
+        tw_err(sl, tw_trace_src(m, tops, 1), "the bounce loop of `" + f + "` traces more than one ray at its top level, so it is not clear which trace starts the round; move this one into a function or into the hit branch");
+        return;
+    }
+    let ci: int = 0 - 1;
+    i = 0;
+    while i < lk.len() {
+        if lk[i] == TWI_LOOP && sl.proceed < 0 {
+            if tw_block_count(m, lb[i], TOP_RQ_PROCEED) > 0 { sl.proceed = lb[i]; }
+        }
+        if i > at && lk[i] == TWI_SEL && ci < 0 { ci = i; }
+        i = i + 1;
+    }
+    if ci >= 0 {
+        let hc: int = lb[ci];
+        let ht: int = tw_term(m, hc);
+        let cbl: vec<int> = vec_new();
+        i = 0;
+        while i <= ci {
+            if lk[i] == TWI_BLOCK { cbl.push(lb[i]); }
+            i = i + 1;
+        }
+        if m.insts[ht].op == TOP_SWITCH {
+            tw_err(sl, m.insts[ht].src, "a `switch` stands between the trace of `" + f + "` and its test of `q.committed()`; the first branch after the trace must be `if q.committed()`, so move the `switch` into that `if` or before the trace");
+            return;
+        }
+        let shape: int = tw_cshape(m, cbl, tir_opnd(m, ht, 0), 0);
+        if shape == TWCS_UNKNOWN {
+            tw_err(sl, m.insts[ht].src, "the first `if` after the trace of `" + f + "` must test `q.committed()`, alone, with `!`, or combined with `&&` or `||`; move this `if` into the branches of that test or before the trace");
+            return;
+        }
+        sl.hc = hc;
+        sl.hmerge = m.blks[hc].merge;
+        let neg: bool = shape == TWCS_MISS_THEN || shape == TWCS_COMB_MISS;
+        if neg {
+            sl.tmiss = m.insts[ht].a;
+            sl.thit = m.insts[ht].b;
+        } else {
+            sl.thit = m.insts[ht].a;
+            sl.tmiss = m.insts[ht].b;
+        }
+    }
+    if sl.hc >= 0 && sl.thit != sl.hmerge {
+        let hstops: vec<bool> = tw_stops(m, tir_v4(sl.hmerge, sl.lh, sl.lc, sl.lx));
+        let hk: vec<int> = vec_new();
+        let hb: vec<int> = vec_new();
+        tw_spine(m, sl.thit, hstops, hk, hb);
+        let fst: int = 0 - 1;
+        if hk.len() > 0 && hk[0] == TWI_BLOCK { fst = tw_first_store(m, hb[0]); }
+        if tw_is_hit_store(m, sl, fst) {
+            sl.hitv = tir_opnd(m, fst, 0);
+            sl.hitname = sl.vname[sl.hitv];
+        }
+        let cut_at: int = 0 - 1;
+        if sl.material {
+            let sks: int = 0 - 1;
+            i = 0;
+            while i < hk.len() && sks < 0 {
+                if hk[i] == TWI_BLOCK && sl.skv >= 0 {
+                    let x: int = m.blks[hb[i]].first;
+                    while x >= 0 && sks < 0 {
+                        if m.insts[x].op == TOP_STORE && tir_opnd(m, x, 0) == sl.skv { sks = x; }
+                        x = m.insts[x].next;
+                    }
+                }
+                i = i + 1;
+            }
+            if sks >= 0 && sl.hitv >= 0 {
+                cut_at = sks;
+                sl.skname = sl.vname[sl.skv];
+            }
+        } else {
+            if sl.hitv >= 0 { cut_at = fst; }
+        }
+        if cut_at >= 0 {
+            sl.cutb = m.insts[cut_at].blk;
+            sl.cutb2 = tw_split_after(m, cut_at);
+        }
+    }
+    if sl.material && sl.cutb < 0 {
+        if sl.hc < 0 {
+            tw_err(sl, tsrc, "sort: \"material\" needs an `if q.committed()` after the trace of `" + f + "`, and there is none; start its hit branch with `let h = q.committed_hit();` and the @sort_key binding");
+            return;
+        }
+        if sl.thit == sl.hmerge {
+            tw_err(sl, tw_term_src(m, sl.hc), "the hit branch of the `if` on `q.committed()` in `" + f + "` is empty, so sort: \"material\" finds no `let h = q.committed_hit();` and @sort_key binding; move the hit code into that `if` (the `else` of `if !q.committed() { ... }`)");
+            return;
+        }
+        if sl.hitv < 0 {
+            tw_err(sl, tw_block_src(m, sl.thit), "for sort: \"material\" the hit branch of `" + f + "` must start with `let h = q.committed_hit();`, followed by the @sort_key binding");
+            return;
+        }
+        tw_err(sl, tw_block_src(m, sl.thit), "the @sort_key binding of `" + f + "` is not at the top level of the hit branch; put it right after `let h = q.committed_hit();`, outside any inner `if` or loop");
+        return;
+    }
+}
+
+fn tw_writes_out(inout m: TMod, inout bl: vec<int>, inout seen: vec<bool>) -> bool {
+    let i: int = 0;
+    while i < bl.len() {
+        let x: int = m.blks[bl[i]].first;
+        while x >= 0 {
+            let op: int = m.insts[x].op;
+            if op == TOP_ATOMIC || op == TOP_IMG_WRITE { return true; }
+            if op == TOP_STORE {
+                let p: int = tir_opnd(m, x, 0);
+                while m.insts[p].op == TOP_ACCESS { p = tir_opnd(m, p, 0); }
+                if m.insts[p].op == TOP_RES_ELEM { return true; }
+            }
+            if op == TOP_CALL && !seen[m.insts[x].a] {
+                seen[m.insts[x].a] = true;
+                let g: vec<int> = tir_fn_blocks(m, m.insts[x].a);
+                if tw_writes_out(m, g, seen) { return true; }
+            }
+            x = m.insts[x].next;
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn tw_select_state(inout m: TMod, inout sl: TWSlice) {
+    let nu: int = sl.uname.len();
+    let nb: int = m.blks.len();
+    let s_loop: vec<bool> = tw_stops(m, tir_v3(sl.lh, sl.lc, sl.lx));
+    let body_all: vec<int> = tw_order(m, sl.body, s_loop, 0 - 1);
+    let s_cont: vec<bool> = tw_stops(m, tir_v1(sl.lh));
+    let cont: vec<int> = tw_order(m, sl.lc, s_cont, 0 - 1);
+    let s_none: vec<bool> = tw_bools(nb);
+    let epi: vec<int> = tw_order(m, sl.lx, s_none, 0 - 1);
+    let arm_stop: vec<int> = vec_new();
+    arm_stop.push(sl.lh);
+    arm_stop.push(sl.lc);
+    arm_stop.push(sl.lx);
+    if sl.hc >= 0 { arm_stop.push(sl.hmerge); }
+    let s_arm: vec<bool> = tw_stops(m, arm_stop);
+    let miss: vec<int> = vec_new();
+    let hsetup: vec<int> = vec_new();
+    let shade: vec<int> = vec_new();
+    let tail: vec<int> = vec_new();
+    if sl.hc >= 0 {
+        if sl.tmiss != sl.hmerge { miss = tw_order(m, sl.tmiss, s_arm, 0 - 1); }
+        if sl.thit != sl.hmerge {
+            if sl.cutb2 >= 0 {
+                let hs_stop: vec<int> = arm_stop;
+                hs_stop.push(sl.cutb2);
+                let s_hs: vec<bool> = tw_stops(m, hs_stop);
+                hsetup = tw_order(m, sl.thit, s_hs, 0 - 1);
+                shade = tw_order(m, sl.cutb2, s_arm, 0 - 1);
+            } else {
+                shade = tw_order(m, sl.thit, s_arm, 0 - 1);
+            }
+        }
+        tail = tw_order(m, sl.hmerge, s_loop, 0 - 1);
+    }
+    let pre_stop: vec<int> = arm_stop;
+    if sl.hc >= 0 {
+        if sl.thit != sl.hmerge { pre_stop.push(sl.thit); }
+        if sl.tmiss != sl.hmerge { pre_stop.push(sl.tmiss); }
+    }
+    let s_pre: vec<bool> = tw_stops(m, pre_stop);
+    let gen_pre: vec<int> = tw_order(m, sl.body, s_pre, 0 - 1);
+    let gen_travel: vec<int> = tw_order(m, sl.body, s_pre, sl.proceed);
+    let ud_cont: TWUd = tw_ud_new(sl);
+    tw_ud_blocks(m, sl, ud_cont, cont);
+    let ud_be: TWUd = tw_ud_new(sl);
+    tw_ud_blocks(m, sl, ud_be, body_all);
+    tw_ud_blocks(m, sl, ud_be, epi);
+    sl.carried = false;
+    let u: int = 0;
+    while u < nu {
+        if ud_cont.defd[u] && ud_be.used[u] { sl.carried = true; }
+        u = u + 1;
+    }
+    let seen: vec<bool> = tw_bools(m.fns.len());
+    if tw_writes_out(m, cont, seen) { sl.carried = true; }
+    let pk: vec<int> = vec_new();
+    let pb: vec<int> = vec_new();
+    let s_h: vec<bool> = tw_stops(m, tir_v1(sl.lh));
+    tw_spine(m, m.fns[sl.kfn].bfirst, s_h, pk, pb);
+    let pro_bl: vec<int> = vec_new();
+    let i: int = 0;
+    while i < pk.len() {
+        if pk[i] == TWI_BLOCK { pro_bl.push(pb[i]); }
+        i = i + 1;
+    }
+    let ud_pro: TWUd = tw_ud_new(sl);
+    tw_ud_blocks(m, sl, ud_pro, pro_bl);
+    let pro_n: vec<bool> = tw_bools(nu);
+    i = 0;
+    while i < ud_pro.dord.len() {
+        pro_n[ud_pro.dord[i]] = true;
+        i = i + 1;
+    }
+    i = 0;
+    while i < sl.pvars.len() {
+        let pu: int = tw_unit_of(sl, sl.pvars[i], 0 - 1);
+        if pu >= 0 { pro_n[pu] = true; }
+        i = i + 1;
+    }
+    let x: int = m.blks[m.fns[sl.kfn].bfirst].first;
+    while x >= 0 {
+        if m.insts[x].op == TOP_VAR && m.insts[x].src < 0 && sl.vname[x] != "" {
+            let pu2: int = tw_unit_of(sl, x, 0 - 1);
+            if pu2 >= 0 { pro_n[pu2] = true; }
+        }
+        x = m.insts[x].next;
+    }
+    let used: vec<bool> = ud_be.used;
+    if sl.carried {
+        u = 0;
+        while u < nu {
+            if ud_cont.used[u] { used[u] = true; }
+            u = u + 1;
+        }
+    }
+    let inst: vec<bool> = tw_bools(nu);
+    i = 0;
+    while i < ud_pro.dord.len() {
+        let pu3: int = ud_pro.dord[i];
+        if used[pu3] && !inst[pu3] {
+            inst[pu3] = true;
+            sl.fu.push(pu3);
+            sl.fpro.push(true);
+        }
+        i = i + 1;
+    }
+    let ud_lw: TWUd = tw_ud_new(sl);
+    tw_ud_blocks(m, sl, ud_lw, body_all);
+    tw_ud_blocks(m, sl, ud_lw, cont);
+    let sysv: vec<int> = vec_new();
+    i = 0;
+    while i < sl.pvars.len() {
+        sysv.push(sl.pvars[i]);
+        i = i + 1;
+    }
+    i = 0;
+    while i < sl.ovars.len() {
+        sysv.push(sl.ovars[i]);
+        i = i + 1;
+    }
+    i = 0;
+    while i < sysv.len() {
+        let pw: int = tw_unit_of(sl, sysv[i], 0 - 1);
+        if pw >= 0 && ud_lw.defd[pw] && used[pw] && !inst[pw] {
+            inst[pw] = true;
+            sl.fu.push(pw);
+            sl.fpro.push(true);
+        }
+        i = i + 1;
+    }
+    let ud_late: TWUd = tw_ud_new(sl);
+    tw_ud_blocks(m, sl, ud_late, shade);
+    tw_ud_blocks(m, sl, ud_late, tail);
+    tw_ud_blocks(m, sl, ud_late, epi);
+    let ud_tr: TWUd = tw_ud_new(sl);
+    tw_ud_blocks(m, sl, ud_tr, gen_travel);
+    tw_ud_blocks(m, sl, ud_tr, miss);
+    tw_ud_blocks(m, sl, ud_tr, hsetup);
+    i = 0;
+    while i < ud_tr.dord.len() {
+        let lu: int = ud_tr.dord[i];
+        let nm: string = sl.uname[lu];
+        if !pro_n[lu] && ud_late.used[lu] && !inst[lu] && nm != sl.hitname && nm != sl.skname {
+            inst[lu] = true;
+            sl.fu.push(lu);
+            sl.fpro.push(false);
+        }
+        i = i + 1;
+    }
+    let ud_gen: TWUd = tw_ud_new(sl);
+    tw_ud_blocks(m, sl, ud_gen, gen_pre);
+    tw_ud_blocks(m, sl, ud_gen, miss);
+    tw_ud_blocks(m, sl, ud_gen, hsetup);
+    tw_ud_blocks(m, sl, ud_gen, tail);
+    if sl.carried { tw_ud_blocks(m, sl, ud_gen, cont); }
+    let ud_sh: TWUd = tw_ud_new(sl);
+    tw_ud_blocks(m, sl, ud_sh, shade);
+    tw_ud_blocks(m, sl, ud_sh, tail);
+    if sl.carried { tw_ud_blocks(m, sl, ud_sh, cont); }
+    let ud_epi: TWUd = tw_ud_new(sl);
+    tw_ud_blocks(m, sl, ud_epi, epi);
+    let nf: int = sl.fu.len();
+    sl.gen_load = tw_bools(nf);
+    sl.gen_store = tw_bools(nf);
+    sl.shade_load = tw_bools(nf);
+    sl.shade_store = tw_bools(nf);
+    sl.fused_load = tw_bools(nf);
+    sl.fused_store = tw_bools(nf);
+    sl.resolve_load = tw_bools(nf);
+    i = 0;
+    while i < nf {
+        let fu: int = sl.fu[i];
+        sl.gen_store[i] = ud_gen.defd[fu];
+        sl.gen_load[i] = ud_gen.defd[fu] || ud_gen.used[fu];
+        sl.shade_store[i] = ud_sh.defd[fu];
+        sl.shade_load[i] = ud_sh.defd[fu] || ud_sh.used[fu];
+        sl.fused_load[i] = sl.gen_load[i] || sl.shade_load[i];
+        sl.fused_store[i] = sl.gen_store[i] || sl.shade_store[i];
+        sl.resolve_load[i] = ud_epi.used[fu];
+        i = i + 1;
+    }
+}
+
+fn tw_places(inout m: TMod, inout sl: TWSlice) {
+    let nf: int = sl.fu.len();
+    sl.fvar = vec_new();
+    sl.fpart = vec_new();
+    let rep: vec<int> = tir_ints(m.insts.len(), 0 - 1);
+    let any: bool = false;
+    let i: int = 0;
+    while i < nf {
+        let u: int = sl.fu[i];
+        let fv: int = 0 - 1;
+        let fp: int = 0 - 1;
+        let j: int = 0;
+        while j < sl.plu.len() {
+            if sl.plu[j] == u {
+                if fv < 0 {
+                    fv = sl.plv[j];
+                    fp = sl.plp[j];
+                } else {
+                    let same: bool = fp < 0 && sl.plp[j] < 0 && m.insts[fv].ty == m.insts[sl.plv[j]].ty;
+                    if !same {
+                        tw_err(sl, m.insts[sl.plv[j]].src, "with `--wave-state parity` the ray state is keyed by name, and `" + sl.uname[u] + "` names two different values in `" + sl.name + "`; rename one");
+                        return;
+                    }
+                    if sl.plv[j] != fv {
+                        rep[sl.plv[j]] = fv;
+                        any = true;
+                    }
+                }
+            }
+            j = j + 1;
+        }
+        sl.fvar.push(fv);
+        sl.fpart.push(fp);
+        i = i + 1;
+    }
+    if !any { return; }
+    let b: int = m.fns[sl.kfn].bfirst;
+    while b >= 0 {
+        let x: int = m.blks[b].first;
+        while x >= 0 {
+            let step: int = 1;
+            if m.insts[x].op == TOP_PHI { step = 2; }
+            let k: int = 0;
+            while k < m.insts[x].on {
+                let at: int = m.insts[x].o0 + k;
+                let v: int = m.ops[at];
+                if v >= 0 && v < rep.len() && rep[v] >= 0 { m.ops[at] = rep[v]; }
+                k = k + step;
+            }
+            x = m.insts[x].next;
+        }
+        b = m.blks[b].next;
+    }
+    if sl.hitv >= 0 && rep[sl.hitv] >= 0 { sl.hitv = rep[sl.hitv]; }
+    if sl.skv >= 0 && rep[sl.skv] >= 0 { sl.skv = rep[sl.skv]; }
+}
+
+fn tw_lunit_add(inout sl: TWSlice, name: string, ty: int, v: int, part: int) -> int {
+    let n: string = name;
+    let k: int = 1;
+    while sl.ukey.has(n) || n == "yiri_alive" {
+        n = name + "_" + int_to_str(k);
+        k = k + 1;
+    }
+    let u: int = sl.uname.len();
+    sl.uname.push(n);
+    sl.uty.push(ty);
+    sl.ukey.set(n, u);
+    sl.plu.push(u);
+    sl.plv.push(v);
+    sl.plp.push(part);
+    sl.vpkey.set(int_to_str(v) + "." + int_to_str(part), u);
+    return u;
+}
+
+fn tw_lunits(inout m: TMod, inout sl: TWSlice) {
+    sl.lsplit = tw_bools(m.insts.len());
+    let x: int = m.blks[m.fns[sl.kfn].bfirst].first;
+    while x >= 0 {
+        if m.insts[x].op == TOP_VAR {
+            let t: int = tir_ty_elem(m, m.insts[x].ty);
+            if tir_ty_kind(m, t) != TTY_RAY_QUERY {
+                let base: string = m.insts[x].name;
+                if base == "" { base = "yiri_tmp"; }
+                if tir_ty_kind(m, t) == TTY_STRUCT {
+                    sl.lsplit[x] = true;
+                    let k: int = 0;
+                    while k < tir_ty_nfields(m, t) {
+                        tw_lunit_add(sl, base + "_" + tir_ty_field_name(m, t, k), tir_ty_field(m, t, k), x, k);
+                        k = k + 1;
+                    }
+                } else {
+                    tw_lunit_add(sl, base, t, x, 0 - 1);
+                }
+            }
+        }
+        x = m.insts[x].next;
+    }
+}
+
+fn tw_lpush(inout sl: TWSlice, r: int, part: int, inout out: vec<int>) {
+    let p: int = part;
+    if !sl.lsplit[r] { p = 0 - 1; }
+    let u: int = tw_unit_of(sl, r, p);
+    if u >= 0 { out.push(u); }
+}
+
+fn tw_lpush_all(inout m: TMod, inout sl: TWSlice, r: int, inout out: vec<int>) {
+    if sl.lsplit[r] {
+        let t: int = tir_ty_elem(m, m.insts[r].ty);
+        let k: int = 0;
+        while k < tir_ty_nfields(m, t) {
+            let u: int = tw_unit_of(sl, r, k);
+            if u >= 0 { out.push(u); }
+            k = k + 1;
+        }
+        return;
+    }
+    let u2: int = tw_unit_of(sl, r, 0 - 1);
+    if u2 >= 0 { out.push(u2); }
+}
+
+fn tw_lclass(inout m: TMod, inout sl: TWSlice, x: int, inout uses: vec<int>, inout kills: vec<int>, inout mdefs: vec<int>) {
+    let op: int = m.insts[x].op;
+    if op == TOP_VAR || op == TOP_PHI || op == TOP_ACCESS || tir_is_term(op) { return; }
+    if op == TOP_LOAD {
+        let first: int = 0 - 1;
+        let plen: int = 0;
+        let r: int = tw_root(m, tir_opnd(m, x, 0), first, plen);
+        if !tw_is_var(m, sl, r) { return; }
+        if sl.lsplit[r] && plen >= 1 {
+            tw_lpush(sl, r, first, uses);
+        } else {
+            tw_lpush_all(m, sl, r, uses);
+        }
+        return;
+    }
+    if op == TOP_STORE {
+        let first2: int = 0 - 1;
+        let plen2: int = 0;
+        let r2: int = tw_root(m, tir_opnd(m, x, 0), first2, plen2);
+        if !tw_is_var(m, sl, r2) { return; }
+        if plen2 == 0 {
+            tw_lpush_all(m, sl, r2, kills);
+            return;
+        }
+        if sl.lsplit[r2] && plen2 == 1 {
+            tw_lpush(sl, r2, first2, kills);
+            return;
+        }
+        if sl.lsplit[r2] {
+            tw_lpush(sl, r2, first2, uses);
+            tw_lpush(sl, r2, first2, mdefs);
+            return;
+        }
+        tw_lpush_all(m, sl, r2, uses);
+        tw_lpush_all(m, sl, r2, mdefs);
+        return;
+    }
+    let k: int = 0;
+    while k < m.insts[x].on {
+        let v: int = tir_opnd(m, x, k);
+        if v >= 0 && v < m.insts.len() && (m.insts[v].op == TOP_VAR || m.insts[v].op == TOP_ACCESS) {
+            let f3: int = 0 - 1;
+            let p3: int = 0;
+            let r3: int = tw_root(m, v, f3, p3);
+            if tw_is_var(m, sl, r3) {
+                tw_lpush_all(m, sl, r3, uses);
+                tw_lpush_all(m, sl, r3, mdefs);
+            }
+        }
+        k = k + 1;
+    }
+}
+
+fn tw_ltables(inout m: TMod, inout sl: TWSlice) {
+    let nu: int = sl.uname.len();
+    sl.lbl = tir_fn_blocks(m, sl.kfn);
+    sl.lbi = tir_ints(m.blks.len(), 0 - 1);
+    let nb: int = sl.lbl.len();
+    let k: int = 0;
+    while k < nb {
+        sl.lbi[sl.lbl[k]] = k;
+        k = k + 1;
+    }
+    sl.lb_use = tw_bools(nb * nu);
+    sl.lb_kill = tw_bools(nb * nu);
+    sl.lb_mdef = tw_bools(nb * nu);
+    k = 0;
+    while k < nb {
+        let base: int = k * nu;
+        let x: int = m.blks[sl.lbl[k]].first;
+        while x >= 0 {
+            if !sl.skip[x] {
+                let uses: vec<int> = vec_new();
+                let kills: vec<int> = vec_new();
+                let mdefs: vec<int> = vec_new();
+                tw_lclass(m, sl, x, uses, kills, mdefs);
+                let i: int = 0;
+                while i < uses.len() {
+                    if !sl.lb_kill[base + uses[i]] { sl.lb_use[base + uses[i]] = true; }
+                    i = i + 1;
+                }
+                i = 0;
+                while i < kills.len() {
+                    sl.lb_kill[base + kills[i]] = true;
+                    sl.lb_mdef[base + kills[i]] = true;
+                    i = i + 1;
+                }
+                i = 0;
+                while i < mdefs.len() {
+                    sl.lb_mdef[base + mdefs[i]] = true;
+                    i = i + 1;
+                }
+            }
+            x = m.insts[x].next;
+        }
+        k = k + 1;
+    }
+}
+
+fn tw_lscan(inout m: TMod, inout sl: TWSlice, inout bl: vec<int>, inout used: vec<bool>, inout defd: vec<bool>) {
+    let i: int = 0;
+    while i < bl.len() {
+        let x: int = m.blks[bl[i]].first;
+        while x >= 0 {
+            if !sl.skip[x] {
+                let uses: vec<int> = vec_new();
+                let kills: vec<int> = vec_new();
+                let mdefs: vec<int> = vec_new();
+                tw_lclass(m, sl, x, uses, kills, mdefs);
+                let j: int = 0;
+                while j < uses.len() {
+                    used[uses[j]] = true;
+                    j = j + 1;
+                }
+                j = 0;
+                while j < kills.len() {
+                    defd[kills[j]] = true;
+                    j = j + 1;
+                }
+                j = 0;
+                while j < mdefs.len() {
+                    defd[mdefs[j]] = true;
+                    j = j + 1;
+                }
+            }
+            x = m.insts[x].next;
+        }
+        i = i + 1;
+    }
+}
+
+fn tw_lcarried(inout m: TMod, inout sl: TWSlice) -> bool {
+    let nu: int = sl.uname.len();
+    let nb: int = m.blks.len();
+    let s_cont: vec<bool> = tw_stops(m, tir_v1(sl.lh));
+    let cont: vec<int> = tw_order(m, sl.lc, s_cont, 0 - 1);
+    let s_loop: vec<bool> = tw_stops(m, tir_v3(sl.lh, sl.lc, sl.lx));
+    let body_all: vec<int> = tw_order(m, sl.body, s_loop, 0 - 1);
+    let s_none: vec<bool> = tw_bools(nb);
+    let epi: vec<int> = tw_order(m, sl.lx, s_none, 0 - 1);
+    let cu: vec<bool> = tw_bools(nu);
+    let cd: vec<bool> = tw_bools(nu);
+    tw_lscan(m, sl, cont, cu, cd);
+    let bu: vec<bool> = tw_bools(nu);
+    let bd: vec<bool> = tw_bools(nu);
+    tw_lscan(m, sl, body_all, bu, bd);
+    tw_lscan(m, sl, epi, bu, bd);
+    let u: int = 0;
+    while u < nu {
+        if cd[u] && bu[u] { return true; }
+        u = u + 1;
+    }
+    let seen: vec<bool> = tw_bools(m.fns.len());
+    return tw_writes_out(m, cont, seen);
+}
+
+fn tw_lroles(inout m: TMod, inout sl: TWSlice) {
+    let nu: int = sl.uname.len();
+    sl.lu_param = tw_bools(nu);
+    sl.lu_inv = tw_bools(nu);
+    sl.lu_item = tw_bools(nu);
+    let ps: vec<int> = vec_new();
+    let i: int = 0;
+    while i < sl.pvars.len() {
+        tw_lpush_all(m, sl, sl.pvars[i], ps);
+        i = i + 1;
+    }
+    let os: vec<int> = vec_new();
+    i = 0;
+    while i < sl.ovars.len() {
+        tw_lpush_all(m, sl, sl.ovars[i], os);
+        i = i + 1;
+    }
+    let all: vec<int> = sl.lbl;
+    let used: vec<bool> = tw_bools(nu);
+    let defd: vec<bool> = tw_bools(nu);
+    tw_lscan(m, sl, all, used, defd);
+    i = 0;
+    while i < ps.len() {
+        sl.lu_param[ps[i]] = true;
+        if !defd[ps[i]] { sl.lu_inv[ps[i]] = true; }
+        i = i + 1;
+    }
+    i = 0;
+    while i < os.len() {
+        sl.lu_param[os[i]] = true;
+        i = i + 1;
+    }
+    if sl.material && sl.cutb >= 0 {
+        let it: vec<int> = vec_new();
+        if sl.hitv >= 0 { tw_lpush_all(m, sl, sl.hitv, it); }
+        if sl.skv >= 0 { tw_lpush_all(m, sl, sl.skv, it); }
+        i = 0;
+        while i < it.len() {
+            sl.lu_item[it[i]] = true;
+            i = i + 1;
+        }
+    }
+}
+
+fn tw_live(inout m: TMod, inout sl: TWSlice) {
+    let nu: int = sl.uname.len();
+    let nb: int = sl.lbl.len();
+    let lin: vec<bool> = tw_bools(nb * nu);
+    let vh: vec<bool> = tw_bools(nu);
+    let lbody: int = sl.lbi[sl.body];
+    let lx: int = sl.lbi[sl.lx];
+    let changed: bool = true;
+    while changed {
+        changed = false;
+        let u: int = 0;
+        while u < nu {
+            vh[u] = lin[lbody * nu + u] || lin[lx * nu + u];
+            u = u + 1;
+        }
+        let k: int = nb - 1;
+        while k >= 0 {
+            let b: int = sl.lbl[k];
+            let out: vec<bool> = tw_bools(nu);
+            let ss: vec<int> = tir_succs(m, b);
+            let j: int = 0;
+            while j < ss.len() {
+                let s: int = ss[j];
+                if s == sl.lh || (!sl.carried && s == sl.lc) {
+                    u = 0;
+                    while u < nu {
+                        if vh[u] { out[u] = true; }
+                        u = u + 1;
+                    }
+                } else {
+                    let ls: int = 0 - 1;
+                    if s >= 0 && s < sl.lbi.len() { ls = sl.lbi[s]; }
+                    if ls >= 0 {
+                        u = 0;
+                        while u < nu {
+                            if lin[ls * nu + u] { out[u] = true; }
+                            u = u + 1;
+                        }
+                    }
+                }
+                j = j + 1;
+            }
+            let base: int = k * nu;
+            u = 0;
+            while u < nu {
+                let v: bool = sl.lb_use[base + u] || (out[u] && !sl.lb_kill[base + u]);
+                if v && !lin[base + u] {
+                    lin[base + u] = true;
+                    changed = true;
+                }
+                u = u + 1;
+            }
+            k = k - 1;
+        }
+    }
+    sl.lv_h = tw_bools(nu);
+    sl.lv_x = tw_bools(nu);
+    sl.lv_p = tw_bools(nu);
+    let u2: int = 0;
+    while u2 < nu {
+        sl.lv_h[u2] = lin[lbody * nu + u2] || lin[lx * nu + u2];
+        sl.lv_x[u2] = lin[lx * nu + u2];
+        u2 = u2 + 1;
+    }
+    if sl.material && sl.cutb2 >= 0 {
+        let lp: int = sl.lbi[sl.cutb2];
+        u2 = 0;
+        while u2 < nu {
+            sl.lv_p[u2] = lin[lp * nu + u2] && !sl.lu_item[u2];
+            u2 = u2 + 1;
+        }
+    }
+}
+
+const TW_REMAT_COST = 8;
+
+fn tw_remat_op(inout m: TMod, v: int) -> bool {
+    let op: int = m.insts[v].op;
+    if op == TOP_EXTRACT || op == TOP_INSERT || op == TOP_SHUFFLE || op == TOP_CONSTRUCT || op == TOP_SPLAT { return true; }
+    if op == TOP_CONVERT || op == TOP_SELECT || op == TOP_NOT || op == TOP_BNOT { return true; }
+    if tir_is_cmp(op) { return true; }
+    if op == TOP_AND || op == TOP_OR || op == TOP_XOR || op == TOP_SHL || op == TOP_SHR { return true; }
+    if op == TOP_ADD || op == TOP_SUB || op == TOP_MUL || op == TOP_DIV || op == TOP_REM || op == TOP_NEG {
+        let sc: int = tir_ty_scalar(m, m.insts[v].ty);
+        return sc >= 0 && tir_ty_kind(m, sc) == TTY_INT;
+    }
+    return false;
+}
+
+fn tw_const_chain(inout m: TMod, p: int) -> bool {
+    if m.insts[p].op == TOP_VAR { return true; }
+    if m.insts[p].op != TOP_ACCESS { return false; }
+    let k: int = 1;
+    while k < m.insts[p].on {
+        if tir_const_index(m, tir_opnd(m, p, k)) < 0 { return false; }
+        k = k + 1;
+    }
+    return tw_const_chain(m, tir_opnd(m, p, 0));
+}
+
+fn tw_remat_val(inout m: TMod, inout sl: TWSlice, v: int, depth: int, inout cost: int) -> bool {
+    if v < 0 || v >= m.insts.len() || depth > 16 || cost > TW_REMAT_COST { return false; }
+    let op: int = m.insts[v].op;
+    if op == TOP_CONST || op == TOP_CONST_COMPOSITE || op == TOP_CONST_NULL { return true; }
+    if m.insts[v].func != sl.kfn || m.insts[v].blk < 0 { return false; }
+    if op == TOP_LOAD {
+        let p: int = tir_opnd(m, v, 0);
+        let first: int = 0 - 1;
+        let plen: int = 0;
+        let r: int = tw_root(m, p, first, plen);
+        if !tw_is_var(m, sl, r) || sl.lsplit[r] || !tw_const_chain(m, p) { return false; }
+        let ru: int = tw_unit_of(sl, r, 0 - 1);
+        if ru < 0 { return false; }
+        cost = cost + 1 + plen;
+        if sl.lu_inv[ru] { return true; }
+        if plen > 0 || sl.lu_rdef[ru] < 0 { return false; }
+        return tw_remat_val(m, sl, tir_opnd(m, sl.lu_rdef[ru], 1), depth + 1, cost);
+    }
+    if !tw_remat_op(m, v) { return false; }
+    cost = cost + 1;
+    let k: int = 0;
+    while k < m.insts[v].on {
+        if !tw_remat_val(m, sl, tir_opnd(m, v, k), depth + 1, cost) { return false; }
+        k = k + 1;
+    }
+    return cost <= TW_REMAT_COST;
+}
+
+fn tw_lremat(inout m: TMod, inout sl: TWSlice) {
+    let nu: int = sl.uname.len();
+    let nwhole: vec<int> = tir_ints(nu, 0);
+    let nother: vec<int> = tir_ints(nu, 0);
+    sl.lu_rdef = tir_ints(nu, 0 - 1);
+    sl.lu_remat = tw_bools(nu);
+    let defs: vec<int> = tir_ints(nu, 0 - 1);
+    let k: int = 0;
+    while k < sl.lbl.len() {
+        let x: int = m.blks[sl.lbl[k]].first;
+        while x >= 0 {
+            if !sl.skip[x] {
+                let uses: vec<int> = vec_new();
+                let kills: vec<int> = vec_new();
+                let mdefs: vec<int> = vec_new();
+                tw_lclass(m, sl, x, uses, kills, mdefs);
+                let i: int = 0;
+                while i < kills.len() {
+                    let u: int = kills[i];
+                    if m.insts[x].op == TOP_STORE && sl.plp[u] < 0 {
+                        nwhole[u] = nwhole[u] + 1;
+                        defs[u] = x;
+                    } else {
+                        nother[u] = nother[u] + 1;
+                    }
+                    i = i + 1;
+                }
+                i = 0;
+                while i < mdefs.len() {
+                    nother[mdefs[i]] = nother[mdefs[i]] + 1;
+                    i = i + 1;
+                }
+            }
+            x = m.insts[x].next;
+        }
+        k = k + 1;
+    }
+    let pk: vec<int> = vec_new();
+    let pb: vec<int> = vec_new();
+    let s_h: vec<bool> = tw_stops(m, tir_v1(sl.lh));
+    tw_spine(m, m.fns[sl.kfn].bfirst, s_h, pk, pb);
+    let pro: vec<bool> = tw_bools(m.blks.len());
+    k = 0;
+    while k < pk.len() {
+        if pk[k] == TWI_BLOCK { pro[pb[k]] = true; }
+        k = k + 1;
+    }
+    let u2: int = 0;
+    while u2 < nu {
+        if nwhole[u2] == 1 && nother[u2] == 0 && !sl.lu_param[u2] && sl.plp[u2] < 0 && pro[m.insts[defs[u2]].blk] {
+            sl.lu_rdef[u2] = defs[u2];
+        }
+        u2 = u2 + 1;
+    }
+    u2 = 0;
+    while u2 < nu {
+        if (sl.lv_h[u2] || sl.lv_p[u2]) && !sl.lu_inv[u2] && sl.lu_rdef[u2] >= 0 {
+            let cost: int = 0;
+            let ok: bool = tw_remat_val(m, sl, tir_opnd(m, sl.lu_rdef[u2], 1), 0, cost);
+            if ok && cost <= TW_REMAT_COST { sl.lu_remat[u2] = true; }
+        }
+        u2 = u2 + 1;
+    }
+}
+
+fn tw_lpack(inout m: TMod, inout sl: TWSlice, inout cand: vec<int>) -> vec<int> {
+    let n: int = cand.len();
+    let sz: vec<int> = vec_new();
+    let al: vec<int> = vec_new();
+    let i: int = 0;
+    while i < n {
+        let s: int = 4;
+        let a: int = 4;
+        if cand[i] >= 0 {
+            s = tsp_size(m, sl.uty[cand[i]], TSL_STD430);
+            a = tsp_align(m, sl.uty[cand[i]], TSL_STD430);
+            if s <= 0 || a <= 0 {
+                s = 4;
+                a = 4;
+            }
+        }
+        sz.push(s);
+        al.push(a);
+        i = i + 1;
+    }
+    let used: vec<bool> = tw_bools(n);
+    let out: vec<int> = vec_new();
+    let off: int = 0;
+    while out.len() < n {
+        let best: int = 0 - 1;
+        i = 0;
+        while i < n {
+            if !used[i] && off % al[i] == 0 {
+                if best < 0 || al[i] > al[best] || (al[i] == al[best] && sz[i] > sz[best]) { best = i; }
+            }
+            i = i + 1;
+        }
+        if best < 0 {
+            let bpad: int = 0;
+            i = 0;
+            while i < n {
+                if !used[i] {
+                    let pad: int = (off + al[i] - 1) / al[i] * al[i] - off;
+                    if best < 0 || pad < bpad || (pad == bpad && (al[i] > al[best] || (al[i] == al[best] && sz[i] > sz[best]))) {
+                        best = i;
+                        bpad = pad;
+                    }
+                }
+                i = i + 1;
+            }
+        }
+        used[best] = true;
+        out.push(cand[best]);
+        off = (off + al[best] - 1) / al[best] * al[best] + sz[best];
+    }
+    return out;
+}
+
+fn tw_lfields(inout m: TMod, inout sl: TWSlice) {
+    let nu: int = sl.uname.len();
+    let cand: vec<int> = vec_new();
+    cand.push(0 - 1);
+    let u: int = 0;
+    while u < nu {
+        if (sl.lv_h[u] || sl.lv_p[u]) && !sl.lu_inv[u] && !sl.lu_remat[u] { cand.push(u); }
+        u = u + 1;
+    }
+    let order: vec<int> = tw_lpack(m, sl, cand);
+    sl.fu = vec_new();
+    sl.fvar = vec_new();
+    sl.fpart = vec_new();
+    sl.lu_field = tir_ints(nu, 0 - 1);
+    sl.falive = 0;
+    let i: int = 0;
+    while i < order.len() {
+        if order[i] < 0 {
+            sl.falive = sl.fu.len();
+        } else {
+            sl.lu_field[order[i]] = sl.fu.len();
+            sl.fu.push(order[i]);
+            sl.fvar.push(sl.plv[order[i]]);
+            sl.fpart.push(sl.plp[order[i]]);
+        }
+        i = i + 1;
+    }
+    let nf: int = sl.fu.len();
+    sl.fpro = tw_bools(nf);
+    sl.gen_load = tw_bools(nf);
+    sl.gen_store = tw_bools(nf);
+    sl.shade_load = tw_bools(nf);
+    sl.shade_store = tw_bools(nf);
+    sl.fused_load = tw_bools(nf);
+    sl.fused_store = tw_bools(nf);
+    sl.resolve_load = tw_bools(nf);
+}
+
+fn tw_select_live(inout m: TMod, inout sl: TWSlice) {
+    tw_lunits(m, sl);
+    tw_ltables(m, sl);
+    sl.carried = tw_lcarried(m, sl);
+    tw_lroles(m, sl);
+    tw_live(m, sl);
+    tw_lremat(m, sl);
+    tw_lfields(m, sl);
+}
+
+fn tw_early_ret(inout m: TMod, inout sl: TWSlice) -> bool {
+    let seen: vec<bool> = tw_bools(m.blks.len());
+    let work: vec<int> = vec_new();
+    let b0: int = m.fns[sl.kfn].bfirst;
+    work.push(b0);
+    seen[b0] = true;
+    let wi: int = 0;
+    while wi < work.len() {
+        let b: int = work[wi];
+        wi = wi + 1;
+        let t: int = tw_term(m, b);
+        if t >= 0 && m.insts[t].op == TOP_RET { return true; }
+        let ss: vec<int> = tir_succs(m, b);
+        let k: int = 0;
+        while k < ss.len() {
+            let s: int = ss[k];
+            if s >= 0 && s != sl.lx && !seen[s] {
+                seen[s] = true;
+                work.push(s);
+            }
+            k = k + 1;
+        }
+    }
+    return false;
+}
+
+fn tw_analyze(inout m: TMod, inout u: Unit, fitem: int, kfn: int) -> TWSlice {
+    return tw_analyze_st(m, u, fitem, kfn, false);
+}
+
+fn tw_analyze_st(inout m: TMod, inout u: Unit, fitem: int, kfn: int, live: bool) -> TWSlice {
+    let sl: TWSlice = tw_slice_new(kfn, fitem, u.items[fitem].func.name);
+    sl.live = live;
+    sl.material = tw_is_material(u.items[fitem].func);
+    sl.kb = tw_ann_int(u.items[fitem].func, "sort_buckets", 8);
+    tw_param_setup(m, sl);
+    tw_old_names(m, u, fitem, sl);
+    tw_shape(m, sl);
+    if sl.errs.len() > 0 { return sl; }
+    while sl.skip.len() < m.insts.len() { sl.skip.push(false); }
+    while sl.vname.len() < m.insts.len() { sl.vname.push(""); }
+    sl.early_ret = tw_early_ret(m, sl);
+    if live {
+        tw_select_live(m, sl);
+        return sl;
+    }
+    tw_sroa(m, sl);
+    tw_units(m, sl);
+    tw_select_state(m, sl);
+    tw_places(m, sl);
+    sl.falive = sl.fu.len();
+    return sl;
+}

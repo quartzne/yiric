@@ -1,0 +1,10 @@
+resource out_f: buffer<float4>;
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let v = float4(1.0, 2.0, 3.0, 4.0);
+    let s = v.zyx;
+    let t = v.w;
+    let c = v.rg;
+    out_f[d.x] = float4(s, t) + float4(c, c);
+}

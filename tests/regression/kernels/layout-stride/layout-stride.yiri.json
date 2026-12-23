@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "layout_probe",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "layout_probe", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "cb", "kind": "constant", "stride": 176, "generated": false },
+        { "slot": 1, "name": "elems", "kind": "buffer", "stride": 160, "generated": false },
+        { "slot": 2, "name": "v3", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 3, "name": "plain", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 4, "name": "out_buf", "kind": "buffer", "stride": 16, "generated": false }
+      ]
+    }
+  ]
+}

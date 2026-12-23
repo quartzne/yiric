@@ -1,0 +1,66 @@
+{
+  "name": "yiri-local",
+  "displayName": "yiri (local)",
+  "description": "Syntax highlighting for the yiri language, and diagnostics of yiric --check on save (installed locally, not on the marketplace)",
+  "version": "0.2.1",
+  "publisher": "local",
+  "private": true,
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Programming Languages", "Linters"],
+  "icon": "icons/yiri.png",
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "yiri",
+        "aliases": ["yiri"],
+        "extensions": [".yiri"],
+        "configuration": "./language-configuration.json",
+        "icon": { "light": "./icons/file-light.svg", "dark": "./icons/file-dark.svg" }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "yiri",
+        "scopeName": "source.yiri",
+        "path": "./syntaxes/yiri.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "yiri.checkFile",
+        "title": "yiri: Check File (yiric --check)"
+      }
+    ],
+    "configuration": {
+      "title": "yiri",
+      "properties": {
+        "yiri.yiricPath": {
+          "type": "string",
+          "default": "yiric",
+          "scope": "machine-overridable",
+          "markdownDescription": "The `yiric` to run. A bare name is looked up on `PATH`; the default `yiric` then falls back to the `yiri install` home (`$YIRI_HOME/bin`, `%LOCALAPPDATA%\\yiri\\bin\\yiric.exe` on Windows, `~/.yiri/bin` elsewhere). A path with a directory part is used as is (relative to the workspace folder; `${workspaceFolder}` and `~` expand). It must know `--diag-json`."
+        },
+        "yiri.libPaths": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["${fileDirname}", "${workspaceFolder}/lib"],
+          "scope": "resource",
+          "markdownDescription": "Directories passed to `yiric` as `YIRI_LIB` (searched for `import`s after the importing file's own directory), in order. `${workspaceFolder}`, `${fileDirname}` (the checked file's folder), `${userHome}` and `${env:NAME}` expand; relative entries are taken against the workspace folder. Entries naming `${workspaceFolder}` are skipped when no folder is open. The environment's own `YIRI_LIB` is appended."
+        },
+        "yiri.checkOnSave": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Run yiric --check when a .yiri file is saved."
+        },
+        "yiri.checkOnOpen": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Run yiric --check when a .yiri file is opened."
+        }
+      }
+    }
+  }
+}

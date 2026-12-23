@@ -1,0 +1,10 @@
+resource out_buf: buffer<uint>;
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let outer = 1u;
+    if true {
+        let inner = 2u;
+        out_buf[d.x] = inner_missing;
+    }
+}

@@ -1,0 +1,9 @@
+// `--diag-json` 의 칸은 글 형식과 같이 바이트로 센다. 오류 앞에 같은 줄의 한글(3 바이트 글자)이 있어,
+// 칸 수가 UTF-16 칸과 갈린다 — VS Code 확장(tools/vscode-yiri/diag.js)이 바이트 칸을 바꾸는지 잰다.
+resource out_buf: buffer<uint>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_buf[d.x] = /* 값 */ missing_dj;
+}

@@ -1,0 +1,28 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+resource material_ids: buffer<uint>;
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "material")
+fn path_trace(@dispatch_id id: uint3) {
+    let pos = origins[id.x].xyz;
+    let light = float3(0.0);
+    for (let b = 0; b < 4; b += 1) {
+        let q = ray_query();
+        q.trace(scene, 0u, 255u, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if q.committed() {
+            let h = q.committed_hit();
+            @sort_key let mat = material_ids[h.primitive];
+            light += float3(q.committed_hit().bary, float(mat));
+            if mat > 3u {
+                pos.y += q.committed_hit().t;
+            }
+        } else {
+            break;
+        }
+        if q.committed() { light *= 0.5; }
+    }
+    radiance[id.x] = float4(light, 1.0);
+}

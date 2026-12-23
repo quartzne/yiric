@@ -1,0 +1,13 @@
+resource out_buf: buffer<uint>;
+
+@kernel
+@numthreads(2048, 1, 1)
+fn wide(@dispatch_id d: uint3) {
+    out_buf[d.x] = 1u;
+}
+
+@kernel
+@numthreads(65535, 65537, 1)
+fn widest(@dispatch_id d: uint3) {
+    out_buf[d.x] = 2u;
+}

@@ -1,0 +1,16 @@
+module named_args_host;
+
+struct Span { from: int, upto: int }
+
+const WIDE = width(upto: 9, from: 1);
+
+fn width(from: int, upto: int) -> int { return upto - from; }
+
+fn str_len(text: string, extra: int) -> int { return str_len(text) + extra; }
+
+fn main() -> int {
+    let ok = width(from: 1, upto: 5) + str_len("abc") + str_len(text: "abc", extra: 1);
+    let s = Span(upto: 5, from: 1);
+    if width(1, from: 5) > ok { return 1; }
+    return s.from;
+}

@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "shade_hit",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "shade_hit", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "origins", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "radiance", "kind": "buffer", "stride": 16, "generated": false }
+      ]
+    }
+  ]
+}

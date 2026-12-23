@@ -1,0 +1,48 @@
+resource src: buffer<int>;
+resource outp: buffer<uint>;
+
+const MAT_GLASS = 7;
+const MAT_SKIN: uint = 9;
+
+fn tint(m: int) -> float {
+    switch m {
+        case 0:
+            return 0.25;
+        case MAT_GLASS:
+            return 0.75;
+        case -1:
+            return 0.0;
+        default:
+            return 1.0;
+    }
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn switch_default(@dispatch_id dtid: uint3) {
+    let i = dtid.x;
+    let m = src[i];
+    let w = tint(m);
+    let r = 3u;
+    switch uint(m) & 15u {
+        case 1u:
+            r = 10u;
+            break;
+        case MAT_SKIN:
+            r = 90u;
+            break;
+    }
+    let k = 0u;
+    switch m {
+        case 2:
+            k = r * 2u;
+            break;
+        case 3:
+            k = r + 7u;
+            break;
+        default:
+            k = 1u;
+            break;
+    }
+    outp[i] = uint(w * 100.0) + r + k * 1000u;
+}

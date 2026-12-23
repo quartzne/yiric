@@ -1,0 +1,13 @@
+resource out_buf: buffer<uint>;
+
+struct Pair {
+    lo: uint,
+    hi: uint,
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id dtid: uint3) {
+    let p = Pair(dtid.x, dtid.y);
+    out_buf[dtid.x] = p.frobnicate(7u);
+}

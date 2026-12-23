@@ -1,0 +1,318 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "yiri",
+  "scopeName": "source.yiri",
+  "fileTypes": ["yiri"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#annotations" },
+    { "include": "#declarations" },
+    { "include": "#generic-type" },
+    { "include": "#array-type" },
+    { "include": "#keywords" },
+    { "include": "#constants" },
+    { "include": "#storage-formats" },
+    { "include": "#builtin-functions" },
+    { "include": "#methods" },
+    { "include": "#fields" },
+    { "include": "#types" },
+    { "include": "#numbers" },
+    { "include": "#function-calls" },
+    { "include": "#operators" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.yiri",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.yiri",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.yiri",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        { "name": "constant.character.escape.yiri", "match": "\\\\." }
+      ]
+    },
+    "annotations": {
+      "name": "meta.annotation.yiri",
+      "match": "(@)([A-Za-z_][A-Za-z0-9_]*)",
+      "captures": {
+        "1": { "name": "punctuation.definition.annotation.yiri" },
+        "2": { "name": "storage.modifier.annotation.yiri" }
+      }
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "comment": "fn name( ... ) and the C-like kernel form void name( ... )",
+          "begin": "\\b(fn|void)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(\\()",
+          "beginCaptures": {
+            "1": { "name": "storage.type.function.yiri" },
+            "2": { "name": "entity.name.function.yiri" },
+            "3": { "name": "punctuation.definition.parameters.begin.yiri" }
+          },
+          "end": "\\)",
+          "endCaptures": {
+            "0": { "name": "punctuation.definition.parameters.end.yiri" }
+          },
+          "name": "meta.function.parameters.yiri",
+          "patterns": [
+            { "include": "#comments" },
+            { "include": "#annotations" },
+            { "include": "#generic-type" },
+            { "include": "#array-type" },
+            { "match": "\\binout\\b", "name": "storage.modifier.yiri" },
+            { "match": "\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*:)", "name": "variable.parameter.yiri" },
+            { "include": "#types" },
+            { "include": "#numbers" },
+            { "include": "#punctuation" }
+          ]
+        },
+        {
+          "match": "\\b(struct|enum)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.struct.yiri" },
+            "2": { "name": "entity.name.type.struct.yiri" }
+          }
+        },
+        {
+          "match": "\\b(resource)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.resource.yiri" },
+            "2": { "name": "variable.other.resource.yiri" }
+          }
+        },
+        {
+          "match": "\\b(module|import)\\s+([A-Za-z_][A-Za-z0-9_.]*)",
+          "captures": {
+            "1": { "name": "keyword.control.import.yiri" },
+            "2": { "name": "entity.name.namespace.yiri" }
+          }
+        }
+      ]
+    },
+    "generic-type": {
+      "comment": "buffer<T>, texture2d<T, fmt>, push<T>, vec<T>, map<T> ... (nests for vec<vec<int>>)",
+      "begin": "\\b(accel|buffer|constant|push|texture2d|rwtexture2d|texture3d|rwtexture3d|vec|map)\\s*(<)",
+      "beginCaptures": {
+        "1": { "name": "support.type.resource.yiri" },
+        "2": { "name": "punctuation.definition.generic.begin.yiri" }
+      },
+      "end": ">",
+      "endCaptures": {
+        "0": { "name": "punctuation.definition.generic.end.yiri" }
+      },
+      "name": "meta.generic.yiri",
+      "patterns": [
+        { "include": "#generic-type" },
+        { "include": "#array-type" },
+        { "include": "#storage-formats" },
+        { "include": "#types" },
+        { "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b", "name": "entity.name.type.yiri" },
+        { "match": ",", "name": "punctuation.separator.comma.yiri" }
+      ]
+    },
+    "array-type": {
+      "comment": "T[N] in type position and float[5](...) constructors; user types only after ':' or '->' and capitalised, so a[0] stays an index",
+      "patterns": [
+        {
+          "match": "\\b(bool|int|uint|float|half|float[234]|int[234]|uint[234]|float3x3|float4x4|ray|hit)\\s*(\\[)\\s*(\\d+)\\s*(\\])",
+          "captures": {
+            "1": { "name": "support.type.builtin.yiri" },
+            "2": { "name": "punctuation.definition.array.begin.yiri" },
+            "3": { "name": "constant.numeric.integer.decimal.yiri" },
+            "4": { "name": "punctuation.definition.array.end.yiri" }
+          }
+        },
+        {
+          "match": "(:|->)\\s*([A-Z][A-Za-z0-9_]*)\\s*(\\[)\\s*(\\d+)\\s*(\\])",
+          "captures": {
+            "1": { "name": "punctuation.separator.type.yiri" },
+            "2": { "name": "entity.name.type.yiri" },
+            "3": { "name": "punctuation.definition.array.begin.yiri" },
+            "4": { "name": "constant.numeric.integer.decimal.yiri" },
+            "5": { "name": "punctuation.definition.array.end.yiri" }
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.yiri",
+          "match": "\\b(if|else|while|for|do|return|break|continue|switch|case|default)\\b"
+        },
+        {
+          "name": "storage.modifier.yiri",
+          "match": "\\b(let|const|inout)\\b"
+        },
+        {
+          "name": "storage.type.declaration.yiri",
+          "match": "\\b(fn|struct|enum|resource)\\b"
+        },
+        {
+          "name": "keyword.control.import.yiri",
+          "match": "\\b(module|import)\\b"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.boolean.yiri",
+          "match": "\\b(true|false)\\b"
+        },
+        {
+          "name": "constant.other.caps.yiri",
+          "match": "\\b[A-Z][A-Z0-9_]+\\b"
+        }
+      ]
+    },
+    "storage-formats": {
+      "name": "support.constant.storage-format.yiri",
+      "match": "\\b(r8_unorm|r8_uint|rg8_unorm|rgba8_unorm|rgba8_snorm|r16_float|r16_unorm|r16_uint|rg16_float|rgba16_float|rgba16_unorm|rgba16_snorm|r32_float|r32_uint|rg32_float|rgba32_float|rgb10a2_unorm)\\b"
+    },
+    "builtin-functions": {
+      "patterns": [
+        {
+          "comment": "spec 6.5 math + atomics (sema)",
+          "name": "support.function.builtin.yiri",
+          "match": "\\b(abs|saturate|sqrt|rsqrt|frac|sign|floor|ceil|exp|exp2|log|log2|sin|cos|tan|asin|acos|atan|normalize|isnan|isinf|length|pow|min|max|atan2|cross|reflect|dot|lerp|clamp|atomic_min|atomic_add)\\b(?=\\s*\\()"
+        },
+        {
+          "comment": "ray generation / ray query (spec 6.1, 6.2)",
+          "name": "support.function.builtin.rt.yiri",
+          "match": "\\b(ray_make|ray_query)\\b(?=\\s*\\()"
+        },
+        {
+          "comment": "wave intrinsics (spec 6.3, tir_wave)",
+          "name": "support.function.builtin.wave.yiri",
+          "match": "\\b(wave_lane|wave_active_sum|wave_ballot|wave_ballot_count|wave_is_first|wave_prefix_count|wave_read_first)\\b(?=\\s*\\()"
+        },
+        {
+          "comment": "host-profile builtins (sema host_builtin_ret)",
+          "name": "support.function.builtin.host.yiri",
+          "match": "\\b(print|eprint|fail|args|vec_new|map_new|read_file|write_file|try_write_file|remove_file|file_exists|make_dirs|env_get|run_cmd|run_argv|parse_int|parse_float|int_to_str|float_to_str|str_len|str_byte|str_eq|str_slice|str_from_byte|str_push|bytes_push_u32|bytes_u32_at|f32_bits|i32_wrap|u32_wrap|f32_round|f32_from_bits|prelude|pad)\\b(?=\\s*\\()"
+        }
+      ]
+    },
+    "methods": {
+      "match": "(\\.)\\s*(sample|load|size|len|trace|proceed|committed|committed_hit|committed_t|candidate_is_nonopaque_triangle|commit_candidate|get|set|has|push|clear|slice|byte)\\b(?=\\s*\\()",
+      "captures": {
+        "1": { "name": "punctuation.accessor.yiri" },
+        "2": { "name": "support.function.method.yiri" }
+      }
+    },
+    "fields": {
+      "match": "(\\.)\\s*(origin|tmin|dir|tmax|t|primitive|instance|bary)\\b(?!\\s*\\()",
+      "captures": {
+        "1": { "name": "punctuation.accessor.yiri" },
+        "2": { "name": "support.variable.property.yiri" }
+      }
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "support.type.builtin.yiri",
+          "match": "\\b(bool|int|uint|float|half|float[234]|int[234]|uint[234]|float3x3|float4x4|void|string)\\b"
+        },
+        {
+          "name": "support.type.rt.yiri",
+          "match": "\\b(ray|hit|ray_query)\\b"
+        },
+        {
+          "name": "support.type.resource.yiri",
+          "match": "\\b(accel|buffer|texture2d|rwtexture2d|texture3d|rwtexture3d|sampler|constant|push)\\b"
+        },
+        {
+          "name": "support.type.host.yiri",
+          "match": "\\b(vec|map)\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.yiri",
+          "match": "\\b0[xX][0-9A-Fa-f]+[uU]?\\b"
+        },
+        {
+          "name": "constant.numeric.float.yiri",
+          "match": "(?<![\\w.])(?:\\d+\\.\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?[fF]?(?!\\w)|\\b\\d+[eE][+-]?\\d+[fF]?\\b|\\b\\d+[fF]\\b"
+        },
+        {
+          "name": "constant.numeric.integer.decimal.yiri",
+          "match": "\\b\\d+[uU]?\\b"
+        }
+      ]
+    },
+    "function-calls": {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\()",
+      "captures": {
+        "1": { "name": "entity.name.function.call.yiri" }
+      }
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.assignment.compound.yiri",
+          "match": "<<=|>>=|\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^="
+        },
+        {
+          "name": "keyword.operator.increment-decrement.yiri",
+          "match": "\\+\\+|--"
+        },
+        {
+          "name": "keyword.operator.arrow.yiri",
+          "match": "->"
+        },
+        {
+          "name": "keyword.operator.comparison.yiri",
+          "match": "==|!=|<=|>="
+        },
+        {
+          "name": "keyword.operator.logical.yiri",
+          "match": "&&|\\|\\||!"
+        },
+        {
+          "name": "keyword.operator.bitwise.yiri",
+          "match": "<<|>>|&|\\||\\^|~"
+        },
+        {
+          "name": "keyword.operator.assignment.yiri",
+          "match": "="
+        },
+        {
+          "name": "keyword.operator.arithmetic.yiri",
+          "match": "[-+*/%]"
+        },
+        {
+          "name": "keyword.operator.comparison.yiri",
+          "match": "[<>]"
+        },
+        {
+          "name": "keyword.operator.ternary.yiri",
+          "match": "\\?"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.terminator.statement.yiri", "match": ";" },
+        { "name": "punctuation.separator.comma.yiri", "match": "," },
+        { "name": "punctuation.accessor.yiri", "match": "\\." }
+      ]
+    }
+  }
+}

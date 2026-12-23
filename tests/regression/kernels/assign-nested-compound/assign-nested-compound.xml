@@ -1,0 +1,136 @@
+<yiri version="1.0">
+  <struct name="Inner">
+    <field name="x">
+      <type name="float" />
+    </field>
+    <field name="y">
+      <type name="float" />
+    </field>
+  </struct>
+  <struct name="Outer">
+    <field name="a">
+      <type name="Inner" />
+    </field>
+    <field name="b">
+      <type name="float" />
+    </field>
+  </struct>
+  <resource name="out_buf">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="o">
+        <call callee="Outer">
+          <arg>
+            <call callee="Inner">
+              <arg>
+                <lit kind="float" value="1.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="2.0" />
+              </arg>
+            </call>
+          </arg>
+          <arg>
+            <lit kind="float" value="3.0" />
+          </arg>
+        </call>
+      </let>
+      <assign op="add">
+        <target>
+          <member name="x">
+            <member name="a">
+              <ident name="o" />
+            </member>
+          </member>
+        </target>
+        <value>
+          <lit kind="float" value="4.0" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <member name="y">
+            <member name="a">
+              <ident name="o" />
+            </member>
+          </member>
+        </target>
+        <value>
+          <binary op="mul">
+            <member name="x">
+              <member name="a">
+                <ident name="o" />
+              </member>
+            </member>
+            <lit kind="float" value="2.0" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out_buf" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <call callee="float4">
+            <arg>
+              <member name="x">
+                <member name="a">
+                  <ident name="o" />
+                </member>
+              </member>
+            </arg>
+            <arg>
+              <member name="y">
+                <member name="a">
+                  <ident name="o" />
+                </member>
+              </member>
+            </arg>
+            <arg>
+              <member name="b">
+                <ident name="o" />
+              </member>
+            </arg>
+            <arg>
+              <lit kind="float" value="1.0" />
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <assign op="add">
+        <target>
+          <member name="y">
+            <index>
+              <ident name="out_buf" />
+              <member name="x">
+                <ident name="d" />
+              </member>
+            </index>
+          </member>
+        </target>
+        <value>
+          <lit kind="float" value="10.0" />
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

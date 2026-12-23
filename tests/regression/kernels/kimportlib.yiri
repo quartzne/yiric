@@ -1,0 +1,15 @@
+const LIB_BIAS = 7u;
+
+struct Pair {
+    lo: uint,
+    hi: uint,
+}
+
+fn lib_mix(x: uint) -> uint {
+    let s = x * 747796405u + 2891336453u;
+    return ((s >> 15u) ^ s) + LIB_BIAS;
+}
+
+fn lib_pair(x: uint) -> Pair {
+    return Pair(lib_mix(x), lib_mix(x + 1u));
+}

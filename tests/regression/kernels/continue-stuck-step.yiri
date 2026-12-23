@@ -1,0 +1,50 @@
+struct Item { next: uint, w: float }
+resource items: buffer<Item>;
+resource src: buffer<uint>;
+resource outp: buffer<uint>;
+
+fn spin(x: uint) -> uint {
+    while true { outp[9] = x; }
+}
+
+fn probe(w: uint) -> uint {
+    for (let i = 0u; i < 3u; i += spin(i)) {
+        if src[i] > w {
+            return i + 1u;
+        } else {
+            if w > 1u { break; }
+        }
+    }
+    return 1u;
+}
+
+fn weight(k: uint) -> uint {
+    if k < 64u { return items[k].next + uint(items[k].w); }
+}
+
+fn scan(w: uint) -> uint {
+    let x = 7u;
+    for (let i = 0u; i < 3u; i += 1u) {
+        if src[i] > w {
+            if x > 7u { return 1u; } else { break; }
+        }
+        x += 1u;
+    }
+    return x;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn continue_stuck_step(@dispatch_id dtid: uint3) {
+    let i = dtid.x;
+    let a = 0u;
+    for (let c = 2u + (i & 3u); c < 20u; c += probe(c)) { a += c; }
+    let b = 0u;
+    let n = 0u;
+    for (let c = i & 63u; n < 4u; c += weight(c) + items[c].next + scan(c)) {
+        b += c;
+        n += 1u;
+        c = c & 63u;
+    }
+    outp[i + 64u] = a + b * 1000u;
+}

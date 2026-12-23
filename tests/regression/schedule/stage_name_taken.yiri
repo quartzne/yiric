@@ -1,0 +1,25 @@
+resource scene: accel;
+resource radiance: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn path_trace_init(@dispatch_id dtid: uint3) { radiance[dtid.x] = float4(0.0); }
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "none")
+fn path_trace(@dispatch_id dtid: uint3) {
+    let light = float3(0.0);
+    for (let i = 0; i < 4; i += 1) {
+        let q = ray_query();
+        q.trace(scene, flags: 0u, mask: 0xFFu, ray_make(light, 0.001, float3(0.0, 1.0, 0.0), 100.0));
+        while q.proceed() { }
+        if !q.committed() { break; }
+        light += float3(1.0);
+    }
+    radiance[dtid.x] = float4(light, 1.0);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn path_trace_resolve(@dispatch_id dtid: uint3) { radiance[dtid.x] = float4(1.0); }

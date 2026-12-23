@@ -1,0 +1,13 @@
+struct Pass {
+    scale: float,
+    offset: float2,
+}
+
+resource out_buf: buffer<float>;
+resource params: push<Pass>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_buf[d.x] = params.scale * float(d.x) + params.offset.y;
+}

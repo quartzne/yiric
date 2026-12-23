@@ -1,0 +1,19 @@
+resource out_buf: buffer<uint>;
+
+@kernel
+@numthreads(4096, 4096, 4096)
+fn a(@dispatch_id d: uint3) {
+    out_buf[d.x] = 1u;
+}
+
+@kernel
+@numthreads(3000000000, 3000000000, 3000000000)
+fn b(@dispatch_id d: uint3) {
+    out_buf[d.x] = 2u;
+}
+
+@kernel
+@numthreads(4294967296, 1, 1)
+fn c(@dispatch_id d: uint3) {
+    out_buf[d.x] = 3u;
+}

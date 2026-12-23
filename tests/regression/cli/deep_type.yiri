@@ -1,0 +1,66 @@
+module deep;
+fn main() -> int {
+    let v:
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<vec<
+    int
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >
+    > > > > > > > > > > > > > > > > > > > >;
+    return 0;
+}

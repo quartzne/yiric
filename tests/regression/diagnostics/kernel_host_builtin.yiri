@@ -1,0 +1,7 @@
+resource o: buffer<float>;
+@kernel
+@numthreads(64,1,1)
+fn k(@dispatch_id d: uint3) {
+    print("hello");
+    o[d.x] = 1.0;
+}

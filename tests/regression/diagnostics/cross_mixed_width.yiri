@@ -1,0 +1,8 @@
+resource a: buffer<float4>;
+resource out_buf: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_buf[d.x] = float4(cross(a[0].xyz, a[1]), 1.0);
+}

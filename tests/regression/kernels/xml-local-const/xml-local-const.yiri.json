@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "xml_local_const",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "xml_local_const", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "outv", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

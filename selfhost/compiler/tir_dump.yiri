@@ -1,0 +1,239 @@
+module tir_dump;
+
+import util;
+import tir;
+
+fn tir_lit_str(inout m: TMod, v: int) -> string {
+    let k: int = tir_ty_kind(m, m.insts[v].ty);
+    if k == TTY_BOOL {
+        if m.insts[v].lit != 0 { return "true"; }
+        return "false";
+    }
+    if k == TTY_FLOAT { return float_lit(m.insts[v].flit); }
+    return int_to_str(m.insts[v].lit);
+}
+
+fn tir_val_str(inout m: TMod, f: int, v: int, inout num: vec<int>) -> string {
+    if v < 0 { return "<none>"; }
+    if v >= m.insts.len() { return "<bad " + int_to_str(v) + ">"; }
+    let op: int = m.insts[v].op;
+    let ts: string = tir_ty_str(m, m.insts[v].ty);
+    if op == TOP_CONST { return ts + " " + tir_lit_str(m, v); }
+    if op == TOP_CONST_COMPOSITE {
+        let o: string = ts + " {";
+        let k: int = 0;
+        while k < m.insts[v].on {
+            if k > 0 { str_push(o, ", "); }
+            let part: int = m.ops[m.insts[v].o0 + k];
+            str_push(o, tir_val_str(m, f, part, num));
+            k = k + 1;
+        }
+        return o + "}";
+    }
+    if op == TOP_CONST_NULL { return ts + " null"; }
+    if op == TOP_UNDEF { return ts + " undef"; }
+    if op == TOP_GLOBAL { return "@" + m.insts[v].name; }
+    let n: int = 0 - 1;
+    if m.insts[v].func == f && v < num.len() { n = num[v]; }
+    if n < 0 { return "%?" + int_to_str(v); }
+    if m.insts[v].name != "" { return "%" + m.insts[v].name + "." + int_to_str(n); }
+    return "%" + int_to_str(n);
+}
+
+fn tir_blk_ref(inout m: TMod, f: int, b: int, inout bnum: vec<int>) -> string {
+    if b < 0 || b >= m.blks.len() { return "^<bad " + int_to_str(b) + ">"; }
+    if m.blks[b].func != f || b >= bnum.len() || bnum[b] < 0 { return "^?" + int_to_str(b); }
+    return "^" + int_to_str(bnum[b]);
+}
+
+fn tir_ops_str(inout m: TMod, f: int, i: int, k0: int, inout num: vec<int>) -> string {
+    let o: string = "";
+    let k: int = k0;
+    while k < m.insts[i].on {
+        if k > k0 { str_push(o, ", "); }
+        str_push(o, tir_val_str(m, f, m.ops[m.insts[i].o0 + k], num));
+        k = k + 1;
+    }
+    return o;
+}
+
+fn tir_inst_head(inout m: TMod, f: int, i: int, inout num: vec<int>) -> string {
+    let name: string = tir_op_name(m.insts[i].op);
+    if tir_has_result(m, i) { return tir_val_str(m, f, i, num) + " = " + name; }
+    return name;
+}
+
+fn tir_inst_str(inout m: TMod, f: int, i: int, inout num: vec<int>, inout bnum: vec<int>) -> string {
+    let op: int = m.insts[i].op;
+    let ts: string = tir_ty_str(m, m.insts[i].ty);
+    let name: string = tir_op_name(op);
+    let head: string = "";
+    if tir_has_result(m, i) { head = tir_val_str(m, f, i, num) + " = "; }
+    if op == TOP_BR { return "br " + tir_blk_ref(m, f, m.insts[i].a, bnum); }
+    if op == TOP_BR_COND {
+        return "br_cond " + tir_ops_str(m, f, i, 0, num) + ", " + tir_blk_ref(m, f, m.insts[i].a, bnum) + ", " + tir_blk_ref(m, f, m.insts[i].b, bnum);
+    }
+    if op == TOP_RET {
+        if m.insts[i].on == 0 { return "ret"; }
+        return "ret " + tir_ops_str(m, f, i, 0, num);
+    }
+    if op == TOP_UNREACHABLE { return "unreachable"; }
+    if op == TOP_SWITCH { return tir_switch_str(m, f, i, num, bnum); }
+    if op == TOP_PHI {
+        let o: string = head + "phi " + ts;
+        let k: int = 0;
+        while k + 1 < m.insts[i].on {
+            if k == 0 { str_push(o, " "); } else { str_push(o, ", "); }
+            let v: int = m.ops[m.insts[i].o0 + k];
+            let from: int = m.ops[m.insts[i].o0 + k + 1];
+            str_push(o, "[" + tir_val_str(m, f, v, num) + ", " + tir_blk_ref(m, f, from, bnum) + "]");
+            k = k + 2;
+        }
+        return o;
+    }
+    if op == TOP_EXTRACT {
+        return head + "extract " + ts + " " + tir_ops_str(m, f, i, 0, num) + ", " + int_to_str(m.insts[i].a);
+    }
+    if op == TOP_INSERT {
+        return head + "insert " + ts + " " + tir_val_str(m, f, tir_opnd(m, i, 0), num) + ", " + int_to_str(m.insts[i].a) + ", " + tir_ops_str(m, f, i, 1, num);
+    }
+    if op == TOP_SHUFFLE {
+        let o: string = head + "shuffle " + ts + " " + tir_ops_str(m, f, i, 0, num) + ", [";
+        let k: int = 0;
+        while k < m.insts[i].b {
+            if k > 0 { str_push(o, ", "); }
+            str_push(o, int_to_str(tir_shuffle_comp(m, i, k)));
+            k = k + 1;
+        }
+        return o + "]";
+    }
+    if op == TOP_CALL {
+        let callee: string = "@?";
+        if m.insts[i].a >= 0 && m.insts[i].a < m.fns.len() { callee = "@" + m.fns[m.insts[i].a].name; }
+        if head == "" { return "call " + callee + "(" + tir_ops_str(m, f, i, 0, num) + ")"; }
+        return head + "call " + ts + " " + callee + "(" + tir_ops_str(m, f, i, 0, num) + ")";
+    }
+    if op == TOP_BUILTIN {
+        return head + "builtin " + ts + " " + tir_str(m, m.insts[i].a) + "(" + tir_ops_str(m, f, i, 0, num) + ")";
+    }
+    if op == TOP_ATOMIC {
+        return head + "atomic." + tir_atom_name(m.insts[i].a) + " " + ts + " " + tir_ops_str(m, f, i, 0, num);
+    }
+    if op == TOP_RQ_GET {
+        let which: string = "candidate";
+        if m.insts[i].b == 1 { which = "committed"; }
+        return head + "rq_get." + tir_rq_name(m.insts[i].a) + "." + which + " " + ts + " " + tir_ops_str(m, f, i, 0, num);
+    }
+    if op == TOP_VAR { return head + "var " + ts; }
+    if head == "" {
+        if m.insts[i].on == 0 { return name; }
+        return name + " " + tir_ops_str(m, f, i, 0, num);
+    }
+    if m.insts[i].on == 0 { return head + name + " " + ts; }
+    return head + name + " " + ts + " " + tir_ops_str(m, f, i, 0, num);
+}
+
+fn tir_switch_str(inout m: TMod, f: int, i: int, inout num: vec<int>, inout bnum: vec<int>) -> string {
+    let o: string = "switch " + tir_ops_str(m, f, i, 0, num) + ", default " + tir_blk_ref(m, f, m.insts[i].a, bnum);
+    let k: int = 0;
+    while k < tir_switch_n(m, i) {
+        str_push(o, ", case " + int_to_str(tir_switch_lit(m, i, k)) + ": " + tir_blk_ref(m, f, tir_switch_blk(m, i, k), bnum));
+        k = k + 1;
+    }
+    return o;
+}
+
+fn tir_merge_line(inout m: TMod, f: int, b: int, inout bnum: vec<int>) -> string {
+    if m.blks[b].hdr == THDR_SELECTION {
+        return "    selection_merge " + tir_blk_ref(m, f, m.blks[b].merge, bnum) + "\n";
+    }
+    if m.blks[b].hdr == THDR_LOOP {
+        return "    loop_merge " + tir_blk_ref(m, f, m.blks[b].merge, bnum) + ", continue " + tir_blk_ref(m, f, m.blks[b].cont, bnum) + "\n";
+    }
+    return "";
+}
+
+fn tir_dump_fn_into(inout m: TMod, f: int, inout o: string, inout num: vec<int>, inout bnum: vec<int>, inout pos: vec<int>) {
+    tir_number_fn(m, f, num, bnum, pos);
+    str_push(o, "fn " + m.fns[f].name + "(");
+    let i: int = 0;
+    while i < m.fns[f].np {
+        if i > 0 { str_push(o, ", "); }
+        let p: int = m.fns[f].p0 + i;
+        str_push(o, tir_val_str(m, f, p, num) + ": " + tir_ty_str(m, m.insts[p].ty));
+        i = i + 1;
+    }
+    str_push(o, ") -> " + tir_ty_str(m, m.fns[f].ret));
+    if m.fns[f].kernel {
+        str_push(o, " kernel(" + int_to_str(m.fns[f].lx) + ", " + int_to_str(m.fns[f].ly) + ", " + int_to_str(m.fns[f].lz) + ")");
+    }
+    str_push(o, " {\n");
+    let b: int = m.fns[f].bfirst;
+    while b >= 0 {
+        str_push(o, "^" + int_to_str(bnum[b]) + ":\n");
+        let last: int = m.blks[b].last;
+        let ended: bool = last >= 0 && tir_is_term(m.insts[last].op);
+        let x: int = m.blks[b].first;
+        while x >= 0 {
+            if x == last && ended { str_push(o, tir_merge_line(m, f, b, bnum)); }
+            str_push(o, "    " + tir_inst_str(m, f, x, num, bnum));
+            if (m.insts[x].flags & TIF_NOCONTRACT) != 0 { str_push(o, " nocontract"); }
+            if m.insts[x].src >= 0 { str_push(o, "  ; src " + int_to_str(m.insts[x].src)); }
+            str_push(o, "\n");
+            x = m.insts[x].next;
+        }
+        if !ended { str_push(o, tir_merge_line(m, f, b, bnum)); }
+        b = m.blks[b].next;
+    }
+    str_push(o, "}\n");
+}
+
+fn tir_dump_fn(inout m: TMod, f: int) -> string {
+    let num: vec<int> = tir_ints(m.insts.len(), 0 - 1);
+    let pos: vec<int> = tir_ints(m.insts.len(), 0 - 1);
+    let bnum: vec<int> = tir_ints(m.blks.len(), 0 - 1);
+    let o: string = "";
+    tir_dump_fn_into(m, f, o, num, bnum, pos);
+    return o;
+}
+
+fn tir_dump(inout m: TMod) -> string {
+    let o: string = "";
+    let t: int = 0;
+    while t < m.tys.len() {
+        if m.tys[t].kind == TTY_STRUCT {
+            if m.tys[t].nf < 0 {
+                str_push(o, "struct " + m.tys[t].name + ";\n");
+            } else {
+                str_push(o, "struct " + m.tys[t].name + " {");
+                let i: int = 0;
+                while i < m.tys[t].nf {
+                    if i > 0 { str_push(o, ","); }
+                    str_push(o, " " + tir_ty_field_name(m, t, i) + ": " + tir_ty_str(m, tir_ty_field(m, t, i)));
+                    i = i + 1;
+                }
+                str_push(o, " }\n");
+            }
+        }
+        t = t + 1;
+    }
+    let g: int = 0;
+    while g < m.globals.len() {
+        let id: int = m.globals[g];
+        str_push(o, "global @" + m.insts[id].name + ": " + tir_ty_str(m, m.insts[id].ty));
+        if m.insts[id].c != TBI_NONE { str_push(o, " builtin(" + tir_builtin_var_name(m.insts[id].c) + ")"); }
+        if m.insts[id].b >= 0 { str_push(o, " set(" + int_to_str(m.insts[id].a) + ") binding(" + int_to_str(m.insts[id].b) + ")"); }
+        str_push(o, "\n");
+        g = g + 1;
+    }
+    let num: vec<int> = tir_ints(m.insts.len(), 0 - 1);
+    let pos: vec<int> = tir_ints(m.insts.len(), 0 - 1);
+    let bnum: vec<int> = tir_ints(m.blks.len(), 0 - 1);
+    let f: int = 0;
+    while f < m.fns.len() {
+        if o.len() > 0 { str_push(o, "\n"); }
+        tir_dump_fn_into(m, f, o, num, bnum, pos);
+        f = f + 1;
+    }
+    return o;
+}

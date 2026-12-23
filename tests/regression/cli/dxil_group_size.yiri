@@ -1,0 +1,16 @@
+resource o: buffer<uint>;
+
+@kernel
+@numthreads(32, 32, 1)
+fn most(@dispatch_id d: uint3) { o[d.x] = 1u; }
+
+@kernel
+@numthreads(1025, 1, 1)
+fn wide(@dispatch_id d: uint3) { o[d.x] = 1u; }
+
+@kernel @numthreads(1, 1, 65)
+fn high(@dispatch_id d: uint3) { o[d.x] = 1u; }
+
+@kernel
+@numthreads(16, 1, 64)
+fn deep(@dispatch_id d: uint3) { o[d.x] = 1u; }

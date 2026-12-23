@@ -1,0 +1,7 @@
+resource out_buf: buffer<uint>;
+
+@kernel
+@numthreads()
+fn ann_empty(@dispatch_id dtid: uint3) {
+    out_buf[dtid.x] = 1u;
+}

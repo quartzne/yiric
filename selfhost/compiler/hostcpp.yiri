@@ -1,0 +1,900 @@
+module hostcpp;
+
+import util;
+import parser;
+
+fn cpp_reserved(n: string) -> bool {
+    if n == "alignas" || n == "alignof" || n == "and" || n == "and_eq" || n == "asm" || n == "auto" { return true; }
+    if n == "bitand" || n == "bitor" || n == "bool" || n == "break" || n == "case" || n == "catch" { return true; }
+    if n == "char" || n == "char8_t" || n == "char16_t" || n == "char32_t" || n == "class" || n == "compl" { return true; }
+    if n == "concept" || n == "const" || n == "consteval" || n == "constexpr" || n == "constinit" { return true; }
+    if n == "const_cast" || n == "continue" || n == "co_await" || n == "co_return" || n == "co_yield" { return true; }
+    if n == "decltype" || n == "default" || n == "delete" || n == "do" || n == "double" || n == "dynamic_cast" { return true; }
+    if n == "else" || n == "enum" || n == "explicit" || n == "export" || n == "extern" || n == "false" { return true; }
+    if n == "float" || n == "for" || n == "friend" || n == "goto" || n == "if" || n == "inline" || n == "int" { return true; }
+    if n == "long" || n == "mutable" || n == "namespace" || n == "new" || n == "noexcept" || n == "not" { return true; }
+    if n == "not_eq" || n == "nullptr" || n == "operator" || n == "or" || n == "or_eq" || n == "private" { return true; }
+    if n == "protected" || n == "public" || n == "register" || n == "reinterpret_cast" || n == "requires" { return true; }
+    if n == "return" || n == "short" || n == "signed" || n == "sizeof" || n == "static" || n == "static_assert" { return true; }
+    if n == "static_cast" || n == "struct" || n == "switch" || n == "template" || n == "this" { return true; }
+    if n == "thread_local" || n == "throw" || n == "true" || n == "try" || n == "typedef" || n == "typeid" { return true; }
+    if n == "typename" || n == "union" || n == "unsigned" || n == "using" || n == "virtual" || n == "void" { return true; }
+    if n == "volatile" || n == "wchar_t" || n == "while" || n == "xor" || n == "xor_eq" { return true; }
+    if n == "stdin" || n == "stdout" || n == "stderr" || n == "EOF" || n == "NULL" || n == "BUFSIZ" { return true; }
+    if n == "FILENAME_MAX" || n == "FOPEN_MAX" || n == "SEEK_SET" || n == "SEEK_CUR" || n == "SEEK_END" { return true; }
+    if n == "TMP_MAX" || n == "L_tmpnam" || n == "EXIT_SUCCESS" || n == "EXIT_FAILURE" || n == "RAND_MAX" { return true; }
+    if n == "MB_CUR_MAX" || n == "errno" || n == "assert" || n == "offsetof" || n == "EDOM" || n == "ERANGE" { return true; }
+    if n == "EILSEQ" || n == "CHAR_BIT" || n == "MB_LEN_MAX" || n == "SCHAR_MIN" || n == "SCHAR_MAX" { return true; }
+    if n == "UCHAR_MAX" || n == "CHAR_MIN" || n == "CHAR_MAX" || n == "SHRT_MIN" || n == "SHRT_MAX" { return true; }
+    if n == "USHRT_MAX" || n == "INT_MIN" || n == "INT_MAX" || n == "UINT_MAX" || n == "LONG_MIN" { return true; }
+    if n == "LONG_MAX" || n == "ULONG_MAX" || n == "LLONG_MIN" || n == "LLONG_MAX" || n == "ULLONG_MAX" { return true; }
+    if n == "INT8_MIN" || n == "INT16_MIN" || n == "INT32_MIN" || n == "INT64_MIN" || n == "INT8_MAX" { return true; }
+    if n == "INT16_MAX" || n == "INT32_MAX" || n == "INT64_MAX" || n == "UINT8_MAX" || n == "UINT16_MAX" { return true; }
+    if n == "UINT32_MAX" || n == "UINT64_MAX" || n == "INTPTR_MIN" || n == "INTPTR_MAX" || n == "UINTPTR_MAX" { return true; }
+    if n == "INTMAX_MIN" || n == "INTMAX_MAX" || n == "UINTMAX_MAX" || n == "PTRDIFF_MIN" || n == "PTRDIFF_MAX" { return true; }
+    if n == "SIZE_MAX" || n == "WCHAR_MIN" || n == "WCHAR_MAX" || n == "WINT_MIN" || n == "WINT_MAX" { return true; }
+    if n == "SIG_ATOMIC_MIN" || n == "SIG_ATOMIC_MAX" || n == "INT8_C" || n == "INT16_C" || n == "INT32_C" { return true; }
+    if n == "INT64_C" || n == "UINT8_C" || n == "UINT16_C" || n == "UINT32_C" || n == "UINT64_C" { return true; }
+    if n == "INTMAX_C" || n == "UINTMAX_C" || n == "WEOF" || n == "FILE" || n == "size_t" || n == "ptrdiff_t" { return true; }
+    if n == "int8_t" || n == "int16_t" || n == "int32_t" || n == "int64_t" || n == "uint8_t" || n == "uint16_t" { return true; }
+    if n == "uint32_t" || n == "uint64_t" || n == "intptr_t" || n == "uintptr_t" || n == "nullptr_t" { return true; }
+    if n == "std" || n == "yiri" || n == "Str" || n == "Vec" || n == "Map" || n == "g_args" || n == "yiri_main" { return true; }
+    if n == "vec_push" || n == "VecPusher" { return true; }
+    return false;
+}
+
+fn cpp_id(n: string) -> string {
+    let r: string = n;
+    while r.len() > 5 && r.slice(r.len() - 5, r.len()) == "_yiri" {
+        r = r.slice(0, r.len() - 5);
+    }
+    if cpp_reserved(r) { return n + "_yiri"; }
+    return n;
+}
+
+fn cpp_ref(inout sc: HScope, n: string) -> string {
+    let r: string = cpp_id(n);
+    if r == n { return n; }
+    if scope_find(sc, n) >= 0 || scope_find_const(sc, n) >= 0 { return r; }
+    return n;
+}
+
+fn cpp_type_ref(inout files: vec<Unit>, n: string) -> string {
+    let r: string = cpp_id(n);
+    if r == n { return n; }
+    let i: int = 0;
+    while i < files.len() {
+        let j: int = 0;
+        while j < files[i].items.len() {
+            if (files[i].items[j].kind == IT_STRUCT || files[i].items[j].kind == IT_ENUM) && files[i].items[j].name == n { return r; }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return n;
+}
+
+fn ty_cpp(inout files: vec<Unit>, t: TypeN) -> string {
+    if t.name == "bool" { return "bool"; }
+    if t.name == "int" { return "int64_t"; }
+    if t.name == "uint" { return "uint64_t"; }
+    if t.name == "float" { return "double"; }
+    if t.name == "void" { return "void"; }
+    if t.name == "string" { return "Str"; }
+    if t.name == "vec" && t.args.len() > 0 {
+        return "Vec<" + ty_cpp(files, t.args[0]) + ">";
+    }
+    if t.name == "map" && t.args.len() > 0 {
+        let v: TypeN = t.args[0];
+        if t.args.len() > 1 { v = t.args[1]; }
+        return "Map<" + ty_cpp(files, v) + ">";
+    }
+    return cpp_type_ref(files, t.name);
+}
+
+fn fn_ret_ty(inout files: vec<Unit>, name: string) -> TypeN {
+    let i = 0;
+    while i < files.len() {
+        let j = 0;
+        while j < files[i].items.len() {
+            let it: Item = files[i].items[j];
+            if it.kind == IT_FN && it.func.name == name {
+                if it.func.has_ret {
+                    return it.func.ret;
+                }
+                return ty0("void");
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return ty0(name);
+}
+
+fn user_fn_at(inout files: vec<Unit>, name: string, n: int, inout fi: int, inout ii: int) -> bool {
+    let i = 0;
+    while i < files.len() {
+        let j = 0;
+        while j < files[i].items.len() {
+            if files[i].items[j].kind == IT_FN && files[i].items[j].func.name == name && files[i].items[j].func.params.len() == n {
+                fi = i;
+                ii = j;
+                return true;
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn host_rt_arity(name: string) -> int {
+    if name == "args" || name == "vec_new" || name == "map_new" { return 0; }
+    if name == "read_file" || name == "print" || name == "eprint" || name == "fail" ||
+       name == "parse_int" || name == "parse_float" || name == "int_to_str" || name == "remove_file" ||
+       name == "make_dirs" || name == "file_exists" || name == "run_cmd" || name == "env_get" ||
+       name == "float_to_str" || name == "str_len" || name == "str_from_byte" { return 1; }
+    if name == "f32_round" || name == "f32_bits" || name == "f32_from_bits" || name == "i32_wrap" ||
+       name == "u32_wrap" { return 1; }
+    if name == "write_file" || name == "try_write_file" || name == "run_argv" || name == "str_byte" || name == "str_eq" ||
+       name == "str_push" || name == "bytes_push_u32" || name == "bytes_u32_at" { return 2; }
+    if name == "str_slice" { return 3; }
+    return 0 - 1;
+}
+
+fn ty_rank(n: string) -> int {
+    if n == "bool" { return 1; }
+    if n == "int" { return 2; }
+    if n == "uint" { return 3; }
+    if n == "float" { return 4; }
+    return 0;
+}
+
+fn wider_ty(a: TypeN, b: TypeN) -> TypeN {
+    if a.name == "string" || b.name == "string" { return ty0("string"); }
+    let ra = ty_rank(a.name);
+    let rb = ty_rank(b.name);
+    if ra == 0 { return b; }
+    if rb == 0 { return a; }
+    if rb > ra { return b; }
+    return a;
+}
+
+struct HScope {
+    n: vec<string>,
+    t: vec<TypeN>,
+    cn: vec<string>,
+    ct: vec<TypeN>,
+}
+
+fn scope_find(inout sc: HScope, name: string) -> int {
+    let i: int = sc.n.len() - 1;
+    while i >= 0 {
+        if sc.n[i] == name && sc.n[i] != "" { return i; }
+        i = i - 1;
+    }
+    return 0 - 1;
+}
+
+fn scope_find_const(inout sc: HScope, name: string) -> int {
+    let i: int = sc.cn.len() - 1;
+    while i >= 0 {
+        if sc.cn[i] == name { return i; }
+        i = i - 1;
+    }
+    return 0 - 1;
+}
+
+fn scope_push(inout sc: HScope, name: string, t: TypeN) {
+    sc.n.push(name);
+    sc.t.push(t);
+}
+
+fn scope_drop(inout sc: HScope, mark: int) {
+    let i: int = mark;
+    while i < sc.n.len() {
+        sc.n[i] = "";
+        i = i + 1;
+    }
+}
+
+fn struct_field_ty(inout files: vec<Unit>, sname: string, fname: string) -> TypeN {
+    let i: int = 0;
+    while i < files.len() {
+        let j: int = 0;
+        while j < files[i].items.len() {
+            if files[i].items[j].kind == IT_STRUCT && files[i].items[j].name == sname {
+                let k: int = 0;
+                while k < files[i].items[j].fields.len() {
+                    if files[i].items[j].fields[k].name == fname { return files[i].items[j].fields[k].ty; }
+                    k = k + 1;
+                }
+                return empty_ty();
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return empty_ty();
+}
+
+fn container_elem_ty(t: TypeN) -> TypeN {
+    if t.name == "map" && t.args.len() > 0 { return t.args[t.args.len() - 1]; }
+    if t.name == "vec" && t.args.len() > 0 { return t.args[0]; }
+    return ty0("int");
+}
+
+fn infer_ty(inout files: vec<Unit>, inout e: Expr, inout sc: HScope) -> TypeN;
+fn infer_ty(inout files: vec<Unit>, inout e: Expr, inout sc: HScope) -> TypeN {
+    if e.kind == EX_IDENT {
+        let si: int = scope_find(sc, e.name);
+        if si >= 0 { return sc.t[si]; }
+        let ci: int = scope_find_const(sc, e.name);
+        if ci >= 0 { return sc.ct[ci]; }
+    }
+    if e.kind == EX_LIT {
+        if e.litk == LIT_FLOAT { return ty0("float"); }
+        if e.litk == LIT_BOOL { return ty0("bool"); }
+        if e.litk == LIT_STR { return ty0("string"); }
+        if e.litk == LIT_UINT { return ty0("uint"); }
+        return ty0("int");
+    }
+    if e.kind == EX_CALL {
+        let ufi = 0 - 1;
+        let uii = 0 - 1;
+        if user_fn_at(files, e.name, e.kids.len(), ufi, uii) {
+            if files[ufi].items[uii].func.has_ret { return files[ufi].items[uii].func.ret; }
+            return ty0("void");
+        }
+        if e.name == "read_file" || e.name == "int_to_str" || e.name == "str_slice" || e.name == "str_from_byte" || e.name == "float_to_str" || e.name == "prelude" || e.name == "pad" {
+            return ty0("string");
+        }
+        if e.name == "env_get" && e.kids.len() == 1 {
+            return ty0("string");
+        }
+        if e.name == "args" { return ty1("vec", ty0("string")); }
+        if e.name == "vec_new" { return ty1("vec", ty0("int")); }
+        if e.name == "parse_int" || e.name == "str_len" || e.name == "str_byte" || e.name == "run_cmd" || e.name == "run_argv" {
+            return ty0("int");
+        }
+        if e.name == "bytes_u32_at" || e.name == "f32_bits" || e.name == "i32_wrap" || e.name == "u32_wrap" {
+            return ty0("int");
+        }
+        if e.name == "parse_float" || e.name == "f32_round" || e.name == "f32_from_bits" {
+            return ty0("float");
+        }
+        if e.name == "str_eq" || e.name == "file_exists" || e.name == "make_dirs" || e.name == "try_write_file" { return ty0("bool"); }
+        if e.name == "map_new" { return ty1("map", ty0("int")); }
+        return fn_ret_ty(files, e.name);
+    }
+    if e.kind == EX_METHOD {
+        if e.name == "len" || e.name == "byte" { return ty0("int"); }
+        if e.name == "slice" { return ty0("string"); }
+        if e.name == "has" { return ty0("bool"); }
+        if (e.name == "push" || e.name == "get" || e.name == "set") && e.kids.len() > 0 {
+            let rt: TypeN = infer_ty(files, e.kids[0], sc);
+            if e.name == "push" { return rt; }
+            return container_elem_ty(rt);
+        }
+    }
+    if e.kind == EX_MEMBER && e.kids.len() > 0 {
+        let mt: TypeN = infer_ty(files, e.kids[0], sc);
+        let ft: TypeN = struct_field_ty(files, mt.name, e.name);
+        if ft.name != "" { return ft; }
+        return ty0("int");
+    }
+    if e.kind == EX_BIN {
+        if bop_is_bool(e.bop) { return ty0("bool"); }
+        let bt: TypeN = empty_ty();
+        infer_chain(files, e, sc, bt);
+        return bt;
+    }
+    if e.kind == EX_INDEX && e.kids.len() > 0 {
+        let base: TypeN = infer_ty(files, e.kids[0], sc);
+        if base.name == "vec" || base.name == "map" {
+            if base.args.len() > 0 { return container_elem_ty(base); }
+        }
+        return ty0("int");
+    }
+    if e.kind == EX_UN && e.uop == UOP_NOT {
+        return ty0("bool");
+    }
+    if e.kind == EX_UN && e.kids.len() > 0 {
+        return infer_ty(files, e.kids[0], sc);
+    }
+    if e.kind == EX_TERN && e.kids.len() > 1 {
+        return infer_ty(files, e.kids[1], sc);
+    }
+    return ty0("int");
+}
+
+fn infer_chain(inout files: vec<Unit>, inout e: Expr, inout sc: HScope, inout t: TypeN) {
+    if e.kids[0].kind == EX_BIN && !bop_is_bool(e.kids[0].bop) {
+        infer_chain(files, e.kids[0], sc, t);
+    } else {
+        infer_side(files, e, 0, sc, t);
+    }
+    infer_side(files, e, 1, sc, t);
+}
+
+fn infer_side(inout files: vec<Unit>, inout e: Expr, k: int, inout sc: HScope, inout t: TypeN) {
+    let x: TypeN = infer_ty(files, e.kids[k], sc);
+    if k == 0 { t = x; } else { t = wider_ty(t, x); }
+}
+
+fn bop_is_bool(op: int) -> bool {
+    return op == BOP_EQ || op == BOP_NE || op == BOP_LT || op == BOP_LE || op == BOP_GT || op == BOP_GE || op == BOP_AND || op == BOP_OR;
+}
+
+fn bop_txt(op: int) -> string {
+    if op == BOP_ADD { return "+"; }
+    if op == BOP_SUB { return "-"; }
+    if op == BOP_MUL { return "*"; }
+    if op == BOP_DIV { return "/"; }
+    if op == BOP_MOD { return "%"; }
+    if op == BOP_EQ { return "=="; }
+    if op == BOP_NE { return "!="; }
+    if op == BOP_LT { return "<"; }
+    if op == BOP_LE { return "<="; }
+    if op == BOP_GT { return ">"; }
+    if op == BOP_GE { return ">="; }
+    if op == BOP_AND { return "&&"; }
+    if op == BOP_OR { return "||"; }
+    if op == BOP_BAND { return "&"; }
+    if op == BOP_BOR { return "|"; }
+    if op == BOP_BXOR { return "^"; }
+    if op == BOP_SHL { return "<<"; }
+    if op == BOP_SHR { return ">>"; }
+    return "+";
+}
+
+fn lit_cpp(inout e: Expr) -> string {
+    if e.litk == LIT_INT { return int_to_str(e.u) + "ll"; }
+    if e.litk == LIT_UINT { return int_to_str(e.u) + "ull"; }
+    if e.litk == LIT_BOOL {
+        if e.b { return "true"; }
+        return "false";
+    }
+    if e.litk == LIT_STR { return quote_cpp_str(e.s); }
+    if e.litk == LIT_FLOAT {
+        return float_lit_rt(e.f);
+    }
+    return "0";
+}
+
+fn struct_at(inout files: vec<Unit>, name: string, inout fi: int, inout ii: int) -> bool {
+    let i = 0;
+    while i < files.len() {
+        let j = 0;
+        while j < files[i].items.len() {
+            if files[i].items[j].kind == IT_STRUCT && files[i].items[j].name == name {
+                fi = i;
+                ii = j;
+                return true;
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn is_str_byte(inout files: vec<Unit>, inout e: Expr, inout sc: HScope) -> bool {
+    if e.kind == EX_TERN && e.kids.len() > 2 {
+        return is_str_byte(files, e.kids[1], sc) && is_str_byte(files, e.kids[2], sc);
+    }
+    if e.kind != EX_INDEX || e.kids.len() < 2 { return false; }
+    let rt: TypeN = infer_ty(files, e.kids[0], sc);
+    return rt.name == "string";
+}
+
+fn emit_add_side(inout files: vec<Unit>, inout e: Expr, inout other: Expr, inout sc: HScope) -> string {
+    let t: string = emit_expr(files, e, sc);
+    if !is_str_byte(files, e, sc) { return t; }
+    let ot: TypeN = infer_ty(files, other, sc);
+    if ot.name == "string" { return "yiri::str_from_byte(" + t + ")"; }
+    return t;
+}
+
+fn emit_slot_arg(inout files: vec<Unit>, txt: string, inout e: Expr, want: TypeN, by_ref: bool, inout sc: HScope) -> string {
+    if e.kind == EX_LIT || ty_rank(want.name) == 0 { return txt; }
+    let have: TypeN = infer_ty(files, e, sc);
+    if have.name == want.name || ty_rank(have.name) == 0 { return txt; }
+    if by_ref {
+        let signs: bool = (have.name == "uint" && want.name == "int") || (have.name == "int" && want.name == "uint");
+        if !signs { return txt; }
+        return "reinterpret_cast<" + ty_cpp(files, want) + "&>(" + txt + ")";
+    }
+    return ty_cpp(files, want) + "(" + txt + ")";
+}
+
+fn emit_expr(inout files: vec<Unit>, inout e: Expr, inout sc: HScope) -> string {
+    if e.kind == EX_LIT {
+        if e.litk == LIT_FLOAT {
+            return float_lit_rt(e.f);
+        }
+        return lit_cpp(e);
+    }
+    if e.kind == EX_IDENT { return cpp_ref(sc, e.name); }
+    if e.kind == EX_BIN {
+        let bo: string = "";
+        emit_chain(files, e, sc, bo, chain_len(e), 0);
+        return bo;
+    }
+    if e.kind == EX_UN {
+        let o = "-";
+        if e.uop == UOP_NOT { o = "!"; }
+        if e.uop == UOP_BNOT { o = "~"; }
+        return "(" + o + emit_expr(files, e.kids[0], sc) + ")";
+    }
+    if e.kind == EX_TERN {
+        return "(" + emit_expr(files, e.kids[0], sc) + " ? " + emit_expr(files, e.kids[1], sc) + " : " + emit_expr(files, e.kids[2], sc) + ")";
+    }
+    if e.kind == EX_CALL {
+        let cfi = 0 - 1;
+        let cii = 0 - 1;
+        let user_call: bool = user_fn_at(files, e.name, e.kids.len(), cfi, cii);
+        if !user_call && (e.name == "vec_new" || e.name == "map_new") { return "{}"; }
+        let sfi: int = 0 - 1;
+        let sii: int = 0 - 1;
+        let ctor: bool = !user_call && struct_at(files, e.name, sfi, sii);
+        let a = "";
+        let i = 0;
+        while i < e.kids.len() {
+            if i != 0 { a = a + ", "; }
+            let ka: string = emit_expr(files, e.kids[i], sc);
+            if user_call && files[cfi].items[cii].func.params[i].is_inout {
+                ka = emit_slot_arg(files, ka, e.kids[i], files[cfi].items[cii].func.params[i].ty, true, sc);
+            }
+            if ctor && i < files[sfi].items[sii].fields.len() {
+                ka = emit_slot_arg(files, ka, e.kids[i], files[sfi].items[sii].fields[i].ty, false, sc);
+            }
+            a = a + ka;
+            i = i + 1;
+        }
+        if user_call {
+            if host_rt_arity(e.name) == e.kids.len() { return "::" + cpp_id(e.name) + "(" + a + ")"; }
+            return cpp_id(e.name) + "(" + a + ")";
+        }
+        if e.name == "read_file" { return "read_file(" + a + ")"; }
+        if e.name == "write_file" { return "write_file(" + a + ")"; }
+        if e.name == "file_exists" { return "file_exists(" + a + ")"; }
+        if e.name == "print" { return "print(" + a + ")"; }
+        if e.name == "eprint" { return "eprint(" + a + ")"; }
+        if e.name == "fail" { return "fail(" + a + ")"; }
+        if e.name == "parse_int" { return "parse_int(" + a + ")"; }
+        if e.name == "parse_float" { return "parse_float(" + a + ")"; }
+        if e.name == "int_to_str" { return "int_to_str(" + a + ")"; }
+        if e.name == "args" { return "args()"; }
+        if e.name == "str_len" { return "str_len(" + a + ")"; }
+        if e.name == "str_byte" { return "str_byte(" + a + ")"; }
+        if e.name == "str_slice" { return "str_slice(" + a + ")"; }
+        if e.name == "str_eq" { return "str_eq(" + a + ")"; }
+        if e.name == "str_from_byte" { return "str_from_byte(" + a + ")"; }
+        if e.name == "run_cmd" { return "run_cmd(" + a + ")"; }
+        if ctor { return cpp_id(e.name) + "{" + a + "}"; }
+        return e.name + "(" + a + ")";
+    }
+    if e.kind == EX_METHOD {
+        let recv = emit_expr(files, e.kids[0], sc);
+        let a = "";
+        let i = 1;
+        while i < e.kids.len() {
+            if i != 1 { a = a + ", "; }
+            a = a + emit_expr(files, e.kids[i], sc);
+            i = i + 1;
+        }
+        if e.name == "len" { return "int64_t(" + recv + ".size())"; }
+        if e.name == "byte" { return "str_byte(" + recv + ", " + a + ")"; }
+        if e.name == "slice" { return "str_slice(" + recv + ", " + a + ")"; }
+        if e.name == "push" { return "yiri::vec_push(" + recv + ")(" + a + ")"; }
+        if e.name == "has" { return "(" + recv + ".count(" + a + ") != 0)"; }
+        if e.name == "get" { return recv + "[" + a + "]"; }
+        if e.name == "set" && e.kids.len() >= 3 {
+            return "(" + recv + "[" + emit_expr(files, e.kids[1], sc) + "] = " + emit_expr(files, e.kids[2], sc) + ")";
+        }
+        return recv + "." + e.name + "(" + a + ")";
+    }
+    if e.kind == EX_MEMBER {
+        return emit_expr(files, e.kids[0], sc) + "." + cpp_id(e.name);
+    }
+    if e.kind == EX_INDEX {
+        let rt: TypeN = infer_ty(files, e.kids[0], sc);
+        if rt.name == "string" {
+            return "yiri::str_byte(" + emit_expr(files, e.kids[0], sc) + ", " + emit_expr(files, e.kids[1], sc) + ")";
+        }
+        return emit_expr(files, e.kids[0], sc) + "[" + emit_expr(files, e.kids[1], sc) + "]";
+    }
+    return "0";
+}
+
+const HOST_PAREN_MAX = 200;
+
+fn emit_chain(inout files: vec<Unit>, inout e: Expr, inout sc: HScope, inout o: string, n: int, up: int) {
+    let bare: bool = n > HOST_PAREN_MAX && up != 0 && bop_prec(e.bop) >= bop_prec(up);
+    if !bare { str_push(o, "("); }
+    if e.kids[0].kind == EX_BIN {
+        emit_chain(files, e.kids[0], sc, o, n - 1, e.bop);
+    } else {
+        emit_chain_side(files, e, 0, sc, o);
+    }
+    emit_chain_side(files, e, 1, sc, o);
+    if !bare { str_push(o, ")"); }
+}
+
+fn chain_len(inout e: Expr) -> int {
+    if e.kids[0].kind != EX_BIN { return 1; }
+    return 1 + chain_len(e.kids[0]);
+}
+
+fn emit_chain_side(inout files: vec<Unit>, inout e: Expr, k: int, inout sc: HScope, inout o: string) {
+    let t: string = "";
+    if e.bop == BOP_ADD {
+        t = emit_add_side(files, e.kids[k], e.kids[1 - k], sc);
+    } else {
+        t = emit_expr(files, e.kids[k], sc);
+    }
+    if k == 0 {
+        str_push(o, t);
+    } else {
+        str_push(o, " " + bop_txt(e.bop) + " " + t);
+    }
+}
+
+fn emit_lhs(inout files: vec<Unit>, inout e: Expr, inout sc: HScope) -> string {
+    if e.kind == EX_INDEX && e.kids.len() > 1 {
+        return emit_lhs(files, e.kids[0], sc) + "[" + emit_expr(files, e.kids[1], sc) + "]";
+    }
+    if e.kind == EX_MEMBER && e.kids.len() > 0 {
+        return emit_lhs(files, e.kids[0], sc) + "." + cpp_id(e.name);
+    }
+    return emit_expr(files, e, sc);
+}
+
+fn expr_mentions(inout e: Expr, name: string) -> bool {
+    if e.kind == EX_IDENT && e.name == name { return true; }
+    let i: int = 0;
+    while i < e.kids.len() {
+        if expr_mentions(e.kids[i], name) { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn shadow_init(inout files: vec<Unit>, name: string, inout init: Expr, t: TypeN, sp: string, inout sc: HScope, inout pre: string) -> string {
+    let txt: string = emit_expr(files, init, sc);
+    let inscope: bool = scope_find(sc, name) >= 0 || scope_find_const(sc, name) >= 0;
+    if !inscope || !expr_mentions(init, name) { return txt; }
+    let tmp: string = "yiri_shadow_" + int_to_str(sc.n.len());
+    pre = pre + sp + ty_cpp(files, t) + " " + tmp + " = " + txt + ";\n";
+    return tmp;
+}
+
+fn pad(n: int) -> string {
+    let s = "";
+    let i = 0;
+    while i < n {
+        s = s + "    ";
+        i = i + 1;
+    }
+    return s;
+}
+
+fn emit_block(inout files: vec<Unit>, inout body: vec<Stmt>, ind: int, inout sc: HScope) -> string {
+    let mark: int = sc.n.len();
+    let o: string = "";
+    let i: int = 0;
+    while i < body.len() {
+        o = o + emit_stmt(files, body[i], ind, sc);
+        i = i + 1;
+    }
+    scope_drop(sc, mark);
+    return o;
+}
+
+fn emit_stmt(inout files: vec<Unit>, inout s: Stmt, ind: int, inout sc: HScope) -> string {
+    let sp = pad(ind);
+    if s.kind == ST_LET {
+        let t: TypeN = s.ty;
+        if !s.has_ty {
+            t = infer_ty(files, s.e, sc);
+        }
+        if s.e.kind == 0 {
+            scope_push(sc, s.name, t);
+            return sp + ty_cpp(files, t) + " " + cpp_id(s.name) + ";\n";
+        }
+        let pre: string = "";
+        let init: string = shadow_init(files, s.name, s.e, t, sp, sc, pre);
+        scope_push(sc, s.name, t);
+        return pre + sp + ty_cpp(files, t) + " " + cpp_id(s.name) + " = " + init + ";\n";
+    }
+    if s.kind == ST_CONST {
+        let t: TypeN = s.ty;
+        if !s.has_ty { t = infer_ty(files, s.e, sc); }
+        let pre: string = "";
+        let init: string = shadow_init(files, s.name, s.e, t, sp, sc, pre);
+        scope_push(sc, s.name, t);
+        return pre + sp + "const " + ty_cpp(files, t) + " " + cpp_id(s.name) + " = " + init + ";\n";
+    }
+    if s.kind == ST_ASSIGN {
+        let op = "=";
+        if s.aop == AOP_ADD { op = "+="; }
+        if s.aop == AOP_SUB { op = "-="; }
+        if s.aop == AOP_MUL { op = "*="; }
+        if s.aop == AOP_DIV { op = "/="; }
+        if s.aop == AOP_MOD { op = "%="; }
+        if s.aop == AOP_BAND { op = "&="; }
+        if s.aop == AOP_BOR { op = "|="; }
+        if s.aop == AOP_BXOR { op = "^="; }
+        if s.aop == AOP_SHL { op = "<<="; }
+        if s.aop == AOP_SHR { op = ">>="; }
+        return sp + emit_lhs(files, s.e, sc) + " " + op + " " + emit_expr(files, s.e2, sc) + ";\n";
+    }
+    if s.kind == ST_IF {
+        let o: string = sp + "if (" + emit_expr(files, s.e, sc) + ") {\n";
+        o = o + emit_block(files, s.body, ind + 1, sc);
+        if s.has_else {
+            o = o + sp + "} else {\n";
+            o = o + emit_block(files, s.else_b, ind + 1, sc);
+            o = o + sp + "}\n";
+        } else {
+            o = o + sp + "}\n";
+        }
+        return o;
+    }
+    if s.kind == ST_WHILE {
+        let o: string = sp + "while (" + emit_expr(files, s.e, sc) + ") {\n";
+        o = o + emit_block(files, s.body, ind + 1, sc);
+        return o + sp + "}\n";
+    }
+    if s.kind == ST_FOR {
+        let fmark: int = sc.n.len();
+        let init = "";
+        let fpre: string = "";
+        if s.init.len() > 0 {
+            let ls: Stmt = s.init[0];
+            let t: TypeN = ls.ty;
+            if !ls.has_ty { t = infer_ty(files, ls.e, sc); }
+            let itxt: string = shadow_init(files, ls.name, ls.e, t, sp, sc, fpre);
+            scope_push(sc, ls.name, t);
+            init = ty_cpp(files, t) + " " + cpp_id(ls.name) + " = " + itxt;
+        }
+        let step = "";
+        if s.step.len() > 0 {
+            let stp: Stmt = s.step[0];
+            let op = "";
+            if stp.aop == AOP_ASSIGN { op = "="; }
+            if stp.aop == AOP_ADD { op = "+="; }
+            if stp.aop == AOP_SUB { op = "-="; }
+            if stp.aop == AOP_MUL { op = "*="; }
+            if stp.aop == AOP_DIV { op = "/="; }
+            if stp.aop == AOP_MOD { op = "%="; }
+            if stp.aop == AOP_BAND { op = "&="; }
+            if stp.aop == AOP_BOR { op = "|="; }
+            if stp.aop == AOP_BXOR { op = "^="; }
+            if stp.aop == AOP_SHL { op = "<<="; }
+            if stp.aop == AOP_SHR { op = ">>="; }
+            if op == "" {
+                fail("yiric: the step of a `for` loop has an unknown assignment operator");
+            }
+            step = emit_lhs(files, stp.e, sc) + " " + op + " " + emit_expr(files, stp.e2, sc);
+        }
+        let o: string = fpre + sp + "for (" + init + "; " + emit_expr(files, s.e, sc) + "; " + step + ") {\n";
+        o = o + emit_block(files, s.body, ind + 1, sc);
+        scope_drop(sc, fmark);
+        return o + sp + "}\n";
+    }
+    if s.kind == ST_RETURN {
+        if s.e.kind == 0 { return sp + "return;\n"; }
+        return sp + "return " + emit_expr(files, s.e, sc) + ";\n";
+    }
+    if s.kind == ST_BREAK { return sp + "break;\n"; }
+    if s.kind == ST_CONTINUE { return sp + "continue;\n"; }
+    if s.kind == ST_EXPR { return sp + emit_expr(files, s.e, sc) + ";\n"; }
+    if s.kind == ST_SWITCH || s.kind == ST_DO { return emit_stmt_v11(files, s, ind, sc); }
+    return "";
+}
+
+fn emit_stmt_v11(inout files: vec<Unit>, inout s: Stmt, ind: int, inout sc: HScope) -> string {
+    let sp = pad(ind);
+    if s.kind == ST_DO {
+        let o: string = sp + "do {\n";
+        o = o + emit_block(files, s.body, ind + 1, sc);
+        return o + sp + "} while (" + emit_expr(files, s.e, sc) + ");\n";
+    }
+    let o: string = sp + "switch (" + emit_expr(files, s.e, sc) + ") {\n";
+    let i = 0;
+    while i < s.body.len() {
+        let sec: Stmt = s.body[i];
+        let j = 0;
+        while j < sec.init.len() {
+            o = o + sp + "case " + emit_expr(files, sec.init[j].e, sc) + ":\n";
+            j = j + 1;
+        }
+        if sec.has_else { o = o + sp + "default:\n"; }
+        o = o + sp + "{\n";
+        o = o + emit_block(files, sec.body, ind + 1, sc);
+        o = o + pad(ind + 1) + "break;\n";
+        o = o + sp + "}\n";
+        i = i + 1;
+    }
+    return o + sp + "}\n";
+}
+
+fn emit_fn(inout files: vec<Unit>, f: Func, as_main: bool, inout sc: HScope) -> string {
+    let name: string = cpp_id(f.name);
+    let ret: string = "void";
+    if as_main {
+        name = "yiri_main";
+        ret = "int64_t";
+    } else {
+        if f.has_ret { ret = ty_cpp(files, f.ret); }
+    }
+    let params = "";
+    let i = 0;
+    while i < f.params.len() {
+        if i != 0 { params = params + ", "; }
+        if f.params[i].is_inout {
+            params = params + ty_cpp(files, f.params[i].ty) + "& " + cpp_id(f.params[i].name);
+        } else {
+            params = params + ty_cpp(files, f.params[i].ty) + " " + cpp_id(f.params[i].name);
+        }
+        i = i + 1;
+    }
+    sc.n.clear();
+    sc.t.clear();
+    i = 0;
+    while i < f.params.len() {
+        scope_push(sc, f.params[i].name, f.params[i].ty);
+        i = i + 1;
+    }
+    let o: string = ret + " " + name + "(" + params + ") {\n";
+    i = 0;
+    while i < f.body.len() {
+        o = o + emit_stmt(files, f.body[i], 1, sc);
+        i = i + 1;
+    }
+    return o + "}\n\n";
+}
+
+fn const_first_ty(it: Item) -> TypeN {
+    if it.ty.name != "" { return it.ty; }
+    if it.cst.kind == EX_LIT {
+        if it.cst.litk == LIT_FLOAT { return ty0("float"); }
+        if it.cst.litk == LIT_BOOL { return ty0("bool"); }
+        if it.cst.litk == LIT_STR { return ty0("string"); }
+        if it.cst.litk == LIT_UINT { return ty0("uint"); }
+    }
+    return ty0("int");
+}
+
+fn emit_proto(inout files: vec<Unit>, f: Func, as_main: bool) -> string {
+    let name: string = cpp_id(f.name);
+    let ret: string = "void";
+    if as_main {
+        name = "yiri_main";
+        ret = "int64_t";
+    } else {
+        if f.has_ret { ret = ty_cpp(files, f.ret); }
+    }
+    let params = "";
+    let i = 0;
+    while i < f.params.len() {
+        if i != 0 { params = params + ", "; }
+        if f.params[i].is_inout {
+            params = params + ty_cpp(files, f.params[i].ty) + "& " + cpp_id(f.params[i].name);
+        } else {
+            params = params + ty_cpp(files, f.params[i].ty) + " " + cpp_id(f.params[i].name);
+        }
+        i = i + 1;
+    }
+    return ret + " " + name + "(" + params + ");\n";
+}
+
+fn emit_host(inout files: vec<Unit>) -> string {
+    let o = "// generated by yiric — do not edit\n";
+    o = o + "#include \"yiri_host_rt.hpp\"\n\n";
+    o = o + "using namespace yiri;\n\n";
+    let i = 0;
+    while i < files.len() {
+        let j = 0;
+        while j < files[i].items.len() {
+            let it: Item = files[i].items[j];
+            if it.kind == IT_ENUM {
+                o = o + "enum class " + cpp_id(it.name) + " : int64_t {\n";
+                let k = 0;
+                while k < it.tags.len() {
+                    let comma = ",";
+                    if k + 1 == it.tags.len() { comma = ""; }
+                    o = o + "    " + cpp_id(it.tags[k]) + " = " + int_to_str(k) + comma + "\n";
+                    k = k + 1;
+                }
+                o = o + "};\n\n";
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    let sc: HScope = HScope(vec_new(), vec_new(), vec_new(), vec_new());
+    i = 0;
+    while i < files.len() {
+        let j = 0;
+        while j < files[i].items.len() {
+            if files[i].items[j].kind == IT_CONST {
+                sc.cn.push(files[i].items[j].name);
+                sc.ct.push(const_first_ty(files[i].items[j]));
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    let ck: int = 0;
+    i = 0;
+    while i < files.len() {
+        let j = 0;
+        while j < files[i].items.len() {
+            let it: Item = files[i].items[j];
+            if it.kind == IT_CONST {
+                let t: TypeN = it.ty;
+                if t.name == "" { t = infer_ty(files, it.cst, sc); }
+                sc.ct[ck] = t;
+                ck = ck + 1;
+                o = o + "static const " + ty_cpp(files, t) + " " + cpp_id(it.name) + " = " + emit_expr(files, it.cst, sc) + ";\n\n";
+            }
+            if it.kind == IT_STRUCT {
+                o = o + "struct " + cpp_id(it.name) + " {\n";
+                let k = 0;
+                while k < it.fields.len() {
+                    o = o + "    " + ty_cpp(files, it.fields[k].ty) + " " + cpp_id(it.fields[k].name) + ";\n";
+                    k = k + 1;
+                }
+                o = o + "};\n\n";
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    let main_f: Func = Func("", vec_new(), vec_new(), empty_ty(), false, vec_new());
+    let has_main = false;
+    i = 0;
+    while i < files.len() {
+        let j = 0;
+        while j < files[i].items.len() {
+            let it: Item = files[i].items[j];
+            if it.kind == IT_FN && it.func.name != "main" {
+                o = o + emit_proto(files, it.func, false);
+            }
+            if it.kind == IT_FN && it.func.name == "main" {
+                has_main = true;
+                main_f = it.func;
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    if has_main {
+        o = o + "int64_t yiri_main();\n";
+    }
+    o = o + "\n";
+    i = 0;
+    while i < files.len() {
+        let j = 0;
+        while j < files[i].items.len() {
+            let it: Item = files[i].items[j];
+            if it.kind == IT_FN && it.func.name != "main" {
+                o = o + emit_fn(files, it.func, false, sc);
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    if has_main {
+        o = o + emit_fn(files, main_f, true, sc);
+    }
+    o = o + "int main(int argc, char** argv) {\n";
+    o = o + "    g_args.clear();\n";
+    o = o + "    for (int i = 0; i < argc; i++) g_args.push_back(argv[i]);\n";
+    o = o + "    return (int)yiri_main();\n";
+    o = o + "}\n";
+    return o;
+}

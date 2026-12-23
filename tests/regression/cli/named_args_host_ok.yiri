@@ -1,0 +1,13 @@
+module named_args_host_ok;
+
+struct Span { from: int, upto: int }
+
+const WIDE = width(from: 1, upto: 9);
+
+fn width(from: int, upto: int) -> int { return upto - from; }
+
+fn main() -> int {
+    let s = Span(from: 1, 5);
+    print(int_to_str(width(from: s.from, upto: s.upto) + WIDE) + "\n");
+    return 0;
+}

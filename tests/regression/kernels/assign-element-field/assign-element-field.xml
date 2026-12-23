@@ -1,0 +1,36 @@
+<yiri version="1.0">
+  <resource name="out_buf">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <assign op="assign">
+        <target>
+          <member name="x">
+            <index>
+              <ident name="out_buf" />
+              <member name="x">
+                <ident name="d" />
+              </member>
+            </index>
+          </member>
+        </target>
+        <value>
+          <lit kind="float" value="5.0" />
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

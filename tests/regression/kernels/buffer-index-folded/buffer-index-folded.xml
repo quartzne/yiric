@@ -1,0 +1,141 @@
+<yiri version="1.0">
+  <resource name="src">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <resource name="steps">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <resource name="out_buf">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <fn name="left_of">
+    <param name="at" inout="false">
+      <type name="int" />
+    </param>
+    <param name="alive" inout="false">
+      <type name="bool" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <if>
+        <cond>
+          <ident name="alive" />
+        </cond>
+        <then>
+          <return>
+            <index>
+              <ident name="src" />
+              <binary op="sub">
+                <ident name="at" />
+                <lit kind="int" value="1" />
+              </binary>
+            </index>
+          </return>
+        </then>
+      </if>
+      <return>
+        <lit kind="float" value="0.0" />
+      </return>
+    </body>
+  </fn>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="first">
+        <call callee="left_of">
+          <arg>
+            <lit kind="int" value="0" />
+          </arg>
+          <arg>
+            <binary op="gt">
+              <index>
+                <ident name="steps" />
+                <lit kind="int" value="0" />
+              </index>
+              <lit kind="uint" value="1000" />
+            </binary>
+          </arg>
+        </call>
+      </let>
+      <let name="second">
+        <call callee="left_of">
+          <arg>
+            <lit kind="int" value="1" />
+          </arg>
+          <arg>
+            <lit kind="bool" value="true" />
+          </arg>
+        </call>
+      </let>
+      <let name="past">
+        <lit kind="float" value="0.0" />
+      </let>
+      <if>
+        <cond>
+          <binary op="gt">
+            <index>
+              <ident name="steps" />
+              <lit kind="int" value="1" />
+            </index>
+            <lit kind="uint" value="1000" />
+          </binary>
+        </cond>
+        <then>
+          <assign op="assign">
+            <target>
+              <ident name="past" />
+            </target>
+            <value>
+              <index>
+                <ident name="src" />
+                <call callee="uint">
+                  <arg>
+                    <unary op="neg">
+                      <lit kind="int" value="1" />
+                    </unary>
+                  </arg>
+                </call>
+              </index>
+            </value>
+          </assign>
+        </then>
+      </if>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out_buf" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <ident name="first" />
+              <ident name="second" />
+            </binary>
+            <ident name="past" />
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

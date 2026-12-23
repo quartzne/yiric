@@ -1,0 +1,33 @@
+struct Cell { weight: float, count: uint }
+
+resource scene: accel;
+resource out_f: buffer<float>;
+resource counter: buffer<uint>;
+resource albedo: texture2d<float4>;
+resource smp: sampler;
+
+const TABLE = order(b: 1.0, a: 2.0);
+
+fn order(a: float, b: float) -> float { return a - b; }
+
+@kernel
+@numthreads(z: 1, y: 1, x: 8)
+fn k(@dispatch_id id: uint3) {
+    let swapped = order(b: 1.0, a: 2.0);
+    let unknown = order(1.0, bb: 2.0);
+    let twice = order(a: 1.0, a: 2.0);
+    let nested = order(a: order(b: -(1.0), 2.0), b: 3.0);
+    let cell = Cell(count: 1u, weight: 2.0);
+    let short = Cell(count: 1u);
+    let r = ray_make(origin: float3(0.0), dir: float3(1.0), tmin: 0.0, tmax: 1.0);
+    let q = ray_query();
+    q.trace(scene, mask: 0xFFu, flags: 0u, r);
+    q.trace(scene, flags: 0u, mask: 0xFFu, dir: r);
+    while q.proceed(until: 1) { }
+    let held = clamp(0.5, hi: 1.0, lo: 0.0);
+    let raised = pow(base: 2.0, y: 3.0);
+    let wide = float3(x: 1.0, y: 2.0, z: 3.0);
+    let old = atomic_add(buf: counter[0], v: 1u);
+    let texel = albedo.sample(s: smp, coord: float2(0.5));
+    out_f[id.x] = swapped + unknown + twice + nested + cell.weight + short.weight + held + raised + wide.x + texel.x + float(old);
+}

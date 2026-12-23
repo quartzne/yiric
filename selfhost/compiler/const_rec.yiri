@@ -1,0 +1,553 @@
+module const_rec;
+
+import util;
+import parser;
+import diagnostics;
+import sema;
+import reach;
+import tir;
+import tir_verify;
+import tir_build;
+import tir_build_expr;
+import tir_opt_core;
+import tir_opt_inline;
+import tir_opt;
+import low_diag;
+import tir_wave;
+
+struct CRecCfg {
+    mega: bool,
+    hlsl: bool,
+    level: int,
+    wave: TWCfg,
+}
+
+struct CRecCalls {
+    calls: vec<vec<int>>,
+    who: vec<int>,
+    rec: vec<int>,
+    live: vec<bool>,
+}
+
+fn crec_calls_fn(inout b: TBld, inout e: Expr) -> bool {
+    if e.kind == EX_CALL && tbld_call_fn(b, e.name, e.kids.len()) >= 0 { return true; }
+    let i: int = 0;
+    while i < e.kids.len() {
+        if crec_calls_fn(b, e.kids[i]) { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn crec_falses(n: int) -> vec<bool> {
+    let out: vec<bool> = vec_new();
+    while out.len() < n { out.push(false); }
+    return out;
+}
+
+fn crec_lists(n: int) -> vec<vec<int>> {
+    let out: vec<vec<int>> = vec_new();
+    while out.len() < n {
+        let none: vec<int> = vec_new();
+        out.push(none);
+    }
+    return out;
+}
+
+fn crec_suspect(inout u: Unit) -> bool {
+    let no_tys: vec<string> = vec_new();
+    let b: TBld = tbld_new(no_tys);
+    b.mscope = true;
+    let i: int = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_CONST {
+            tbld_const_decl(b, u.items[i].name, i, "");
+        }
+        if u.items[i].kind == IT_FN {
+            b.fname.push(u.items[i].func.name);
+            b.fitem.push(i);
+            let np: int = u.items[i].func.params.len();
+            if tbld_fn_has_ann(u.items[i].func, "kernel") { np = 0 - 1; }
+            b.fnp.push(np);
+        }
+        i = i + 1;
+    }
+    let nc: int = b.cname.len();
+    let nn: int = nc + b.fname.len();
+    let calls: vec<bool> = crec_falses(nc);
+    let any: bool = false;
+    let n: int = 0;
+    while n < nc {
+        if crec_calls_fn(b, u.items[b.citem[n]].cst) {
+            calls[n] = true;
+            any = true;
+        }
+        n = n + 1;
+    }
+    if !any { return false; }
+    let refs: vec<vec<int>> = vec_new();
+    let users: vec<vec<int>> = crec_lists(nn);
+    let left: vec<int> = vec_new();
+    let clean: vec<int> = vec_new();
+    n = 0;
+    while n < nn {
+        let out: vec<int> = vec_new();
+        tbld_refs_of(b, u, n, out);
+        i = 0;
+        while i < out.len() {
+            topt_vpush(users[out[i]], n);
+            i = i + 1;
+        }
+        if out.len() == 0 { clean.push(n); }
+        left.push(out.len());
+        refs.push(out);
+        n = n + 1;
+    }
+    let w: int = 0;
+    while w < clean.len() {
+        let x: int = clean[w];
+        i = 0;
+        while i < users[x].len() {
+            let p: int = users[x][i];
+            left[p] = left[p] - 1;
+            if left[p] == 0 { clean.push(p); }
+            i = i + 1;
+        }
+        w = w + 1;
+    }
+    let live: vec<bool> = crec_falses(nn);
+    let work: vec<int> = vec_new();
+    n = nc;
+    while n < nn {
+        if tbld_fn_has_ann(u.items[b.fitem[n - nc]].func, "kernel") {
+            live[n] = true;
+            work.push(n);
+        }
+        n = n + 1;
+    }
+    w = 0;
+    while w < work.len() {
+        let y: int = work[w];
+        if y < nc && calls[y] && left[y] > 0 { return true; }
+        i = 0;
+        while i < refs[y].len() {
+            let z: int = refs[y][i];
+            if !live[z] {
+                live[z] = true;
+                work.push(z);
+            }
+            i = i + 1;
+        }
+        w = w + 1;
+    }
+    return false;
+}
+
+fn crec_build(inout b: TBld, inout m: TMod, inout u: Unit, inout cfg: CRecCfg) -> bool {
+    tbld_unit(b, m, u);
+    if b.errs.len() > 0 { return false; }
+    let verrs: vec<string> = tir_verify(m);
+    if verrs.len() > 0 { return false; }
+    if twave_has_wave(u, cfg.mega) {
+        let ws: vec<LowDiag> = vec_new();
+        let man: string = "";
+        let werrs: vec<LowDiag> = twave_lower_cfg(m, u, cfg.mega, cfg.wave, man, ws);
+        if werrs.len() > 0 { return false; }
+        verrs = tir_verify(m);
+        if verrs.len() > 0 { return false; }
+    }
+    if cfg.level > 0 {
+        tir_optimize_ex(m, cfg.level, false);
+        verrs = tir_verify(m);
+        if verrs.len() > 0 { return false; }
+    }
+    return true;
+}
+
+fn crec_emitted(inout b: TBld, inout m: TMod, hlsl: bool) -> CRecCalls {
+    let calls: vec<vec<int>> = vec_new();
+    let live: vec<bool> = crec_falses(m.fns.len());
+    let work: vec<int> = vec_new();
+    let f: int = 0;
+    while f < m.fns.len() {
+        let all: vec<int> = topt_calls_of(m, f);
+        let xs: vec<int> = vec_new();
+        let c: TCfg = tir_cfg(m, f);
+        let k: int = 0;
+        while k < all.len() {
+            if !hlsl || tir_cfg_reachable(c, tir_cfg_local(m, c, m.insts[all[k]].blk)) { xs.push(all[k]); }
+            k = k + 1;
+        }
+        calls.push(xs);
+        if m.fns[f].kernel {
+            live[f] = true;
+            work.push(f);
+        }
+        f = f + 1;
+    }
+    let who: vec<int> = tir_ints(m.insts.len(), 0 - 1);
+    let w: int = 0;
+    while w < work.len() {
+        f = work[w];
+        let i: int = 0;
+        while i < calls[f].len() {
+            let y: int = calls[f][i];
+            let g: int = m.insts[y].a;
+            who[y] = f;
+            if !live[g] {
+                live[g] = true;
+                work.push(g);
+            }
+            i = i + 1;
+        }
+        w = w + 1;
+    }
+    let rec: vec<int> = tir_ints(m.insts.len(), 0 - 1);
+    let r: int = 0;
+    while r < b.ccall.len() {
+        rec[b.ccall[r]] = r;
+        r = r + 1;
+    }
+    return CRecCalls(calls, who, rec, live);
+}
+
+fn crec_end(inout b: TBld, r: int) -> int {
+    if r + 1 < b.cvia0.len() { return b.cvia0[r + 1]; }
+    return b.cvia.len();
+}
+
+fn crec_back(inout b: TBld, inout m: TMod, inout cs: CRecCalls, ci: int, g: int, inout up: vec<int>) -> int {
+    let seen: vec<bool> = crec_falses(m.fns.len());
+    let work: vec<int> = vec_new();
+    seen[g] = true;
+    work.push(g);
+    let w: int = 0;
+    while w < work.len() {
+        let f: int = work[w];
+        let i: int = 0;
+        while i < cs.calls[f].len() {
+            let x: int = cs.calls[f][i];
+            let r: int = cs.rec[x];
+            if r >= 0 && m.insts[x].a == g {
+                if b.cvia[crec_end(b, r) - 1] == ci { return x; }
+            }
+            i = i + 1;
+        }
+        i = 0;
+        while i < cs.calls[f].len() {
+            let y: int = cs.calls[f][i];
+            let h: int = m.insts[y].a;
+            if !seen[h] {
+                seen[h] = true;
+                up[h] = y;
+                work.push(h);
+            }
+            i = i + 1;
+        }
+        w = w + 1;
+    }
+    return 0 - 1;
+}
+
+fn crec_via_text(inout b: TBld, inout cs: CRecCalls, x: int) -> string {
+    let o: string = "";
+    let r: int = cs.rec[x];
+    if r < 0 { return o; }
+    let i: int = b.cvia0[r];
+    while i < crec_end(b, r) {
+        o = o + " -> `" + b.cname[b.cvia[i]] + "`";
+        i = i + 1;
+    }
+    return o;
+}
+
+fn crec_way_text(inout b: TBld, inout m: TMod, inout cs: CRecCalls, ci: int, g: int, back: int, inout up: vec<int>) -> string {
+    let xs: vec<int> = vec_new();
+    let f: int = cs.who[back];
+    while f != g {
+        xs.push(up[f]);
+        f = cs.who[up[f]];
+    }
+    let o: string = "`" + b.cname[ci] + "` -> `" + m.fns[g].name + "`";
+    let i: int = xs.len() - 1;
+    while i >= 0 {
+        o = o + crec_via_text(b, cs, xs[i]) + " -> `" + m.fns[m.insts[xs[i]].a].name + "`";
+        i = i - 1;
+    }
+    return o + crec_via_text(b, cs, back);
+}
+
+fn crec_reaches(inout m: TMod, inout cs: CRecCalls, g: int, f: int, fns: bool, inout up: vec<int>) -> bool {
+    if g == f { return true; }
+    let seen: vec<bool> = crec_falses(m.fns.len());
+    let work: vec<int> = vec_new();
+    seen[g] = true;
+    work.push(g);
+    let w: int = 0;
+    while w < work.len() {
+        let x: int = work[w];
+        let i: int = 0;
+        while i < cs.calls[x].len() {
+            let y: int = cs.calls[x][i];
+            let h: int = m.insts[y].a;
+            if !seen[h] && (!fns || cs.rec[y] < 0) {
+                seen[h] = true;
+                up[h] = y;
+                if h == f { return true; }
+                work.push(h);
+            }
+            i = i + 1;
+        }
+        w = w + 1;
+    }
+    return false;
+}
+
+fn crec_kept(inout m: TMod, inout cs: CRecCalls, inout e: SemaRecEdge) -> bool {
+    let f: int = 0;
+    while f < m.fns.len() {
+        let i: int = 0;
+        while m.fns[f].name == e.from && i < cs.calls[f].len() {
+            let y: int = cs.calls[f][i];
+            let g: int = m.insts[y].a;
+            if cs.who[y] == f && m.fns[g].name == e.to {
+                let up: vec<int> = tir_ints(m.fns.len(), 0 - 1);
+                if crec_reaches(m, cs, g, f, false, up) { return true; }
+            }
+            i = i + 1;
+        }
+        f = f + 1;
+    }
+    return false;
+}
+
+fn crec_fn_errors(path: string, src: string, inout sm: SrcMap, inout u: Unit, inout m: TMod, inout cs: CRecCalls) -> int {
+    let n: int = 0;
+    let f: int = 0;
+    while f < m.fns.len() {
+        let at: vec<int> = tir_ints(m.fns.len(), 0 - 1);
+        let i: int = 0;
+        while i < cs.calls[f].len() {
+            let y: int = cs.calls[f][i];
+            let g: int = m.insts[y].a;
+            let off: int = m.insts[y].src;
+            if off < 0 { off = 0; }
+            if cs.who[y] == f && cs.rec[y] < 0 && (at[g] < 0 || off < at[g]) { at[g] = off; }
+            i = i + 1;
+        }
+        let more: bool = true;
+        while more {
+            let c: int = 0 - 1;
+            i = 0;
+            while i < at.len() {
+                if at[i] >= 0 && (c < 0 || at[i] < at[c]) { c = i; }
+                i = i + 1;
+            }
+            more = c >= 0;
+            if more {
+                let up: vec<int> = tir_ints(m.fns.len(), 0 - 1);
+                if crec_reaches(m, cs, c, f, true, up) {
+                    let way: string = "";
+                    let x: int = f;
+                    while x != c {
+                        way = " -> `" + m.fns[x].name + "`" + way;
+                        x = cs.who[up[x]];
+                    }
+                    way = "`" + m.fns[f].name + "` -> `" + m.fns[c].name + "`" + way;
+                    crec_say(path, src, sm, u, sema_item_index(u, IT_FN, m.fns[f].name), at[c], "error", sema_rec_text("`" + m.fns[f].name + "`", m.fns[c].name, m.fns[f].name, way) + sema_rec_fix());
+                    n = n + 1;
+                }
+                at[c] = 0 - 1;
+            }
+        }
+        f = f + 1;
+    }
+    return n;
+}
+
+fn crec_odd_elem(inout t: TypeN) -> bool {
+    if t.name != "buffer" || t.args.len() != 1 { return false; }
+    let el: string = type_str(t.args[0]);
+    return el == "void" || el == "ray_query" || is_res_ty(el);
+}
+
+fn crec_odd(inout u: Unit) -> bool {
+    let i: int = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_RES && crec_odd_elem(u.items[i].ty) { return true; }
+        let j: int = 0;
+        while u.items[i].kind == IT_STRUCT && j < u.items[i].fields.len() {
+            if u.items[i].fields[j].ty.name == "void" { return true; }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn crec_mark(inout m: TMod, v: int, inout tys: vec<bool>, inout globals: vec<int>) {
+    if v < 0 { return; }
+    if m.insts[v].op == TOP_GLOBAL { globals.push(v); }
+    let work: vec<int> = vec_new();
+    work.push(m.insts[v].ty);
+    let w: int = 0;
+    while w < work.len() {
+        let t: int = work[w];
+        w = w + 1;
+        if t >= 0 && !tys[t] {
+            tys[t] = true;
+            let k: int = tir_ty_kind(m, t);
+            if k == TTY_PTR { work.push(m.tys[t].a); }
+            if k == TTY_ARRAY || k == TTY_BUFFER || k == TTY_CONSTANT || k == TTY_PUSH { work.push(tir_ty_elem(m, t)); }
+            let f: int = 0;
+            while k == TTY_STRUCT && f < tir_ty_nfields(m, t) {
+                work.push(tir_ty_field(m, t, f));
+                f = f + 1;
+            }
+        }
+    }
+}
+
+fn crec_odd_errors(path: string, src: string, inout sm: SrcMap, inout u: Unit, inout m: TMod, inout cs: CRecCalls, hlsl: bool) -> int {
+    if !crec_odd(u) { return 0; }
+    let tys: vec<bool> = crec_falses(m.tys.len());
+    let globals: vec<int> = vec_new();
+    let f: int = 0;
+    while f < m.fns.len() {
+        let c: TCfg = tir_cfg(m, f);
+        let x: int = m.fns[f].bfirst;
+        let p: int = 0;
+        while cs.live[f] && p < m.fns[f].np {
+            crec_mark(m, m.fns[f].p0 + p, tys, globals);
+            p = p + 1;
+        }
+        while cs.live[f] && x >= 0 {
+            let i: int = m.blks[x].first;
+            if hlsl && !tir_cfg_reachable(c, tir_cfg_local(m, c, x)) { i = 0 - 1; }
+            while i >= 0 {
+                crec_mark(m, i, tys, globals);
+                let k: int = 0;
+                while k < m.insts[i].on {
+                    if m.insts[i].op != TOP_PHI || k % 2 == 0 { crec_mark(m, tir_opnd(m, i, k), tys, globals); }
+                    k = k + 1;
+                }
+                i = m.insts[i].next;
+            }
+            x = m.blks[x].next;
+        }
+        f = f + 1;
+    }
+    let n: int = 0;
+    let it: int = 0;
+    while it < u.items.len() {
+        if u.items[it].kind == IT_STRUCT {
+            let t: int = tir_ty_struct_find(m, u.items[it].name);
+            let j: int = 0;
+            while t >= 0 && tys[t] && j < u.items[it].fields.len() {
+                if u.items[it].fields[j].ty.name == "void" {
+                    crec_say(path, src, sm, u, it, u.items[it].fields[j].at, "error", "field `" + u.items[it].fields[j].name + "` of struct `" + u.items[it].name + "` has the type `void`, which holds no value; remove the field or give it another type");
+                    n = n + 1;
+                }
+                j = j + 1;
+            }
+        }
+        if u.items[it].kind == IT_RES && crec_odd_elem(u.items[it].ty) {
+            let g: int = 0;
+            while g < globals.len() {
+                if m.insts[globals[g]].name == u.items[it].name {
+                    crec_say(path, src, sm, u, it, u.items[it].at, "error", "resource `" + u.items[it].name + "` is a `" + type_str(u.items[it].ty) + "`, but a buffer holds numbers, vectors, matrices or structs of them; declare it with the type of its data");
+                    n = n + 1;
+                    g = globals.len();
+                }
+                g = g + 1;
+            }
+        }
+        it = it + 1;
+    }
+    return n;
+}
+
+fn crec_say(path: string, src: string, inout sm: SrcMap, inout u: Unit, item: int, off: int, sev: string, msg: string) {
+    let p: string = path;
+    let s: string = src;
+    let chain: string = "";
+    if srcmap_items(sm) == u.items.len() {
+        let k: int = srcmap_file(sm, item);
+        if item >= 0 && k >= 0 {
+            p = sm.paths[k];
+            s = sm.srcs[k];
+            chain = sm.chains[k];
+        }
+    }
+    let at: int = off;
+    if at < 0 { at = 0; }
+    let no_notes: vec<string> = vec_new();
+    emit_diag_full(p, s, at, 0 - 1, sev, msg, chain, no_notes);
+}
+
+fn crec_check(path: string, src: string, inout sm: SrcMap, inout u: Unit, lenient: vec<string>, inout r: SemaLib, cfg: CRecCfg) {
+    let edges: vec<SemaRecEdge> = sema_rec_edges(u);
+    let no_tys: vec<string> = vec_new();
+    let b: TBld = tbld_new(no_tys);
+    let m: TMod = tir_new();
+    let cs: CRecCalls = CRecCalls(vec_new(), vec_new(), vec_new(), vec_new());
+    let built: bool = false;
+    if r.errs == 0 && (edges.len() > 0 || crec_suspect(u) || crec_odd(u)) {
+        let v: Unit = drop_dangling(u, lenient, r.dangling);
+        number_exprs(v);
+        let tt: TypeTable = type_unit(v);
+        b = tbld_new(tt.ty);
+        b.probe = true;
+        built = crec_build(b, m, v, cfg);
+        if built { cs = crec_emitted(b, m, cfg.hlsl); }
+    }
+    let i: int = 0;
+    while i < edges.len() {
+        let told: bool = false;
+        if built { told = crec_kept(m, cs, edges[i]); }
+        if !told {
+            crec_say(path, src, sm, u, edges[i].item, edges[i].at, "warning", "recursion is not allowed in kernels: `" + edges[i].from + "` calls `" + edges[i].to + "`, which leads back to `" + edges[i].from + "`");
+            r.warns = r.warns + 1;
+        }
+        i = i + 1;
+    }
+    if !built { return; }
+    r.errs = crec_fn_errors(path, src, sm, u, m, cs) + crec_const_errors(path, src, sm, u, b, m, cs) + crec_odd_errors(path, src, sm, u, m, cs, cfg.hlsl);
+}
+
+fn crec_const_errors(path: string, src: string, inout sm: SrcMap, inout u: Unit, inout b: TBld, inout m: TMod, inout cs: CRecCalls) -> int {
+    let by: vec<vec<int>> = crec_lists(b.cname.len());
+    let r: int = 0;
+    while r < b.ccall.len() {
+        if cs.who[b.ccall[r]] >= 0 { topt_vpush(by[b.cvia[crec_end(b, r) - 1]], r); }
+        r = r + 1;
+    }
+    let n: int = 0;
+    let ci: int = 0;
+    while ci < b.cname.len() {
+        let asked: vec<int> = vec_new();
+        let i: int = 0;
+        while i < by[ci].len() {
+            let g: int = m.insts[b.ccall[by[ci][i]]].a;
+            let fresh: bool = true;
+            let j: int = 0;
+            while j < asked.len() {
+                if asked[j] == g { fresh = false; }
+                j = j + 1;
+            }
+            if fresh {
+                asked.push(g);
+                let up: vec<int> = tir_ints(m.fns.len(), 0 - 1);
+                let back: int = crec_back(b, m, cs, ci, g, up);
+                if back >= 0 {
+                    let way: string = crec_way_text(b, m, cs, ci, g, back, up);
+                    crec_say(path, src, sm, u, sema_item_index(u, IT_CONST, b.cname[ci]), m.insts[back].src, "error", sema_rec_text("const `" + b.cname[ci] + "`", m.fns[g].name, b.cname[ci], way));
+                    n = n + 1;
+                }
+            }
+            i = i + 1;
+        }
+        ci = ci + 1;
+    }
+    return n;
+}

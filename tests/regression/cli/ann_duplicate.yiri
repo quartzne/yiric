@@ -1,0 +1,11 @@
+resource out_buf: buffer<uint>;
+
+@kernel
+@numthreads(4, 1, 1)
+@numthreads(8, 8, 1)
+@kernel
+fn k(@dispatch_id @dispatch_id id: uint3, @group_index(1) gi: uint) {
+    @uniform @uniform let n = 3u;
+    @uniform(scope: "wave") let m = 4u;
+    out_buf[id.x] = n + m + gi;
+}

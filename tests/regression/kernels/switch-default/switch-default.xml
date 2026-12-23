@@ -1,0 +1,240 @@
+<yiri version="1.0">
+  <resource name="src">
+    <type name="buffer">
+      <type name="int" />
+    </type>
+  </resource>
+  <resource name="outp">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <const name="MAT_GLASS">
+    <lit kind="int" value="7" />
+  </const>
+  <const name="MAT_SKIN">
+    <type name="uint" />
+    <lit kind="int" value="9" />
+  </const>
+  <fn name="tint">
+    <param name="m" inout="false">
+      <type name="int" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <switch>
+        <selector>
+          <ident name="m" />
+        </selector>
+        <case>
+          <label>
+            <lit kind="int" value="0" />
+          </label>
+          <body>
+            <return>
+              <lit kind="float" value="0.25" />
+            </return>
+          </body>
+        </case>
+        <case>
+          <label>
+            <ident name="MAT_GLASS" />
+          </label>
+          <body>
+            <return>
+              <lit kind="float" value="0.75" />
+            </return>
+          </body>
+        </case>
+        <case>
+          <label>
+            <unary op="neg">
+              <lit kind="int" value="1" />
+            </unary>
+          </label>
+          <body>
+            <return>
+              <lit kind="float" value="0.0" />
+            </return>
+          </body>
+        </case>
+        <case>
+          <default />
+          <body>
+            <return>
+              <lit kind="float" value="1.0" />
+            </return>
+          </body>
+        </case>
+      </switch>
+    </body>
+  </fn>
+  <fn name="switch_default">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="dtid" />
+        </member>
+      </let>
+      <let name="m">
+        <index>
+          <ident name="src" />
+          <ident name="i" />
+        </index>
+      </let>
+      <let name="w">
+        <call callee="tint">
+          <arg>
+            <ident name="m" />
+          </arg>
+        </call>
+      </let>
+      <let name="r">
+        <lit kind="uint" value="3" />
+      </let>
+      <switch>
+        <selector>
+          <binary op="bitand">
+            <call callee="uint">
+              <arg>
+                <ident name="m" />
+              </arg>
+            </call>
+            <lit kind="uint" value="15" />
+          </binary>
+        </selector>
+        <case>
+          <label>
+            <lit kind="uint" value="1" />
+          </label>
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="r" />
+              </target>
+              <value>
+                <lit kind="uint" value="10" />
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+        <case>
+          <label>
+            <ident name="MAT_SKIN" />
+          </label>
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="r" />
+              </target>
+              <value>
+                <lit kind="uint" value="90" />
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+      </switch>
+      <let name="k">
+        <lit kind="uint" value="0" />
+      </let>
+      <switch>
+        <selector>
+          <ident name="m" />
+        </selector>
+        <case>
+          <label>
+            <lit kind="int" value="2" />
+          </label>
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="k" />
+              </target>
+              <value>
+                <binary op="mul">
+                  <ident name="r" />
+                  <lit kind="uint" value="2" />
+                </binary>
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+        <case>
+          <label>
+            <lit kind="int" value="3" />
+          </label>
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="k" />
+              </target>
+              <value>
+                <binary op="add">
+                  <ident name="r" />
+                  <lit kind="uint" value="7" />
+                </binary>
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+        <case>
+          <default />
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="k" />
+              </target>
+              <value>
+                <lit kind="uint" value="1" />
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+      </switch>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <call callee="uint">
+                <arg>
+                  <binary op="mul">
+                    <ident name="w" />
+                    <lit kind="float" value="100.0" />
+                  </binary>
+                </arg>
+              </call>
+              <ident name="r" />
+            </binary>
+            <binary op="mul">
+              <ident name="k" />
+              <lit kind="uint" value="1000" />
+            </binary>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

@@ -1,0 +1,10 @@
+import kreachretlib;
+
+resource src_vals: buffer<float>;
+resource out_vals: buffer<float>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn scale_all(@dispatch_id d: uint3) {
+    out_vals[d.x] = lib_scale(src_vals[d.x]);
+}

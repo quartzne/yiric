@@ -1,0 +1,26 @@
+resource scene: accel;
+resource hits: buffer<uint>;
+resource img: rwtexture2d<float4>;
+
+fn pick(i: uint) -> uint {
+    hits[i] = 1u;
+    return i;
+}
+
+@kernel
+@numthreads(8, 8, 1)
+fn main(@dispatch_id id: uint3) {
+    let r = ray_make(float3(0.0, 0.0, -1.0), 0.001, float3(0.0, 0.0, 1.0), 100.0);
+    let q = ray_query();
+    q.trace(scene, flags: 0u, mask: 255u, r);
+    while q.proceed(1) {
+        if q.candidate_is_nonopaque_triangle(0u, 1u) {
+            q.commit_candidate(pick(id.x));
+        }
+    }
+    let t = 0.0;
+    if q.committed(true) {
+        t = q.committed_hit(id).t;
+    }
+    img[id.xy] = float4(t, t, t, 1.0);
+}

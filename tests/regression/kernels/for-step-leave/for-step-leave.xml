@@ -1,0 +1,762 @@
+<yiri version="1.0">
+  <resource name="src">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <resource name="outp">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <resource name="calls">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <const name="LIMIT">
+    <lit kind="uint" value="3" />
+  </const>
+  <const name="LATE">
+    <binary op="and">
+      <binary op="gt">
+        <ident name="LIMIT" />
+        <lit kind="uint" value="2" />
+      </binary>
+      <call callee="probe">
+        <arg>
+          <ident name="LIMIT" />
+        </arg>
+      </call>
+    </binary>
+  </const>
+  <fn name="probe">
+    <param name="x" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="bool" />
+    </returns>
+    <body>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="calls" />
+            <ident name="x" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <index>
+              <ident name="calls" />
+              <ident name="x" />
+            </index>
+            <lit kind="uint" value="1" />
+          </binary>
+        </value>
+      </assign>
+      <return>
+        <binary op="gt">
+          <ident name="x" />
+          <lit kind="uint" value="1" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="either">
+    <param name="w" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <let name="k">
+        <lit kind="bool" value="false" />
+      </let>
+      <for>
+        <init>
+          <let name="c">
+            <ident name="w" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="c" />
+            <lit kind="uint" value="9" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="assign">
+            <target>
+              <ident name="k" />
+            </target>
+            <value>
+              <binary op="and">
+                <binary op="gt">
+                  <ident name="c" />
+                  <lit kind="uint" value="1" />
+                </binary>
+                <call callee="probe">
+                  <arg>
+                    <ident name="c" />
+                  </arg>
+                </call>
+              </binary>
+            </value>
+          </assign>
+        </step>
+        <body>
+          <if>
+            <cond>
+              <binary op="gt">
+                <index>
+                  <ident name="src" />
+                  <binary op="bitand">
+                    <ident name="c" />
+                    <lit kind="uint" value="7" />
+                  </binary>
+                </index>
+                <lit kind="uint" value="3" />
+              </binary>
+            </cond>
+            <then>
+              <break />
+            </then>
+            <else>
+              <return>
+                <binary op="add">
+                  <lit kind="uint" value="100" />
+                  <ident name="c" />
+                </binary>
+              </return>
+            </else>
+          </if>
+        </body>
+      </for>
+      <return>
+        <ternary>
+          <ident name="k" />
+          <lit kind="uint" value="1" />
+          <lit kind="uint" value="2" />
+        </ternary>
+      </return>
+    </body>
+  </fn>
+  <fn name="sections">
+    <param name="w" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <let name="k">
+        <lit kind="bool" value="true" />
+      </let>
+      <for>
+        <init>
+          <let name="c">
+            <lit kind="uint" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="c" />
+            <lit kind="uint" value="4" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="assign">
+            <target>
+              <ident name="k" />
+            </target>
+            <value>
+              <binary op="or">
+                <binary op="gt">
+                  <ident name="c" />
+                  <lit kind="uint" value="9" />
+                </binary>
+                <call callee="probe">
+                  <arg>
+                    <ident name="c" />
+                  </arg>
+                </call>
+              </binary>
+            </value>
+          </assign>
+        </step>
+        <body>
+          <switch>
+            <selector>
+              <binary op="bitand">
+                <ident name="w" />
+                <lit kind="uint" value="3" />
+              </binary>
+            </selector>
+            <case>
+              <label>
+                <lit kind="uint" value="0" />
+              </label>
+              <body>
+                <return>
+                  <lit kind="uint" value="5" />
+                </return>
+              </body>
+            </case>
+            <case>
+              <default />
+              <body>
+                <return>
+                  <lit kind="uint" value="6" />
+                </return>
+              </body>
+            </case>
+          </switch>
+        </body>
+      </for>
+      <return>
+        <ternary>
+          <ident name="k" />
+          <lit kind="uint" value="7" />
+          <lit kind="uint" value="8" />
+        </ternary>
+      </return>
+    </body>
+  </fn>
+  <fn name="again">
+    <param name="w" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <let name="k">
+        <lit kind="bool" value="false" />
+      </let>
+      <let name="n">
+        <lit kind="uint" value="0" />
+      </let>
+      <for>
+        <init>
+          <let name="c">
+            <lit kind="uint" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="c" />
+            <lit kind="uint" value="6" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="assign">
+            <target>
+              <ident name="k" />
+            </target>
+            <value>
+              <binary op="and">
+                <binary op="gt">
+                  <ident name="c" />
+                  <lit kind="uint" value="2" />
+                </binary>
+                <call callee="probe">
+                  <arg>
+                    <ident name="c" />
+                  </arg>
+                </call>
+              </binary>
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="add">
+            <target>
+              <ident name="c" />
+            </target>
+            <value>
+              <lit kind="uint" value="1" />
+            </value>
+          </assign>
+          <if>
+            <cond>
+              <binary op="lt">
+                <ident name="c" />
+                <ident name="w" />
+              </binary>
+            </cond>
+            <then>
+              <continue />
+            </then>
+            <else>
+              <assign op="assign">
+                <target>
+                  <ident name="n" />
+                </target>
+                <value>
+                  <ident name="c" />
+                </value>
+              </assign>
+              <break />
+            </else>
+          </if>
+        </body>
+      </for>
+      <return>
+        <binary op="add">
+          <ident name="n" />
+          <ternary>
+            <ident name="k" />
+            <lit kind="uint" value="10" />
+            <lit kind="uint" value="0" />
+          </ternary>
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="for_step_leave">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="dtid" />
+        </member>
+      </let>
+      <let name="m">
+        <index>
+          <ident name="src" />
+          <binary op="bitand">
+            <ident name="i" />
+            <lit kind="uint" value="7" />
+          </binary>
+        </index>
+      </let>
+      <let name="k">
+        <lit kind="bool" value="false" />
+      </let>
+      <let name="a">
+        <lit kind="uint" value="0" />
+      </let>
+      <for>
+        <init>
+          <let name="c">
+            <lit kind="uint" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="c" />
+            <lit kind="uint" value="9" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="assign">
+            <target>
+              <ident name="k" />
+            </target>
+            <value>
+              <ident name="LATE" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="add">
+            <target>
+              <ident name="a" />
+            </target>
+            <value>
+              <lit kind="uint" value="1" />
+            </value>
+          </assign>
+          <break />
+        </body>
+      </for>
+      <for>
+        <init>
+          <let name="c">
+            <lit kind="uint" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="c" />
+            <lit kind="uint" value="9" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="outp" />
+                <ternary>
+                  <binary op="and">
+                    <binary op="gt">
+                      <ident name="m" />
+                      <lit kind="uint" value="1" />
+                    </binary>
+                    <call callee="probe">
+                      <arg>
+                        <ident name="c" />
+                      </arg>
+                    </call>
+                  </binary>
+                  <lit kind="uint" value="0" />
+                  <lit kind="uint" value="1" />
+                </ternary>
+              </index>
+            </target>
+            <value>
+              <lit kind="uint" value="7" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="add">
+            <target>
+              <ident name="a" />
+            </target>
+            <value>
+              <lit kind="uint" value="10" />
+            </value>
+          </assign>
+          <break />
+          <continue />
+        </body>
+      </for>
+      <let name="s">
+        <lit kind="uint" value="0" />
+      </let>
+      <for>
+        <init>
+          <let name="j">
+            <lit kind="uint" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="j" />
+            <lit kind="uint" value="3" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="j" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <for>
+            <init>
+              <let name="c">
+                <ident name="j" />
+              </let>
+            </init>
+            <cond>
+              <binary op="lt">
+                <ident name="c" />
+                <lit kind="uint" value="9" />
+              </binary>
+            </cond>
+            <step>
+              <assign op="assign">
+                <target>
+                  <ident name="k" />
+                </target>
+                <value>
+                  <binary op="or">
+                    <ident name="k" />
+                    <call callee="probe">
+                      <arg>
+                        <ident name="c" />
+                      </arg>
+                    </call>
+                  </binary>
+                </value>
+              </assign>
+            </step>
+            <body>
+              <assign op="add">
+                <target>
+                  <ident name="s" />
+                </target>
+                <value>
+                  <ident name="c" />
+                </value>
+              </assign>
+              <if>
+                <cond>
+                  <binary op="gt">
+                    <ident name="s" />
+                    <lit kind="uint" value="2" />
+                  </binary>
+                </cond>
+                <then>
+                  <break />
+                </then>
+                <else>
+                  <assign op="add">
+                    <target>
+                      <ident name="s" />
+                    </target>
+                    <value>
+                      <lit kind="uint" value="5" />
+                    </value>
+                  </assign>
+                  <break />
+                </else>
+              </if>
+            </body>
+          </for>
+          <switch>
+            <selector>
+              <index>
+                <ident name="src" />
+                <ident name="j" />
+              </index>
+            </selector>
+            <case>
+              <label>
+                <lit kind="uint" value="0" />
+              </label>
+              <body>
+                <for>
+                  <init>
+                    <let name="c">
+                      <lit kind="uint" value="0" />
+                    </let>
+                  </init>
+                  <cond>
+                    <binary op="lt">
+                      <ident name="c" />
+                      <lit kind="uint" value="9" />
+                    </binary>
+                  </cond>
+                  <step>
+                    <assign op="assign">
+                      <target>
+                        <ident name="k" />
+                      </target>
+                      <value>
+                        <binary op="and">
+                          <binary op="gt">
+                            <ident name="s" />
+                            <lit kind="uint" value="4" />
+                          </binary>
+                          <binary op="or">
+                            <ident name="k" />
+                            <call callee="probe">
+                              <arg>
+                                <ident name="c" />
+                              </arg>
+                            </call>
+                          </binary>
+                        </binary>
+                      </value>
+                    </assign>
+                  </step>
+                  <body>
+                    <if>
+                      <cond>
+                        <binary op="gt">
+                          <ident name="s" />
+                          <lit kind="uint" value="9" />
+                        </binary>
+                      </cond>
+                      <then>
+                        <break />
+                      </then>
+                      <else>
+                        <assign op="add">
+                          <target>
+                            <ident name="s" />
+                          </target>
+                          <value>
+                            <lit kind="uint" value="7" />
+                          </value>
+                        </assign>
+                        <break />
+                      </else>
+                    </if>
+                  </body>
+                </for>
+                <break />
+              </body>
+            </case>
+            <case>
+              <label>
+                <lit kind="uint" value="1" />
+              </label>
+              <body>
+                <continue />
+              </body>
+            </case>
+            <case>
+              <default />
+              <body>
+                <assign op="add">
+                  <target>
+                    <ident name="s" />
+                  </target>
+                  <value>
+                    <lit kind="uint" value="1" />
+                  </value>
+                </assign>
+                <break />
+              </body>
+            </case>
+          </switch>
+          <assign op="add">
+            <target>
+              <ident name="s" />
+            </target>
+            <value>
+              <lit kind="uint" value="2" />
+            </value>
+          </assign>
+        </body>
+      </for>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <binary op="add">
+              <ident name="i" />
+              <lit kind="uint" value="2" />
+            </binary>
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <ident name="a" />
+              <binary op="mul">
+                <ident name="s" />
+                <lit kind="uint" value="100" />
+              </binary>
+            </binary>
+            <ternary>
+              <ident name="k" />
+              <lit kind="uint" value="10000" />
+              <lit kind="uint" value="0" />
+            </ternary>
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <binary op="add">
+              <ident name="i" />
+              <lit kind="uint" value="66" />
+            </binary>
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <call callee="either">
+                <arg>
+                  <ident name="m" />
+                </arg>
+              </call>
+              <binary op="mul">
+                <call callee="sections">
+                  <arg>
+                    <ident name="m" />
+                  </arg>
+                </call>
+                <lit kind="uint" value="1000" />
+              </binary>
+            </binary>
+            <binary op="mul">
+              <call callee="again">
+                <arg>
+                  <ident name="m" />
+                </arg>
+              </call>
+              <lit kind="uint" value="10000" />
+            </binary>
+          </binary>
+        </value>
+      </assign>
+      <for>
+        <init>
+          <let name="c">
+            <lit kind="uint" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="c" />
+            <lit kind="uint" value="9" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="assign">
+            <target>
+              <ident name="k" />
+            </target>
+            <value>
+              <binary op="and">
+                <binary op="gt">
+                  <ident name="m" />
+                  <lit kind="uint" value="1" />
+                </binary>
+                <call callee="probe">
+                  <arg>
+                    <ident name="c" />
+                  </arg>
+                </call>
+              </binary>
+            </value>
+          </assign>
+        </step>
+        <body>
+          <if>
+            <cond>
+              <binary op="gt">
+                <ident name="m" />
+                <lit kind="uint" value="2" />
+              </binary>
+            </cond>
+            <then>
+              <break />
+            </then>
+            <else>
+              <return />
+            </else>
+          </if>
+        </body>
+      </for>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <binary op="add">
+              <ident name="i" />
+              <lit kind="uint" value="130" />
+            </binary>
+          </index>
+        </target>
+        <value>
+          <lit kind="uint" value="1" />
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

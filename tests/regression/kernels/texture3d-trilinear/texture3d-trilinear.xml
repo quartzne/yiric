@@ -1,0 +1,551 @@
+<yiri version="1.0">
+  <resource name="grid">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="vol">
+    <type name="texture3d">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="samp">
+    <type name="sampler" />
+  </resource>
+  <resource name="probes">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="hand">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="hw">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <fn name="voxel">
+    <param name="c" inout="false">
+      <type name="int3" />
+    </param>
+    <param name="n" inout="false">
+      <type name="uint3" />
+    </param>
+    <returns>
+      <type name="float4" />
+    </returns>
+    <body>
+      <let name="x">
+        <call callee="clamp">
+          <arg>
+            <member name="x">
+              <ident name="c" />
+            </member>
+          </arg>
+          <arg>
+            <lit kind="int" value="0" />
+          </arg>
+          <arg>
+            <binary op="sub">
+              <call callee="int">
+                <arg>
+                  <member name="x">
+                    <ident name="n" />
+                  </member>
+                </arg>
+              </call>
+              <lit kind="int" value="1" />
+            </binary>
+          </arg>
+        </call>
+      </let>
+      <let name="y">
+        <call callee="clamp">
+          <arg>
+            <member name="y">
+              <ident name="c" />
+            </member>
+          </arg>
+          <arg>
+            <lit kind="int" value="0" />
+          </arg>
+          <arg>
+            <binary op="sub">
+              <call callee="int">
+                <arg>
+                  <member name="y">
+                    <ident name="n" />
+                  </member>
+                </arg>
+              </call>
+              <lit kind="int" value="1" />
+            </binary>
+          </arg>
+        </call>
+      </let>
+      <let name="z">
+        <call callee="clamp">
+          <arg>
+            <member name="z">
+              <ident name="c" />
+            </member>
+          </arg>
+          <arg>
+            <lit kind="int" value="0" />
+          </arg>
+          <arg>
+            <binary op="sub">
+              <call callee="int">
+                <arg>
+                  <member name="z">
+                    <ident name="n" />
+                  </member>
+                </arg>
+              </call>
+              <lit kind="int" value="1" />
+            </binary>
+          </arg>
+        </call>
+      </let>
+      <return>
+        <index>
+          <ident name="grid" />
+          <binary op="add">
+            <binary op="add">
+              <call callee="uint">
+                <arg>
+                  <ident name="x" />
+                </arg>
+              </call>
+              <binary op="mul">
+                <call callee="uint">
+                  <arg>
+                    <ident name="y" />
+                  </arg>
+                </call>
+                <member name="x">
+                  <ident name="n" />
+                </member>
+              </binary>
+            </binary>
+            <binary op="mul">
+              <binary op="mul">
+                <call callee="uint">
+                  <arg>
+                    <ident name="z" />
+                  </arg>
+                </call>
+                <member name="x">
+                  <ident name="n" />
+                </member>
+              </binary>
+              <member name="y">
+                <ident name="n" />
+              </member>
+            </binary>
+          </binary>
+        </index>
+      </return>
+    </body>
+  </fn>
+  <fn name="texture3d_trilinear">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="id" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="id" />
+        </member>
+      </let>
+      <if>
+        <cond>
+          <binary op="ge">
+            <ident name="i" />
+            <method name="len">
+              <recv>
+                <ident name="probes" />
+              </recv>
+            </method>
+          </binary>
+        </cond>
+        <then>
+          <return />
+        </then>
+      </if>
+      <let name="p">
+        <member name="xyz">
+          <index>
+            <ident name="probes" />
+            <ident name="i" />
+          </index>
+        </member>
+      </let>
+      <let name="n">
+        <method name="size">
+          <recv>
+            <ident name="vol" />
+          </recv>
+        </method>
+      </let>
+      <let name="t">
+        <binary op="sub">
+          <binary op="mul">
+            <ident name="p" />
+            <call callee="float3">
+              <arg>
+                <ident name="n" />
+              </arg>
+            </call>
+          </binary>
+          <call callee="float3">
+            <arg>
+              <lit kind="float" value="0.5" />
+            </arg>
+            <arg>
+              <lit kind="float" value="0.5" />
+            </arg>
+            <arg>
+              <lit kind="float" value="0.5" />
+            </arg>
+          </call>
+        </binary>
+      </let>
+      <let name="b">
+        <call callee="floor">
+          <arg>
+            <ident name="t" />
+          </arg>
+        </call>
+      </let>
+      <let name="f">
+        <binary op="sub">
+          <ident name="t" />
+          <ident name="b" />
+        </binary>
+      </let>
+      <let name="c">
+        <call callee="int3">
+          <arg>
+            <ident name="b" />
+          </arg>
+        </call>
+      </let>
+      <let name="c000">
+        <call callee="voxel">
+          <arg>
+            <ident name="c" />
+          </arg>
+          <arg>
+            <ident name="n" />
+          </arg>
+        </call>
+      </let>
+      <let name="c100">
+        <call callee="voxel">
+          <arg>
+            <binary op="add">
+              <ident name="c" />
+              <call callee="int3">
+                <arg>
+                  <lit kind="int" value="1" />
+                </arg>
+                <arg>
+                  <lit kind="int" value="0" />
+                </arg>
+                <arg>
+                  <lit kind="int" value="0" />
+                </arg>
+              </call>
+            </binary>
+          </arg>
+          <arg>
+            <ident name="n" />
+          </arg>
+        </call>
+      </let>
+      <let name="c010">
+        <call callee="voxel">
+          <arg>
+            <binary op="add">
+              <ident name="c" />
+              <call callee="int3">
+                <arg>
+                  <lit kind="int" value="0" />
+                </arg>
+                <arg>
+                  <lit kind="int" value="1" />
+                </arg>
+                <arg>
+                  <lit kind="int" value="0" />
+                </arg>
+              </call>
+            </binary>
+          </arg>
+          <arg>
+            <ident name="n" />
+          </arg>
+        </call>
+      </let>
+      <let name="c110">
+        <call callee="voxel">
+          <arg>
+            <binary op="add">
+              <ident name="c" />
+              <call callee="int3">
+                <arg>
+                  <lit kind="int" value="1" />
+                </arg>
+                <arg>
+                  <lit kind="int" value="1" />
+                </arg>
+                <arg>
+                  <lit kind="int" value="0" />
+                </arg>
+              </call>
+            </binary>
+          </arg>
+          <arg>
+            <ident name="n" />
+          </arg>
+        </call>
+      </let>
+      <let name="c001">
+        <call callee="voxel">
+          <arg>
+            <binary op="add">
+              <ident name="c" />
+              <call callee="int3">
+                <arg>
+                  <lit kind="int" value="0" />
+                </arg>
+                <arg>
+                  <lit kind="int" value="0" />
+                </arg>
+                <arg>
+                  <lit kind="int" value="1" />
+                </arg>
+              </call>
+            </binary>
+          </arg>
+          <arg>
+            <ident name="n" />
+          </arg>
+        </call>
+      </let>
+      <let name="c101">
+        <call callee="voxel">
+          <arg>
+            <binary op="add">
+              <ident name="c" />
+              <call callee="int3">
+                <arg>
+                  <lit kind="int" value="1" />
+                </arg>
+                <arg>
+                  <lit kind="int" value="0" />
+                </arg>
+                <arg>
+                  <lit kind="int" value="1" />
+                </arg>
+              </call>
+            </binary>
+          </arg>
+          <arg>
+            <ident name="n" />
+          </arg>
+        </call>
+      </let>
+      <let name="c011">
+        <call callee="voxel">
+          <arg>
+            <binary op="add">
+              <ident name="c" />
+              <call callee="int3">
+                <arg>
+                  <lit kind="int" value="0" />
+                </arg>
+                <arg>
+                  <lit kind="int" value="1" />
+                </arg>
+                <arg>
+                  <lit kind="int" value="1" />
+                </arg>
+              </call>
+            </binary>
+          </arg>
+          <arg>
+            <ident name="n" />
+          </arg>
+        </call>
+      </let>
+      <let name="c111">
+        <call callee="voxel">
+          <arg>
+            <binary op="add">
+              <ident name="c" />
+              <call callee="int3">
+                <arg>
+                  <lit kind="int" value="1" />
+                </arg>
+                <arg>
+                  <lit kind="int" value="1" />
+                </arg>
+                <arg>
+                  <lit kind="int" value="1" />
+                </arg>
+              </call>
+            </binary>
+          </arg>
+          <arg>
+            <ident name="n" />
+          </arg>
+        </call>
+      </let>
+      <let name="x00">
+        <call callee="lerp">
+          <arg>
+            <ident name="c000" />
+          </arg>
+          <arg>
+            <ident name="c100" />
+          </arg>
+          <arg>
+            <member name="x">
+              <ident name="f" />
+            </member>
+          </arg>
+        </call>
+      </let>
+      <let name="x10">
+        <call callee="lerp">
+          <arg>
+            <ident name="c010" />
+          </arg>
+          <arg>
+            <ident name="c110" />
+          </arg>
+          <arg>
+            <member name="x">
+              <ident name="f" />
+            </member>
+          </arg>
+        </call>
+      </let>
+      <let name="x01">
+        <call callee="lerp">
+          <arg>
+            <ident name="c001" />
+          </arg>
+          <arg>
+            <ident name="c101" />
+          </arg>
+          <arg>
+            <member name="x">
+              <ident name="f" />
+            </member>
+          </arg>
+        </call>
+      </let>
+      <let name="x11">
+        <call callee="lerp">
+          <arg>
+            <ident name="c011" />
+          </arg>
+          <arg>
+            <ident name="c111" />
+          </arg>
+          <arg>
+            <member name="x">
+              <ident name="f" />
+            </member>
+          </arg>
+        </call>
+      </let>
+      <let name="y0">
+        <call callee="lerp">
+          <arg>
+            <ident name="x00" />
+          </arg>
+          <arg>
+            <ident name="x10" />
+          </arg>
+          <arg>
+            <member name="y">
+              <ident name="f" />
+            </member>
+          </arg>
+        </call>
+      </let>
+      <let name="y1">
+        <call callee="lerp">
+          <arg>
+            <ident name="x01" />
+          </arg>
+          <arg>
+            <ident name="x11" />
+          </arg>
+          <arg>
+            <member name="y">
+              <ident name="f" />
+            </member>
+          </arg>
+        </call>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="hand" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <call callee="lerp">
+            <arg>
+              <ident name="y0" />
+            </arg>
+            <arg>
+              <ident name="y1" />
+            </arg>
+            <arg>
+              <member name="z">
+                <ident name="f" />
+              </member>
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="hw" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <method name="sample">
+            <recv>
+              <ident name="vol" />
+            </recv>
+            <arg>
+              <ident name="samp" />
+            </arg>
+            <arg>
+              <ident name="p" />
+            </arg>
+          </method>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

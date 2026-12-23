@@ -1,0 +1,27 @@
+struct CameraParams {
+    eye: float4, forward: float4, rightv: float4, up: float4,
+    params: float4, prev_eye: float4, prev_forward: float4, prev_rightv: float4,
+    prev_up: float4, prev_params: float4, tuning: float4, tuning2: float4,
+}
+resource camera: constant<CameraParams>;
+resource in_radiance: buffer<float4>;
+resource out_radiance: buffer<float4>;
+resource tmp_stage: buffer<float4>;
+resource hist_one_read: buffer<float4>;
+resource hist_one_write: buffer<float4>;
+resource hist_two_read: buffer<float4>;
+resource hist_two_write: buffer<float4>;
+@kernel
+@numthreads(64, 1, 1)
+fn plumb_a(@dispatch_id dtid: uint3) {
+    let w = uint(camera.params.x); let h = uint(camera.params.y);
+    let i = dtid.x; if i >= w * h { return; }
+    let frame = camera.params.w;
+    let bad_one = frame > 0.5 && abs(hist_one_read[i].x - (frame - 1.0)) > 0.5;
+    let bad_two = frame > 0.5 && abs(hist_two_read[i].x - (frame - 1.0) * 2.0) > 0.5;
+    let bad_t2 = abs(camera.tuning2.x - 1.0) > 0.001;
+    hist_one_write[i] = float4(frame, 0.0, 0.0, 0.0);
+    hist_two_write[i] = float4(frame * 2.0, 0.0, 0.0, 0.0);
+    tmp_stage[i] = float4(bad_one ? 1.0 : 0.0, bad_two ? 1.0 : 0.0, bad_t2 ? 1.0 : 0.0, 0.0);
+    out_radiance[i] = in_radiance[i];
+}

@@ -1,0 +1,53 @@
+resource outi: buffer<int>;
+
+const K = J * 2;
+const J = twice(3);
+
+fn twice(x: int) -> int {
+    return x + K;
+}
+
+const M = f(1);
+const N = h(1);
+
+fn f(x: int) -> int {
+    if x > 7 { return M; }
+    return h(x);
+}
+
+fn h(x: int) -> int {
+    return x + M + N;
+}
+
+const A = pa(1);
+const B = pb(2);
+
+fn pa(x: int) -> int {
+    return x + B;
+}
+
+fn pb(x: int) -> int {
+    return x + A;
+}
+
+const W = leaf(w(1)) + w(2) + v(3);
+
+fn w(x: int) -> int {
+    return x * W;
+}
+
+fn v(x: int) -> int {
+    return x - W;
+}
+
+fn leaf(x: int) -> int {
+    return x + 1;
+}
+
+const Z = w(5);
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outi[d.x] = K + M + N + A + W + Z;
+}

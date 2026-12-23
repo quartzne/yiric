@@ -1,0 +1,28 @@
+resource b: buffer<float4>;
+resource h: buffer<half>;
+
+fn size(v: float4) -> float { return length(v) + 1.0; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn step(@dispatch_id d: uint3) {
+    b[d.x] = b[d.x] + float4(1.0);
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn normalize(@dispatch_id d: uint3) {
+    b[d.x] = normalize(b[d.x]);
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn length(@dispatch_id d: uint3) {
+    b[d.x] = float4(size(b[d.x]));
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn uint16_t2(@dispatch_id d: uint3) {
+    h[d.x] = h[d.x + 1u];
+}

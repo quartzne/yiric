@@ -1,0 +1,22 @@
+struct Light {
+    pos: float3,
+    power: float,
+}
+
+resource lights: buffer<Light>;
+resource dirs: buffer<float2>;
+resource counts: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn buffer_len(@dispatch_id id: uint3) {
+    @uniform let n = lights.len();
+    if id.x == 0u {
+        counts[0u] = n;
+        counts[1u] = dirs.len();
+        counts[2u] = counts.len();
+    }
+    if id.x < dirs.len() && id.x < n {
+        dirs[id.x] = normalize(lights[id.x].pos).xy * lights[id.x].power;
+    }
+}

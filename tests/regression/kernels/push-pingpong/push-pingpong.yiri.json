@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "pingpong",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "pingpong", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "src", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 1, "name": "dst", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 2, "name": "src_img", "kind": "rwtexture2d", "format": "rgba32_float", "generated": false },
+        { "slot": 3, "name": "dst_img", "kind": "rwtexture2d", "format": "rgba32_float", "generated": false },
+        { "slot": 4, "name": "params", "kind": "push", "stride": 16, "generated": false }
+      ]
+    }
+  ]
+}

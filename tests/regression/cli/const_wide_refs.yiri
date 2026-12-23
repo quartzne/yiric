@@ -1,0 +1,11 @@
+resource outi: buffer<int>;
+
+const A = B + B + B + B + B;
+const B = A + A + A + A + A;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let B = 2;
+    outi[d.x] = A;
+}

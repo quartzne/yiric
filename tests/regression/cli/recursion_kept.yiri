@@ -1,0 +1,22 @@
+resource out_i: buffer<int>;
+
+const DEBUG = false;
+
+fn a(n: int) -> int {
+    return b(n) + 1;
+}
+
+fn b(n: int) -> int {
+    return c(n) * 2;
+}
+
+fn c(n: int) -> int {
+    if DEBUG { return a(n); }
+    return n;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_i[d.x] = a(3);
+}

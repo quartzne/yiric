@@ -1,0 +1,25 @@
+struct LibCam {
+    eye: float4,
+    gain: float4,
+}
+
+fn lib_scale(x: float) -> float {
+    return x * 2.0 + 1.0;
+}
+
+fn lib_lookup(i: uint) -> float {
+    let v = lib_table[i];
+    return v.x + v.w;
+}
+
+fn lib_view(uv: float2) -> float4 {
+    return lib_cam.eye * lib_cam.gain.x + lib_tex.sample(lib_samp, uv);
+}
+
+fn lib_lookup_twice(i: uint) -> float {
+    return lib_lookup(i) + lib_lookup(i + 1u);
+}
+
+fn lib_unused_clean(x: float) -> float {
+    return lib_scale(x) - 1.0;
+}

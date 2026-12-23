@@ -1,0 +1,214 @@
+module tir_wave_rq;
+
+import util;
+import tir;
+import tir_opt_core;
+import low_diag;
+import tir_wave_cut;
+
+const TWR_NOT = 1;
+const TWR_YES = 2;
+
+const TWR_FN = 0;
+const TWR_ROUND = 1;
+const TWR_SHADE = 2;
+const TWR_AFTER = 3;
+
+struct TWRSum {
+    known: map<int>,
+}
+
+fn twr_follow(inout sl: TWSlice, kind: int, from: int, to: int) -> bool {
+    if kind == TWR_FN || kind == TWR_AFTER { return true; }
+    if to == sl.lx || to == sl.lh { return false; }
+    if to == sl.lc { return sl.carried; }
+    return !(sl.material && kind == TWR_ROUND && from == sl.cutb && to == sl.cutb2);
+}
+
+fn twr_call(inout m: TMod, inout r: TWRSum, inout sl: TWSlice, q: int, x: int) -> int {
+    if m.insts[x].op != TOP_CALL { return 0 - 1; }
+    let k: int = 0;
+    while k < m.insts[x].on {
+        if tir_opnd(m, x, k) == q { return twr_sum(m, r, sl, m.insts[x].a, k); }
+        k = k + 1;
+    }
+    return 0 - 1;
+}
+
+fn twr_step(inout m: TMod, inout r: TWRSum, inout sl: TWSlice, q: int, x: int, s: int) -> int {
+    if m.insts[x].op == TOP_RQ_INIT && tir_opnd(m, x, 0) == q { return TWR_YES; }
+    let c: int = twr_call(m, r, sl, q, x);
+    if c < 0 || c % 4 == TWR_NOT { return s; }
+    if c % 4 == TWR_YES { return TWR_YES; }
+    return s | TWR_YES;
+}
+
+fn twr_read(inout m: TMod, inout r: TWRSum, inout sl: TWSlice, q: int, x: int, s: int) -> int {
+    if (s & TWR_NOT) == 0 { return 0; }
+    let rd: int = 0;
+    let op: int = m.insts[x].op;
+    if (op == TOP_RQ_PROCEED || op == TOP_RQ_CONFIRM || op == TOP_RQ_GET) && tir_opnd(m, x, 0) == q { rd = 2; }
+    let c: int = twr_call(m, r, sl, q, x);
+    if c >= 4 { rd = c / 4; }
+    if rd == 2 && s != TWR_NOT { rd = 1; }
+    return rd;
+}
+
+fn twr_flow(inout m: TMod, inout r: TWRSum, inout sl: TWSlice, q: int, kind: int, start: int) -> vec<int> {
+    let st: vec<int> = tir_ints(m.blks.len(), 0);
+    let work: vec<int> = vec_new();
+    st[start] = TWR_NOT;
+    work.push(start);
+    let wi: int = 0;
+    while wi < work.len() {
+        let b: int = work[wi];
+        wi = wi + 1;
+        let s: int = st[b];
+        let x: int = m.blks[b].first;
+        while x >= 0 {
+            s = twr_step(m, r, sl, q, x, s);
+            x = m.insts[x].next;
+        }
+        let ss: vec<int> = tir_succs(m, b);
+        let k: int = 0;
+        while k < ss.len() {
+            let t: int = ss[k];
+            if t >= 0 && twr_follow(sl, kind, b, t) && (st[t] | s) != st[t] {
+                st[t] = st[t] | s;
+                work.push(t);
+            }
+            k = k + 1;
+        }
+    }
+    return st;
+}
+
+fn twr_sum(inout m: TMod, inout r: TWRSum, inout sl: TWSlice, f: int, k: int) -> int {
+    let key: string = int_to_str(f) + "." + int_to_str(k);
+    if r.known.has(key) { return r.known.get(key); }
+    r.known.set(key, TWR_NOT);
+    let q: int = m.fns[f].p0 + k;
+    let st: vec<int> = twr_flow(m, r, sl, q, TWR_FN, m.fns[f].bfirst);
+    let rd: int = 0;
+    let out: int = 0;
+    let b: int = m.fns[f].bfirst;
+    while b >= 0 {
+        let s: int = st[b];
+        let x: int = m.blks[b].first;
+        while x >= 0 && s > 0 {
+            let u: int = twr_read(m, r, sl, q, x, s);
+            if u > rd { rd = u; }
+            s = twr_step(m, r, sl, q, x, s);
+            if m.insts[x].op == TOP_RET { out = out | s; }
+            x = m.insts[x].next;
+        }
+        b = m.blks[b].next;
+    }
+    if out == 0 { out = TWR_NOT; }
+    r.known.set(key, rd * 4 + out);
+    return rd * 4 + out;
+}
+
+fn twr_from(inout m: TMod, inout r: TWRSum, inout sl: TWSlice, q: int, start: int, inout inl: vec<bool>) -> int {
+    let got: int = 0;
+    let b: int = m.fns[sl.kfn].bfirst;
+    while b >= 0 {
+        let has: bool = false;
+        let x: int = m.blks[b].first;
+        while x >= 0 {
+            if (twr_step(m, r, sl, q, x, TWR_NOT) & TWR_YES) != 0 { has = true; }
+            x = m.insts[x].next;
+        }
+        if has {
+            let seen: vec<bool> = tw_bools(m.blks.len());
+            let work: vec<int> = tir_succs(m, b);
+            let wi: int = 0;
+            while wi < work.len() {
+                let t: int = work[wi];
+                wi = wi + 1;
+                if t < 0 || seen[t] { continue; }
+                seen[t] = true;
+                let ss: vec<int> = tir_succs(m, t);
+                let k: int = 0;
+                while k < ss.len() {
+                    work.push(ss[k]);
+                    k = k + 1;
+                }
+            }
+            if seen[start] {
+                if inl[b] { return 2; }
+                got = 1;
+            }
+        }
+        b = m.blks[b].next;
+    }
+    return got;
+}
+
+fn twr_advice(kind: int, from: int, q: string, maybe: bool) -> string {
+    let at: string = "before the @sort_key binding";
+    let why: string = "what follows the binding runs as a stage of its own";
+    let into: string = "into a `let` before the binding, as in `let h = ";
+    if kind != TWR_SHADE {
+        at = "before the bounce loop";
+        why = "every round of the loop runs as a stage of its own";
+        if kind == TWR_AFTER { why = "what follows the loop runs as a stage of its own"; }
+        into = "into a `let` before the loop, as in `let h = ";
+        if from == 2 {
+            at = "in an earlier round of the bounce loop";
+            if kind == TWR_AFTER { at = "in the bounce loop"; }
+            into = "right after the trace into a variable declared before the loop, as in `h = ";
+        }
+    }
+    let fix: string = "copy what you need ";
+    if maybe {
+        at = at + " on one of the paths";
+        fix = "read it only where it is traced again, or copy what you need ";
+    }
+    return "the trace is " + at + ", and " + why + "; " + fix + into + q + ".committed_hit();`";
+}
+
+fn twr_stage(inout m: TMod, inout r: TWRSum, inout sl: TWSlice, q: int, kind: int, start: int, own: int, inout inl: vec<bool>) {
+    let decl: int = m.insts[q].src;
+    if start < 0 || decl > own { return; }
+    let from: int = twr_from(m, r, sl, q, start, inl);
+    if from == 0 { return; }
+    let st: vec<int> = twr_flow(m, r, sl, q, kind, start);
+    let name: string = m.insts[q].name;
+    let b: int = m.fns[sl.kfn].bfirst;
+    while b >= 0 {
+        let s: int = st[b];
+        let x: int = m.blks[b].first;
+        while x >= 0 && s > 0 {
+            let rd: int = twr_read(m, r, sl, q, x, s);
+            let here: string = "reads it here: ";
+            if m.insts[x].op == TOP_CALL { here = "passes it to `" + m.fns[m.insts[x].a].name + "` here: "; }
+            if rd == 2 {
+                tw_err(sl, m.insts[x].src, "the ray query `" + name + "` is not traced in the stage of `" + sl.name + "` that " + here + twr_advice(kind, from, name, false));
+            }
+            if rd == 1 && decl > 0 {
+                tw_warn(sl, m.insts[x].src, "the ray query `" + name + "` may not be traced in the stage of `" + sl.name + "` that " + here + twr_advice(kind, from, name, true));
+            }
+            s = twr_step(m, r, sl, q, x, s);
+            x = m.insts[x].next;
+        }
+        b = m.blks[b].next;
+    }
+}
+
+fn twr_check(inout m: TMod, inout sl: TWSlice) {
+    let r: TWRSum = TWRSum(map_new());
+    let none: vec<bool> = tw_bools(m.blks.len());
+    let inl: vec<bool> = tw_stops(m, tw_construct(m, sl.lh, none));
+    let loop_at: int = tw_term_src(m, sl.lh);
+    let nq: int = m.insts.len();
+    let q: int = 0;
+    while q < nq {
+        if tw_is_var(m, sl, q) && tir_ty_kind(m, tir_ty_elem(m, m.insts[q].ty)) == TTY_RAY_QUERY {
+            twr_stage(m, r, sl, q, TWR_ROUND, sl.body, loop_at, inl);
+            if sl.material { twr_stage(m, r, sl, q, TWR_SHADE, sl.cutb2, tw_term_src(m, sl.cutb), inl); }
+            twr_stage(m, r, sl, q, TWR_AFTER, sl.lx, loop_at, inl);
+        }
+        q = q + 1;
+    }
+}

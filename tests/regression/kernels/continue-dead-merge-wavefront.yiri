@@ -1,0 +1,90 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+resource material_ids: buffer<uint>;
+
+const TMIN = 0.001;
+const TMAX = 1000.0;
+const MAX_BOUNCE = 4;
+
+fn stride(id: uint, lim: uint) -> uint {
+    let n = 1u;
+    for (let i = 0u; i < 4u; i += 1u) {
+        if material_ids[(id + i) & 15u] > lim {
+            if i > 1u { return 3u; } else { break; }
+        }
+        n = n + (i & 1u);
+    }
+    return n;
+}
+
+fn layer(id: uint, k: uint) -> float {
+    let w = 1.0;
+    while w > 0.01 {
+        w = w * 0.5;
+        switch (id + k) & 1u {
+            case 0u:
+                return w;
+            default:
+                if w < 0.2 { return w + 0.05; } else { continue; }
+        }
+    }
+    return 0.0;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits", sort: "material")
+fn path_trace(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let o = origins[idx];
+    let throughput = float3(1.0, 1.0, 1.0);
+    let accum = float3(0.0, 0.0, 0.0);
+    let pos = o.xyz;
+    let dir = normalize(float3(0.0, 1.0, 0.0));
+    for (let s = 0u; s < 8u; s += stride(s, idx & 7u)) {
+        pos.x += 0.125;
+    }
+
+    for (let bounce = 0; bounce < MAX_BOUNCE; bounce += 1) {
+        let bias = TMIN;
+        let g = 0u;
+        do {
+            g += 1u;
+            bias = bias * 2.0;
+        } while g < 3u && layer(g, idx) < 0.4;
+        let r = ray_make(pos, bias, dir, TMAX);
+        let q = ray_query();
+        q.trace(scene, flags: 0u, mask: 0xFFu, r);
+        while q.proceed() {
+            if q.candidate_is_nonopaque_triangle() {
+                q.commit_candidate();
+            }
+        }
+
+        if !q.committed() {
+            for (let s = 0u; s < 4u; s += stride(s, 2u)) {
+                accum += throughput * float3(0.1, 0.2, 0.3);
+            }
+            break;
+        } else {
+            let h = q.committed_hit();
+            @sort_key let mat = material_ids[h.primitive];
+            let albedo = float3(0.8, 0.7, 0.6);
+            for (let k = 0u; k < 6u; k += stride(k + mat, 5u)) {
+                albedo = albedo * (1.0 - 0.25 * layer(mat, k));
+            }
+            throughput = throughput * albedo;
+            pos = pos + dir * h.t;
+            dir = normalize(dir + float3(0.01, 0.02, 0.03));
+        }
+    }
+
+    let gain = 1.0;
+    let e = 0u;
+    do {
+        e += stride(e, 1u);
+        gain = gain * 1.5;
+    } while layer(e, 1u) < 0.3 && e < 9u;
+    radiance[idx] = float4(accum.x * gain, accum.y * gain, accum.z, 1.0);
+}

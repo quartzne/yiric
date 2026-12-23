@@ -1,0 +1,8 @@
+resource outf: buffer<float>;
+const UP = float3(UP.x, UP.y, 1.0);
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outf[d.x] = UP.z;
+}

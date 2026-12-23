@@ -1,0 +1,44 @@
+const SEED: uint = 2891336453;
+const LIMIT: half = 70000;
+
+resource out_i: buffer<int>;
+resource out_u: buffer<uint>;
+resource out_f: buffer<float>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_i[0] = 4294967296;
+    out_i[1] = 3000000000;
+    out_u[0] = 4294967296u;
+    out_i[2] = 0x1FFFFFFFF;
+    out_i[3] = 0x1FFFFFFFFFFFFFFFF;
+    out_f[0] = 1.0e39;
+    out_f[1] = float(LIMIT);
+    out_u[1] = SEED + 0x123456789ABCDEF01u;
+    out_f[2] = 0.5 * 4294967296;
+}
+
+const MASK = 0xFFFFFFFF;
+const WIDE: float = 4294967296;
+
+@kernel
+@numthreads(1, 1, 1)
+fn quiet(@dispatch_id d: uint3) {
+    out_i[0] = MASK;
+    out_i[1] = -2147483648;
+    out_i[2] = 2147483647;
+    out_i[3] = -0x80000000;
+    out_u[0] = 4294967295u;
+    out_u[1] = 0x00000000FFFFFFFFu;
+    out_f[0] = WIDE;
+    out_f[1] += 4294967296;
+    let table = float[2](4294967296, 3.4028235e38);
+    out_f[2] = table[d.x];
+    let e: half = 65504;
+    out_f[3] = float(e) + 1.0e-45;
+    switch out_i[3] {
+        case -2147483648: out_i[3] = 0; break;
+        default: break;
+    }
+}

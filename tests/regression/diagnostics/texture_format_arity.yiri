@@ -1,0 +1,1 @@
+resource tex: texture2d<float, r8_unorm, r8_unorm>;

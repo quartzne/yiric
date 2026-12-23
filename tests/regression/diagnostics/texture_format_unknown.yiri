@@ -1,0 +1,1 @@
+resource tex: rwtexture2d<float, made_up>;

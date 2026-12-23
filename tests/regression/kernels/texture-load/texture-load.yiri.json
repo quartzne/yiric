@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "texture_load",
+      "schedule": "megakernel",
+      "numthreads": [8, 8, 1],
+      "stages": [
+        { "entry": "texture_load", "dispatch": "extent", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "source", "kind": "texture2d", "format": "rgba16_float", "generated": false },
+        { "slot": 1, "name": "flags", "kind": "texture2d", "format": "r16_uint", "generated": false },
+        { "slot": 2, "name": "output", "kind": "buffer", "stride": 16, "generated": false }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2492 @@
+module tir_hlsl;
+
+import util;
+import tir;
+import tir_verify;
+import tir_hlsl_lay;
+
+struct THl {
+    vname: vec<string>,
+    inl: vec<bool>,
+    loc: vec<bool>,
+    nuse: vec<int>,
+    phiu: vec<bool>,
+    uhead: vec<int>,
+    unext: vec<int>,
+    uinst: vec<int>,
+    num: vec<int>,
+    bnum: vec<int>,
+    pos: vec<int>,
+    reach: vec<bool>,
+    emit_fn: vec<bool>,
+    fname: vec<string>,
+    sname: vec<string>,
+    used_ty: vec<bool>,
+    need_mk: vec<bool>,
+    taken: map<int>,
+    gtaken: map<int>,
+    body: string,
+    ind: int,
+    fret: int,
+    depth: int,
+    sw: vec<int>,
+    nest: vec<int>,
+    rqoff: vec<bool>,
+}
+
+fn thl_bools(n: int) -> vec<bool> {
+    let out: vec<bool> = vec_new();
+    let i: int = 0;
+    while i < n {
+        out.push(false);
+        i = i + 1;
+    }
+    return out;
+}
+
+fn thl_strs(n: int) -> vec<string> {
+    let out: vec<string> = vec_new();
+    let i: int = 0;
+    while i < n {
+        out.push("");
+        i = i + 1;
+    }
+    return out;
+}
+
+fn thl_state(inout m: TMod) -> THl {
+    let n: int = m.insts.len();
+    let nb: int = m.blks.len();
+    let nt: int = m.tys.len();
+    let nf: int = m.fns.len();
+    let taken: map<int> = map_new();
+    let gtaken: map<int> = map_new();
+    let none: vec<int> = vec_new();
+    let none2: vec<int> = vec_new();
+    let none3: vec<int> = vec_new();
+    return THl(thl_strs(n), thl_bools(n), thl_bools(n), tir_ints(n, 0), thl_bools(n),
+               tir_ints(n, 0 - 1), none, none2, tir_ints(n, 0), tir_ints(nb, 0), tir_ints(n, 0),
+               thl_bools(nb), thl_bools(nf), thl_strs(nf), thl_strs(nt), thl_bools(nt), thl_bools(nt),
+               taken, gtaken, "", 0, 0 - 1, 0, none3, tir_ints(n, 0), thl_bools(n));
+}
+
+fn thl_type_name(n: string) -> bool {
+    let e: int = n.len();
+    if e > 3 && n.byte(e - 2) == 120 && thl_dim(n.byte(e - 1)) && thl_dim(n.byte(e - 3)) {
+        e = e - 3;
+    } else {
+        if e > 1 && thl_dim(n.byte(e - 1)) { e = e - 1; }
+    }
+    let b: string = n.slice(0, e);
+    if b == "bool" || b == "int" || b == "uint" || b == "dword" || b == "half" || b == "float" || b == "double" { return true; }
+    if b == "min16float" || b == "min10float" || b == "min16int" || b == "min12int" || b == "min16uint" { return true; }
+    if b == "int16_t" || b == "uint16_t" || b == "int32_t" || b == "uint32_t" || b == "int64_t" || b == "uint64_t" { return true; }
+    return b == "float16_t" || b == "float32_t" || b == "float64_t";
+}
+
+fn thl_dim(c: int) -> bool { return c >= 49 && c <= 52; }
+
+fn thl_type16(n: string) -> bool {
+    if n.len() < 7 || !thl_type_name(n) { return false; }
+    return n.slice(0, 7) == "int16_t" || n.slice(0, 7) == "uint16_" || n.slice(0, 7) == "float16";
+}
+
+fn thl_object(n: string) -> bool {
+    if n == "ALL_MEMORY" || n == "AppendStructuredBuffer" || n == "BARRIER_SEMANTIC_FLAG" { return true; }
+    if n == "CANDIDATE_NON_OPAQUE_TRIANGLE" || n == "CANDIDATE_PROCEDURAL_PRIMITIVE" { return true; }
+    if n == "CANDIDATE_TYPE" || n == "COMMITTED_NOTHING" || n == "COMMITTED_PROCEDURAL_PRIMITIVE_HIT" { return true; }
+    if n == "COMMITTED_STATUS" || n == "COMMITTED_TRIANGLE_HIT" || n == "ConsumeStructuredBuffer" { return true; }
+    if n == "DEVICE_SCOPE" || n == "DispatchNodeInputRecord" || n == "dx" || n == "FeedbackTexture2D" { return true; }
+    if n == "FeedbackTexture2DArray" || n == "GROUP_SCOPE" || n == "GROUP_SHARED_MEMORY" { return true; }
+    if n == "GROUP_SYNC" || n == "GroupNodeInputRecords" || n == "GroupNodeOutputRecords" { return true; }
+    if n == "HIT_KIND_NONE" || n == "HIT_KIND_TRIANGLE_BACK_FACE" { return true; }
+    if n == "HIT_KIND_TRIANGLE_FRONT_FACE" || n == "InputPatch" || n == "int8_t4_packed" { return true; }
+    if n == "LineStream" || n == "MEMORY_TYPE_FLAG" || n == "NODE_INPUT_MEMORY" { return true; }
+    if n == "NODE_OUTPUT_MEMORY" || n == "NodeOutput" || n == "NodeOutputArray" || n == "OutputPatch" { return true; }
+    if n == "PointStream" || n == "RasterizerOrderedBuffer" { return true; }
+    if n == "RasterizerOrderedStructuredBuffer" || n == "RasterizerOrderedTexture1D" { return true; }
+    if n == "RasterizerOrderedTexture1DArray" || n == "RasterizerOrderedTexture2D" { return true; }
+    if n == "RasterizerOrderedTexture2DArray" || n == "RasterizerOrderedTexture3D" || n == "RAY_FLAG" { return true; }
+    if n == "RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH" || n == "RAY_FLAG_CULL_BACK_FACING_TRIANGLES" { return true; }
+    if n == "RAY_FLAG_CULL_FRONT_FACING_TRIANGLES" || n == "RAY_FLAG_CULL_NON_OPAQUE" { return true; }
+    if n == "RAY_FLAG_CULL_OPAQUE" || n == "RAY_FLAG_FORCE_NON_OPAQUE" { return true; }
+    if n == "RAY_FLAG_FORCE_OMM_2_STATE" || n == "RAY_FLAG_FORCE_OPAQUE" { return true; }
+    if n == "RAY_FLAG_SKIP_CLOSEST_HIT_SHADER" || n == "RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES" { return true; }
+    if n == "RAY_FLAG_SKIP_TRIANGLES" || n == "RAYQUERY_FLAG" { return true; }
+    if n == "RAYQUERY_FLAG_ALLOW_OPACITY_MICROMAPS" || n == "RAYQUERY_FLAG_NONE" { return true; }
+    if n == "RAYTRACING_PIPELINE_FLAG_NONE" || n == "RAYTRACING_PIPELINE_FLAG_SKIP_TRIANGLES" { return true; }
+    if n == "REORDER_SCOPE" || n == "RWDispatchNodeInputRecord" || n == "RWGroupNodeInputRecords" { return true; }
+    if n == "RWTexture1D" || n == "RWTexture1DArray" || n == "RWTexture2DArray" { return true; }
+    if n == "RWTexture2DMS" || n == "RWTexture2DMSArray" || n == "RWThreadNodeInputRecord" { return true; }
+    if n == "SAMPLER_FEEDBACK_MIN_MIP" || n == "SAMPLER_FEEDBACK_MIP_REGION_USED" || n == "std" { return true; }
+    if n == "SubpassInput" || n == "SubpassInputMS" || n == "Texture1D" || n == "Texture1DArray" { return true; }
+    if n == "Texture2DArray" || n == "Texture2DMS" || n == "Texture2DMSArray" || n == "TextureBuffer" { return true; }
+    if n == "TextureCube" || n == "TextureCubeArray" || n == "ThreadNodeInputRecord" { return true; }
+    if n == "ThreadNodeOutputRecords" || n == "TriangleStream" || n == "UAV_MEMORY" { return true; }
+    if n == "uint8_t4_packed" || n == "vk" { return true; }
+    return false;
+}
+
+fn thl_reserved_top(n: string) -> bool { return thl_reserved(n) || thl_object(n); }
+
+fn thl_reserved_struct(n: string) -> bool {
+    if n == "BuiltInTriangleIntersectionAttributes" || n == "EmptyNodeInput" { return true; }
+    if n == "EmptyNodeOutput" || n == "EmptyNodeOutputArray" || n == "GlobalRootSignature" { return true; }
+    if n == "LocalRootSignature" || n == "ProceduralPrimitiveHitGroup" { return true; }
+    if n == "RasterizerOrderedByteAddressBuffer" || n == "RaytracingPipelineConfig" { return true; }
+    if n == "RaytracingPipelineConfig1" || n == "RaytracingShaderConfig" { return true; }
+    if n == "RWByteAddressBuffer" || n == "SamplerComparisonState" || n == "StateObjectConfig" { return true; }
+    if n == "SubobjectToExportsAssociation" || n == "TriangleHitGroup" { return true; }
+    if n == "center" || n == "indices" || n == "payload" || n == "primitives" { return true; }
+    if n == "reordercoherent" || n == "vertices" { return true; }
+    return thl_reserved_top(n);
+}
+
+fn thl_reserved_fn(n: string) -> bool {
+    if n == "abort" || n == "AcceptHitAndEndSearch" || n == "AddUint64" || n == "AllMemoryBarrier" { return true; }
+    if n == "AllMemoryBarrierWithGroupSync" || n == "AllocateRayQuery" || n == "asdouble" { return true; }
+    if n == "asfloat16" || n == "asint16" || n == "asuint16" || n == "Barrier" || n == "CallShader" { return true; }
+    if n == "CheckAccessFullyMapped" || n == "clip" || n == "ClusterID" || n == "cosh" { return true; }
+    if n == "CreateResourceFromHeap" || n == "D3DCOLORtoUBYTE4" || n == "ddx_coarse" { return true; }
+    if n == "ddx_fine" || n == "ddy_coarse" || n == "ddy_fine" || n == "determinant" { return true; }
+    if n == "DeviceMemoryBarrier" || n == "DeviceMemoryBarrierWithGroupSync" || n == "DispatchMesh" { return true; }
+    if n == "DispatchRaysDimensions" || n == "DispatchRaysIndex" || n == "dot2add" { return true; }
+    if n == "dot4add_i8packed" || n == "dot4add_u8packed" || n == "dst" { return true; }
+    if n == "EvaluateAttributeAtSample" || n == "EvaluateAttributeCentroid" { return true; }
+    if n == "EvaluateAttributeSnapped" || n == "faceforward" || n == "fwidth" || n == "GeometryIndex" { return true; }
+    if n == "GetAttributeAtVertex" || n == "GetGroupWaveCount" || n == "GetGroupWaveIndex" { return true; }
+    if n == "GetRemainingRecursionLevels" || n == "GetRenderTargetSampleCount" { return true; }
+    if n == "GetRenderTargetSamplePosition" || n == "GroupMemoryBarrier" { return true; }
+    if n == "GroupMemoryBarrierWithGroupSync" || n == "HitKind" || n == "IgnoreHit" { return true; }
+    if n == "InstanceID" || n == "InstanceIndex" || n == "InterlockedCompareExchange" { return true; }
+    if n == "InterlockedCompareExchangeFloatBitwise" || n == "InterlockedCompareStore" { return true; }
+    if n == "InterlockedCompareStoreFloatBitwise" || n == "isfinite" || n == "IsHelperLane" { return true; }
+    if n == "isnormal" || n == "lit" || n == "log10" || n == "msad4" { return true; }
+    if n == "NonUniformResourceIndex" || n == "ObjectRayDirection" || n == "ObjectRayOrigin" { return true; }
+    if n == "ObjectToWorld" || n == "ObjectToWorld3x4" || n == "ObjectToWorld4x3" { return true; }
+    if n == "pack_clamp_s8" || n == "pack_clamp_u8" || n == "pack_s8" || n == "pack_u8" { return true; }
+    if n == "PrimitiveIndex" || n == "printf" || n == "Process2DQuadTessFactorsAvg" { return true; }
+    if n == "Process2DQuadTessFactorsMax" || n == "Process2DQuadTessFactorsMin" { return true; }
+    if n == "ProcessIsolineTessFactors" || n == "ProcessQuadTessFactorsAvg" { return true; }
+    if n == "ProcessQuadTessFactorsMax" || n == "ProcessQuadTessFactorsMin" { return true; }
+    if n == "ProcessTriTessFactorsAvg" || n == "ProcessTriTessFactorsMax" { return true; }
+    if n == "ProcessTriTessFactorsMin" || n == "QuadAll" || n == "QuadAny" { return true; }
+    if n == "QuadReadAcrossDiagonal" || n == "QuadReadAcrossX" || n == "QuadReadAcrossY" { return true; }
+    if n == "QuadReadLaneAt" || n == "RawBufferLoad" || n == "RayFlags" || n == "RayTCurrent" { return true; }
+    if n == "RayTMin" || n == "refract" || n == "ReportHit" || n == "SetMeshOutputCounts" { return true; }
+    if n == "sinh" || n == "source_mark" || n == "tanh" || n == "TraceRay" { return true; }
+    if n == "TriangleObjectPosition" || n == "unpack_s8s16" || n == "unpack_s8s32" { return true; }
+    if n == "unpack_u8u16" || n == "unpack_u8u32" || n == "WaveActiveAllEqual" { return true; }
+    if n == "WaveActiveAllTrue" || n == "WaveActiveAnyTrue" || n == "WaveActiveBitAnd" { return true; }
+    if n == "WaveActiveBitOr" || n == "WaveActiveBitXor" || n == "WaveActiveCountBits" { return true; }
+    if n == "WaveActiveMax" || n == "WaveActiveMin" || n == "WaveActiveProduct" { return true; }
+    if n == "WaveGetLaneCount" || n == "WaveMatch" || n == "WaveMultiPrefixBitAnd" { return true; }
+    if n == "WaveMultiPrefixBitOr" || n == "WaveMultiPrefixBitXor" || n == "WaveMultiPrefixCountBits" { return true; }
+    if n == "WaveMultiPrefixProduct" || n == "WaveMultiPrefixSum" || n == "WavePrefixProduct" { return true; }
+    if n == "WavePrefixSum" || n == "WaveReadLaneAt" || n == "WorldRayDirection" { return true; }
+    if n == "WorldRayOrigin" || n == "WorldToObject" || n == "WorldToObject3x4" { return true; }
+    if n == "WorldToObject4x3" { return true; }
+    return thl_reserved_top(n);
+}
+
+fn thl_bad_entry(n: string) -> bool {
+    if n == "sample" || n == "pass" || n == "compile" || n == "texture" || n == "precise" || n == "globallycoherent" { return false; }
+    if n == "nullptr" || n == "decltype" || n == "vk" || thl_type16(n) { return false; }
+    if n == "Buffer" || n == "RWBuffer" || n == "StructuredBuffer" || n == "RWStructuredBuffer" || n == "ConstantBuffer" { return true; }
+    if n == "Texture2D" || n == "RWTexture2D" || n == "Texture3D" || n == "RWTexture3D" || n == "RayQuery" || n == "RAY_FLAG_NONE" { return true; }
+    return thl_keyword(n) || thl_object(n);
+}
+
+fn thl_keyword(n: string) -> bool {
+    if n.len() > 1 && n.byte(0) == 95 && (n.byte(1) == 95 || (n.byte(1) >= 65 && n.byte(1) <= 90)) { return true; }
+    if thl_type_name(n) { return true; }
+    if n == "sampler_state" || n == "Technique" || n == "technique10" || n == "technique11" { return true; }
+    if n == "typeid" || n == "wchar_t" { return true; }
+    if n == "in" || n == "out" || n == "inout" || n == "uniform" || n == "static" || n == "const" { return true; }
+    if n == "extern" || n == "volatile" || n == "shared" || n == "groupshared" || n == "precise" { return true; }
+    if n == "row_major" || n == "column_major" || n == "snorm" || n == "unorm" || n == "linear" { return true; }
+    if n == "centroid" || n == "nointerpolation" || n == "noperspective" || n == "sample" { return true; }
+    if n == "globallycoherent" || n == "register" || n == "packoffset" || n == "cbuffer" || n == "tbuffer" { return true; }
+    if n == "struct" || n == "class" || n == "interface" || n == "namespace" || n == "template" { return true; }
+    if n == "typename" || n == "typedef" || n == "this" || n == "true" || n == "false" || n == "if" { return true; }
+    if n == "else" || n == "for" || n == "while" || n == "do" || n == "switch" || n == "case" { return true; }
+    if n == "default" || n == "break" || n == "continue" || n == "return" || n == "discard" { return true; }
+    if n == "sizeof" || n == "void" || n == "bool" || n == "int" || n == "uint" || n == "dword" { return true; }
+    if n == "half" || n == "float" || n == "double" || n == "min16float" || n == "min10float" { return true; }
+    if n == "min16int" || n == "min12int" || n == "min16uint" || n == "int16_t" || n == "uint16_t" { return true; }
+    if n == "int32_t" || n == "uint32_t" || n == "int64_t" || n == "uint64_t" || n == "float16_t" { return true; }
+    if n == "float32_t" || n == "float64_t" || n == "vector" || n == "matrix" || n == "string" { return true; }
+    if n == "texture" || n == "sampler" || n == "technique" || n == "pass" || n == "compile" { return true; }
+    if n == "inline" || n == "export" || n == "auto" || n == "union" || n == "enum" || n == "operator" { return true; }
+    if n == "point" || n == "line" || n == "triangle" || n == "lineadj" || n == "triangleadj" { return true; }
+    if n == "unsigned" || n == "signed" || n == "long" || n == "short" || n == "char" || n == "goto" { return true; }
+    if n == "private" || n == "public" || n == "protected" || n == "friend" || n == "virtual" { return true; }
+    if n == "new" || n == "delete" || n == "throw" || n == "try" || n == "catch" || n == "mutable" { return true; }
+    if n == "explicit" || n == "using" || n == "asm" || n == "static_cast" || n == "const_cast" { return true; }
+    if n == "dynamic_cast" || n == "reinterpret_cast" || n == "nullptr" || n == "decltype" { return true; }
+    return false;
+}
+
+fn thl_reserved(n: string) -> bool {
+    if thl_keyword(n) { return true; }
+    if n == "abs" || n == "all" || n == "any" || n == "and" || n == "or" || n == "select" { return true; }
+    if n == "asfloat" || n == "asint" || n == "asuint" || n == "ceil" || n == "clamp" || n == "cos" { return true; }
+    if n == "cross" || n == "dot" || n == "exp" || n == "exp2" || n == "floor" || n == "frac" { return true; }
+    if n == "isinf" || n == "isnan" || n == "length" || n == "lerp" || n == "log" || n == "log2" { return true; }
+    if n == "mad" || n == "max" || n == "min" || n == "mul" || n == "normalize" || n == "pow" { return true; }
+    if n == "rcp" || n == "reflect" || n == "rsqrt" || n == "saturate" || n == "sign" || n == "sin" { return true; }
+    if n == "sqrt" || n == "step" || n == "tan" || n == "transpose" || n == "atan" || n == "atan2" { return true; }
+    if n == "asin" || n == "acos" || n == "fmod" || n == "ddx" || n == "ddy" || n == "sincos" { return true; }
+    if n == "smoothstep" || n == "distance" || n == "degrees" || n == "radians" || n == "round" { return true; }
+    if n == "trunc" || n == "countbits" || n == "reversebits" || n == "firstbithigh" || n == "firstbitlow" { return true; }
+    if n == "f16tof32" || n == "f32tof16" || n == "modf" || n == "frexp" || n == "ldexp" || n == "fma" { return true; }
+    if n == "RayDesc" || n == "RayQuery" || n == "YiriHit" || n == "SamplerState" || n == "Texture2D" { return true; }
+    if n == "RWTexture2D" || n == "RWStructuredBuffer" || n == "StructuredBuffer" || n == "ConstantBuffer" { return true; }
+    if n == "RaytracingAccelerationStructure" || n == "Buffer" || n == "RWBuffer" || n == "ByteAddressBuffer" { return true; }
+    if n == "Texture3D" || n == "RWTexture3D" || n == "RAY_FLAG_NONE" { return true; }
+    if n == "WaveGetLaneIndex" || n == "WaveIsFirstLane" || n == "WaveActiveSum" || n == "WaveActiveBallot" { return true; }
+    if n == "WavePrefixCountBits" || n == "WaveReadLaneFirst" { return true; }
+    if n == "InterlockedAdd" || n == "InterlockedAnd" || n == "InterlockedExchange" || n == "InterlockedMax" { return true; }
+    if n == "InterlockedMin" || n == "InterlockedOr" || n == "InterlockedXor" { return true; }
+    return false;
+}
+
+fn thl_ident_ok(n: string) -> bool {
+    if n.len() == 0 { return false; }
+    if !is_alpha(n.byte(0)) { return false; }
+    let i: int = 1;
+    while i < n.len() {
+        if !is_alnum(n.byte(i)) { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+
+fn thl_safe(n: string) -> string {
+    if thl_reserved(n) { return n + "_yiri"; }
+    return n;
+}
+
+fn thl_take(inout st: THl, base: string, alt: string) -> string {
+    let n: string = base;
+    if !thl_ident_ok(n) || thl_reserved(n) || st.taken.has(n) { n = alt; }
+    while st.taken.has(n) { n = n + "_"; }
+    st.taken.set(n, 1);
+    return n;
+}
+
+fn thl_gtake(inout st: THl, n: string) {
+    st.gtaken.set(n, 1);
+    st.taken.set(n, 1);
+}
+
+fn thl_gname(inout st: THl, base: string) -> string {
+    let n: string = base;
+    while st.gtaken.has(n) { n = n + "_"; }
+    thl_gtake(st, n);
+    return n;
+}
+
+fn thl_sname(inout st: THl, base: string, push: bool) -> string {
+    let n: string = base;
+    let busy: bool = true;
+    while busy {
+        busy = st.gtaken.has(n) || st.gtaken.has("yiri_make_" + n) || (push && st.gtaken.has("yiri_push_" + n));
+        if busy { n = n + "_"; }
+    }
+    thl_gtake(st, n);
+    thl_gtake(st, "yiri_make_" + n);
+    if push { thl_gtake(st, "yiri_push_" + n); }
+    return n;
+}
+
+fn thl_fresh(inout st: THl, base: string) -> string {
+    let n: string = base;
+    while st.taken.has(n) { n = n + "_"; }
+    return n;
+}
+
+fn thl_scalar(inout m: TMod, t: int) -> string {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_BOOL { return "bool"; }
+    if k == TTY_INT {
+        if tir_ty_width(m, t) != 32 { tir_bug(tir_ty_str(m, t) + " has no HLSL type (32-bit integers only)"); }
+        if tir_ty_signed(m, t) { return "int"; }
+        return "uint";
+    }
+    if k == TTY_FLOAT {
+        if tir_ty_width(m, t) == 16 { return "float16_t"; }
+        if tir_ty_width(m, t) == 32 { return "float"; }
+        tir_bug(tir_ty_str(m, t) + " has no HLSL type");
+    }
+    tir_bug(tir_ty_str(m, t) + " is not a scalar");
+    return "";
+}
+
+fn thl_ty(inout st: THl, inout m: TMod, t: int) -> string {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_VOID { return "void"; }
+    if k == TTY_BOOL || k == TTY_INT || k == TTY_FLOAT { return thl_scalar(m, t); }
+    if k == TTY_VEC { return thl_scalar(m, tir_ty_elem(m, t)) + int_to_str(tir_ty_len(m, t)); }
+    if k == TTY_MAT {
+        let col: int = tir_ty_elem(m, t);
+        return thl_scalar(m, tir_ty_elem(m, col)) + int_to_str(tir_ty_len(m, col)) + "x" + int_to_str(tir_ty_len(m, t));
+    }
+    if k == TTY_STRUCT { return st.sname[t]; }
+    if k == TTY_BUFFER { return "RWStructuredBuffer<" + thl_ty(st, m, tir_ty_elem(m, t)) + ">"; }
+    if k == TTY_CONSTANT { return "ConstantBuffer<" + thl_ty(st, m, tir_ty_elem(m, t)) + ">"; }
+    if k == TTY_PUSH { return "ConstantBuffer<" + thl_push_sname(st, tir_ty_elem(m, t)) + ">"; }
+    if k == TTY_TEX2D { return "Texture2D<" + thl_ty(st, m, tir_ty_elem(m, t)) + ">"; }
+    if k == TTY_RWTEX2D { return "RWTexture2D<" + thl_ty(st, m, tir_ty_elem(m, t)) + ">"; }
+    if k == TTY_TEX3D { return "Texture3D<" + thl_ty(st, m, tir_ty_elem(m, t)) + ">"; }
+    if k == TTY_RWTEX3D { return "RWTexture3D<" + thl_ty(st, m, tir_ty_elem(m, t)) + ">"; }
+    if k == TTY_SAMPLER { return "SamplerState"; }
+    if k == TTY_ACCEL { return "RaytracingAccelerationStructure"; }
+    if k == TTY_RAY_QUERY { return "RayQuery<RAY_FLAG_NONE>"; }
+    tir_bug(tir_ty_str(m, t) + " has no HLSL value type");
+    return "";
+}
+
+fn thl_decl(inout st: THl, inout m: TMod, t: int, name: string) -> string {
+    let dims: string = "";
+    let cur: int = t;
+    while tir_ty_kind(m, cur) == TTY_ARRAY {
+        str_push(dims, "[" + int_to_str(tir_ty_len(m, cur)) + "]");
+        cur = tir_ty_elem(m, cur);
+    }
+    let base: string = thl_ty(st, m, cur);
+    return base + " " + name + dims;
+}
+
+fn thl_is_handle(inout m: TMod, t: int) -> bool {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_TEX3D || k == TTY_RWTEX3D { return true; }
+    return k == TTY_TEX2D || k == TTY_RWTEX2D || k == TTY_SAMPLER || k == TTY_ACCEL;
+}
+
+fn thl_field(inout m: TMod, t: int, k: int) -> string {
+    if m.tys[t].a == TBS_RAY {
+        if k == 0 { return "Origin"; }
+        if k == 1 { return "TMin"; }
+        if k == 2 { return "Direction"; }
+        return "TMax";
+    }
+    let base: string = tir_ty_field_name(m, t, k);
+    let j: int = 0;
+    while j < k {
+        if tir_ty_field_name(m, t, j) == base { return thl_field_again(m, t, k); }
+        j = j + 1;
+    }
+    if !thl_reserved(base) { return base; }
+    return thl_field_renamed(m, t, k);
+}
+
+fn thl_field_again(inout m: TMod, t: int, k: int) -> string {
+    let n: string = tir_ty_field_name(m, t, k) + "_" + int_to_str(k);
+    while thy_field_named(m, t, n) { n = n + "_"; }
+    return n;
+}
+
+fn thl_field_renamed(inout m: TMod, t: int, k: int) -> string {
+    let n: string = tir_ty_field_name(m, t, k) + "_yiri";
+    let again: bool = true;
+    while again {
+        again = false;
+        let j: int = 0;
+        while j < tir_ty_nfields(m, t) {
+            if j != k && tir_ty_field_name(m, t, j) == n { again = true; }
+            j = j + 1;
+        }
+        if again { n = n + "_"; }
+    }
+    return n;
+}
+
+fn thl_mark_ty(inout st: THl, inout m: TMod, t: int) {
+    if t < 0 || t >= m.tys.len() { return; }
+    if st.used_ty[t] { return; }
+    st.used_ty[t] = true;
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_STRUCT {
+        let i: int = 0;
+        while i < tir_ty_nfields(m, t) {
+            thl_mark_ty(st, m, tir_ty_field(m, t, i));
+            i = i + 1;
+        }
+        return;
+    }
+    if k == TTY_VEC || k == TTY_MAT || k == TTY_ARRAY || k == TTY_RTARRAY || k == TTY_PTR {
+        thl_mark_ty(st, m, tir_ty_elem(m, t));
+        return;
+    }
+    if k == TTY_BUFFER || k == TTY_CONSTANT || k == TTY_TEX2D || k == TTY_RWTEX2D {
+        thl_mark_ty(st, m, tir_ty_elem(m, t));
+    }
+    if k == TTY_TEX3D || k == TTY_RWTEX3D { thl_mark_ty(st, m, tir_ty_elem(m, t)); }
+}
+
+fn thl_hex32(v: int) -> string {
+    let digits: string = "0123456789abcdef";
+    let o: string = "";
+    let p: int = 268435456;
+    while p >= 1 {
+        let d: int = (v / p) % 16;
+        str_push(o, digits.slice(d, d + 1));
+        p = p / 16;
+    }
+    return "0x" + o;
+}
+
+fn thl_zeros(n: int) -> string {
+    let o: string = "";
+    let i: int = 0;
+    while i < n {
+        str_push(o, "0");
+        i = i + 1;
+    }
+    return o;
+}
+
+fn thl_round_digits(d: string, p: int) -> string {
+    if d.len() <= p { return d; }
+    let keep: string = d.slice(0, p);
+    if d.byte(p) < 53 { return keep; }
+    let out: string = "";
+    let carry: bool = true;
+    let i: int = p - 1;
+    let rev: vec<int> = vec_new();
+    while i >= 0 {
+        let c: int = keep.byte(i);
+        if carry {
+            if c == 57 {
+                rev.push(48);
+            } else {
+                rev.push(c + 1);
+                carry = false;
+            }
+        } else {
+            rev.push(c);
+        }
+        i = i - 1;
+    }
+    if carry { str_push(out, "1"); }
+    let j: int = rev.len() - 1;
+    while j >= 0 {
+        str_push(out, str_from_byte(rev[j]));
+        j = j - 1;
+    }
+    return out;
+}
+
+fn thl_fmt_dec(r: string, dp: int) -> string {
+    if r.len() == 0 { return "0.0"; }
+    if dp > 0 && dp <= 16 {
+        if r.len() <= dp { return r + thl_zeros(dp - r.len()) + ".0"; }
+        return r.slice(0, dp) + "." + r.slice(dp, r.len());
+    }
+    if dp <= 0 && dp > 0 - 5 {
+        return "0." + thl_zeros(0 - dp) + r;
+    }
+    let mant: string = r.slice(0, 1) + ".";
+    if r.len() > 1 {
+        str_push(mant, r.slice(1, r.len()));
+    } else {
+        str_push(mant, "0");
+    }
+    return mant + "e" + int_to_str(dp - 1);
+}
+
+fn thl_strip_zeros(d: string) -> string {
+    let e: int = d.len();
+    while e > 0 && d.byte(e - 1) == 48 { e = e - 1; }
+    return d.slice(0, e);
+}
+
+fn thl_shortest(ax: float) -> string {
+    let s: string = float_to_str(ax);
+    let epos: int = 0 - 1;
+    let i: int = 0;
+    while i < s.len() {
+        if s.byte(i) == 101 || s.byte(i) == 69 { epos = i; }
+        i = i + 1;
+    }
+    let mant: string = s;
+    let e10: int = 0;
+    if epos >= 0 {
+        mant = s.slice(0, epos);
+        e10 = parse_int(s.slice(epos + 1, s.len()));
+    }
+    let d: string = "";
+    let dp: int = 0;
+    let seen_dot: bool = false;
+    i = 0;
+    while i < mant.len() {
+        let c: int = mant.byte(i);
+        if c == 46 {
+            seen_dot = true;
+        } else {
+            str_push(d, str_from_byte(c));
+            if !seen_dot { dp = dp + 1; }
+        }
+        i = i + 1;
+    }
+    dp = dp + e10;
+    while d.len() > 0 && d.byte(0) == 48 {
+        d = d.slice(1, d.len());
+        dp = dp - 1;
+    }
+    d = thl_strip_zeros(d);
+    let p: int = 1;
+    while p <= 17 {
+        let r: string = thl_round_digits(d, p);
+        let rdp: int = dp;
+        if r.len() > p { rdp = dp + 1; }
+        r = thl_strip_zeros(r);
+        let txt: string = thl_fmt_dec(r, rdp);
+        let back: float = f32_round(parse_float(txt));
+        if back == ax { return txt; }
+        p = p + 1;
+    }
+    return float_lit(ax);
+}
+
+fn thl_f32_text(x: float) -> string {
+    let bits: int = f32_bits(x);
+    let ex: int = (bits / 8388608) % 256;
+    let mag: int = bits % 2147483648;
+    let neg: bool = bits >= 2147483648;
+    if ex == 255 || (ex == 0 && mag != 0) { return "asfloat(" + thl_hex32(bits) + "u)"; }
+    if mag == 0 {
+        if neg { return "(-0.0f)"; }
+        return "0.0f";
+    }
+    let ax: float = f32_from_bits(mag);
+    let s: string = thl_shortest(ax);
+    if neg { return "(-" + s + "f)"; }
+    return s + "f";
+}
+
+fn thl_int_text(inout m: TMod, t: int, lit: int) -> string {
+    if tir_ty_signed(m, t) {
+        if lit == 0 - 2147483648 { return "int(0x80000000)"; }
+        if lit < 0 { return "(" + int_to_str(lit) + ")"; }
+        return int_to_str(lit);
+    }
+    return int_to_str(lit) + "u";
+}
+
+fn thl_mk(inout st: THl, t: int) -> string {
+    st.need_mk[t] = true;
+    return "yiri_make_" + st.sname[t];
+}
+
+fn thl_compose(inout st: THl, inout m: TMod, t: int, parts: vec<string>) -> string {
+    let k: int = tir_ty_kind(m, t);
+    let args: string = "";
+    let i: int = 0;
+    while i < parts.len() {
+        if i > 0 { str_push(args, ", "); }
+        str_push(args, parts[i]);
+        i = i + 1;
+    }
+    if k == TTY_VEC { return thl_ty(st, m, t) + "(" + args + ")"; }
+    if k == TTY_STRUCT { return thl_mk(st, t) + "(" + args + ")"; }
+    if k == TTY_MAT {
+        let col: int = tir_ty_elem(m, t);
+        let tn: string = thl_scalar(m, tir_ty_elem(m, col)) + int_to_str(tir_ty_len(m, t)) + "x" + int_to_str(tir_ty_len(m, col));
+        return "transpose(" + tn + "(" + args + "))";
+    }
+    tir_bug("cannot build a " + tir_ty_str(m, t) + " value in an expression");
+    return "";
+}
+
+fn thl_lit(inout st: THl, inout m: TMod, v: int) -> string {
+    let op: int = m.insts[v].op;
+    let t: int = m.insts[v].ty;
+    if tir_ty_kind(m, t) == TTY_ARRAY { return thl_arr_const_name(v); }
+    if op == TOP_CONST {
+        let k: int = tir_ty_kind(m, t);
+        if k == TTY_BOOL {
+            if m.insts[v].lit != 0 { return "true"; }
+            return "false";
+        }
+        if k == TTY_INT { return thl_int_text(m, t, m.insts[v].lit); }
+        if tir_ty_width(m, t) == 16 { return "float16_t(" + thl_f32_text(m.insts[v].flit) + ")"; }
+        return thl_f32_text(m.insts[v].flit);
+    }
+    if op == TOP_CONST_COMPOSITE {
+        let parts: vec<string> = vec_new();
+        let i: int = 0;
+        while i < tir_nops(m, v) {
+            let pt: string = thl_lit(st, m, tir_opnd(m, v, i));
+            parts.push(pt);
+            i = i + 1;
+        }
+        return thl_compose(st, m, t, parts);
+    }
+    if tir_ty_kind(m, t) == TTY_ARRAY { tir_bug("array constants have no HLSL expression"); }
+    if tir_ty_kind(m, t) == TTY_STRUCT { st.used_ty[t] = true; }
+    return "((" + thl_ty(st, m, t) + ")0)";
+}
+
+fn thl_is_ptr_op(op: int) -> bool {
+    return op == TOP_ACCESS || op == TOP_RES_ELEM;
+}
+
+fn thl_load_is_expr(inout m: TMod, i: int) -> bool {
+    if m.insts[i].op != TOP_LOAD { return false; }
+    if thl_is_handle(m, m.insts[i].ty) { return true; }
+    let p: int = tir_opnd(m, i, 0);
+    if m.insts[p].op == TOP_GLOBAL && tir_ty_sc(m, m.insts[p].ty) == TSC_INPUT { return true; }
+    return false;
+}
+
+fn thl_is_const_op(op: int) -> bool {
+    return op == TOP_CONST || op == TOP_CONST_COMPOSITE || op == TOP_CONST_NULL || op == TOP_UNDEF;
+}
+
+fn thl_wrapped(s: string) -> bool {
+    if s.len() == 0 { return false; }
+    if s.byte(0) == 40 {
+        let depth: int = 0;
+        let i: int = 0;
+        while i < s.len() {
+            let c: int = s.byte(i);
+            if c == 40 { depth = depth + 1; }
+            if c == 41 {
+                depth = depth - 1;
+                if depth == 0 && i != s.len() - 1 { return false; }
+            }
+            i = i + 1;
+        }
+        return true;
+    }
+    return thl_outer_plain(s);
+}
+
+fn thl_outer_plain(s: string) -> bool {
+    let depth: int = 0;
+    let j: int = 0;
+    while j < s.len() {
+        let c: int = s.byte(j);
+        if c == 40 || c == 91 { depth = depth + 1; }
+        if c == 41 || c == 93 { depth = depth - 1; }
+        if depth == 0 {
+            if c == 32 || c == 45 || c == 43 || c == 33 || c == 63 || c == 60 || c == 62 || c == 61 || c == 38 || c == 124 || c == 42 || c == 47 || c == 37 || c == 94 || c == 126 {
+                return false;
+            }
+        }
+        j = j + 1;
+    }
+    return true;
+}
+
+fn thl_post(s: string) -> string {
+    if thl_wrapped(s) { return s; }
+    return "(" + s + ")";
+}
+
+fn thl_comp_letter(k: int) -> string {
+    if k == 0 { return "x"; }
+    if k == 1 { return "y"; }
+    if k == 2 { return "z"; }
+    return "w";
+}
+
+fn thl_ex(inout st: THl, inout m: TMod, v: int) -> string {
+    if v < 0 || v >= m.insts.len() { tir_bug("no such value " + int_to_str(v)); }
+    let op: int = m.insts[v].op;
+    if thl_is_const_op(op) { return thl_lit(st, m, v); }
+    if op == TOP_GLOBAL || op == TOP_PARAM || op == TOP_VAR { return st.vname[v]; }
+    if op == TOP_ACCESS { return thl_access(st, m, v); }
+    if op == TOP_RES_ELEM {
+        let res: int = tir_opnd(m, v, 0);
+        let rt: int = tir_ty_elem(m, tir_val_ty(m, res));
+        if tir_ty_kind(m, rt) == TTY_CONSTANT { return st.vname[res]; }
+        if tir_ty_kind(m, rt) == TTY_PUSH { return st.vname[res]; }
+        return st.vname[res] + "[" + thl_ex(st, m, tir_opnd(m, v, 1)) + "]";
+    }
+    if op == TOP_LOAD && thl_load_is_expr(m, v) { return thl_ex(st, m, tir_opnd(m, v, 0)); }
+    if st.inl[v] { return thl_rhs(st, m, v); }
+    if st.vname[v] == "" { tir_bug("value %" + int_to_str(st.num[v]) + " (" + tir_op_name(op) + ") has no HLSL name"); }
+    return st.vname[v];
+}
+
+fn thl_access(inout st: THl, inout m: TMod, v: int) -> string {
+    let base: int = tir_opnd(m, v, 0);
+    let s: string = thl_post(thl_ex(st, m, base));
+    let cur: int = tir_ty_elem(m, tir_val_ty(m, base));
+    let k: int = 1;
+    while k < tir_nops(m, v) {
+        let ix: int = tir_opnd(m, v, k);
+        let ck: int = tir_ty_kind(m, cur);
+        if ck == TTY_STRUCT {
+            let fi: int = m.insts[ix].lit;
+            str_push(s, "." + thl_field(m, cur, fi));
+            cur = tir_ty_field(m, cur, fi);
+        } else {
+            if ck == TTY_VEC {
+                if m.insts[ix].op == TOP_CONST {
+                    str_push(s, "." + thl_comp_letter(m.insts[ix].lit));
+                } else {
+                    str_push(s, "[" + thl_ex(st, m, ix) + "]");
+                }
+                cur = tir_ty_elem(m, cur);
+            } else {
+                if ck == TTY_ARRAY || ck == TTY_RTARRAY {
+                    str_push(s, "[" + thl_ex(st, m, ix) + "]");
+                    cur = tir_ty_elem(m, cur);
+                } else {
+                    tir_bug("access into " + tir_ty_str(m, cur) + " has no HLSL lvalue (matrix columns are not addressable)");
+                }
+            }
+        }
+        k = k + 1;
+    }
+    return s;
+}
+
+fn thl_bin_sym(op: int) -> string {
+    if op == TOP_ADD { return "+"; }
+    if op == TOP_SUB { return "-"; }
+    if op == TOP_MUL { return "*"; }
+    if op == TOP_DIV { return "/"; }
+    if op == TOP_REM { return "%"; }
+    if op == TOP_AND { return "&"; }
+    if op == TOP_OR { return "|"; }
+    if op == TOP_XOR { return "^"; }
+    if op == TOP_SHL { return "<<"; }
+    if op == TOP_SHR { return ">>"; }
+    if op == TOP_EQ { return "=="; }
+    if op == TOP_NE { return "!="; }
+    if op == TOP_LT { return "<"; }
+    if op == TOP_LE { return "<="; }
+    if op == TOP_GT { return ">"; }
+    return ">=";
+}
+
+fn thl_zero_of(inout m: TMod, t: int) -> string {
+    let sc: int = tir_ty_scalar(m, t);
+    let k: int = tir_ty_kind(m, sc);
+    if k == TTY_FLOAT {
+        if tir_ty_width(m, sc) == 16 { return "float16_t(0.0f)"; }
+        return "0.0f";
+    }
+    if k == TTY_INT && !tir_ty_signed(m, sc) { return "0u"; }
+    return "0";
+}
+
+fn thl_args(inout st: THl, inout m: TMod, i: int, k0: int, wrap_int: bool) -> string {
+    let o: string = "";
+    let k: int = k0;
+    while k < tir_nops(m, i) {
+        if k > k0 { str_push(o, ", "); }
+        let a: int = tir_opnd(m, i, k);
+        let tx: string = thl_ex(st, m, a);
+        if wrap_int && m.insts[a].op == TOP_CONST && tir_ty_kind(m, m.insts[a].ty) == TTY_INT && tir_ty_signed(m, m.insts[a].ty) {
+            tx = "int(" + tx + ")";
+        }
+        str_push(o, tx);
+        k = k + 1;
+    }
+    return o;
+}
+
+fn thl_atom_fn(aop: int) -> string {
+    if aop == TATOM_ADD { return "InterlockedAdd"; }
+    if aop == TATOM_MIN { return "InterlockedMin"; }
+    if aop == TATOM_MAX { return "InterlockedMax"; }
+    if aop == TATOM_AND { return "InterlockedAnd"; }
+    if aop == TATOM_OR { return "InterlockedOr"; }
+    if aop == TATOM_XOR { return "InterlockedXor"; }
+    if aop == TATOM_XCHG { return "InterlockedExchange"; }
+    tir_bug("atomic " + int_to_str(aop));
+    return "";
+}
+
+fn thl_builtin_rhs(inout st: THl, inout m: TMod, i: int) -> string {
+    let name: string = tir_str(m, m.insts[i].a);
+    let rt: int = m.insts[i].ty;
+    if name == "wave_lane" { return "WaveGetLaneIndex()"; }
+    if name == "wave_is_first" { return "WaveIsFirstLane()"; }
+    let args: string = thl_args(st, m, i, 0, true);
+    if name == "wave_active_sum" { return "WaveActiveSum(" + args + ")"; }
+    if name == "wave_ballot" { return "WaveActiveBallot(" + args + ")"; }
+    if name == "wave_prefix_count" { return "WavePrefixCountBits(" + args + ")"; }
+    if name == "wave_read_first" { return "WaveReadLaneFirst(" + args + ")"; }
+    if name == "wave_ballot_count" {
+        let bx: string = thl_post(thl_ex(st, m, tir_opnd(m, i, 0)));
+        return "(countbits(" + bx + ".x) + countbits(" + bx + ".y) + countbits(" + bx + ".z) + countbits(" + bx + ".w))";
+    }
+    let at: int = tir_val_ty(m, tir_opnd(m, i, 0));
+    let sc: int = tir_ty_scalar(m, at);
+    let is_u: bool = tir_ty_kind(m, sc) == TTY_INT && !tir_ty_signed(m, sc);
+    if name == "abs" && is_u { return thl_ex(st, m, tir_opnd(m, i, 0)); }
+    if name == "sign" {
+        if is_u { return thl_ty(st, m, rt) + "(" + thl_post(thl_ex(st, m, tir_opnd(m, i, 0))) + " != 0u)"; }
+        if tir_ty_kind(m, sc) == TTY_FLOAT { return thl_ty(st, m, rt) + "(sign(" + args + "))"; }
+        return "sign(" + args + ")";
+    }
+    if name == "abs" || name == "saturate" || name == "sqrt" || name == "rsqrt" || name == "frac" || name == "floor" || name == "ceil" || name == "exp" || name == "exp2" || name == "log" || name == "log2" || name == "sin" || name == "cos" || name == "tan" || name == "asin" || name == "acos" || name == "atan" || name == "normalize" || name == "pow" || name == "min" || name == "max" || name == "atan2" || name == "cross" || name == "reflect" || name == "lerp" || name == "clamp" || name == "isnan" || name == "isinf" || name == "length" || name == "dot" {
+        return name + "(" + args + ")";
+    }
+    tir_bug("unknown builtin `" + name + "`");
+    return "";
+}
+
+fn thl_rq_rhs(inout st: THl, inout m: TMod, i: int) -> string {
+    let q: string = thl_post(thl_ex(st, m, tir_opnd(m, i, 0)));
+    let what: int = m.insts[i].a;
+    let com: bool = m.insts[i].b == 1;
+    if what == TRQ_TYPE {
+        if com { return "((uint)" + q + ".CommittedStatus())"; }
+        return "((uint)" + q + ".CandidateType())";
+    }
+    let pre: string = "Candidate";
+    if com { pre = "Committed"; }
+    if what == TRQ_T {
+        if com { return q + ".CommittedRayT()"; }
+        return q + ".CandidateTriangleRayT()";
+    }
+    if what == TRQ_PRIM { return q + "." + pre + "PrimitiveIndex()"; }
+    if what == TRQ_INST { return q + "." + pre + "InstanceIndex()"; }
+    if what == TRQ_BARY { return q + "." + pre + "TriangleBarycentrics()"; }
+    tir_bug("ray query getter " + int_to_str(what));
+    return "";
+}
+
+fn thl_coord_u2(inout st: THl, inout m: TMod, c: int) -> string {
+    let tx: string = thl_ex(st, m, c);
+    let sc: int = tir_ty_scalar(m, tir_val_ty(m, c));
+    if tir_ty_signed(m, sc) { return "uint2(" + tx + ")"; }
+    return tx;
+}
+
+fn thl_coord3(inout st: THl, inout m: TMod, c: int, want_signed: bool) -> string {
+    let cs: string = thl_ex(st, m, c);
+    let sgn: bool = tir_ty_signed(m, tir_ty_scalar(m, tir_val_ty(m, c)));
+    if want_signed && !sgn { return "int3(" + cs + ")"; }
+    if !want_signed && sgn { return "uint3(" + cs + ")"; }
+    return cs;
+}
+
+fn thl_img3d_rhs(inout st: THl, inout m: TMod, i: int) -> string {
+    let img: string = thl_post(thl_ex(st, m, tir_opnd(m, i, 0)));
+    if m.insts[i].op == TOP_IMG_FETCH {
+        return img + ".Load(int4(" + thl_coord3(st, m, tir_opnd(m, i, 1), true) + ", 0))";
+    }
+    return img + "[" + thl_coord3(st, m, tir_opnd(m, i, 1), false) + "]";
+}
+
+fn thl_img3d_write(inout st: THl, inout m: TMod, i: int) {
+    let img: string = thl_post(thl_ex(st, m, tir_opnd(m, i, 0)));
+    let cs: string = thl_coord3(st, m, tir_opnd(m, i, 1), false);
+    thl_line(st, img + "[" + cs + "] = " + thl_ex(st, m, tir_opnd(m, i, 2)) + ";");
+}
+
+fn thl_img_size_stmt(inout st: THl, inout m: TMod, i: int) {
+    if !thl_materialized(st, m, i) { return; }
+    thl_decl_here(st, m, i);
+    let img: string = thl_post(thl_ex(st, m, tir_opnd(m, i, 0)));
+    let v: string = st.vname[i];
+    let outs: string = v + ".x, " + v + ".y";
+    if tir_ty_ncomp(m, m.insts[i].ty) == 3 { str_push(outs, ", " + v + ".z"); }
+    thl_line(st, img + ".GetDimensions(" + outs + ");");
+}
+
+fn thl_shuffle_rhs(inout st: THl, inout m: TMod, i: int) -> string {
+    let x: int = tir_opnd(m, i, 0);
+    let y: int = tir_opnd(m, i, 1);
+    let nx: int = tir_ty_ncomp(m, tir_val_ty(m, x));
+    let n: int = m.insts[i].b;
+    let from_x: bool = true;
+    let from_y: bool = true;
+    let same: bool = x == y;
+    let k: int = 0;
+    while k < n {
+        let c: int = tir_shuffle_comp(m, i, k);
+        if c < nx || same { from_y = false; } else { from_x = false; }
+        k = k + 1;
+    }
+    if same {
+        let sw0: string = "";
+        k = 0;
+        while k < n {
+            str_push(sw0, thl_comp_letter(tir_shuffle_comp(m, i, k) % nx));
+            k = k + 1;
+        }
+        return thl_post(thl_ex(st, m, x)) + "." + sw0;
+    }
+    if from_x || from_y {
+        let src: int = x;
+        let off: int = 0;
+        if !from_x {
+            src = y;
+            off = nx;
+        }
+        let sw: string = "";
+        k = 0;
+        while k < n {
+            str_push(sw, thl_comp_letter(tir_shuffle_comp(m, i, k) - off));
+            k = k + 1;
+        }
+        return thl_post(thl_ex(st, m, src)) + "." + sw;
+    }
+    let xs: string = thl_post(thl_ex(st, m, x));
+    let ys: string = thl_post(thl_ex(st, m, y));
+    let parts: string = "";
+    k = 0;
+    while k < n {
+        if k > 0 { str_push(parts, ", "); }
+        let c: int = tir_shuffle_comp(m, i, k);
+        if c < nx {
+            str_push(parts, xs + "." + thl_comp_letter(c));
+        } else {
+            str_push(parts, ys + "." + thl_comp_letter(c - nx));
+        }
+        k = k + 1;
+    }
+    return thl_ty(st, m, m.insts[i].ty) + "(" + parts + ")";
+}
+
+fn thl_select_numeric(inout m: TMod, t: int) -> bool {
+    return tir_ty_ncomp(m, t) > 0;
+}
+
+fn thl_rhs(inout st: THl, inout m: TMod, i: int) -> string {
+    let op: int = m.insts[i].op;
+    let t: int = m.insts[i].ty;
+    if tir_is_binop(op) {
+        let x: int = tir_opnd(m, i, 0);
+        let y: int = tir_opnd(m, i, 1);
+        let xt: int = tir_val_ty(m, x);
+        let xs: string = thl_ex(st, m, x);
+        let ys: string = thl_ex(st, m, y);
+        if tir_ty_is_bool(m, xt) && (op == TOP_AND || op == TOP_OR || op == TOP_XOR) {
+            if op == TOP_XOR { return "(" + xs + " != " + ys + ")"; }
+            if tir_ty_ncomp(m, xt) > 1 {
+                if op == TOP_AND { return "and(" + xs + ", " + ys + ")"; }
+                return "or(" + xs + ", " + ys + ")";
+            }
+            if op == TOP_AND { return "(" + xs + " && " + ys + ")"; }
+            return "(" + xs + " || " + ys + ")";
+        }
+        return "(" + xs + " " + thl_bin_sym(op) + " " + ys + ")";
+    }
+    if op == TOP_NEG { return "(-" + thl_post(thl_ex(st, m, tir_opnd(m, i, 0))) + ")"; }
+    if op == TOP_NOT { return "(!" + thl_post(thl_ex(st, m, tir_opnd(m, i, 0))) + ")"; }
+    if op == TOP_BNOT { return "(~" + thl_post(thl_ex(st, m, tir_opnd(m, i, 0))) + ")"; }
+    if op == TOP_SELECT {
+        let c: int = tir_opnd(m, i, 0);
+        let cs: string = thl_ex(st, m, c);
+        let xs2: string = thl_ex(st, m, tir_opnd(m, i, 1));
+        let ys2: string = thl_ex(st, m, tir_opnd(m, i, 2));
+        if tir_ty_ncomp(m, tir_val_ty(m, c)) > 1 { return "select(" + cs + ", " + xs2 + ", " + ys2 + ")"; }
+        return "(" + thl_post(cs) + " ? " + xs2 + " : " + ys2 + ")";
+    }
+    if op == TOP_CONVERT {
+        let x: int = tir_opnd(m, i, 0);
+        let xt: int = tir_val_ty(m, x);
+        let xs: string = thl_ex(st, m, x);
+        if tir_ty_is_bool(m, t) && !tir_ty_is_bool(m, xt) {
+            return "(" + thl_post(xs) + " != " + thl_zero_of(m, xt) + ")";
+        }
+        return thl_ty(st, m, t) + "(" + xs + ")";
+    }
+    if op == TOP_SPLAT { return "((" + thl_ty(st, m, t) + ")" + thl_post(thl_ex(st, m, tir_opnd(m, i, 0))) + ")"; }
+    if op == TOP_CONSTRUCT {
+        let parts: vec<string> = vec_new();
+        let k: int = 0;
+        while k < tir_nops(m, i) {
+            let pt: string = thl_ex(st, m, tir_opnd(m, i, k));
+            parts.push(pt);
+            k = k + 1;
+        }
+        return thl_compose(st, m, t, parts);
+    }
+    if op == TOP_EXTRACT {
+        let x: int = tir_opnd(m, i, 0);
+        let xt: int = tir_val_ty(m, x);
+        let xs: string = thl_post(thl_ex(st, m, x));
+        let kx: int = tir_ty_kind(m, xt);
+        let idx: int = m.insts[i].a;
+        if kx == TTY_VEC { return xs + "." + thl_comp_letter(idx); }
+        if kx == TTY_STRUCT { return xs + "." + thl_field(m, xt, idx); }
+        if kx == TTY_ARRAY { return xs + "[" + int_to_str(idx) + "]"; }
+        if kx == TTY_MAT { return "transpose(" + thl_ex(st, m, x) + ")[" + int_to_str(idx) + "]"; }
+        tir_bug("extract from " + tir_ty_str(m, xt));
+    }
+    if op == TOP_EXTRACT_DYN {
+        return thl_post(thl_ex(st, m, tir_opnd(m, i, 0))) + "[" + thl_ex(st, m, tir_opnd(m, i, 1)) + "]";
+    }
+    if op == TOP_SHUFFLE { return thl_shuffle_rhs(st, m, i); }
+    if op == TOP_LOAD { return thl_ex(st, m, tir_opnd(m, i, 0)); }
+    if op == TOP_CALL {
+        let f: int = m.insts[i].a;
+        let as: string = "";
+        let ak: int = 0;
+        while ak < tir_nops(m, i) {
+            if !st.rqoff[m.fns[f].p0 + ak] {
+                if as != "" { str_push(as, ", "); }
+                str_push(as, thl_ex(st, m, tir_opnd(m, i, ak)));
+            }
+            ak = ak + 1;
+        }
+        return st.fname[f] + "(" + as + ")";
+    }
+    if op == TOP_BUILTIN { return thl_builtin_rhs(st, m, i); }
+    if (op == TOP_IMG_FETCH || op == TOP_IMG_READ) && tir_ty_img_dims(m, tir_val_ty(m, tir_opnd(m, i, 0))) == 3 { return thl_img3d_rhs(st, m, i); }
+    if op == TOP_IMG_FETCH {
+        let img: string = thl_post(thl_ex(st, m, tir_opnd(m, i, 0)));
+        let c: int = tir_opnd(m, i, 1);
+        let cs: string = thl_ex(st, m, c);
+        if !tir_ty_signed(m, tir_ty_scalar(m, tir_val_ty(m, c))) { cs = "int2(" + cs + ")"; }
+        return img + ".Load(int3(" + cs + ", 0))";
+    }
+    if op == TOP_IMG_SAMPLE {
+        let img: string = thl_post(thl_ex(st, m, tir_opnd(m, i, 0)));
+        return img + ".SampleLevel(" + thl_args(st, m, i, 1, false) + ")";
+    }
+    if op == TOP_IMG_READ {
+        let img: string = thl_post(thl_ex(st, m, tir_opnd(m, i, 0)));
+        return img + "[" + thl_coord_u2(st, m, tir_opnd(m, i, 1)) + "]";
+    }
+    if op == TOP_RQ_PROCEED { return thl_post(thl_ex(st, m, tir_opnd(m, i, 0))) + ".Proceed()"; }
+    if op == TOP_RQ_GET { return thl_rq_rhs(st, m, i); }
+    tir_bug("no HLSL expression for " + tir_op_name(op));
+    return "";
+}
+
+fn thl_add_use(inout st: THl, v: int, u: int) {
+    st.uinst.push(u);
+    st.unext.push(st.uhead[v]);
+    st.uhead[v] = st.uinst.len() - 1;
+    st.nuse[v] = st.nuse[v] + 1;
+}
+
+fn thl_collect_uses(inout st: THl, inout m: TMod, f: int) {
+    let b: int = m.fns[f].bfirst;
+    while b >= 0 {
+        if st.reach[b] {
+            let x: int = m.blks[b].first;
+            while x >= 0 {
+                let op: int = m.insts[x].op;
+                if op == TOP_PHI {
+                    let k: int = 0;
+                    while k < tir_phi_count(m, x) {
+                        let pb: int = tir_phi_from(m, x, k);
+                        if pb >= 0 && pb < m.blks.len() && st.reach[pb] {
+                            let pv: int = tir_phi_val(m, x, k);
+                            thl_add_use(st, pv, x);
+                            st.phiu[pv] = true;
+                        }
+                        k = k + 1;
+                    }
+                } else {
+                    let k2: int = 0;
+                    let nk: int = tir_nops(m, x);
+                    if op == TOP_SHUFFLE && tir_opnd(m, x, 0) == tir_opnd(m, x, 1) { nk = 1; }
+                    while k2 < nk {
+                        let v: int = tir_opnd(m, x, k2);
+                        if v >= 0 && v < m.insts.len() { thl_add_use(st, v, x); }
+                        if op == TOP_SHUFFLE && nk == 2 && thl_shuffle_refs(m, x, k2) > 1 { thl_add_use(st, v, x); }
+                        k2 = k2 + 1;
+                    }
+                }
+                x = m.insts[x].next;
+            }
+        }
+        b = m.blks[b].next;
+    }
+}
+
+fn thl_shuffle_refs(inout m: TMod, i: int, which: int) -> int {
+    let nx: int = tir_ty_ncomp(m, tir_val_ty(m, tir_opnd(m, i, 0)));
+    let cx: int = 0;
+    let cy: int = 0;
+    let k: int = 0;
+    while k < m.insts[i].b {
+        if tir_shuffle_comp(m, i, k) < nx { cx = cx + 1; } else { cy = cy + 1; }
+        k = k + 1;
+    }
+    if cx == 0 || cy == 0 {
+        if which == 0 && cx > 0 { return 1; }
+        if which == 1 && cy > 0 { return 1; }
+        return 0;
+    }
+    if which == 0 { return cx; }
+    return cy;
+}
+
+fn thl_first_user(inout st: THl, v: int) -> int {
+    let k: int = st.uhead[v];
+    if k < 0 { return 0 - 1; }
+    return st.uinst[k];
+}
+
+fn thl_pure(inout st: THl, inout m: TMod, i: int) -> bool {
+    if (m.insts[i].flags & (TIF_NOCONTRACT | TIF_PRECISE_HLSL)) != 0 { return false; }
+    let op: int = m.insts[i].op;
+    let t: int = m.insts[i].ty;
+    if tir_is_binop(op) || op == TOP_NEG || op == TOP_NOT || op == TOP_BNOT { return true; }
+    if op == TOP_CONVERT || op == TOP_SPLAT || op == TOP_EXTRACT || op == TOP_EXTRACT_DYN || op == TOP_SHUFFLE { return true; }
+    if op == TOP_SELECT { return thl_select_numeric(m, t); }
+    if op == TOP_CONSTRUCT { return tir_ty_kind(m, t) != TTY_ARRAY; }
+    if op == TOP_BUILTIN { return !tir_builtin_is_wave(tir_str(m, m.insts[i].a)); }
+    return false;
+}
+
+fn thl_memread(inout m: TMod, i: int) -> bool {
+    let op: int = m.insts[i].op;
+    if op == TOP_LOAD { return !thl_load_is_expr(m, i); }
+    return op == TOP_IMG_FETCH || op == TOP_IMG_SAMPLE || op == TOP_IMG_READ || op == TOP_RQ_GET;
+}
+
+fn thl_side(op: int) -> bool {
+    return op == TOP_STORE || op == TOP_CALL || op == TOP_ATOMIC || op == TOP_IMG_WRITE || op == TOP_RQ_INIT || op == TOP_RQ_PROCEED || op == TOP_RQ_CONFIRM;
+}
+
+fn thl_ptr_once(inout st: THl, inout m: TMod, p: int) -> bool {
+    return thl_is_ptr_op(m.insts[p].op) && st.nuse[p] == 1 && !st.phiu[p];
+}
+
+fn thl_eval_point(inout st: THl, inout m: TMod, i: int, b: int) -> int {
+    let ep: int = thl_first_user(st, i);
+    let guard: int = 0;
+    while ep >= 0 && (st.inl[ep] || thl_ptr_once(st, m, ep)) {
+        let nu: int = thl_first_user(st, ep);
+        if nu < 0 || m.insts[nu].blk != b { return 0 - 1; }
+        ep = nu;
+        guard = guard + 1;
+        if guard > 100000 { return 0 - 1; }
+    }
+    if ep >= 0 && thl_is_ptr_op(m.insts[ep].op) { return 0 - 1; }
+    return ep;
+}
+
+fn thl_decide_inline(inout st: THl, inout m: TMod, b: int) {
+    let insts: vec<int> = tir_block_insts(m, b);
+    let j: int = insts.len() - 1;
+    while j >= 0 {
+        let i: int = insts[j];
+        st.inl[i] = false;
+        let ok: bool = tir_has_result(m, i) && st.nuse[i] == 1 && !st.phiu[i];
+        let u: int = 0 - 1;
+        if ok {
+            u = thl_first_user(st, i);
+            if u < 0 || m.insts[u].blk != b || m.insts[u].op == TOP_PHI { ok = false; }
+        }
+        if ok {
+            if thl_pure(st, m, i) {
+                st.inl[i] = true;
+            } else {
+                if thl_memread(m, i) {
+                    let ep: int = thl_eval_point(st, m, i, b);
+                    if ep >= 0 {
+                        let clean: bool = true;
+                        let x: int = m.insts[i].next;
+                        while x >= 0 && x != ep {
+                            if thl_side(m.insts[x].op) { clean = false; }
+                            x = m.insts[x].next;
+                        }
+                        if x != ep { clean = false; }
+                        st.inl[i] = clean;
+                    }
+                }
+            }
+        }
+        j = j - 1;
+    }
+    thl_limit_nest(st, m, insts);
+}
+
+const THL_NEST_MAX = 100;
+
+fn thl_limit_nest(inout st: THl, inout m: TMod, inout insts: vec<int>) {
+    let j: int = 0;
+    while j < insts.len() {
+        let x: int = insts[j];
+        let d: int = 0;
+        let k: int = 0;
+        while m.insts[x].op != TOP_PHI && k < tir_nops(m, x) {
+            let a: int = tir_opnd(m, x, k);
+            if a >= 0 && a < m.insts.len() && st.nest[a] > d { d = st.nest[a]; }
+            k = k + 1;
+        }
+        if st.inl[x] && d >= THL_NEST_MAX { st.inl[x] = false; }
+        st.nest[x] = 0;
+        if st.inl[x] || thl_is_ptr_op(m.insts[x].op) || (m.insts[x].op == TOP_LOAD && thl_load_is_expr(m, x)) { st.nest[x] = d + 1; }
+        j = j + 1;
+    }
+}
+
+fn thl_text_local(inout st: THl, inout m: TMod, v: int, b: int, depth: int) -> bool {
+    if depth > 64 { return false; }
+    let k: int = st.uhead[v];
+    while k >= 0 {
+        let u: int = st.uinst[k];
+        if m.insts[u].op == TOP_PHI { return false; }
+        if m.insts[u].blk != b { return false; }
+        if thl_is_ptr_op(m.insts[u].op) || st.inl[u] {
+            if !thl_text_local(st, m, u, b, depth + 1) { return false; }
+        }
+        k = st.unext[k];
+    }
+    return true;
+}
+
+fn thl_materialized(inout st: THl, inout m: TMod, i: int) -> bool {
+    if !tir_has_result(m, i) { return false; }
+    let op: int = m.insts[i].op;
+    if op == TOP_VAR || thl_is_ptr_op(op) || thl_is_const_op(op) || op == TOP_GLOBAL || op == TOP_PARAM { return false; }
+    if op == TOP_LOAD && thl_load_is_expr(m, i) { return false; }
+    if st.inl[i] { return false; }
+    if op == TOP_PHI { return true; }
+    if st.nuse[i] == 0 { return false; }
+    return true;
+}
+
+fn thl_line(inout st: THl, s: string) {
+    let k: int = 0;
+    while k < st.ind {
+        str_push(st.body, "    ");
+        k = k + 1;
+    }
+    str_push(st.body, s);
+    str_push(st.body, "\n");
+}
+
+fn thl_assign(inout st: THl, inout m: TMod, i: int, rhs: string) {
+    if st.loc[i] {
+        thl_line(st, thl_vdecl(st, m, i) + " = " + rhs + ";");
+    } else {
+        thl_line(st, st.vname[i] + " = " + rhs + ";");
+    }
+}
+
+fn thl_decl_here(inout st: THl, inout m: TMod, i: int) {
+    if st.loc[i] { thl_line(st, thl_vdecl(st, m, i) + ";"); }
+}
+
+fn thl_vdecl(inout st: THl, inout m: TMod, i: int) -> string {
+    let d: string = thl_decl(st, m, m.insts[i].ty, st.vname[i]);
+    if (m.insts[i].flags & (TIF_NOCONTRACT | TIF_PRECISE_HLSL)) != 0 { return "precise " + d; }
+    return d;
+}
+
+fn thl_if_head(c: string, neg: bool) -> string {
+    if neg {
+        if thl_ident_ok(c) { return "if (!" + c + ")"; }
+        return "if (!" + thl_post(c) + ")";
+    }
+    if c.len() > 0 && c.byte(0) == 40 && thl_wrapped(c) { return "if " + c; }
+    return "if (" + c + ")";
+}
+
+fn thl_stmt(inout st: THl, inout m: TMod, i: int) {
+    let op: int = m.insts[i].op;
+    if op == TOP_VAR || thl_is_ptr_op(op) { return; }
+    if op == TOP_LOAD && thl_load_is_expr(m, i) { return; }
+    if tir_has_result(m, i) && st.inl[i] { return; }
+    if op == TOP_STORE {
+        thl_line(st, thl_ex(st, m, tir_opnd(m, i, 0)) + " = " + thl_ex(st, m, tir_opnd(m, i, 1)) + ";");
+        return;
+    }
+    if op == TOP_IMG_WRITE && tir_ty_img_dims(m, tir_val_ty(m, tir_opnd(m, i, 0))) == 3 {
+        thl_img3d_write(st, m, i);
+        return;
+    }
+    if op == TOP_IMG_SIZE {
+        thl_img_size_stmt(st, m, i);
+        return;
+    }
+    if op == TOP_IMG_WRITE {
+        let img: string = thl_post(thl_ex(st, m, tir_opnd(m, i, 0)));
+        thl_line(st, img + "[" + thl_coord_u2(st, m, tir_opnd(m, i, 1)) + "] = " + thl_ex(st, m, tir_opnd(m, i, 2)) + ";");
+        return;
+    }
+    if op == TOP_RQ_INIT {
+        let q: string = thl_post(thl_ex(st, m, tir_opnd(m, i, 0)));
+        let ray: string = "yiri_make_RayDesc(" + thl_args(st, m, i, 4, false) + ")";
+        let rt: int = tir_ty_struct_find(m, "ray");
+        if rt >= 0 { st.need_mk[rt] = true; }
+        thl_line(st, q + ".TraceRayInline(" + thl_ex(st, m, tir_opnd(m, i, 1)) + ", " + thl_ex(st, m, tir_opnd(m, i, 2)) + ", " + thl_ex(st, m, tir_opnd(m, i, 3)) + ", " + ray + ");");
+        return;
+    }
+    if op == TOP_RQ_CONFIRM {
+        thl_line(st, thl_post(thl_ex(st, m, tir_opnd(m, i, 0))) + ".CommitNonOpaqueTriangleHit();");
+        return;
+    }
+    if op == TOP_ATOMIC {
+        let fnm: string = thl_atom_fn(m.insts[i].a);
+        let dst: string = thl_ex(st, m, tir_opnd(m, i, 0));
+        let v: string = thl_ex(st, m, tir_opnd(m, i, 1));
+        if !thl_materialized(st, m, i) {
+            thl_line(st, fnm + "(" + dst + ", " + v + ");");
+            return;
+        }
+        thl_decl_here(st, m, i);
+        thl_line(st, fnm + "(" + dst + ", " + v + ", " + st.vname[i] + ");");
+        return;
+    }
+    if op == TOP_CALL || op == TOP_RQ_PROCEED {
+        if !thl_materialized(st, m, i) {
+            thl_line(st, thl_rhs(st, m, i) + ";");
+            return;
+        }
+        thl_assign(st, m, i, thl_rhs(st, m, i));
+        return;
+    }
+    if op == TOP_BUF_LEN {
+        if !thl_materialized(st, m, i) { return; }
+        thl_decl_here(st, m, i);
+        let bsn: string = thl_fresh(st, "yiri_buf_stride");
+        thl_line(st, "{ uint " + bsn + "; " + thl_post(thl_ex(st, m, tir_opnd(m, i, 0))) + ".GetDimensions(" + st.vname[i] + ", " + bsn + "); }");
+        return;
+    }
+    if !thl_materialized(st, m, i) { return; }
+    let t: int = m.insts[i].ty;
+    if op == TOP_INSERT || op == TOP_INSERT_DYN {
+        let x: int = tir_opnd(m, i, 0);
+        thl_assign(st, m, i, thl_ex(st, m, x));
+        let xt: int = tir_val_ty(m, x);
+        let tail: string = "";
+        let vv: int = tir_opnd(m, i, 1);
+        if op == TOP_INSERT_DYN {
+            tail = "[" + thl_ex(st, m, tir_opnd(m, i, 1)) + "]";
+            vv = tir_opnd(m, i, 2);
+        } else {
+            let idx: int = m.insts[i].a;
+            let kx: int = tir_ty_kind(m, xt);
+            if kx == TTY_VEC { tail = "." + thl_comp_letter(idx); }
+            if kx == TTY_STRUCT { tail = "." + thl_field(m, xt, idx); }
+            if kx == TTY_ARRAY { tail = "[" + int_to_str(idx) + "]"; }
+            if kx == TTY_MAT { tir_bug("insert into a matrix column has no HLSL form"); }
+        }
+        thl_line(st, st.vname[i] + tail + " = " + thl_ex(st, m, vv) + ";");
+        return;
+    }
+    if op == TOP_SELECT && !thl_select_numeric(m, t) {
+        thl_decl_here(st, m, i);
+        thl_line(st, thl_if_head(thl_ex(st, m, tir_opnd(m, i, 0)), false));
+        thl_line(st, "{");
+        st.ind = st.ind + 1;
+        thl_line(st, st.vname[i] + " = " + thl_ex(st, m, tir_opnd(m, i, 1)) + ";");
+        st.ind = st.ind - 1;
+        thl_line(st, "}");
+        thl_line(st, "else");
+        thl_line(st, "{");
+        st.ind = st.ind + 1;
+        thl_line(st, st.vname[i] + " = " + thl_ex(st, m, tir_opnd(m, i, 2)) + ";");
+        st.ind = st.ind - 1;
+        thl_line(st, "}");
+        return;
+    }
+    if op == TOP_CONSTRUCT && tir_ty_kind(m, t) == TTY_ARRAY {
+        thl_decl_here(st, m, i);
+        let k: int = 0;
+        while k < tir_nops(m, i) {
+            thl_line(st, st.vname[i] + "[" + int_to_str(k) + "] = " + thl_ex(st, m, tir_opnd(m, i, k)) + ";");
+            k = k + 1;
+        }
+        return;
+    }
+    if op == TOP_PHI { return; }
+    thl_assign(st, m, i, thl_rhs(st, m, i));
+}
+
+fn thl_block_body(inout st: THl, inout m: TMod, b: int) {
+    let x: int = m.blks[b].first;
+    while x >= 0 {
+        let op: int = m.insts[x].op;
+        if op != TOP_PHI && !tir_is_term(op) { thl_stmt(st, m, x); }
+        x = m.insts[x].next;
+    }
+}
+
+fn thl_copies(inout st: THl, inout m: TMod, p: int, x: int) {
+    let dsts: vec<int> = vec_new();
+    let srcs: vec<int> = vec_new();
+    let y: int = m.blks[x].first;
+    while y >= 0 && m.insts[y].op == TOP_PHI {
+        let k: int = 0;
+        while k < tir_phi_count(m, y) {
+            if tir_phi_from(m, y, k) == p {
+                let v: int = tir_phi_val(m, y, k);
+                if v != y && m.insts[v].op != TOP_UNDEF {
+                    dsts.push(y);
+                    srcs.push(v);
+                }
+            }
+            k = k + 1;
+        }
+        y = m.insts[y].next;
+    }
+    if dsts.len() == 0 { return; }
+    let par: bool = false;
+    let k2: int = 0;
+    while k2 < srcs.len() {
+        let s: int = srcs[k2];
+        if m.insts[s].op == TOP_PHI && m.insts[s].blk == x { par = true; }
+        k2 = k2 + 1;
+    }
+    if !par || dsts.len() == 1 {
+        k2 = 0;
+        while k2 < dsts.len() {
+            thl_line(st, st.vname[dsts[k2]] + " = " + thl_ex(st, m, srcs[k2]) + ";");
+            k2 = k2 + 1;
+        }
+        return;
+    }
+    thl_line(st, "{");
+    st.ind = st.ind + 1;
+    k2 = 0;
+    while k2 < dsts.len() {
+        thl_line(st, thl_decl(st, m, m.insts[dsts[k2]].ty, thl_fresh(st, "yiri_par" + int_to_str(k2))) + " = " + thl_ex(st, m, srcs[k2]) + ";");
+        k2 = k2 + 1;
+    }
+    k2 = 0;
+    while k2 < dsts.len() {
+        thl_line(st, st.vname[dsts[k2]] + " = " + thl_fresh(st, "yiri_par" + int_to_str(k2)) + ";");
+        k2 = k2 + 1;
+    }
+    st.ind = st.ind - 1;
+    thl_line(st, "}");
+}
+
+fn thl_enter(inout st: THl) {
+    st.depth = st.depth + 1;
+    if st.depth > 2000 { tir_bug("control flow nests too deep"); }
+}
+
+fn thl_leave(inout st: THl) {
+    st.depth = st.depth - 1;
+}
+
+fn thl_jump(x: int, lh: int, lm: int, lc: int) -> bool {
+    return x >= 0 && (x == lh || x == lm || x == lc);
+}
+
+fn thl_edge(inout st: THl, inout m: TMod, p: int, x: int, stop: int, lh: int, lm: int, lc: int, tail: bool) -> int {
+    thl_copies(st, m, p, x);
+    if x == lh {
+        if !tail { thl_line(st, "continue;"); }
+        return 0 - 1;
+    }
+    if x == lm {
+        thl_exit_loop(st, lm);
+        return 0 - 1;
+    }
+    if x == lc {
+        thl_chain(st, m, lc, 0 - 1, lh, lm, lc, tail);
+        return 0 - 1;
+    }
+    if x == stop { return 0 - 1; }
+    if thl_switch_break(st, x, lm) {
+        thl_line(st, "break;");
+        return 0 - 1;
+    }
+    return x;
+}
+
+fn thl_arm(inout st: THl, inout m: TMod, p: int, x: int, stop: int, lh: int, lm: int, lc: int, tail: bool) -> string {
+    let saved: string = st.body;
+    st.body = "";
+    st.ind = st.ind + 1;
+    let nb: int = thl_edge(st, m, p, x, stop, lh, lm, lc, tail);
+    if nb >= 0 { thl_chain(st, m, nb, stop, lh, lm, lc, tail); }
+    st.ind = st.ind - 1;
+    let arm: string = st.body;
+    st.body = saved;
+    return arm;
+}
+
+fn thl_if(inout st: THl, c: string, arm_t: string, arm_f: string) {
+    if arm_t == "" && arm_f == "" { return; }
+    if arm_t == "" {
+        thl_line(st, thl_if_head(c, true));
+        thl_line(st, "{");
+        str_push(st.body, arm_f);
+        thl_line(st, "}");
+        return;
+    }
+    thl_line(st, thl_if_head(c, false));
+    thl_line(st, "{");
+    str_push(st.body, arm_t);
+    thl_line(st, "}");
+    if arm_f != "" {
+        thl_line(st, "else");
+        thl_line(st, "{");
+        str_push(st.body, arm_f);
+        thl_line(st, "}");
+    }
+}
+
+fn thl_after(inout st: THl, mb: int, stop: int, lh: int, lm: int, lc: int) -> int {
+    if mb < 0 || !st.reach[mb] { return 0 - 1; }
+    if mb == stop || mb == lh || mb == lm || mb == lc { return 0 - 1; }
+    return mb;
+}
+
+fn thl_ret_zero(inout st: THl, inout m: TMod) {
+    if tir_ty_kind(m, st.fret) == TTY_VOID {
+        thl_line(st, "return;");
+    } else {
+        thl_line(st, "return ((" + thl_ty(st, m, st.fret) + ")0);");
+    }
+}
+
+fn thl_loop(inout st: THl, inout m: TMod, h: int) {
+    thl_enter(st);
+    let lm: int = m.blks[h].merge;
+    let lc: int = m.blks[h].cont;
+    thl_line(st, "for (;;)");
+    thl_line(st, "{");
+    st.ind = st.ind + 1;
+    thl_block_body(st, m, h);
+    let term: int = m.blks[h].last;
+    let top: int = m.insts[term].op;
+    if top == TOP_BR {
+        let nb: int = thl_edge(st, m, h, m.insts[term].a, 0 - 1, h, lm, lc, true);
+        if nb >= 0 { thl_chain(st, m, nb, 0 - 1, h, lm, lc, true); }
+    } else {
+        if top != TOP_BR_COND { tir_bug("loop header ends in " + tir_op_name(top)); }
+        let c: string = thl_ex(st, m, tir_opnd(m, term, 0));
+        let x: int = m.insts[term].a;
+        let y: int = m.insts[term].b;
+        let jx: bool = thl_jump(x, h, lm, lc);
+        let jy: bool = thl_jump(y, h, lm, lc);
+        if jx && jy {
+            let at: string = thl_arm(st, m, h, x, 0 - 1, h, lm, lc, true);
+            let af: string = thl_arm(st, m, h, y, 0 - 1, h, lm, lc, true);
+            thl_if(st, c, at, af);
+        } else {
+            if jy {
+                let af2: string = thl_arm(st, m, h, y, 0 - 1, h, lm, lc, false);
+                thl_if(st, c, "", af2);
+                let nb2: int = thl_edge(st, m, h, x, 0 - 1, h, lm, lc, true);
+                if nb2 >= 0 { thl_chain(st, m, nb2, 0 - 1, h, lm, lc, true); }
+            } else {
+                if !jx { tir_bug("loop header br_cond reaches neither its merge nor its continue target"); }
+                let at2: string = thl_arm(st, m, h, x, 0 - 1, h, lm, lc, false);
+                thl_if(st, c, at2, "");
+                let nb3: int = thl_edge(st, m, h, y, 0 - 1, h, lm, lc, true);
+                if nb3 >= 0 { thl_chain(st, m, nb3, 0 - 1, h, lm, lc, true); }
+            }
+        }
+    }
+    st.ind = st.ind - 1;
+    thl_line(st, "}");
+    thl_leave(st);
+}
+
+fn thl_chain(inout st: THl, inout m: TMod, b0: int, stop: int, lh: int, lm: int, lc: int, tail: bool) {
+    thl_enter(st);
+    let b: int = b0;
+    let steps: int = 0;
+    while b >= 0 {
+        steps = steps + 1;
+        if steps > m.blks.len() + 1 { tir_bug("control flow cycles without a loop header"); }
+        if m.blks[b].hdr == THDR_LOOP {
+            thl_loop(st, m, b);
+            b = thl_after(st, m.blks[b].merge, stop, lh, lm, lc);
+            continue;
+        }
+        thl_block_body(st, m, b);
+        let term: int = m.blks[b].last;
+        let top: int = m.insts[term].op;
+        if top == TOP_RET {
+            if tir_nops(m, term) > 0 {
+                thl_line(st, "return " + thl_ex(st, m, tir_opnd(m, term, 0)) + ";");
+            } else {
+                if !(st.depth == 1 && stop < 0 && lh < 0) { thl_line(st, "return;"); }
+            }
+            b = 0 - 1;
+            continue;
+        }
+        if top == TOP_UNREACHABLE {
+            thl_ret_zero(st, m);
+            b = 0 - 1;
+            continue;
+        }
+        if top == TOP_BR {
+            b = thl_edge(st, m, b, m.insts[term].a, stop, lh, lm, lc, tail);
+            continue;
+        }
+        if top == TOP_SWITCH {
+            thl_switch(st, m, b, term, lh, lm, lc, tail);
+            b = thl_after(st, m.blks[b].merge, stop, lh, lm, lc);
+            continue;
+        }
+        let c: string = thl_ex(st, m, tir_opnd(m, term, 0));
+        let x: int = m.insts[term].a;
+        let y: int = m.insts[term].b;
+        if m.blks[b].hdr == THDR_SELECTION {
+            let mb: int = m.blks[b].merge;
+            let tail_arm: bool = tail && (mb == lc || mb == lh);
+            let at: string = thl_arm(st, m, b, x, mb, lh, lm, lc, tail_arm);
+            let af: string = thl_arm(st, m, b, y, mb, lh, lm, lc, tail_arm);
+            thl_if(st, c, at, af);
+            b = thl_after(st, mb, stop, lh, lm, lc);
+            continue;
+        }
+        if x == y {
+            b = thl_edge(st, m, b, x, stop, lh, lm, lc, tail);
+            continue;
+        }
+        let jx: bool = thl_jump(x, lh, lm, lc);
+        let jy: bool = thl_jump(y, lh, lm, lc);
+        if jx && jy {
+            let at2: string = thl_arm(st, m, b, x, stop, lh, lm, lc, tail);
+            let af2: string = thl_arm(st, m, b, y, stop, lh, lm, lc, tail);
+            thl_if(st, c, at2, af2);
+            b = 0 - 1;
+            continue;
+        }
+        if jx {
+            let at3: string = thl_arm(st, m, b, x, stop, lh, lm, lc, false);
+            thl_if(st, c, at3, "");
+            b = thl_edge(st, m, b, y, stop, lh, lm, lc, tail);
+            continue;
+        }
+        if jy {
+            let af3: string = thl_arm(st, m, b, y, stop, lh, lm, lc, false);
+            thl_if(st, c, "", af3);
+            b = thl_edge(st, m, b, x, stop, lh, lm, lc, tail);
+            continue;
+        }
+        tir_bug("br_cond outside a header that neither breaks nor continues");
+    }
+    thl_leave(st);
+}
+
+fn thl_switch_breaks_loop(inout st: THl, inout m: TMod, inout ss: vec<int>, mb: int, lh: int, lm: int, lc: int) -> bool {
+    if lm < 0 { return false; }
+    let seen: vec<bool> = thl_bools(m.blks.len());
+    let work: vec<int> = vec_new();
+    let k: int = 0;
+    while k < ss.len() {
+        if ss[k] == lm { return true; }
+        if ss[k] != mb && ss[k] != lh && !seen[ss[k]] {
+            seen[ss[k]] = true;
+            work.push(ss[k]);
+        }
+        k = k + 1;
+    }
+    let wi: int = 0;
+    while wi < work.len() {
+        let x: int = work[wi];
+        wi = wi + 1;
+        let xs: vec<int> = tir_succs(m, x);
+        let j: int = 0;
+        while j < xs.len() {
+            let y: int = xs[j];
+            if y == lm { return true; }
+            if y >= 0 && y != mb && y != lh && !seen[y] && st.reach[y] {
+                seen[y] = true;
+                work.push(y);
+            }
+            j = j + 1;
+        }
+    }
+    return false;
+}
+
+fn thl_sw_inner(inout st: THl, lm: int) -> int {
+    let k: int = st.sw.len() - 3;
+    while k >= 0 {
+        if st.sw[k + 1] == lm { return k; }
+        k = k - 3;
+    }
+    return 0 - 1;
+}
+
+fn thl_switch_break(inout st: THl, x: int, lm: int) -> bool {
+    let k: int = thl_sw_inner(st, lm);
+    if k < 0 { return false; }
+    if st.sw[k] == x { return true; }
+    let j: int = k - 3;
+    while j >= 0 {
+        if st.sw[j + 1] == lm && st.sw[j] == x { tir_bug("a branch leaves two switches at once"); }
+        j = j - 3;
+    }
+    return false;
+}
+
+fn thl_exit_loop(inout st: THl, lm: int) {
+    let k: int = thl_sw_inner(st, lm);
+    if k >= 0 {
+        if st.sw[k + 2] < 0 { tir_bug("a loop break inside a switch that has no ladder flag"); }
+        thl_line(st, thl_fresh(st, "yiri_ladder_" + int_to_str(st.sw[k + 2])) + " = true;");
+    }
+    thl_line(st, "break;");
+}
+
+fn thl_sw_pop(inout st: THl) {
+    let keep: vec<int> = vec_new();
+    let k: int = 0;
+    while k + 3 < st.sw.len() {
+        keep.push(st.sw[k]);
+        k = k + 1;
+    }
+    st.sw = keep;
+}
+
+fn thl_switch(inout st: THl, inout m: TMod, b: int, term: int, lh: int, lm: int, lc: int, tail: bool) {
+    thl_enter(st);
+    let mb: int = m.blks[b].merge;
+    let tail_arm: bool = tail && (mb == lc || mb == lh);
+    let ss: vec<int> = vec_new();
+    tir_switch_succs(m, term, ss);
+    let sv: int = tir_opnd(m, term, 0);
+    let svt: int = tir_val_ty(m, sv);
+    let sel: string = thl_ex(st, m, sv);
+    let dflt: int = m.insts[term].a;
+    let ladder: int = 0 - 1;
+    if thl_switch_breaks_loop(st, m, ss, mb, lh, lm, lc) {
+        ladder = st.bnum[b];
+        thl_line(st, "bool " + thl_fresh(st, "yiri_ladder_" + int_to_str(ladder)) + " = false;");
+    }
+    if sel.len() > 0 && sel.byte(0) == 40 && thl_wrapped(sel) {
+        thl_line(st, "switch " + sel);
+    } else {
+        thl_line(st, "switch (" + sel + ")");
+    }
+    thl_line(st, "{");
+    st.ind = st.ind + 1;
+    st.sw.push(mb);
+    st.sw.push(lm);
+    st.sw.push(ladder);
+    let k: int = 0;
+    while k < ss.len() {
+        let x: int = ss[k];
+        let j: int = 0;
+        while j < tir_switch_n(m, term) {
+            if tir_switch_blk(m, term, j) == x { thl_line(st, "case " + thl_int_text(m, svt, tir_switch_lit(m, term, j)) + ":"); }
+            j = j + 1;
+        }
+        if x == dflt { thl_line(st, "default:"); }
+        thl_line(st, "{");
+        let arm: string = thl_arm(st, m, b, x, mb, lh, lm, lc, tail_arm);
+        str_push(st.body, arm);
+        st.ind = st.ind + 1;
+        thl_line(st, "break;");
+        st.ind = st.ind - 1;
+        thl_line(st, "}");
+        k = k + 1;
+    }
+    thl_sw_pop(st);
+    st.ind = st.ind - 1;
+    thl_line(st, "}");
+    if ladder >= 0 {
+        thl_line(st, "if (" + thl_fresh(st, "yiri_ladder_" + int_to_str(ladder)) + ")");
+        thl_line(st, "{");
+        st.ind = st.ind + 1;
+        thl_exit_loop(st, lm);
+        st.ind = st.ind - 1;
+        thl_line(st, "}");
+    }
+    thl_leave(st);
+}
+
+fn thl_input_semantic(bi: int) -> string {
+    if bi == TBI_GLOBAL_INVOCATION_ID { return "SV_DispatchThreadID"; }
+    if bi == TBI_WORKGROUP_ID { return "SV_GroupID"; }
+    if bi == TBI_LOCAL_INVOCATION_ID { return "SV_GroupThreadID"; }
+    if bi == TBI_LOCAL_INVOCATION_INDEX { return "SV_GroupIndex"; }
+    tir_bug("builtin input " + int_to_str(bi) + " has no HLSL semantic");
+    return "";
+}
+
+fn thl_is_input(inout m: TMod, g: int) -> bool {
+    return m.insts[g].op == TOP_GLOBAL && tir_ty_sc(m, m.insts[g].ty) == TSC_INPUT;
+}
+
+fn thl_signature(inout st: THl, inout m: TMod, f: int) -> string {
+    let ps: string = "";
+    let p: int = 0;
+    while p < m.fns[f].np {
+        let pv: int = m.fns[f].p0 + p;
+        if st.rqoff[pv] {
+            p = p + 1;
+            continue;
+        }
+        if ps != "" { str_push(ps, ", "); }
+        let pt: int = m.insts[pv].ty;
+        if tir_ty_kind(m, pt) == TTY_PTR {
+            str_push(ps, "inout " + thl_decl(st, m, tir_ty_elem(m, pt), st.vname[pv]));
+        } else {
+            str_push(ps, thl_decl(st, m, pt, st.vname[pv]));
+        }
+        p = p + 1;
+    }
+    return thl_ty(st, m, m.fns[f].ret) + " " + st.fname[f] + "(" + ps + ")";
+}
+
+fn thl_name_locals(inout st: THl, inout m: TMod, f: int) {
+    st.taken = st.gtaken;
+    let p: int = 0;
+    while p < m.fns[f].np {
+        let pv: int = m.fns[f].p0 + p;
+        st.vname[pv] = thl_take(st, m.insts[pv].name, "p" + int_to_str(p));
+        p = p + 1;
+    }
+    let b: int = m.fns[f].bfirst;
+    while b >= 0 {
+        if st.reach[b] {
+            let x: int = m.blks[b].first;
+            while x >= 0 {
+                if m.insts[x].op == TOP_VAR {
+                    let base: string = m.insts[x].name;
+                    if base == "" { base = "_" + int_to_str(st.num[x]); }
+                    st.vname[x] = thl_take(st, base, base + "_" + int_to_str(st.num[x]));
+                }
+                x = m.insts[x].next;
+            }
+        }
+        b = m.blks[b].next;
+    }
+    b = m.fns[f].bfirst;
+    while b >= 0 {
+        if st.reach[b] {
+            let x2: int = m.blks[b].first;
+            while x2 >= 0 {
+                if thl_materialized(st, m, x2) {
+                    let nm: string = "_" + int_to_str(st.num[x2]);
+                    st.vname[x2] = thl_take(st, nm, nm);
+                    st.loc[x2] = m.insts[x2].op != TOP_PHI && thl_text_local(st, m, x2, b, 0);
+                }
+                x2 = m.insts[x2].next;
+            }
+        }
+        b = m.blks[b].next;
+    }
+}
+
+fn thl_function(inout st: THl, inout m: TMod, f: int, inputs: vec<int>, entry: bool) -> string {
+    let c: TCfg = tir_cfg(m, f);
+    let b: int = m.fns[f].bfirst;
+    while b >= 0 {
+        st.reach[b] = tir_cfg_reachable(c, tir_cfg_local(m, c, b));
+        b = m.blks[b].next;
+    }
+    tir_number_fn(m, f, st.num, st.bnum, st.pos);
+    thl_collect_uses(st, m, f);
+    b = m.fns[f].bfirst;
+    while b >= 0 {
+        if st.reach[b] { thl_decide_inline(st, m, b); }
+        b = m.blks[b].next;
+    }
+    thl_name_locals(st, m, f);
+    st.fret = m.fns[f].ret;
+    st.body = "";
+    st.ind = 1;
+    b = m.fns[f].bfirst;
+    while b >= 0 {
+        if st.reach[b] {
+            let x: int = m.blks[b].first;
+            while x >= 0 {
+                if m.insts[x].op == TOP_VAR && !st.rqoff[x] {
+                    thl_mark_ty(st, m, tir_ty_elem(m, m.insts[x].ty));
+                    let vinit: string = "";
+                    let vt: int = tir_ty_elem(m, m.insts[x].ty);
+                    if thy_zero_init(m, vt) { vinit = " = (" + st.sname[vt] + ")0"; }
+                    thl_line(st, thl_decl(st, m, vt, st.vname[x]) + vinit + ";");
+                }
+                x = m.insts[x].next;
+            }
+        }
+        b = m.blks[b].next;
+    }
+    b = m.fns[f].bfirst;
+    while b >= 0 {
+        if st.reach[b] {
+            let x2: int = m.blks[b].first;
+            while x2 >= 0 {
+                if tir_has_result(m, x2) { thl_mark_ty(st, m, m.insts[x2].ty); }
+                if thl_materialized(st, m, x2) && !st.loc[x2] {
+                    thl_line(st, thl_vdecl(st, m, x2) + ";");
+                }
+                x2 = m.insts[x2].next;
+            }
+        }
+        b = m.blks[b].next;
+    }
+    let k: int = 0;
+    while k < inputs.len() {
+        let g: int = inputs[k];
+        thl_line(st, st.vname[g] + " = yiri_sv_" + m.insts[g].name + ";");
+        k = k + 1;
+    }
+    st.depth = 0;
+    thl_chain(st, m, m.fns[f].bfirst, 0 - 1, 0 - 1, 0 - 1, 0 - 1, false);
+    let head: string = "";
+    if entry {
+        str_push(head, thl_entry_attrs(m, f));
+        let ps: string = "";
+        k = 0;
+        while k < inputs.len() {
+            if k > 0 { str_push(ps, ", "); }
+            let g2: int = inputs[k];
+            str_push(ps, thl_ty(st, m, tir_ty_elem(m, m.insts[g2].ty)) + " yiri_sv_" + m.insts[g2].name + " : " + thl_input_semantic(m.insts[g2].c));
+            k = k + 1;
+        }
+        str_push(head, "void " + st.fname[f] + "(" + ps + ")\n");
+    } else {
+        str_push(head, thl_signature(st, m, f) + "\n");
+    }
+    return head + "{\n" + st.body + "}\n";
+}
+
+fn thl_entry_attrs(inout m: TMod, f: int) -> string {
+    return "[shader(\"compute\")]\n[numthreads(" + int_to_str(m.fns[f].lx) + ", " + int_to_str(m.fns[f].ly) + ", " + int_to_str(m.fns[f].lz) + ")]\n";
+}
+
+struct ThlUse {
+    globs: vec<vec<int>>,
+    calls: vec<vec<int>>,
+}
+
+fn thl_uses(inout m: TMod) -> ThlUse {
+    let globs: vec<vec<int>> = vec_new();
+    let calls: vec<vec<int>> = vec_new();
+    let f: int = 0;
+    while f < m.fns.len() {
+        let gs: vec<int> = vec_new();
+        let cs: vec<int> = vec_new();
+        let b: int = m.fns[f].bfirst;
+        while b >= 0 {
+            let x: int = m.blks[b].first;
+            while x >= 0 {
+                let step: int = 1;
+                if m.insts[x].op == TOP_PHI { step = 2; }
+                let k: int = 0;
+                while k < m.insts[x].on {
+                    let v: int = m.ops[m.insts[x].o0 + k];
+                    if v >= 0 && v < m.insts.len() && m.insts[v].op == TOP_GLOBAL { gs.push(v); }
+                    k = k + step;
+                }
+                if m.insts[x].op == TOP_CALL { cs.push(m.insts[x].a); }
+                x = m.insts[x].next;
+            }
+            b = m.blks[b].next;
+        }
+        globs.push(gs);
+        calls.push(cs);
+        f = f + 1;
+    }
+    return ThlUse(globs, calls);
+}
+
+fn thl_reach(inout u: ThlUse, f: int, inout mark: vec<bool>) {
+    if mark[f] { return; }
+    mark[f] = true;
+    let k: int = 0;
+    while k < u.calls[f].len() {
+        thl_reach(u, u.calls[f][k], mark);
+        k = k + 1;
+    }
+}
+
+fn thl_globals_of(inout m: TMod, inout u: ThlUse, inout fmark: vec<bool>) -> vec<int> {
+    let gmark: vec<bool> = thl_bools(m.insts.len());
+    let f: int = 0;
+    while f < m.fns.len() {
+        if fmark[f] {
+            let k: int = 0;
+            while k < u.globs[f].len() {
+                gmark[u.globs[f][k]] = true;
+                k = k + 1;
+            }
+        }
+        f = f + 1;
+    }
+    let out: vec<int> = vec_new();
+    let i: int = 0;
+    while i < m.globals.len() {
+        if gmark[m.globals[i]] { out.push(m.globals[i]); }
+        i = i + 1;
+    }
+    return out;
+}
+
+fn thl_reg_class(inout m: TMod, res: int) -> string {
+    let k: int = tir_ty_kind(m, res);
+    if k == TTY_TEX2D || k == TTY_ACCEL { return "t"; }
+    if k == TTY_TEX3D { return "t"; }
+    if k == TTY_CONSTANT { return "b"; }
+    if k == TTY_PUSH { return "b"; }
+    if k == TTY_SAMPLER { return "s"; }
+    return "u";
+}
+
+fn thl_push_sname(inout st: THl, s: int) -> string {
+    return "yiri_push_" + st.sname[s];
+}
+
+fn thl_push_align(inout m: TMod, t: int) -> int {
+    let n: int = tir_ty_ncomp(m, t);
+    if n == 2 { return 8; }
+    if n >= 3 { return 16; }
+    return 4;
+}
+
+fn thl_push_pad_name(inout m: TMod, s: int, k: int) -> string {
+    let n: string = "yiri_pad" + int_to_str(k);
+    let again: bool = true;
+    while again {
+        again = false;
+        let i: int = 0;
+        while i < tir_ty_nfields(m, s) {
+            if tir_ty_field_name(m, s, i) == n { again = true; }
+            i = i + 1;
+        }
+        if again { n = n + "_"; }
+    }
+    return n;
+}
+
+fn thl_push_struct(inout st: THl, inout m: TMod, s: int) -> string {
+    let o: string = "struct " + thl_push_sname(st, s) + "\n{\n";
+    let off: int = 0;
+    let pad: int = 0;
+    let i: int = 0;
+    while i < tir_ty_nfields(m, s) {
+        let ft: int = tir_ty_field(m, s, i);
+        let al: int = thl_push_align(m, ft);
+        let at: int = (off + al - 1) / al * al;
+        while off < at {
+            str_push(o, "    uint " + thl_push_pad_name(m, s, pad) + ";\n");
+            pad = pad + 1;
+            off = off + 4;
+        }
+        str_push(o, "    " + thl_decl(st, m, ft, thl_field(m, s, i)) + ";\n");
+        off = off + 4 * tir_ty_ncomp(m, ft);
+        i = i + 1;
+    }
+    str_push(o, "};\n\n");
+    return o;
+}
+
+fn thl_push_structs(inout st: THl, inout m: TMod, inout gl: vec<int>) -> string {
+    let out: string = "";
+    let done: vec<bool> = thl_bools(m.tys.len());
+    let k: int = 0;
+    while k < gl.len() {
+        let res: int = tir_ty_elem(m, m.insts[gl[k]].ty);
+        if tir_ty_kind(m, res) == TTY_PUSH && !done[res] {
+            done[res] = true;
+            str_push(out, thl_push_struct(st, m, tir_ty_elem(m, res)));
+        }
+        k = k + 1;
+    }
+    return out;
+}
+
+fn thl_push_names(inout st: THl, inout m: TMod, inout gl: vec<int>) {
+    let k: int = 0;
+    while k < gl.len() {
+        let res: int = tir_ty_elem(m, m.insts[gl[k]].ty);
+        if tir_ty_kind(m, res) == TTY_PUSH { thl_gtake(st, thl_push_sname(st, tir_ty_elem(m, res))); }
+        k = k + 1;
+    }
+}
+
+fn thl_emit_struct(inout st: THl, inout m: TMod, t: int, inout done: vec<bool>, inout out: string) {
+    if done[t] { return; }
+    done[t] = true;
+    let i: int = 0;
+    while i < tir_ty_nfields(m, t) {
+        let ft: int = tir_ty_field(m, t, i);
+        let cur: int = ft;
+        while tir_ty_kind(m, cur) == TTY_ARRAY { cur = tir_ty_elem(m, cur); }
+        if tir_ty_kind(m, cur) == TTY_STRUCT { thl_emit_struct(st, m, cur, done, out); }
+        i = i + 1;
+    }
+    if m.tys[t].a == TBS_RAY { return; }
+    str_push(out, "struct " + st.sname[t] + "\n{\n");
+    let decls: vec<string> = vec_new();
+    i = 0;
+    while i < tir_ty_nfields(m, t) {
+        decls.push("    " + thl_decl(st, m, tir_ty_field(m, t, i), thl_field(m, t, i)) + ";\n");
+        i = i + 1;
+    }
+    str_push(out, thy_struct_fields(m, t, decls));
+    str_push(out, "};\n\n");
+}
+
+fn thl_emit_mk(inout st: THl, inout m: TMod, t: int, inout out: string) {
+    let ps: string = "";
+    let body: string = "";
+    let i: int = 0;
+    while i < tir_ty_nfields(m, t) {
+        if i > 0 { str_push(ps, ", "); }
+        str_push(ps, thl_decl(st, m, tir_ty_field(m, t, i), "a" + int_to_str(i)));
+        str_push(body, "    r." + thl_field(m, t, i) + " = a" + int_to_str(i) + ";\n");
+        i = i + 1;
+    }
+    let rinit: string = "";
+    if thy_zero_init(m, t) { rinit = " = (" + st.sname[t] + ")0"; }
+    str_push(out, st.sname[t] + " yiri_make_" + st.sname[t] + "(" + ps + ")\n{\n    " + st.sname[t] + " r" + rinit + ";\n" + body + "    return r;\n}\n\n");
+}
+
+fn thl_lower(inout m: TMod, only: int, ename: string) -> string {
+    let st: THl = thl_state(m);
+    let u: ThlUse = thl_uses(m);
+    let f: int = 0;
+    if only < 0 {
+        while f < m.fns.len() {
+            st.emit_fn[f] = true;
+            f = f + 1;
+        }
+    } else {
+        thl_reach(u, only, st.emit_fn);
+    }
+    let proto: vec<bool> = thl_bools(m.fns.len());
+    let k: int = 0;
+    f = 0;
+    while f < m.fns.len() {
+        if !m.fns[f].kernel { proto[f] = true; }
+        k = 0;
+        while st.emit_fn[f] && k < u.calls[f].len() {
+            proto[u.calls[f][k]] = true;
+            k = k + 1;
+        }
+        f = f + 1;
+    }
+    let gl: vec<int> = thl_globals_of(m, u, st.emit_fn);
+    f = 0;
+    while f < m.fns.len() {
+        if m.fns[f].kernel {
+            st.fname[f] = m.fns[f].name;
+            if f == only { st.fname[f] = ename; }
+            thl_gtake(st, st.fname[f]);
+            if f != only && proto[f] && thl_reserved_fn(m.fns[f].name) {
+                st.fname[f] = thl_kernel_alt(m, m.fns[f].name);
+                thl_gtake(st, st.fname[f]);
+            }
+        }
+        f = f + 1;
+    }
+    thl_gtake(st, "RayDesc");
+    thl_gtake(st, "YiriHit");
+    thl_gtake(st, "yiri_make_RayDesc");
+    thl_gtake(st, "yiri_make_YiriHit");
+    k = 0;
+    while k < gl.len() {
+        let g: int = gl[k];
+        if thl_is_input(m, g) {
+            st.vname[g] = "yiri_in_" + m.insts[g].name;
+            thl_gtake(st, st.vname[g]);
+            thl_gtake(st, "yiri_sv_" + m.insts[g].name);
+        }
+        thl_mark_ty(st, m, tir_ty_elem(m, m.insts[g].ty));
+        k = k + 1;
+    }
+    let karr: vec<int> = thl_arr_consts(st, m);
+    let push_el: vec<bool> = thl_bools(m.tys.len());
+    k = 0;
+    while k < gl.len() {
+        let res: int = tir_ty_elem(m, m.insts[gl[k]].ty);
+        if tir_ty_kind(m, res) == TTY_PUSH { push_el[tir_ty_elem(m, res)] = true; }
+        k = k + 1;
+    }
+    let t: int = 0;
+    let pass: int = 0;
+    while pass < 2 {
+        t = 0;
+        while t < m.tys.len() {
+            if tir_ty_kind(m, t) == TTY_STRUCT {
+                if m.tys[t].a == TBS_RAY {
+                    st.sname[t] = "RayDesc";
+                } else {
+                    if m.tys[t].a == TBS_HIT {
+                        st.sname[t] = "YiriHit";
+                    } else {
+                        let rs: bool = thl_reserved_struct(m.tys[t].name);
+                        if pass == 0 && !rs { st.sname[t] = thl_sname(st, m.tys[t].name, push_el[t]); }
+                        if pass == 1 && rs { st.sname[t] = thl_sname(st, m.tys[t].name + "_yiri", push_el[t]); }
+                    }
+                }
+            }
+            t = t + 1;
+        }
+        f = 0;
+        while f < m.fns.len() {
+            if !m.fns[f].kernel {
+                let rf: bool = thl_reserved_fn(m.fns[f].name);
+                if pass == 0 && !rf { st.fname[f] = thl_gname(st, m.fns[f].name); }
+                if pass == 1 && rf { st.fname[f] = thl_gname(st, m.fns[f].name + "_yiri"); }
+            }
+            f = f + 1;
+        }
+        k = 0;
+        while k < gl.len() {
+            let g: int = gl[k];
+            if !thl_is_input(m, g) {
+                let rg: bool = thl_reserved_top(m.insts[g].name);
+                if pass == 0 && !rg { st.vname[g] = thl_gname(st, m.insts[g].name); }
+                if pass == 1 && rg { st.vname[g] = thl_gname(st, m.insts[g].name + "_yiri"); }
+            }
+            k = k + 1;
+        }
+        pass = pass + 1;
+    }
+    thl_push_names(st, m, gl);
+    thl_rq_unused(st, m);
+    let protos: string = "";
+    let fns: string = "";
+    f = 0;
+    while f < m.fns.len() {
+        let is_entry: bool = m.fns[f].kernel && (only < 0 || f == only);
+        if st.emit_fn[f] {
+            let inputs: vec<int> = vec_new();
+            if is_entry {
+                let fm: vec<bool> = thl_bools(m.fns.len());
+                thl_reach(u, f, fm);
+                let kg: vec<int> = thl_globals_of(m, u, fm);
+                let j: int = 0;
+                while j < kg.len() {
+                    if thl_is_input(m, kg[j]) { inputs.push(kg[j]); }
+                    j = j + 1;
+                }
+            }
+            thl_mark_ty(st, m, m.fns[f].ret);
+            let p: int = 0;
+            while p < m.fns[f].np {
+                thl_mark_ty(st, m, m.insts[m.fns[f].p0 + p].ty);
+                p = p + 1;
+            }
+            let alt: bool = is_entry && f != only && st.fname[f] != m.fns[f].name;
+            let text: string = thl_function(st, m, f, inputs, is_entry && !alt);
+            if alt { str_push(text, "\n" + thl_entry_attrs(m, f) + "void " + m.fns[f].name + "()\n{\n    " + st.fname[f] + "();\n}\n"); }
+            if proto[f] { str_push(protos, thl_signature(st, m, f) + ";\n"); }
+            str_push(fns, text);
+            str_push(fns, "\n");
+        }
+        f = f + 1;
+    }
+    let kdecl: string = thl_arr_const_decls(st, m, karr);
+    let out: string = "// generated by yiric -- do not edit\n";
+    if only >= 0 { str_push(out, "// entry: " + m.fns[only].name + "\n"); }
+    str_push(out, "\n");
+    let done: vec<bool> = thl_bools(m.tys.len());
+    t = 0;
+    while t < m.tys.len() {
+        if tir_ty_kind(m, t) == TTY_STRUCT && (st.used_ty[t] || st.need_mk[t]) {
+            thl_emit_struct(st, m, t, done, out);
+        }
+        t = t + 1;
+    }
+    str_push(out, thl_push_structs(st, m, gl));
+    let decls: string = "";
+    let statics: string = "";
+    k = 0;
+    while k < gl.len() {
+        let g: int = gl[k];
+        let pt: int = m.insts[g].ty;
+        let sc: int = tir_ty_sc(m, pt);
+        let res: int = tir_ty_elem(m, pt);
+        if sc == TSC_INPUT {
+            str_push(statics, "static " + thl_decl(st, m, res, st.vname[g]) + ";\n");
+        } else {
+            if sc == TSC_PRIVATE {
+                str_push(statics, "static " + thl_decl(st, m, res, st.vname[g]) + ";\n");
+            } else {
+                if sc == TSC_WORKGROUP {
+                    str_push(statics, "groupshared " + thl_decl(st, m, res, st.vname[g]) + ";\n");
+                } else {
+                    let reg: string = "";
+                    if m.insts[g].b >= 0 { reg = " : register(" + thl_reg_class(m, res) + int_to_str(m.insts[g].b) + ")"; }
+                    str_push(decls, thl_ty(st, m, res) + " " + st.vname[g] + reg + ";\n");
+                }
+            }
+        }
+        k = k + 1;
+    }
+    if decls != "" { str_push(out, decls + "\n"); }
+    if statics != "" { str_push(out, statics + "\n"); }
+    t = 0;
+    while t < m.tys.len() {
+        if tir_ty_kind(m, t) == TTY_STRUCT && st.need_mk[t] { thl_emit_mk(st, m, t, out); }
+        t = t + 1;
+    }
+    if kdecl != "" { str_push(out, kdecl + "\n"); }
+    if protos != "" { str_push(out, protos + "\n"); }
+    str_push(out, fns);
+    return out;
+}
+
+fn hlsl_from_tir(inout m: TMod) -> string {
+    return thl_lower(m, 0 - 1, "");
+}
+
+fn hlsl_from_tir_entry(inout m: TMod, entry: string, inout name: string) -> string {
+    let f: int = tir_fn_find(m, entry);
+    if f < 0 || !m.fns[f].kernel {
+        tir_bug("no kernel `" + entry + "`");
+    }
+    name = entry;
+    if !thl_bad_entry(entry) {
+        let text: string = thl_lower(m, f, name);
+        if !thl_reserved(entry) || !hlsl_names(text, entry) { return text; }
+    }
+    name = thl_kernel_alt(m, entry);
+    return thl_lower(m, f, name);
+}
+
+fn thl_kernel_alt(inout m: TMod, n: string) -> string {
+    let r: string = n + "_yiri";
+    while tir_fn_find(m, r) >= 0 { r = r + "_"; }
+    return r;
+}
+
+fn hlsl_names(text: string, name: string) -> bool {
+    let is16: bool = thl_type16(name);
+    let n: int = 0;
+    let i: int = 0;
+    let word: int = 0 - 1;
+    while i <= text.len() {
+        let c: int = 0;
+        if i < text.len() { c = text.byte(i); }
+        if is_alnum(c) {
+            if word < 0 { word = i; }
+        } else {
+            if word >= 0 && (word == 0 || text.byte(word - 1) != 46) {
+                let w: string = text.slice(word, i);
+                if w == name || (is16 && thl_type16(w)) { n = n + 1; }
+            }
+            word = 0 - 1;
+            if c == 47 && i + 1 < text.len() && text.byte(i + 1) == 47 {
+                while i < text.len() && text.byte(i) != 10 { i = i + 1; }
+            }
+        }
+        i = i + 1;
+    }
+    return n > 1;
+}
+
+fn thl_rq_unused(inout st: THl, inout m: TMod) {
+    let any: bool = false;
+    let v: int = 0;
+    while v < m.insts.len() {
+        if (m.insts[v].op == TOP_VAR || m.insts[v].op == TOP_PARAM) && tir_ty_kind(m, tir_ty_elem(m, m.insts[v].ty)) == TTY_RAY_QUERY {
+            st.rqoff[v] = true;
+            any = true;
+        }
+        v = v + 1;
+    }
+    let live: vec<bool> = thl_bools(m.blks.len());
+    let f: int = 0;
+    while any && f < m.fns.len() {
+        if st.emit_fn[f] {
+            let c: TCfg = tir_cfg(m, f);
+            let k: int = 0;
+            while k < c.nb {
+                live[c.bl[k]] = tir_cfg_reachable(c, k);
+                k = k + 1;
+            }
+        }
+        f = f + 1;
+    }
+    while any {
+        any = false;
+        let b: int = 0;
+        while b < live.len() {
+            let x: int = 0 - 1;
+            if live[b] { x = m.blks[b].first; }
+            while x >= 0 {
+                let k: int = 0;
+                while k < m.insts[x].on && m.insts[x].op != TOP_PHI {
+                    let q: int = tir_opnd(m, x, k);
+                    if q >= 0 && st.rqoff[q] && !(m.insts[x].op == TOP_CALL && st.rqoff[m.fns[m.insts[x].a].p0 + k]) {
+                        st.rqoff[q] = false;
+                        any = true;
+                    }
+                    k = k + 1;
+                }
+                x = m.insts[x].next;
+            }
+            b = b + 1;
+        }
+    }
+}
+
+fn thl_arr_const_name(v: int) -> string {
+    return "yiri_k" + int_to_str(v);
+}
+
+fn thl_arr_mark(inout m: TMod, v: int, inout seen: vec<bool>) {
+    if v < 0 || v >= m.insts.len() || seen[v] { return; }
+    let op: int = m.insts[v].op;
+    if op != TOP_CONST_COMPOSITE && op != TOP_CONST_NULL && op != TOP_UNDEF { return; }
+    seen[v] = true;
+    if op == TOP_CONST_COMPOSITE {
+        let k: int = 0;
+        while k < m.insts[v].on {
+            thl_arr_mark(m, m.ops[m.insts[v].o0 + k], seen);
+            k = k + 1;
+        }
+    }
+}
+
+fn thl_arr_consts(inout st: THl, inout m: TMod) -> vec<int> {
+    let seen: vec<bool> = thl_bools(m.insts.len());
+    let f: int = 0;
+    while f < m.fns.len() {
+        if st.emit_fn[f] {
+            let b: int = m.fns[f].bfirst;
+            while b >= 0 {
+                let x: int = m.blks[b].first;
+                while x >= 0 {
+                    let step: int = 1;
+                    if m.insts[x].op == TOP_PHI { step = 2; }
+                    let k: int = 0;
+                    while k < m.insts[x].on {
+                        thl_arr_mark(m, m.ops[m.insts[x].o0 + k], seen);
+                        k = k + step;
+                    }
+                    x = m.insts[x].next;
+                }
+                b = m.blks[b].next;
+            }
+        }
+        f = f + 1;
+    }
+    let out: vec<int> = vec_new();
+    let v: int = 0;
+    while v < m.insts.len() {
+        if seen[v] && tir_ty_kind(m, m.insts[v].ty) == TTY_ARRAY {
+            out.push(v);
+            thl_gtake(st, thl_arr_const_name(v));
+        }
+        v = v + 1;
+    }
+    return out;
+}
+
+fn thl_arr_const_decls(inout st: THl, inout m: TMod, ids: vec<int>) -> string {
+    let o: string = "";
+    let i: int = 0;
+    while i < ids.len() {
+        let v: int = ids[i];
+        let t: int = m.insts[v].ty;
+        let el: int = tir_ty_elem(m, t);
+        thl_mark_ty(st, m, t);
+        let parts: string = "";
+        let k: int = 0;
+        while k < tir_ty_len(m, t) {
+            if k > 0 { str_push(parts, ", "); }
+            if m.insts[v].op == TOP_CONST_COMPOSITE && k < m.insts[v].on {
+                str_push(parts, thl_lit(st, m, m.ops[m.insts[v].o0 + k]));
+            } else {
+                if tir_ty_kind(m, el) == TTY_STRUCT { st.used_ty[el] = true; }
+                str_push(parts, "((" + thl_ty(st, m, el) + ")0)");
+            }
+            k = k + 1;
+        }
+        str_push(o, "static const " + thl_decl(st, m, t, thl_arr_const_name(v)) + " = { " + parts + " };\n");
+        i = i + 1;
+    }
+    return o;
+}

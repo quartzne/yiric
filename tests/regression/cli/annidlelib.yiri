@@ -1,0 +1,2 @@
+@uniform
+fn lib_one() -> uint { return 1u; }

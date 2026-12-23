@@ -1,0 +1,143 @@
+module hlsl_new;
+
+import util;
+import parser;
+import sema;
+import tir;
+import tir_verify;
+import tir_build;
+import tir_hlsl;
+import tir_opt;
+import tir_wave;
+import low_diag;
+import lower;
+
+fn hlsl_has(s: string, sub: string) -> bool {
+    if sub.len() == 0 { return true; }
+    let i: int = 0;
+    while i + sub.len() <= s.len() {
+        if s.byte(i) == sub.byte(0) && s.slice(i, i + sub.len()) == sub { return true; }
+        i = i + 1;
+    }
+    return false;
+}
+
+fn hlsl_join(dir: string, name: string) -> string {
+    if dir == "" { return name; }
+    let last: int = dir.byte(dir.len() - 1);
+    if last == 47 || last == 92 { return dir + name; }
+    if hlsl_has(dir, "\\") { return dir + "\\" + name; }
+    return dir + "/" + name;
+}
+
+fn hlsl_path_find(exe: string) -> string {
+    let path: string = env_get("PATH");
+    let dirs: vec<string> = dir_list_split(path, !hlsl_has(path, ";"), env_get("OS") == "Windows_NT");
+    let i: int = 0;
+    while i < dirs.len() {
+        let d: string = dirs[i];
+        if d.len() >= 2 && d.byte(0) == 34 && d.byte(d.len() - 1) == 34 { d = d.slice(1, d.len() - 1); }
+        if d != "" {
+            let c1: string = hlsl_join(d, exe + ".exe");
+            if file_exists(c1) { return c1; }
+            let c2: string = hlsl_join(d, exe);
+            if file_exists(c2) { return c2; }
+        }
+        i = i + 1;
+    }
+    return "";
+}
+
+fn hlsl_dxc_exe() -> string {
+    let e: string = env_get("YIRI_DXC");
+    if e != "" { return e; }
+    let p: string = hlsl_path_find("dxc");
+    if p != "" { return p; }
+    let sdk: string = env_get("VULKAN_SDK");
+    if sdk != "" {
+        let c1: string = hlsl_join(hlsl_join(sdk, "Bin"), "dxc.exe");
+        if file_exists(c1) { return c1; }
+        let c2: string = hlsl_join(hlsl_join(sdk, "bin"), "dxc");
+        if file_exists(c2) { return c2; }
+    }
+    return "";
+}
+
+fn hlsl_new_backend_w(inout x: LowCtx, inout u: Unit, ents: vec<string>, dir: string, stem: string, dxil: bool, show: bool, ocfg: TOptCfg, force_mega: bool, wcfg: TWCfg) -> int {
+    let m: TMod = tir_new();
+    let wman: string = "";
+    let ws: vec<LowDiag> = vec_new();
+    let errs: vec<LowDiag> = low_kernels(u, m, force_mega, wcfg, wman, ws);
+    if low_stop(x, u, errs, ws) { return 1; }
+    let hcfg: TOptCfg = ocfg;
+    if hcfg.level > 0 || hcfg.contract_off {
+        tir_opt_run(m, hcfg);
+        errs = low_verify(m, u, " after --opt " + int_to_str(hcfg.level));
+        ws.clear();
+        if low_stop(x, u, errs, ws) { return 1; }
+    }
+    if !dxil {
+        let text: string = hlsl_from_tir(m);
+        let bad: vec<LowDiag> = vec_new();
+        let bi: int = 0;
+        while bi < ents.len() {
+            let en: string = ents[bi];
+            bi = bi + 1;
+            if !thl_reserved(en) { continue; }
+            let ename: string = "";
+            hlsl_from_tir_entry(m, en, ename);
+            if ename != en || (thl_type16(en) && hlsl_names(text, en)) {
+                let it: int = sema_item_index(u, IT_FN, en);
+                low_put(bad, it, u.items[it].at, "", "error", "kernel `" + en + "` has the name of an HLSL builtin that its own HLSL uses, and the name of a kernel is the name of its HLSL entry; rename the kernel");
+            }
+        }
+        ws.clear();
+        if low_stop(x, u, bad, ws) { return 1; }
+        if show { print(text); }
+        let path: string = dir + "/" + stem + ".hlsl";
+        if !write_output(dir + "/" + stem + ".yiri.json", wman) { return 1; }
+        if !write_output(path, text) { return 1; }
+        eprint("yiric: wrote " + path + "\n");
+        return 0;
+    }
+    let dxc: string = hlsl_dxc_exe();
+    if dxc == "" {
+        eprint("yiric: --target dxil needs dxc: set YIRI_DXC, put dxc on PATH, or set VULKAN_SDK\n");
+        return 1;
+    }
+    if (hlsl_has(dxc, "/") || hlsl_has(dxc, "\\")) && !file_exists(dxc) {
+        eprint("yiric: dxc `" + dxc + "` does not exist (YIRI_DXC)\n");
+        return 1;
+    }
+    if !write_output(dir + "/" + stem + ".yiri.json", wman) { return 1; }
+    let ei: int = 0;
+    while ei < ents.len() {
+        let ename: string = "";
+        let etext: string = hlsl_from_tir_entry(m, ents[ei], ename);
+        if show { print(etext); }
+        let src: string = dir + "/" + stem + "." + ents[ei] + ".hlsl";
+        let bin: string = dir + "/" + stem + "." + ents[ei] + ".dxil";
+        if !write_output(src, etext) { return 1; }
+        let av: vec<string> = vec_new();
+        av.push(src);
+        av.push("-T");
+        av.push("cs_6_5");
+        av.push("-E");
+        av.push(ename);
+        av.push("-HV");
+        av.push("2021");
+        if hlsl_has(etext, "float16_t") { av.push("-enable-16bit-types"); }
+        av.push("-Fo");
+        av.push(bin);
+        let rc: int = run_argv(dxc, av);
+        remove_file(src);
+        if rc != 0 {
+            eprint("yiric: dxc failed for entry `" + ents[ei] + "` (" + dxc + ")\n");
+            remove_file(bin);
+            return 1;
+        }
+        eprint("yiric: wrote " + bin + "\n");
+        ei = ei + 1;
+    }
+    return 0;
+}

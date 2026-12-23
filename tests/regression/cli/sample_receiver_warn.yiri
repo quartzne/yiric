@@ -1,0 +1,16 @@
+resource rw: rwtexture2d<float4>;
+resource tex: texture2d<float4>;
+resource samp: sampler;
+resource buf: buffer<float4>;
+resource out_c: buffer<float4>;
+
+@kernel
+@numthreads(8, 8, 1)
+fn k(@dispatch_id d: uint3) {
+    let uv = float2(0.5, 0.5);
+    let a = rw.sample(samp, uv);
+    let b = tex.sample(buf, uv);
+    let c = tex.sample(uv);
+    let ok = tex.sample(samp, uv);
+    out_c[d.x] = a + b + c + ok;
+}

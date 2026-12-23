@@ -1,0 +1,10 @@
+resource source: texture2d<float4, rgba16_float>;
+resource flags: texture2d<uint, r16_uint>;
+resource output: buffer<float4>;
+@kernel
+@numthreads(8, 8, 1)
+fn texture_load(@dispatch_id tid: uint3) {
+    let value = source.load(int2(int(tid.x), int(tid.y)));
+    let tag = flags.load(uint2(tid.x, tid.y));
+    output[tid.y * 8u + tid.x] = value + float4(float(tag), 0.0, 0.0, 0.0);
+}

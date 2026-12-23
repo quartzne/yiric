@@ -1,0 +1,25 @@
+<yiri version="1.0">
+  <resource name="out_i"><type name="buffer"><type name="int" /></type></resource>
+  <comment text="an item that the reader does not know" />
+  <fn name="k" color="red">
+    <annotation name="kernel" />
+    <annotation name="numthreads"><arg kind="int" value="1" /><arg kind="int" value="1" /><arg kind="int" value="1" /></annotation>
+    <param name="d" inout="false"><annotation name="dispatch_id" /><type name="uint3" /></param>
+    <body>
+      <let name="i"><lit kind="int" value="0" /></let>
+      <do>
+        <body><if><cond><binary op="gt"><ident name="i" /><lit kind="int" value="2" /></binary></cond><then><break /></then><else><return /></else></if></body>
+      </do>
+      <for>
+        <init /><cond><lit kind="bool" value="true" /></cond>
+        <step><assign op="add"><target><ident name="i" /></target><value><lit kind="int" value="1" /></value></assign></step>
+        <body><assign op="add"><target><ident name="i" /></target><value><lit kind="int" value="4001" /></value></assign><break /></body>
+      </for>
+      <const name="z"><type name="int" /></const>
+      <let name="w"><type name="int" /><literal kind="int" value="1" /></let>
+      <exprstmt />
+      <assign op="add"><target><ident name="i" /></target><value><binary op="add"><ident name="z" /><ident name="w" /></binary></value></assign>
+      <assign op="assign"><target><index><ident name="out_i" /><lit kind="uint" value="0" /></index></target><value><ident name="i" /></value></assign>
+    </body>
+  </fn>
+</yiri>

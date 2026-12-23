@@ -1,0 +1,411 @@
+<yiri version="1.0">
+  <struct name="Tap">
+    <field name="off">
+      <type name="int2" />
+    </field>
+    <field name="w">
+      <type name="float" />
+    </field>
+  </struct>
+  <const name="B3">
+    <array type="float[5]">
+      <lit kind="float" value="0.0625" />
+      <lit kind="float" value="0.25" />
+      <lit kind="float" value="0.375" />
+      <lit kind="float" value="0.25" />
+      <lit kind="float" value="0.0625" />
+    </array>
+  </const>
+  <const name="TAPS">
+    <array type="Tap[3]">
+      <call callee="Tap">
+        <arg>
+          <call callee="int2">
+            <arg>
+              <unary op="neg">
+                <lit kind="int" value="1" />
+              </unary>
+            </arg>
+            <arg>
+              <lit kind="int" value="0" />
+            </arg>
+          </call>
+        </arg>
+        <arg>
+          <lit kind="float" value="0.25" />
+        </arg>
+      </call>
+      <call callee="Tap">
+        <arg>
+          <call callee="int2">
+            <arg>
+              <lit kind="int" value="0" />
+            </arg>
+            <arg>
+              <lit kind="int" value="0" />
+            </arg>
+          </call>
+        </arg>
+        <arg>
+          <lit kind="float" value="0.5" />
+        </arg>
+      </call>
+      <call callee="Tap">
+        <arg>
+          <call callee="int2">
+            <arg>
+              <lit kind="int" value="1" />
+            </arg>
+            <arg>
+              <lit kind="int" value="0" />
+            </arg>
+          </call>
+        </arg>
+        <arg>
+          <lit kind="float" value="0.25" />
+        </arg>
+      </call>
+    </array>
+  </const>
+  <const name="CROSS">
+    <array type="int2[4]">
+      <call callee="int2">
+        <arg>
+          <unary op="neg">
+            <lit kind="int" value="1" />
+          </unary>
+        </arg>
+        <arg>
+          <lit kind="int" value="0" />
+        </arg>
+      </call>
+      <call callee="int2">
+        <arg>
+          <lit kind="int" value="1" />
+        </arg>
+        <arg>
+          <lit kind="int" value="0" />
+        </arg>
+      </call>
+      <call callee="int2">
+        <arg>
+          <lit kind="int" value="0" />
+        </arg>
+        <arg>
+          <unary op="neg">
+            <lit kind="int" value="1" />
+          </unary>
+        </arg>
+      </call>
+      <call callee="int2">
+        <arg>
+          <lit kind="int" value="0" />
+        </arg>
+        <arg>
+          <lit kind="int" value="1" />
+        </arg>
+      </call>
+    </array>
+  </const>
+  <const name="STEP">
+    <lit kind="int" value="2" />
+  </const>
+  <const name="CENTER">
+    <lit kind="int" value="2" />
+  </const>
+  <resource name="img">
+    <type name="texture2d">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="dst">
+    <type name="rwtexture2d">
+      <type name="float4" />
+    </type>
+  </resource>
+  <fn name="b3_by_branch">
+    <param name="k" inout="false">
+      <type name="int" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <if>
+        <cond>
+          <binary op="or">
+            <binary op="eq">
+              <ident name="k" />
+              <lit kind="int" value="0" />
+            </binary>
+            <binary op="eq">
+              <ident name="k" />
+              <lit kind="int" value="4" />
+            </binary>
+          </binary>
+        </cond>
+        <then>
+          <return>
+            <lit kind="float" value="0.0625" />
+          </return>
+        </then>
+      </if>
+      <if>
+        <cond>
+          <binary op="or">
+            <binary op="eq">
+              <ident name="k" />
+              <lit kind="int" value="1" />
+            </binary>
+            <binary op="eq">
+              <ident name="k" />
+              <lit kind="int" value="3" />
+            </binary>
+          </binary>
+        </cond>
+        <then>
+          <return>
+            <lit kind="float" value="0.25" />
+          </return>
+        </then>
+      </if>
+      <return>
+        <lit kind="float" value="0.375" />
+      </return>
+    </body>
+  </fn>
+  <fn name="atrous">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="p">
+        <call callee="int2">
+          <arg>
+            <member name="xy">
+              <ident name="d" />
+            </member>
+          </arg>
+        </call>
+      </let>
+      <let name="acc">
+        <call callee="float4">
+          <arg>
+            <lit kind="float" value="0.0" />
+          </arg>
+          <arg>
+            <lit kind="float" value="0.0" />
+          </arg>
+          <arg>
+            <lit kind="float" value="0.0" />
+          </arg>
+          <arg>
+            <lit kind="float" value="0.0" />
+          </arg>
+        </call>
+      </let>
+      <for>
+        <init>
+          <let name="k">
+            <lit kind="int" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="k" />
+            <lit kind="int" value="5" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="k" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <let name="q">
+            <binary op="add">
+              <ident name="p" />
+              <call callee="int2">
+                <arg>
+                  <binary op="mul">
+                    <binary op="sub">
+                      <ident name="k" />
+                      <lit kind="int" value="2" />
+                    </binary>
+                    <ident name="STEP" />
+                  </binary>
+                </arg>
+                <arg>
+                  <lit kind="int" value="0" />
+                </arg>
+              </call>
+            </binary>
+          </let>
+          <assign op="add">
+            <target>
+              <ident name="acc" />
+            </target>
+            <value>
+              <binary op="mul">
+                <method name="load">
+                  <recv>
+                    <ident name="img" />
+                  </recv>
+                  <arg>
+                    <ident name="q" />
+                  </arg>
+                </method>
+                <index>
+                  <ident name="B3" />
+                  <ident name="k" />
+                </index>
+              </binary>
+            </value>
+          </assign>
+        </body>
+      </for>
+      <let name="t">
+        <index>
+          <ident name="TAPS" />
+          <binary op="mod">
+            <member name="x">
+              <ident name="d" />
+            </member>
+            <lit kind="uint" value="3" />
+          </binary>
+        </index>
+      </let>
+      <assign op="add">
+        <target>
+          <ident name="acc" />
+        </target>
+        <value>
+          <binary op="mul">
+            <method name="load">
+              <recv>
+                <ident name="img" />
+              </recv>
+              <arg>
+                <binary op="add">
+                  <ident name="p" />
+                  <member name="off">
+                    <ident name="t" />
+                  </member>
+                </binary>
+              </arg>
+            </method>
+            <member name="w">
+              <ident name="t" />
+            </member>
+          </binary>
+        </value>
+      </assign>
+      <assign op="add">
+        <target>
+          <ident name="acc" />
+        </target>
+        <value>
+          <binary op="mul">
+            <method name="load">
+              <recv>
+                <ident name="img" />
+              </recv>
+              <arg>
+                <binary op="add">
+                  <ident name="p" />
+                  <index>
+                    <ident name="CROSS" />
+                    <binary op="mod">
+                      <member name="y">
+                        <ident name="d" />
+                      </member>
+                      <lit kind="uint" value="4" />
+                    </binary>
+                  </index>
+                </binary>
+              </arg>
+            </method>
+            <member name="w">
+              <index>
+                <ident name="TAPS" />
+                <lit kind="int" value="1" />
+              </index>
+            </member>
+          </binary>
+        </value>
+      </assign>
+      <let name="k2">
+        <call callee="int">
+          <arg>
+            <binary op="mod">
+              <member name="y">
+                <ident name="d" />
+              </member>
+              <lit kind="uint" value="5" />
+            </binary>
+          </arg>
+        </call>
+      </let>
+      <let name="same">
+        <binary op="sub">
+          <call callee="b3_by_branch">
+            <arg>
+              <ident name="k2" />
+            </arg>
+          </call>
+          <index>
+            <ident name="B3" />
+            <ident name="k2" />
+          </index>
+        </binary>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="dst" />
+            <member name="xy">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="mul">
+              <ident name="acc" />
+              <index>
+                <ident name="B3" />
+                <ident name="CENTER" />
+              </index>
+            </binary>
+            <call callee="float4">
+              <arg>
+                <ident name="same" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+            </call>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

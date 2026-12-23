@@ -1,0 +1,16 @@
+resource src: texture2d<float4>;
+resource samp: sampler;
+resource dst: rwtexture2d<float4>;
+
+@kernel
+@numthreads(8, 8, 1)
+fn blit(@dispatch_id dtid: uint3) {
+    let uv = float2((float(dtid.x) + 0.5) / 8.0, (float(dtid.y) + 0.5) / 8.0);
+    for (let i = 0u; i < 1u; i += 1u) {
+        if i > 0u {
+            continue;
+        }
+        let c = src.sample(samp, uv);
+        dst[uint2(dtid.x, dtid.y)] = c;
+    }
+}

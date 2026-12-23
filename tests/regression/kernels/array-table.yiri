@@ -1,0 +1,36 @@
+struct Tap {
+    off: int2,
+    w: float,
+}
+
+const B3 = float[5](0.0625, 0.25, 0.375, 0.25, 0.0625);
+const TAPS = Tap[3](Tap(int2(-1, 0), 0.25), Tap(int2(0, 0), 0.5), Tap(int2(1, 0), 0.25));
+const CROSS = int2[4](int2(-1, 0), int2(1, 0), int2(0, -1), int2(0, 1));
+const STEP = 2;
+const CENTER = 2;
+
+resource img: texture2d<float4>;
+resource dst: rwtexture2d<float4>;
+
+fn b3_by_branch(k: int) -> float {
+    if k == 0 || k == 4 { return 0.0625; }
+    if k == 1 || k == 3 { return 0.25; }
+    return 0.375;
+}
+
+@kernel
+@numthreads(8, 8, 1)
+fn atrous(@dispatch_id d: uint3) {
+    let p = int2(d.xy);
+    let acc = float4(0.0, 0.0, 0.0, 0.0);
+    for (let k = 0; k < 5; k++) {
+        let q = p + int2((k - 2) * STEP, 0);
+        acc += img.load(q) * B3[k];
+    }
+    let t = TAPS[d.x % 3u];
+    acc += img.load(p + t.off) * t.w;
+    acc += img.load(p + CROSS[d.y % 4u]) * TAPS[1].w;
+    let k2 = int(d.y % 5u);
+    let same = b3_by_branch(k2) - B3[k2];
+    dst[d.xy] = acc * B3[CENTER] + float4(same, 0.0, 0.0, 0.0);
+}

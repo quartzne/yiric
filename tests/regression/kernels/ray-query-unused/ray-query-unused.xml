@@ -1,0 +1,363 @@
+<yiri version="1.0">
+  <resource name="scene">
+    <type name="accel" />
+  </resource>
+  <resource name="src">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <resource name="outp">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="alone">
+    <param name="x" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <let name="q">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <return>
+        <binary op="add">
+          <ident name="x" />
+          <lit kind="uint" value="1" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="ignores">
+    <param name="x" inout="false">
+      <type name="uint" />
+    </param>
+    <param name="q" inout="true">
+      <type name="ray_query" />
+    </param>
+    <param name="y" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <return>
+        <binary op="mul">
+          <ident name="x" />
+          <ident name="y" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="hands_on">
+    <param name="q" inout="true">
+      <type name="ray_query" />
+    </param>
+    <param name="x" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <return>
+        <call callee="ignores">
+          <arg>
+            <ident name="x" />
+          </arg>
+          <arg>
+            <ident name="q" />
+          </arg>
+          <arg>
+            <lit kind="uint" value="3" />
+          </arg>
+        </call>
+      </return>
+    </body>
+  </fn>
+  <fn name="traces">
+    <param name="q" inout="true">
+      <type name="ray_query" />
+    </param>
+    <param name="spare" inout="true">
+      <type name="ray_query" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="q" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg key="flags">
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg key="mask">
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="ray_make">
+              <arg>
+                <call callee="float3">
+                  <arg>
+                    <lit kind="float" value="0.0" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="0.0" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="0.0" />
+                  </arg>
+                </call>
+              </arg>
+              <arg>
+                <lit kind="float" value="0.001" />
+              </arg>
+              <arg>
+                <call callee="float3">
+                  <arg>
+                    <lit kind="float" value="0.0" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="1.0" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="0.0" />
+                  </arg>
+                </call>
+              </arg>
+              <arg>
+                <lit kind="float" value="100.0" />
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="q" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+        </body>
+      </while>
+      <return>
+        <ternary>
+          <method name="committed">
+            <recv>
+              <ident name="q" />
+            </recv>
+          </method>
+          <lit kind="uint" value="1" />
+          <lit kind="uint" value="0" />
+        </ternary>
+      </return>
+    </body>
+  </fn>
+  <fn name="declared_only">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="q">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <let name="p">
+        <type name="ray_query" />
+      </let>
+      <let name="r">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <member name="x">
+              <ident name="dtid" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <call callee="alone">
+              <arg>
+                <index>
+                  <ident name="src" />
+                  <member name="x">
+                    <ident name="dtid" />
+                  </member>
+                </index>
+              </arg>
+            </call>
+            <call callee="hands_on">
+              <arg>
+                <ident name="r" />
+              </arg>
+              <arg>
+                <index>
+                  <ident name="src" />
+                  <member name="y">
+                    <ident name="dtid" />
+                  </member>
+                </index>
+              </arg>
+            </call>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="after_return">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="q">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <member name="x">
+              <ident name="dtid" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <index>
+            <ident name="src" />
+            <member name="x">
+              <ident name="dtid" />
+            </member>
+          </index>
+        </value>
+      </assign>
+      <return />
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="q" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg key="flags">
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg key="mask">
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="ray_make">
+              <arg>
+                <call callee="float3">
+                  <arg>
+                    <lit kind="float" value="0.0" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="0.0" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="0.0" />
+                  </arg>
+                </call>
+              </arg>
+              <arg>
+                <lit kind="float" value="0.001" />
+              </arg>
+              <arg>
+                <call callee="float3">
+                  <arg>
+                    <lit kind="float" value="0.0" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="1.0" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="0.0" />
+                  </arg>
+                </call>
+              </arg>
+              <arg>
+                <lit kind="float" value="100.0" />
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+    </body>
+  </fn>
+  <fn name="one_of_two">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="q">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <let name="spare">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <member name="x">
+              <ident name="dtid" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <call callee="traces">
+            <arg>
+              <ident name="q" />
+            </arg>
+            <arg>
+              <ident name="spare" />
+            </arg>
+          </call>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

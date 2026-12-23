@@ -1,0 +1,46 @@
+; entry k
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 24
+; Schema: 0
+               OpCapability Shader
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %11 "k" %6 %10
+               OpExecutionMode %11 LocalSize 1 1 1
+               OpName %4 "buffer<f32x4>"
+               OpName %6 "out_buf"
+               OpName %10 "dispatch_id"
+               OpName %11 "k"
+               OpDecorate %3 ArrayStride 16
+               OpDecorate %4 Block
+               OpMemberDecorate %4 0 Offset 0
+               OpDecorate %6 Binding 0
+               OpDecorate %6 DescriptorSet 0
+               OpDecorate %10 BuiltIn GlobalInvocationId
+          %1 = OpTypeFloat 32
+          %2 = OpTypeVector %1 4
+          %3 = OpTypeRuntimeArray %2
+          %4 = OpTypeStruct %3
+          %5 = OpTypePointer StorageBuffer %4
+          %6 = OpVariable %5 StorageBuffer
+          %7 = OpTypeInt 32 0
+          %8 = OpTypeVector %7 3
+          %9 = OpTypePointer Input %8
+         %10 = OpVariable %9 Input
+         %13 = OpTypeVoid
+         %14 = OpTypeFunction %13
+         %17 = OpTypePointer StorageBuffer %2
+         %18 = OpTypeInt 32 1
+         %19 = OpConstant %18 0
+         %21 = OpTypePointer StorageBuffer %1
+         %23 = OpConstant %1 5
+         %11 = OpFunction %13 None %14
+         %12 = OpLabel
+         %15 = OpLoad %8 %10
+         %16 = OpCompositeExtract %7 %15 0
+         %20 = OpAccessChain %17 %6 %19 %16
+         %22 = OpAccessChain %21 %20 %19
+               OpStore %22 %23
+               OpReturn
+               OpFunctionEnd

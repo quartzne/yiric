@@ -1,0 +1,10 @@
+resource result: buffer<float>;
+fn pair() -> float[2] {
+    return float[2](1.0, 2.0);
+}
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let p = pair();
+    result[d.x] = p[0];
+}

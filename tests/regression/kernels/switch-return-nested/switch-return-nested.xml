@@ -1,0 +1,497 @@
+<yiri version="1.0">
+  <resource name="src">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <resource name="outp">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="pick">
+    <param name="w" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <switch>
+        <selector>
+          <ident name="w" />
+        </selector>
+        <case>
+          <label>
+            <lit kind="uint" value="0" />
+          </label>
+          <body>
+            <return>
+              <lit kind="uint" value="1" />
+            </return>
+          </body>
+        </case>
+        <case>
+          <label>
+            <lit kind="uint" value="1" />
+          </label>
+          <body>
+            <break />
+          </body>
+        </case>
+      </switch>
+      <return>
+        <lit kind="uint" value="7" />
+      </return>
+    </body>
+  </fn>
+  <fn name="nested">
+    <param name="w" inout="false">
+      <type name="uint" />
+    </param>
+    <param name="v" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <let name="x">
+        <lit kind="uint" value="0" />
+      </let>
+      <switch>
+        <selector>
+          <ident name="w" />
+        </selector>
+        <case>
+          <label>
+            <lit kind="uint" value="0" />
+          </label>
+          <body>
+            <switch>
+              <selector>
+                <ident name="v" />
+              </selector>
+              <case>
+                <label>
+                  <lit kind="uint" value="0" />
+                </label>
+                <body>
+                  <return>
+                    <lit kind="uint" value="4" />
+                  </return>
+                </body>
+              </case>
+              <case>
+                <label>
+                  <lit kind="uint" value="1" />
+                </label>
+                <body>
+                  <return>
+                    <lit kind="uint" value="5" />
+                  </return>
+                </body>
+              </case>
+              <case>
+                <label>
+                  <lit kind="uint" value="2" />
+                </label>
+                <body>
+                  <break />
+                </body>
+              </case>
+            </switch>
+            <return>
+              <lit kind="uint" value="6" />
+            </return>
+          </body>
+        </case>
+        <case>
+          <label>
+            <lit kind="uint" value="1" />
+          </label>
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="x" />
+              </target>
+              <value>
+                <lit kind="uint" value="1" />
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+      </switch>
+      <return>
+        <binary op="add">
+          <lit kind="uint" value="7" />
+          <ident name="x" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="scan">
+    <param name="w" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <let name="x">
+        <lit kind="uint" value="0" />
+      </let>
+      <for>
+        <init>
+          <let name="k">
+            <lit kind="uint" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="k" />
+            <lit kind="uint" value="8" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="k" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <switch>
+            <selector>
+              <binary op="add">
+                <index>
+                  <ident name="src" />
+                  <ident name="k" />
+                </index>
+                <ident name="w" />
+              </binary>
+            </selector>
+            <case>
+              <label>
+                <lit kind="uint" value="3" />
+              </label>
+              <body>
+                <continue />
+              </body>
+            </case>
+            <case>
+              <label>
+                <lit kind="uint" value="4" />
+              </label>
+              <body>
+                <return>
+                  <ident name="x" />
+                </return>
+              </body>
+            </case>
+            <case>
+              <label>
+                <lit kind="uint" value="5" />
+              </label>
+              <body>
+                <assign op="add">
+                  <target>
+                    <ident name="x" />
+                  </target>
+                  <value>
+                    <lit kind="uint" value="10" />
+                  </value>
+                </assign>
+                <break />
+              </body>
+            </case>
+          </switch>
+          <assign op="add">
+            <target>
+              <ident name="x" />
+            </target>
+            <value>
+              <ident name="k" />
+            </value>
+          </assign>
+        </body>
+      </for>
+      <return>
+        <binary op="add">
+          <ident name="x" />
+          <lit kind="uint" value="100" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="relay">
+    <param name="w" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <switch>
+        <selector>
+          <ident name="w" />
+        </selector>
+        <case>
+          <label>
+            <lit kind="uint" value="3" />
+          </label>
+          <body>
+            <return>
+              <call callee="pick">
+                <arg>
+                  <binary op="sub">
+                    <ident name="w" />
+                    <lit kind="uint" value="2" />
+                  </binary>
+                </arg>
+              </call>
+            </return>
+          </body>
+        </case>
+        <case>
+          <label>
+            <lit kind="uint" value="4" />
+          </label>
+          <body>
+            <break />
+          </body>
+        </case>
+        <case>
+          <label>
+            <lit kind="uint" value="5" />
+          </label>
+          <body>
+            <return>
+              <lit kind="uint" value="2" />
+            </return>
+          </body>
+        </case>
+      </switch>
+      <return>
+        <binary op="add">
+          <call callee="pick">
+            <arg>
+              <ident name="w" />
+            </arg>
+          </call>
+          <lit kind="uint" value="1" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="switch_return_nested">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="dtid" />
+        </member>
+      </let>
+      <let name="m">
+        <index>
+          <ident name="src" />
+          <ident name="i" />
+        </index>
+      </let>
+      <let name="s">
+        <lit kind="uint" value="0" />
+      </let>
+      <for>
+        <init>
+          <let name="k">
+            <lit kind="uint" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="k" />
+            <lit kind="uint" value="4" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="k" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <if>
+            <cond>
+              <binary op="eq">
+                <ident name="k" />
+                <ident name="m" />
+              </binary>
+            </cond>
+            <then>
+              <continue />
+            </then>
+          </if>
+          <assign op="add">
+            <target>
+              <ident name="s" />
+            </target>
+            <value>
+              <call callee="pick">
+                <arg>
+                  <binary op="add">
+                    <ident name="k" />
+                    <ident name="m" />
+                  </binary>
+                </arg>
+              </call>
+            </value>
+          </assign>
+          <if>
+            <cond>
+              <binary op="gt">
+                <ident name="s" />
+                <lit kind="uint" value="20" />
+              </binary>
+            </cond>
+            <then>
+              <break />
+            </then>
+          </if>
+        </body>
+      </for>
+      <let name="t">
+        <lit kind="uint" value="0" />
+      </let>
+      <switch>
+        <selector>
+          <ident name="m" />
+        </selector>
+        <case>
+          <label>
+            <lit kind="uint" value="0" />
+          </label>
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="t" />
+              </target>
+              <value>
+                <call callee="pick">
+                  <arg>
+                    <binary op="mod">
+                      <ident name="i" />
+                      <lit kind="uint" value="3" />
+                    </binary>
+                  </arg>
+                </call>
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+        <case>
+          <label>
+            <lit kind="uint" value="1" />
+          </label>
+          <body>
+            <break />
+          </body>
+        </case>
+        <case>
+          <default />
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="t" />
+              </target>
+              <value>
+                <binary op="add">
+                  <call callee="pick">
+                    <arg>
+                      <binary op="mod">
+                        <ident name="i" />
+                        <lit kind="uint" value="2" />
+                      </binary>
+                    </arg>
+                  </call>
+                  <lit kind="uint" value="1" />
+                </binary>
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+      </switch>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <binary op="add">
+                <binary op="add">
+                  <ident name="s" />
+                  <binary op="mul">
+                    <ident name="t" />
+                    <lit kind="uint" value="100" />
+                  </binary>
+                </binary>
+                <binary op="mul">
+                  <call callee="nested">
+                    <arg>
+                      <ident name="m" />
+                    </arg>
+                    <arg>
+                      <binary op="mod">
+                        <ident name="i" />
+                        <lit kind="uint" value="4" />
+                      </binary>
+                    </arg>
+                  </call>
+                  <lit kind="uint" value="1000" />
+                </binary>
+              </binary>
+              <binary op="mul">
+                <call callee="scan">
+                  <arg>
+                    <ident name="m" />
+                  </arg>
+                </call>
+                <lit kind="uint" value="10000" />
+              </binary>
+            </binary>
+            <binary op="mul">
+              <call callee="relay">
+                <arg>
+                  <ident name="m" />
+                </arg>
+              </call>
+              <lit kind="uint" value="10000000" />
+            </binary>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

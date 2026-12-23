@@ -1,0 +1,15 @@
+resource vol: rwtexture3d<float4, rgba16_float>;
+resource mask: rwtexture3d<float, r32_float>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn tex3d_write(@dispatch_id id: uint3) {
+    let n = vol.size();
+    let i = id.x;
+    if i >= n.x * n.y * n.z {
+        return;
+    }
+    let p = uint3(i % n.x, (i / n.x) % n.y, i / (n.x * n.y));
+    vol[p] = float4(float(p.x), float(p.y), float(p.z), float(i) * 0.25);
+    mask[int3(p)] = float(i) + 0.5;
+}

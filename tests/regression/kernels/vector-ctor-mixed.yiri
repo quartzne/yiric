@@ -1,0 +1,18 @@
+resource src: buffer<float4>;
+resource dst: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn ctor_widths(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let v = src[idx];
+    let rgb = v.xyz;
+    let uv = v.xy;
+
+    let a = float4(rgb, 1.0);
+    let b = float4(uv, v.z, v.w);
+    let c = float4(uv, v.zw);
+    let d = float3(uv, 0.5);
+
+    dst[idx] = a + b + c + float4(d, 0.0);
+}

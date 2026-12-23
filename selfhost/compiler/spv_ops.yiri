@@ -1,0 +1,2429 @@
+module spv_ops;
+
+const SpvMagicNumber = 119734787;
+const SpvVersion = 67072;
+const SpvRevision = 4;
+
+const SpvOpNop = 0;
+const SpvOpUndef = 1;
+const SpvOpSourceContinued = 2;
+const SpvOpSource = 3;
+const SpvOpSourceExtension = 4;
+const SpvOpName = 5;
+const SpvOpMemberName = 6;
+const SpvOpString = 7;
+const SpvOpLine = 8;
+const SpvOpExtension = 10;
+const SpvOpExtInstImport = 11;
+const SpvOpExtInst = 12;
+const SpvOpMemoryModel = 14;
+const SpvOpEntryPoint = 15;
+const SpvOpExecutionMode = 16;
+const SpvOpCapability = 17;
+const SpvOpTypeVoid = 19;
+const SpvOpTypeBool = 20;
+const SpvOpTypeInt = 21;
+const SpvOpTypeFloat = 22;
+const SpvOpTypeVector = 23;
+const SpvOpTypeMatrix = 24;
+const SpvOpTypeImage = 25;
+const SpvOpTypeSampler = 26;
+const SpvOpTypeSampledImage = 27;
+const SpvOpTypeArray = 28;
+const SpvOpTypeRuntimeArray = 29;
+const SpvOpTypeStruct = 30;
+const SpvOpTypeOpaque = 31;
+const SpvOpTypePointer = 32;
+const SpvOpTypeFunction = 33;
+const SpvOpTypeEvent = 34;
+const SpvOpTypeDeviceEvent = 35;
+const SpvOpTypeReserveId = 36;
+const SpvOpTypeQueue = 37;
+const SpvOpTypePipe = 38;
+const SpvOpTypeForwardPointer = 39;
+const SpvOpConstantTrue = 41;
+const SpvOpConstantFalse = 42;
+const SpvOpConstant = 43;
+const SpvOpConstantComposite = 44;
+const SpvOpConstantSampler = 45;
+const SpvOpConstantNull = 46;
+const SpvOpSpecConstantTrue = 48;
+const SpvOpSpecConstantFalse = 49;
+const SpvOpSpecConstant = 50;
+const SpvOpSpecConstantComposite = 51;
+const SpvOpSpecConstantOp = 52;
+const SpvOpFunction = 54;
+const SpvOpFunctionParameter = 55;
+const SpvOpFunctionEnd = 56;
+const SpvOpFunctionCall = 57;
+const SpvOpVariable = 59;
+const SpvOpImageTexelPointer = 60;
+const SpvOpLoad = 61;
+const SpvOpStore = 62;
+const SpvOpCopyMemory = 63;
+const SpvOpCopyMemorySized = 64;
+const SpvOpAccessChain = 65;
+const SpvOpInBoundsAccessChain = 66;
+const SpvOpPtrAccessChain = 67;
+const SpvOpArrayLength = 68;
+const SpvOpGenericPtrMemSemantics = 69;
+const SpvOpInBoundsPtrAccessChain = 70;
+const SpvOpDecorate = 71;
+const SpvOpMemberDecorate = 72;
+const SpvOpDecorationGroup = 73;
+const SpvOpGroupDecorate = 74;
+const SpvOpGroupMemberDecorate = 75;
+const SpvOpVectorExtractDynamic = 77;
+const SpvOpVectorInsertDynamic = 78;
+const SpvOpVectorShuffle = 79;
+const SpvOpCompositeConstruct = 80;
+const SpvOpCompositeExtract = 81;
+const SpvOpCompositeInsert = 82;
+const SpvOpCopyObject = 83;
+const SpvOpTranspose = 84;
+const SpvOpSampledImage = 86;
+const SpvOpImageSampleImplicitLod = 87;
+const SpvOpImageSampleExplicitLod = 88;
+const SpvOpImageSampleDrefImplicitLod = 89;
+const SpvOpImageSampleDrefExplicitLod = 90;
+const SpvOpImageSampleProjImplicitLod = 91;
+const SpvOpImageSampleProjExplicitLod = 92;
+const SpvOpImageSampleProjDrefImplicitLod = 93;
+const SpvOpImageSampleProjDrefExplicitLod = 94;
+const SpvOpImageFetch = 95;
+const SpvOpImageGather = 96;
+const SpvOpImageDrefGather = 97;
+const SpvOpImageRead = 98;
+const SpvOpImageWrite = 99;
+const SpvOpImage = 100;
+const SpvOpImageQueryFormat = 101;
+const SpvOpImageQueryOrder = 102;
+const SpvOpImageQuerySizeLod = 103;
+const SpvOpImageQuerySize = 104;
+const SpvOpImageQueryLod = 105;
+const SpvOpImageQueryLevels = 106;
+const SpvOpImageQuerySamples = 107;
+const SpvOpConvertFToU = 109;
+const SpvOpConvertFToS = 110;
+const SpvOpConvertSToF = 111;
+const SpvOpConvertUToF = 112;
+const SpvOpUConvert = 113;
+const SpvOpSConvert = 114;
+const SpvOpFConvert = 115;
+const SpvOpQuantizeToF16 = 116;
+const SpvOpConvertPtrToU = 117;
+const SpvOpSatConvertSToU = 118;
+const SpvOpSatConvertUToS = 119;
+const SpvOpConvertUToPtr = 120;
+const SpvOpPtrCastToGeneric = 121;
+const SpvOpGenericCastToPtr = 122;
+const SpvOpGenericCastToPtrExplicit = 123;
+const SpvOpBitcast = 124;
+const SpvOpSNegate = 126;
+const SpvOpFNegate = 127;
+const SpvOpIAdd = 128;
+const SpvOpFAdd = 129;
+const SpvOpISub = 130;
+const SpvOpFSub = 131;
+const SpvOpIMul = 132;
+const SpvOpFMul = 133;
+const SpvOpUDiv = 134;
+const SpvOpSDiv = 135;
+const SpvOpFDiv = 136;
+const SpvOpUMod = 137;
+const SpvOpSRem = 138;
+const SpvOpSMod = 139;
+const SpvOpFRem = 140;
+const SpvOpFMod = 141;
+const SpvOpVectorTimesScalar = 142;
+const SpvOpMatrixTimesScalar = 143;
+const SpvOpVectorTimesMatrix = 144;
+const SpvOpMatrixTimesVector = 145;
+const SpvOpMatrixTimesMatrix = 146;
+const SpvOpOuterProduct = 147;
+const SpvOpDot = 148;
+const SpvOpIAddCarry = 149;
+const SpvOpISubBorrow = 150;
+const SpvOpUMulExtended = 151;
+const SpvOpSMulExtended = 152;
+const SpvOpAny = 154;
+const SpvOpAll = 155;
+const SpvOpIsNan = 156;
+const SpvOpIsInf = 157;
+const SpvOpIsFinite = 158;
+const SpvOpIsNormal = 159;
+const SpvOpSignBitSet = 160;
+const SpvOpLessOrGreater = 161;
+const SpvOpOrdered = 162;
+const SpvOpUnordered = 163;
+const SpvOpLogicalEqual = 164;
+const SpvOpLogicalNotEqual = 165;
+const SpvOpLogicalOr = 166;
+const SpvOpLogicalAnd = 167;
+const SpvOpLogicalNot = 168;
+const SpvOpSelect = 169;
+const SpvOpIEqual = 170;
+const SpvOpINotEqual = 171;
+const SpvOpUGreaterThan = 172;
+const SpvOpSGreaterThan = 173;
+const SpvOpUGreaterThanEqual = 174;
+const SpvOpSGreaterThanEqual = 175;
+const SpvOpULessThan = 176;
+const SpvOpSLessThan = 177;
+const SpvOpULessThanEqual = 178;
+const SpvOpSLessThanEqual = 179;
+const SpvOpFOrdEqual = 180;
+const SpvOpFUnordEqual = 181;
+const SpvOpFOrdNotEqual = 182;
+const SpvOpFUnordNotEqual = 183;
+const SpvOpFOrdLessThan = 184;
+const SpvOpFUnordLessThan = 185;
+const SpvOpFOrdGreaterThan = 186;
+const SpvOpFUnordGreaterThan = 187;
+const SpvOpFOrdLessThanEqual = 188;
+const SpvOpFUnordLessThanEqual = 189;
+const SpvOpFOrdGreaterThanEqual = 190;
+const SpvOpFUnordGreaterThanEqual = 191;
+const SpvOpShiftRightLogical = 194;
+const SpvOpShiftRightArithmetic = 195;
+const SpvOpShiftLeftLogical = 196;
+const SpvOpBitwiseOr = 197;
+const SpvOpBitwiseXor = 198;
+const SpvOpBitwiseAnd = 199;
+const SpvOpNot = 200;
+const SpvOpBitFieldInsert = 201;
+const SpvOpBitFieldSExtract = 202;
+const SpvOpBitFieldUExtract = 203;
+const SpvOpBitReverse = 204;
+const SpvOpBitCount = 205;
+const SpvOpDPdx = 207;
+const SpvOpDPdy = 208;
+const SpvOpFwidth = 209;
+const SpvOpDPdxFine = 210;
+const SpvOpDPdyFine = 211;
+const SpvOpFwidthFine = 212;
+const SpvOpDPdxCoarse = 213;
+const SpvOpDPdyCoarse = 214;
+const SpvOpFwidthCoarse = 215;
+const SpvOpEmitVertex = 218;
+const SpvOpEndPrimitive = 219;
+const SpvOpEmitStreamVertex = 220;
+const SpvOpEndStreamPrimitive = 221;
+const SpvOpControlBarrier = 224;
+const SpvOpMemoryBarrier = 225;
+const SpvOpAtomicLoad = 227;
+const SpvOpAtomicStore = 228;
+const SpvOpAtomicExchange = 229;
+const SpvOpAtomicCompareExchange = 230;
+const SpvOpAtomicCompareExchangeWeak = 231;
+const SpvOpAtomicIIncrement = 232;
+const SpvOpAtomicIDecrement = 233;
+const SpvOpAtomicIAdd = 234;
+const SpvOpAtomicISub = 235;
+const SpvOpAtomicSMin = 236;
+const SpvOpAtomicUMin = 237;
+const SpvOpAtomicSMax = 238;
+const SpvOpAtomicUMax = 239;
+const SpvOpAtomicAnd = 240;
+const SpvOpAtomicOr = 241;
+const SpvOpAtomicXor = 242;
+const SpvOpPhi = 245;
+const SpvOpLoopMerge = 246;
+const SpvOpSelectionMerge = 247;
+const SpvOpLabel = 248;
+const SpvOpBranch = 249;
+const SpvOpBranchConditional = 250;
+const SpvOpSwitch = 251;
+const SpvOpKill = 252;
+const SpvOpReturn = 253;
+const SpvOpReturnValue = 254;
+const SpvOpUnreachable = 255;
+const SpvOpLifetimeStart = 256;
+const SpvOpLifetimeStop = 257;
+const SpvOpGroupAsyncCopy = 259;
+const SpvOpGroupWaitEvents = 260;
+const SpvOpGroupAll = 261;
+const SpvOpGroupAny = 262;
+const SpvOpGroupBroadcast = 263;
+const SpvOpGroupIAdd = 264;
+const SpvOpGroupFAdd = 265;
+const SpvOpGroupFMin = 266;
+const SpvOpGroupUMin = 267;
+const SpvOpGroupSMin = 268;
+const SpvOpGroupFMax = 269;
+const SpvOpGroupUMax = 270;
+const SpvOpGroupSMax = 271;
+const SpvOpReadPipe = 274;
+const SpvOpWritePipe = 275;
+const SpvOpReservedReadPipe = 276;
+const SpvOpReservedWritePipe = 277;
+const SpvOpReserveReadPipePackets = 278;
+const SpvOpReserveWritePipePackets = 279;
+const SpvOpCommitReadPipe = 280;
+const SpvOpCommitWritePipe = 281;
+const SpvOpIsValidReserveId = 282;
+const SpvOpGetNumPipePackets = 283;
+const SpvOpGetMaxPipePackets = 284;
+const SpvOpGroupReserveReadPipePackets = 285;
+const SpvOpGroupReserveWritePipePackets = 286;
+const SpvOpGroupCommitReadPipe = 287;
+const SpvOpGroupCommitWritePipe = 288;
+const SpvOpEnqueueMarker = 291;
+const SpvOpEnqueueKernel = 292;
+const SpvOpGetKernelNDrangeSubGroupCount = 293;
+const SpvOpGetKernelNDrangeMaxSubGroupSize = 294;
+const SpvOpGetKernelWorkGroupSize = 295;
+const SpvOpGetKernelPreferredWorkGroupSizeMultiple = 296;
+const SpvOpRetainEvent = 297;
+const SpvOpReleaseEvent = 298;
+const SpvOpCreateUserEvent = 299;
+const SpvOpIsValidEvent = 300;
+const SpvOpSetUserEventStatus = 301;
+const SpvOpCaptureEventProfilingInfo = 302;
+const SpvOpGetDefaultQueue = 303;
+const SpvOpBuildNDRange = 304;
+const SpvOpImageSparseSampleImplicitLod = 305;
+const SpvOpImageSparseSampleExplicitLod = 306;
+const SpvOpImageSparseSampleDrefImplicitLod = 307;
+const SpvOpImageSparseSampleDrefExplicitLod = 308;
+const SpvOpImageSparseSampleProjImplicitLod = 309;
+const SpvOpImageSparseSampleProjExplicitLod = 310;
+const SpvOpImageSparseSampleProjDrefImplicitLod = 311;
+const SpvOpImageSparseSampleProjDrefExplicitLod = 312;
+const SpvOpImageSparseFetch = 313;
+const SpvOpImageSparseGather = 314;
+const SpvOpImageSparseDrefGather = 315;
+const SpvOpImageSparseTexelsResident = 316;
+const SpvOpNoLine = 317;
+const SpvOpAtomicFlagTestAndSet = 318;
+const SpvOpAtomicFlagClear = 319;
+const SpvOpImageSparseRead = 320;
+const SpvOpSizeOf = 321;
+const SpvOpTypePipeStorage = 322;
+const SpvOpConstantPipeStorage = 323;
+const SpvOpCreatePipeFromPipeStorage = 324;
+const SpvOpGetKernelLocalSizeForSubgroupCount = 325;
+const SpvOpGetKernelMaxNumSubgroups = 326;
+const SpvOpTypeNamedBarrier = 327;
+const SpvOpNamedBarrierInitialize = 328;
+const SpvOpMemoryNamedBarrier = 329;
+const SpvOpModuleProcessed = 330;
+const SpvOpExecutionModeId = 331;
+const SpvOpDecorateId = 332;
+const SpvOpGroupNonUniformElect = 333;
+const SpvOpGroupNonUniformAll = 334;
+const SpvOpGroupNonUniformAny = 335;
+const SpvOpGroupNonUniformAllEqual = 336;
+const SpvOpGroupNonUniformBroadcast = 337;
+const SpvOpGroupNonUniformBroadcastFirst = 338;
+const SpvOpGroupNonUniformBallot = 339;
+const SpvOpGroupNonUniformInverseBallot = 340;
+const SpvOpGroupNonUniformBallotBitExtract = 341;
+const SpvOpGroupNonUniformBallotBitCount = 342;
+const SpvOpGroupNonUniformBallotFindLSB = 343;
+const SpvOpGroupNonUniformBallotFindMSB = 344;
+const SpvOpGroupNonUniformShuffle = 345;
+const SpvOpGroupNonUniformShuffleXor = 346;
+const SpvOpGroupNonUniformShuffleUp = 347;
+const SpvOpGroupNonUniformShuffleDown = 348;
+const SpvOpGroupNonUniformIAdd = 349;
+const SpvOpGroupNonUniformFAdd = 350;
+const SpvOpGroupNonUniformIMul = 351;
+const SpvOpGroupNonUniformFMul = 352;
+const SpvOpGroupNonUniformSMin = 353;
+const SpvOpGroupNonUniformUMin = 354;
+const SpvOpGroupNonUniformFMin = 355;
+const SpvOpGroupNonUniformSMax = 356;
+const SpvOpGroupNonUniformUMax = 357;
+const SpvOpGroupNonUniformFMax = 358;
+const SpvOpGroupNonUniformBitwiseAnd = 359;
+const SpvOpGroupNonUniformBitwiseOr = 360;
+const SpvOpGroupNonUniformBitwiseXor = 361;
+const SpvOpGroupNonUniformLogicalAnd = 362;
+const SpvOpGroupNonUniformLogicalOr = 363;
+const SpvOpGroupNonUniformLogicalXor = 364;
+const SpvOpGroupNonUniformQuadBroadcast = 365;
+const SpvOpGroupNonUniformQuadSwap = 366;
+const SpvOpCopyLogical = 400;
+const SpvOpPtrEqual = 401;
+const SpvOpPtrNotEqual = 402;
+const SpvOpPtrDiff = 403;
+const SpvOpColorAttachmentReadEXT = 4160;
+const SpvOpDepthAttachmentReadEXT = 4161;
+const SpvOpStencilAttachmentReadEXT = 4162;
+const SpvOpTerminateInvocation = 4416;
+const SpvOpTypeUntypedPointerKHR = 4417;
+const SpvOpUntypedVariableKHR = 4418;
+const SpvOpUntypedAccessChainKHR = 4419;
+const SpvOpUntypedInBoundsAccessChainKHR = 4420;
+const SpvOpSubgroupBallotKHR = 4421;
+const SpvOpSubgroupFirstInvocationKHR = 4422;
+const SpvOpUntypedPtrAccessChainKHR = 4423;
+const SpvOpUntypedInBoundsPtrAccessChainKHR = 4424;
+const SpvOpUntypedArrayLengthKHR = 4425;
+const SpvOpUntypedPrefetchKHR = 4426;
+const SpvOpFmaKHR = 4427;
+const SpvOpSubgroupAllKHR = 4428;
+const SpvOpSubgroupAnyKHR = 4429;
+const SpvOpSubgroupAllEqualKHR = 4430;
+const SpvOpGroupNonUniformRotateKHR = 4431;
+const SpvOpSubgroupReadInvocationKHR = 4432;
+const SpvOpExtInstWithForwardRefsKHR = 4433;
+const SpvOpUntypedGroupAsyncCopyKHR = 4434;
+const SpvOpTraceRayKHR = 4445;
+const SpvOpExecuteCallableKHR = 4446;
+const SpvOpConvertUToAccelerationStructureKHR = 4447;
+const SpvOpIgnoreIntersectionKHR = 4448;
+const SpvOpTerminateRayKHR = 4449;
+const SpvOpSDot = 4450;
+const SpvOpUDot = 4451;
+const SpvOpSUDot = 4452;
+const SpvOpSDotAccSat = 4453;
+const SpvOpUDotAccSat = 4454;
+const SpvOpSUDotAccSat = 4455;
+const SpvOpTypeCooperativeMatrixKHR = 4456;
+const SpvOpCooperativeMatrixLoadKHR = 4457;
+const SpvOpCooperativeMatrixStoreKHR = 4458;
+const SpvOpCooperativeMatrixMulAddKHR = 4459;
+const SpvOpCooperativeMatrixLengthKHR = 4460;
+const SpvOpConstantCompositeReplicateEXT = 4461;
+const SpvOpSpecConstantCompositeReplicateEXT = 4462;
+const SpvOpCompositeConstructReplicateEXT = 4463;
+const SpvOpTypeRayQueryKHR = 4472;
+const SpvOpRayQueryInitializeKHR = 4473;
+const SpvOpRayQueryTerminateKHR = 4474;
+const SpvOpRayQueryGenerateIntersectionKHR = 4475;
+const SpvOpRayQueryConfirmIntersectionKHR = 4476;
+const SpvOpRayQueryProceedKHR = 4477;
+const SpvOpRayQueryGetIntersectionTypeKHR = 4479;
+const SpvOpReadClockKHR = 5056;
+const SpvOpGroupNonUniformQuadAllKHR = 5110;
+const SpvOpGroupNonUniformQuadAnyKHR = 5111;
+const SpvOpTypeBufferEXT = 5115;
+const SpvOpBufferPointerEXT = 5119;
+const SpvOpUntypedImageTexelPointerEXT = 5126;
+const SpvOpMemberDecorateIdEXT = 5127;
+const SpvOpConstantSizeOfEXT = 5129;
+const SpvOpTypeVectorIdEXT = 5288;
+const SpvOpEmitMeshTasksEXT = 5294;
+const SpvOpSetMeshOutputsEXT = 5295;
+const SpvOpGroupNonUniformPartitionEXT = 5296;
+const SpvOpHitObjectRecordFromQueryEXT = 5304;
+const SpvOpHitObjectRecordMissEXT = 5305;
+const SpvOpHitObjectRecordMissMotionEXT = 5306;
+const SpvOpHitObjectGetIntersectionTriangleVertexPositionsEXT = 5307;
+const SpvOpHitObjectGetRayFlagsEXT = 5308;
+const SpvOpHitObjectSetShaderBindingTableRecordIndexEXT = 5309;
+const SpvOpHitObjectReorderExecuteShaderEXT = 5310;
+const SpvOpHitObjectTraceReorderExecuteEXT = 5311;
+const SpvOpHitObjectTraceMotionReorderExecuteEXT = 5312;
+const SpvOpTypeHitObjectEXT = 5313;
+const SpvOpReorderThreadWithHintEXT = 5314;
+const SpvOpReorderThreadWithHitObjectEXT = 5315;
+const SpvOpHitObjectTraceRayEXT = 5316;
+const SpvOpHitObjectTraceRayMotionEXT = 5317;
+const SpvOpHitObjectRecordEmptyEXT = 5318;
+const SpvOpHitObjectExecuteShaderEXT = 5319;
+const SpvOpHitObjectGetCurrentTimeEXT = 5320;
+const SpvOpHitObjectGetAttributesEXT = 5321;
+const SpvOpHitObjectGetHitKindEXT = 5322;
+const SpvOpHitObjectGetPrimitiveIndexEXT = 5323;
+const SpvOpHitObjectGetGeometryIndexEXT = 5324;
+const SpvOpHitObjectGetInstanceIdEXT = 5325;
+const SpvOpHitObjectGetInstanceCustomIndexEXT = 5326;
+const SpvOpHitObjectGetObjectRayOriginEXT = 5327;
+const SpvOpHitObjectGetObjectRayDirectionEXT = 5328;
+const SpvOpHitObjectGetWorldRayDirectionEXT = 5329;
+const SpvOpHitObjectGetWorldRayOriginEXT = 5330;
+const SpvOpHitObjectGetObjectToWorldEXT = 5331;
+const SpvOpHitObjectGetWorldToObjectEXT = 5332;
+const SpvOpHitObjectGetRayTMaxEXT = 5333;
+const SpvOpReportIntersectionKHR = 5334;
+const SpvOpRayQueryGetIntersectionTriangleVertexPositionsKHR = 5340;
+const SpvOpTypeAccelerationStructureKHR = 5341;
+const SpvOpHitObjectGetRayTMinEXT = 5347;
+const SpvOpHitObjectGetShaderBindingTableRecordIndexEXT = 5348;
+const SpvOpHitObjectGetShaderRecordBufferHandleEXT = 5349;
+const SpvOpHitObjectIsEmptyEXT = 5350;
+const SpvOpHitObjectIsHitEXT = 5351;
+const SpvOpHitObjectIsMissEXT = 5352;
+const SpvOpBeginInvocationInterlockEXT = 5364;
+const SpvOpEndInvocationInterlockEXT = 5365;
+const SpvOpDemoteToHelperInvocation = 5380;
+const SpvOpIsHelperInvocationEXT = 5381;
+const SpvOpAtomicFMinEXT = 5614;
+const SpvOpAtomicFMaxEXT = 5615;
+const SpvOpAssumeTrueKHR = 5630;
+const SpvOpExpectKHR = 5631;
+const SpvOpDecorateString = 5632;
+const SpvOpMemberDecorateString = 5633;
+const SpvOpRayQueryGetRayTMinKHR = 6016;
+const SpvOpRayQueryGetRayFlagsKHR = 6017;
+const SpvOpRayQueryGetIntersectionTKHR = 6018;
+const SpvOpRayQueryGetIntersectionInstanceCustomIndexKHR = 6019;
+const SpvOpRayQueryGetIntersectionInstanceIdKHR = 6020;
+const SpvOpRayQueryGetIntersectionInstanceShaderBindingTableRecordOffsetKHR = 6021;
+const SpvOpRayQueryGetIntersectionGeometryIndexKHR = 6022;
+const SpvOpRayQueryGetIntersectionPrimitiveIndexKHR = 6023;
+const SpvOpRayQueryGetIntersectionBarycentricsKHR = 6024;
+const SpvOpRayQueryGetIntersectionFrontFaceKHR = 6025;
+const SpvOpRayQueryGetIntersectionCandidateAABBOpaqueKHR = 6026;
+const SpvOpRayQueryGetIntersectionObjectRayDirectionKHR = 6027;
+const SpvOpRayQueryGetIntersectionObjectRayOriginKHR = 6028;
+const SpvOpRayQueryGetWorldRayDirectionKHR = 6029;
+const SpvOpRayQueryGetWorldRayOriginKHR = 6030;
+const SpvOpRayQueryGetIntersectionObjectToWorldKHR = 6031;
+const SpvOpRayQueryGetIntersectionWorldToObjectKHR = 6032;
+const SpvOpAtomicFAddEXT = 6035;
+const SpvOpArithmeticFenceEXT = 6145;
+const SpvOpGroupIMulKHR = 6401;
+const SpvOpGroupFMulKHR = 6402;
+const SpvOpGroupBitwiseAndKHR = 6403;
+const SpvOpGroupBitwiseOrKHR = 6404;
+const SpvOpGroupBitwiseXorKHR = 6405;
+const SpvOpGroupLogicalAndKHR = 6406;
+const SpvOpGroupLogicalOrKHR = 6407;
+const SpvOpGroupLogicalXorKHR = 6408;
+
+const SpvCapabilityMatrix = 0;
+const SpvCapabilityShader = 1;
+const SpvCapabilityGeometry = 2;
+const SpvCapabilityTessellation = 3;
+const SpvCapabilityAddresses = 4;
+const SpvCapabilityLinkage = 5;
+const SpvCapabilityKernel = 6;
+const SpvCapabilityVector16 = 7;
+const SpvCapabilityFloat16Buffer = 8;
+const SpvCapabilityFloat16 = 9;
+const SpvCapabilityFloat64 = 10;
+const SpvCapabilityInt64 = 11;
+const SpvCapabilityInt64Atomics = 12;
+const SpvCapabilityImageBasic = 13;
+const SpvCapabilityImageReadWrite = 14;
+const SpvCapabilityImageMipmap = 15;
+const SpvCapabilityPipes = 17;
+const SpvCapabilityGroups = 18;
+const SpvCapabilityDeviceEnqueue = 19;
+const SpvCapabilityLiteralSampler = 20;
+const SpvCapabilityAtomicStorage = 21;
+const SpvCapabilityInt16 = 22;
+const SpvCapabilityTessellationPointSize = 23;
+const SpvCapabilityGeometryPointSize = 24;
+const SpvCapabilityImageGatherExtended = 25;
+const SpvCapabilityStorageImageMultisample = 27;
+const SpvCapabilityUniformBufferArrayDynamicIndexing = 28;
+const SpvCapabilitySampledImageArrayDynamicIndexing = 29;
+const SpvCapabilityStorageBufferArrayDynamicIndexing = 30;
+const SpvCapabilityStorageImageArrayDynamicIndexing = 31;
+const SpvCapabilityClipDistance = 32;
+const SpvCapabilityCullDistance = 33;
+const SpvCapabilityImageCubeArray = 34;
+const SpvCapabilitySampleRateShading = 35;
+const SpvCapabilityImageRect = 36;
+const SpvCapabilitySampledRect = 37;
+const SpvCapabilityGenericPointer = 38;
+const SpvCapabilityInt8 = 39;
+const SpvCapabilityInputAttachment = 40;
+const SpvCapabilitySparseResidency = 41;
+const SpvCapabilityMinLod = 42;
+const SpvCapabilitySampled1D = 43;
+const SpvCapabilityImage1D = 44;
+const SpvCapabilitySampledCubeArray = 45;
+const SpvCapabilitySampledBuffer = 46;
+const SpvCapabilityImageBuffer = 47;
+const SpvCapabilityImageMSArray = 48;
+const SpvCapabilityStorageImageExtendedFormats = 49;
+const SpvCapabilityImageQuery = 50;
+const SpvCapabilityDerivativeControl = 51;
+const SpvCapabilityInterpolationFunction = 52;
+const SpvCapabilityTransformFeedback = 53;
+const SpvCapabilityGeometryStreams = 54;
+const SpvCapabilityStorageImageReadWithoutFormat = 55;
+const SpvCapabilityStorageImageWriteWithoutFormat = 56;
+const SpvCapabilityMultiViewport = 57;
+const SpvCapabilitySubgroupDispatch = 58;
+const SpvCapabilityNamedBarrier = 59;
+const SpvCapabilityPipeStorage = 60;
+const SpvCapabilityGroupNonUniform = 61;
+const SpvCapabilityGroupNonUniformVote = 62;
+const SpvCapabilityGroupNonUniformArithmetic = 63;
+const SpvCapabilityGroupNonUniformBallot = 64;
+const SpvCapabilityGroupNonUniformShuffle = 65;
+const SpvCapabilityGroupNonUniformShuffleRelative = 66;
+const SpvCapabilityGroupNonUniformClustered = 67;
+const SpvCapabilityGroupNonUniformQuad = 68;
+const SpvCapabilityShaderLayer = 69;
+const SpvCapabilityShaderViewportIndex = 70;
+const SpvCapabilityUniformDecoration = 71;
+const SpvCapabilityTileImageColorReadAccessEXT = 4166;
+const SpvCapabilityTileImageDepthReadAccessEXT = 4167;
+const SpvCapabilityTileImageStencilReadAccessEXT = 4168;
+const SpvCapabilityFloat8EXT = 4212;
+const SpvCapabilityFloat8CooperativeMatrixEXT = 4213;
+const SpvCapabilityFragmentShadingRateKHR = 4422;
+const SpvCapabilitySubgroupBallotKHR = 4423;
+const SpvCapabilityDrawParameters = 4427;
+const SpvCapabilityWorkgroupMemoryExplicitLayoutKHR = 4428;
+const SpvCapabilityWorkgroupMemoryExplicitLayout8BitAccessKHR = 4429;
+const SpvCapabilityWorkgroupMemoryExplicitLayout16BitAccessKHR = 4430;
+const SpvCapabilitySubgroupVoteKHR = 4431;
+const SpvCapabilityStorageBuffer16BitAccess = 4433;
+const SpvCapabilityUniformAndStorageBuffer16BitAccess = 4434;
+const SpvCapabilityStoragePushConstant16 = 4435;
+const SpvCapabilityStorageInputOutput16 = 4436;
+const SpvCapabilityDeviceGroup = 4437;
+const SpvCapabilityMultiView = 4439;
+const SpvCapabilityVariablePointersStorageBuffer = 4441;
+const SpvCapabilityVariablePointers = 4442;
+const SpvCapabilityAtomicStorageOps = 4445;
+const SpvCapabilitySampleMaskPostDepthCoverage = 4447;
+const SpvCapabilityStorageBuffer8BitAccess = 4448;
+const SpvCapabilityUniformAndStorageBuffer8BitAccess = 4449;
+const SpvCapabilityStoragePushConstant8 = 4450;
+const SpvCapabilityDenormPreserve = 4464;
+const SpvCapabilityDenormFlushToZero = 4465;
+const SpvCapabilitySignedZeroInfNanPreserve = 4466;
+const SpvCapabilityRoundingModeRTE = 4467;
+const SpvCapabilityRoundingModeRTZ = 4468;
+const SpvCapabilityRayQueryProvisionalKHR = 4471;
+const SpvCapabilityRayQueryKHR = 4472;
+const SpvCapabilityUntypedPointersKHR = 4473;
+const SpvCapabilityRayTraversalPrimitiveCullingKHR = 4478;
+const SpvCapabilityRayTracingKHR = 4479;
+const SpvCapabilityStencilExportEXT = 5013;
+const SpvCapabilityInt64ImageEXT = 5016;
+const SpvCapabilityShaderClockKHR = 5055;
+const SpvCapabilityQuadControlKHR = 5087;
+const SpvCapabilityBFloat16TypeKHR = 5116;
+const SpvCapabilityBFloat16DotProductKHR = 5117;
+const SpvCapabilityBFloat16CooperativeMatrixKHR = 5118;
+const SpvCapabilityDescriptorHeapEXT = 5128;
+const SpvCapabilityShaderViewportIndexLayerEXT = 5254;
+const SpvCapabilityFragmentFullyCoveredEXT = 5265;
+const SpvCapabilityMeshShadingEXT = 5283;
+const SpvCapabilityFragmentBarycentricKHR = 5284;
+const SpvCapabilityComputeDerivativeGroupQuadsKHR = 5288;
+const SpvCapabilityFragmentDensityEXT = 5291;
+const SpvCapabilityGroupNonUniformPartitionedEXT = 5297;
+const SpvCapabilityShaderNonUniform = 5301;
+const SpvCapabilityRuntimeDescriptorArray = 5302;
+const SpvCapabilityInputAttachmentArrayDynamicIndexing = 5303;
+const SpvCapabilityUniformTexelBufferArrayDynamicIndexing = 5304;
+const SpvCapabilityStorageTexelBufferArrayDynamicIndexing = 5305;
+const SpvCapabilityUniformBufferArrayNonUniformIndexing = 5306;
+const SpvCapabilitySampledImageArrayNonUniformIndexing = 5307;
+const SpvCapabilityStorageBufferArrayNonUniformIndexing = 5308;
+const SpvCapabilityStorageImageArrayNonUniformIndexing = 5309;
+const SpvCapabilityInputAttachmentArrayNonUniformIndexing = 5310;
+const SpvCapabilityUniformTexelBufferArrayNonUniformIndexing = 5311;
+const SpvCapabilityStorageTexelBufferArrayNonUniformIndexing = 5312;
+const SpvCapabilityRayTracingPositionFetchKHR = 5336;
+const SpvCapabilityVulkanMemoryModel = 5345;
+const SpvCapabilityVulkanMemoryModelDeviceScope = 5346;
+const SpvCapabilityPhysicalStorageBufferAddresses = 5347;
+const SpvCapabilityComputeDerivativeGroupLinearKHR = 5350;
+const SpvCapabilityRayTracingProvisionalKHR = 5353;
+const SpvCapabilityFragmentShaderSampleInterlockEXT = 5363;
+const SpvCapabilityFragmentShaderShadingRateInterlockEXT = 5372;
+const SpvCapabilityFragmentShaderPixelInterlockEXT = 5378;
+const SpvCapabilityDemoteToHelperInvocation = 5379;
+const SpvCapabilityRayTracingOpacityMicromapEXT = 5381;
+const SpvCapabilityShaderInvocationReorderEXT = 5388;
+const SpvCapabilityRayQueryPositionFetchKHR = 5391;
+const SpvCapabilityLongVectorEXT = 5425;
+const SpvCapabilityShader64BitIndexingEXT = 5426;
+const SpvCapabilityAtomicFloat32MinMaxEXT = 5612;
+const SpvCapabilityAtomicFloat64MinMaxEXT = 5613;
+const SpvCapabilityAtomicFloat16MinMaxEXT = 5616;
+const SpvCapabilityExpectAssumeKHR = 5629;
+const SpvCapabilityDotProductInputAll = 6016;
+const SpvCapabilityDotProductInput4x8Bit = 6017;
+const SpvCapabilityDotProductInput4x8BitPacked = 6018;
+const SpvCapabilityDotProduct = 6019;
+const SpvCapabilityRayCullMaskKHR = 6020;
+const SpvCapabilityCooperativeMatrixKHR = 6022;
+const SpvCapabilityReplicatedCompositesEXT = 6024;
+const SpvCapabilityBitInstructions = 6025;
+const SpvCapabilityGroupNonUniformRotateKHR = 6026;
+const SpvCapabilityFloatControls2 = 6029;
+const SpvCapabilityFMAKHR = 6030;
+const SpvCapabilityAtomicFloat32AddEXT = 6033;
+const SpvCapabilityAtomicFloat64AddEXT = 6034;
+const SpvCapabilityOptNoneEXT = 6094;
+const SpvCapabilityAtomicFloat16AddEXT = 6095;
+const SpvCapabilityArithmeticFenceEXT = 6144;
+const SpvCapabilityGroupUniformArithmeticKHR = 6400;
+
+const SpvExecutionModelVertex = 0;
+const SpvExecutionModelTessellationControl = 1;
+const SpvExecutionModelTessellationEvaluation = 2;
+const SpvExecutionModelGeometry = 3;
+const SpvExecutionModelFragment = 4;
+const SpvExecutionModelGLCompute = 5;
+const SpvExecutionModelKernel = 6;
+const SpvExecutionModelRayGenerationKHR = 5313;
+const SpvExecutionModelIntersectionKHR = 5314;
+const SpvExecutionModelAnyHitKHR = 5315;
+const SpvExecutionModelClosestHitKHR = 5316;
+const SpvExecutionModelMissKHR = 5317;
+const SpvExecutionModelCallableKHR = 5318;
+const SpvExecutionModelTaskEXT = 5364;
+const SpvExecutionModelMeshEXT = 5365;
+
+const SpvAddressingModelLogical = 0;
+const SpvAddressingModelPhysical32 = 1;
+const SpvAddressingModelPhysical64 = 2;
+const SpvAddressingModelPhysicalStorageBuffer64 = 5348;
+
+const SpvMemoryModelSimple = 0;
+const SpvMemoryModelGLSL450 = 1;
+const SpvMemoryModelOpenCL = 2;
+const SpvMemoryModelVulkan = 3;
+
+const SpvExecutionModeInvocations = 0;
+const SpvExecutionModeSpacingEqual = 1;
+const SpvExecutionModeSpacingFractionalEven = 2;
+const SpvExecutionModeSpacingFractionalOdd = 3;
+const SpvExecutionModeVertexOrderCw = 4;
+const SpvExecutionModeVertexOrderCcw = 5;
+const SpvExecutionModePixelCenterInteger = 6;
+const SpvExecutionModeOriginUpperLeft = 7;
+const SpvExecutionModeOriginLowerLeft = 8;
+const SpvExecutionModeEarlyFragmentTests = 9;
+const SpvExecutionModePointMode = 10;
+const SpvExecutionModeXfb = 11;
+const SpvExecutionModeDepthReplacing = 12;
+const SpvExecutionModeDepthGreater = 14;
+const SpvExecutionModeDepthLess = 15;
+const SpvExecutionModeDepthUnchanged = 16;
+const SpvExecutionModeLocalSize = 17;
+const SpvExecutionModeLocalSizeHint = 18;
+const SpvExecutionModeInputPoints = 19;
+const SpvExecutionModeInputLines = 20;
+const SpvExecutionModeInputLinesAdjacency = 21;
+const SpvExecutionModeTriangles = 22;
+const SpvExecutionModeInputTrianglesAdjacency = 23;
+const SpvExecutionModeQuads = 24;
+const SpvExecutionModeIsolines = 25;
+const SpvExecutionModeOutputVertices = 26;
+const SpvExecutionModeOutputPoints = 27;
+const SpvExecutionModeOutputLineStrip = 28;
+const SpvExecutionModeOutputTriangleStrip = 29;
+const SpvExecutionModeVecTypeHint = 30;
+const SpvExecutionModeContractionOff = 31;
+const SpvExecutionModeInitializer = 33;
+const SpvExecutionModeFinalizer = 34;
+const SpvExecutionModeSubgroupSize = 35;
+const SpvExecutionModeSubgroupsPerWorkgroup = 36;
+const SpvExecutionModeSubgroupsPerWorkgroupId = 37;
+const SpvExecutionModeLocalSizeId = 38;
+const SpvExecutionModeLocalSizeHintId = 39;
+const SpvExecutionModeNonCoherentColorAttachmentReadEXT = 4169;
+const SpvExecutionModeNonCoherentDepthAttachmentReadEXT = 4170;
+const SpvExecutionModeNonCoherentStencilAttachmentReadEXT = 4171;
+const SpvExecutionModeSubgroupUniformControlFlowKHR = 4421;
+const SpvExecutionModePostDepthCoverage = 4446;
+const SpvExecutionModeDenormPreserve = 4459;
+const SpvExecutionModeDenormFlushToZero = 4460;
+const SpvExecutionModeSignedZeroInfNanPreserve = 4461;
+const SpvExecutionModeRoundingModeRTE = 4462;
+const SpvExecutionModeRoundingModeRTZ = 4463;
+const SpvExecutionModeStencilRefReplacingEXT = 5027;
+const SpvExecutionModeQuadDerivativesKHR = 5088;
+const SpvExecutionModeRequireFullQuadsKHR = 5089;
+const SpvExecutionModeOutputLinesEXT = 5269;
+const SpvExecutionModeOutputPrimitivesEXT = 5270;
+const SpvExecutionModeDerivativeGroupQuadsKHR = 5289;
+const SpvExecutionModeDerivativeGroupLinearKHR = 5290;
+const SpvExecutionModeOutputTrianglesEXT = 5298;
+const SpvExecutionModePixelInterlockOrderedEXT = 5366;
+const SpvExecutionModePixelInterlockUnorderedEXT = 5367;
+const SpvExecutionModeSampleInterlockOrderedEXT = 5368;
+const SpvExecutionModeSampleInterlockUnorderedEXT = 5369;
+const SpvExecutionModeShadingRateInterlockOrderedEXT = 5370;
+const SpvExecutionModeShadingRateInterlockUnorderedEXT = 5371;
+const SpvExecutionModeShader64BitIndexingEXT = 5427;
+const SpvExecutionModeMaximallyReconvergesKHR = 6023;
+const SpvExecutionModeFPFastMathDefault = 6028;
+
+const SpvStorageClassUniformConstant = 0;
+const SpvStorageClassInput = 1;
+const SpvStorageClassUniform = 2;
+const SpvStorageClassOutput = 3;
+const SpvStorageClassWorkgroup = 4;
+const SpvStorageClassCrossWorkgroup = 5;
+const SpvStorageClassPrivate = 6;
+const SpvStorageClassFunction = 7;
+const SpvStorageClassGeneric = 8;
+const SpvStorageClassPushConstant = 9;
+const SpvStorageClassAtomicCounter = 10;
+const SpvStorageClassImage = 11;
+const SpvStorageClassStorageBuffer = 12;
+const SpvStorageClassTileImageEXT = 4172;
+const SpvStorageClassCallableDataKHR = 5328;
+const SpvStorageClassIncomingCallableDataKHR = 5329;
+const SpvStorageClassRayPayloadKHR = 5338;
+const SpvStorageClassHitAttributeKHR = 5339;
+const SpvStorageClassIncomingRayPayloadKHR = 5342;
+const SpvStorageClassShaderRecordBufferKHR = 5343;
+const SpvStorageClassPhysicalStorageBuffer = 5349;
+const SpvStorageClassTaskPayloadWorkgroupEXT = 5402;
+const SpvStorageClassHitObjectAttributeEXT = 5411;
+
+const SpvDecorationRelaxedPrecision = 0;
+const SpvDecorationSpecId = 1;
+const SpvDecorationBlock = 2;
+const SpvDecorationBufferBlock = 3;
+const SpvDecorationRowMajor = 4;
+const SpvDecorationColMajor = 5;
+const SpvDecorationArrayStride = 6;
+const SpvDecorationMatrixStride = 7;
+const SpvDecorationGLSLShared = 8;
+const SpvDecorationGLSLPacked = 9;
+const SpvDecorationCPacked = 10;
+const SpvDecorationBuiltIn = 11;
+const SpvDecorationNoPerspective = 13;
+const SpvDecorationFlat = 14;
+const SpvDecorationPatch = 15;
+const SpvDecorationCentroid = 16;
+const SpvDecorationSample = 17;
+const SpvDecorationInvariant = 18;
+const SpvDecorationRestrict = 19;
+const SpvDecorationAliased = 20;
+const SpvDecorationVolatile = 21;
+const SpvDecorationConstant = 22;
+const SpvDecorationCoherent = 23;
+const SpvDecorationNonWritable = 24;
+const SpvDecorationNonReadable = 25;
+const SpvDecorationUniform = 26;
+const SpvDecorationUniformId = 27;
+const SpvDecorationSaturatedConversion = 28;
+const SpvDecorationStream = 29;
+const SpvDecorationLocation = 30;
+const SpvDecorationComponent = 31;
+const SpvDecorationIndex = 32;
+const SpvDecorationBinding = 33;
+const SpvDecorationDescriptorSet = 34;
+const SpvDecorationOffset = 35;
+const SpvDecorationXfbBuffer = 36;
+const SpvDecorationXfbStride = 37;
+const SpvDecorationFuncParamAttr = 38;
+const SpvDecorationFPRoundingMode = 39;
+const SpvDecorationFPFastMathMode = 40;
+const SpvDecorationLinkageAttributes = 41;
+const SpvDecorationNoContraction = 42;
+const SpvDecorationInputAttachmentIndex = 43;
+const SpvDecorationAlignment = 44;
+const SpvDecorationMaxByteOffset = 45;
+const SpvDecorationAlignmentId = 46;
+const SpvDecorationMaxByteOffsetId = 47;
+const SpvDecorationSaturatedToLargestFloat8NormalConversionEXT = 4216;
+const SpvDecorationNoSignedWrap = 4469;
+const SpvDecorationNoUnsignedWrap = 4470;
+const SpvDecorationArrayStrideIdEXT = 5124;
+const SpvDecorationOffsetIdEXT = 5125;
+const SpvDecorationPerPrimitiveEXT = 5271;
+const SpvDecorationPerVertexKHR = 5285;
+const SpvDecorationNonUniform = 5300;
+const SpvDecorationRestrictPointer = 5355;
+const SpvDecorationAliasedPointer = 5356;
+const SpvDecorationHitObjectShaderRecordBufferEXT = 5389;
+const SpvDecorationCounterBuffer = 5634;
+const SpvDecorationUserSemantic = 5635;
+
+const SpvBuiltInPosition = 0;
+const SpvBuiltInPointSize = 1;
+const SpvBuiltInClipDistance = 3;
+const SpvBuiltInCullDistance = 4;
+const SpvBuiltInVertexId = 5;
+const SpvBuiltInInstanceId = 6;
+const SpvBuiltInPrimitiveId = 7;
+const SpvBuiltInInvocationId = 8;
+const SpvBuiltInLayer = 9;
+const SpvBuiltInViewportIndex = 10;
+const SpvBuiltInTessLevelOuter = 11;
+const SpvBuiltInTessLevelInner = 12;
+const SpvBuiltInTessCoord = 13;
+const SpvBuiltInPatchVertices = 14;
+const SpvBuiltInFragCoord = 15;
+const SpvBuiltInPointCoord = 16;
+const SpvBuiltInFrontFacing = 17;
+const SpvBuiltInSampleId = 18;
+const SpvBuiltInSamplePosition = 19;
+const SpvBuiltInSampleMask = 20;
+const SpvBuiltInFragDepth = 22;
+const SpvBuiltInHelperInvocation = 23;
+const SpvBuiltInNumWorkgroups = 24;
+const SpvBuiltInWorkgroupSize = 25;
+const SpvBuiltInWorkgroupId = 26;
+const SpvBuiltInLocalInvocationId = 27;
+const SpvBuiltInGlobalInvocationId = 28;
+const SpvBuiltInLocalInvocationIndex = 29;
+const SpvBuiltInWorkDim = 30;
+const SpvBuiltInGlobalSize = 31;
+const SpvBuiltInEnqueuedWorkgroupSize = 32;
+const SpvBuiltInGlobalOffset = 33;
+const SpvBuiltInGlobalLinearId = 34;
+const SpvBuiltInSubgroupSize = 36;
+const SpvBuiltInSubgroupMaxSize = 37;
+const SpvBuiltInNumSubgroups = 38;
+const SpvBuiltInNumEnqueuedSubgroups = 39;
+const SpvBuiltInSubgroupId = 40;
+const SpvBuiltInSubgroupLocalInvocationId = 41;
+const SpvBuiltInVertexIndex = 42;
+const SpvBuiltInInstanceIndex = 43;
+const SpvBuiltInSubgroupEqMask = 4416;
+const SpvBuiltInSubgroupGeMask = 4417;
+const SpvBuiltInSubgroupGtMask = 4418;
+const SpvBuiltInSubgroupLeMask = 4419;
+const SpvBuiltInSubgroupLtMask = 4420;
+const SpvBuiltInBaseVertex = 4424;
+const SpvBuiltInBaseInstance = 4425;
+const SpvBuiltInDrawIndex = 4426;
+const SpvBuiltInPrimitiveShadingRateKHR = 4432;
+const SpvBuiltInDeviceIndex = 4438;
+const SpvBuiltInViewIndex = 4440;
+const SpvBuiltInShadingRateKHR = 4444;
+const SpvBuiltInFragStencilRefEXT = 5014;
+const SpvBuiltInSamplerHeapEXT = 5122;
+const SpvBuiltInResourceHeapEXT = 5123;
+const SpvBuiltInFullyCoveredEXT = 5264;
+const SpvBuiltInBaryCoordKHR = 5286;
+const SpvBuiltInBaryCoordNoPerspKHR = 5287;
+const SpvBuiltInFragSizeEXT = 5292;
+const SpvBuiltInFragInvocationCountEXT = 5293;
+const SpvBuiltInPrimitivePointIndicesEXT = 5294;
+const SpvBuiltInPrimitiveLineIndicesEXT = 5295;
+const SpvBuiltInPrimitiveTriangleIndicesEXT = 5296;
+const SpvBuiltInCullPrimitiveEXT = 5299;
+const SpvBuiltInLaunchIdKHR = 5319;
+const SpvBuiltInLaunchSizeKHR = 5320;
+const SpvBuiltInWorldRayOriginKHR = 5321;
+const SpvBuiltInWorldRayDirectionKHR = 5322;
+const SpvBuiltInObjectRayOriginKHR = 5323;
+const SpvBuiltInObjectRayDirectionKHR = 5324;
+const SpvBuiltInRayTminKHR = 5325;
+const SpvBuiltInRayTmaxKHR = 5326;
+const SpvBuiltInInstanceCustomIndexKHR = 5327;
+const SpvBuiltInObjectToWorldKHR = 5330;
+const SpvBuiltInWorldToObjectKHR = 5331;
+const SpvBuiltInHitKindKHR = 5333;
+const SpvBuiltInHitTriangleVertexPositionsKHR = 5335;
+const SpvBuiltInIncomingRayFlagsKHR = 5351;
+const SpvBuiltInRayGeometryIndexKHR = 5352;
+const SpvBuiltInCullMaskKHR = 6021;
+
+const SpvDim1D = 0;
+const SpvDim2D = 1;
+const SpvDim3D = 2;
+const SpvDimCube = 3;
+const SpvDimRect = 4;
+const SpvDimBuffer = 5;
+const SpvDimSubpassData = 6;
+const SpvDimTileImageDataEXT = 4173;
+
+const SpvImageFormatUnknown = 0;
+const SpvImageFormatRgba32f = 1;
+const SpvImageFormatRgba16f = 2;
+const SpvImageFormatR32f = 3;
+const SpvImageFormatRgba8 = 4;
+const SpvImageFormatRgba8Snorm = 5;
+const SpvImageFormatRg32f = 6;
+const SpvImageFormatRg16f = 7;
+const SpvImageFormatR11fG11fB10f = 8;
+const SpvImageFormatR16f = 9;
+const SpvImageFormatRgba16 = 10;
+const SpvImageFormatRgb10A2 = 11;
+const SpvImageFormatRg16 = 12;
+const SpvImageFormatRg8 = 13;
+const SpvImageFormatR16 = 14;
+const SpvImageFormatR8 = 15;
+const SpvImageFormatRgba16Snorm = 16;
+const SpvImageFormatRg16Snorm = 17;
+const SpvImageFormatRg8Snorm = 18;
+const SpvImageFormatR16Snorm = 19;
+const SpvImageFormatR8Snorm = 20;
+const SpvImageFormatRgba32i = 21;
+const SpvImageFormatRgba16i = 22;
+const SpvImageFormatRgba8i = 23;
+const SpvImageFormatR32i = 24;
+const SpvImageFormatRg32i = 25;
+const SpvImageFormatRg16i = 26;
+const SpvImageFormatRg8i = 27;
+const SpvImageFormatR16i = 28;
+const SpvImageFormatR8i = 29;
+const SpvImageFormatRgba32ui = 30;
+const SpvImageFormatRgba16ui = 31;
+const SpvImageFormatRgba8ui = 32;
+const SpvImageFormatR32ui = 33;
+const SpvImageFormatRgb10a2ui = 34;
+const SpvImageFormatRg32ui = 35;
+const SpvImageFormatRg16ui = 36;
+const SpvImageFormatRg8ui = 37;
+const SpvImageFormatR16ui = 38;
+const SpvImageFormatR8ui = 39;
+const SpvImageFormatR64ui = 40;
+const SpvImageFormatR64i = 41;
+
+const SpvFunctionControlMaskNone = 0;
+const SpvFunctionControlInlineMask = 1;
+const SpvFunctionControlDontInlineMask = 2;
+const SpvFunctionControlPureMask = 4;
+const SpvFunctionControlConstMask = 8;
+const SpvFunctionControlOptNoneEXTMask = 65536;
+
+const SpvSelectionControlMaskNone = 0;
+const SpvSelectionControlFlattenMask = 1;
+const SpvSelectionControlDontFlattenMask = 2;
+
+const SpvLoopControlMaskNone = 0;
+const SpvLoopControlUnrollMask = 1;
+const SpvLoopControlDontUnrollMask = 2;
+const SpvLoopControlDependencyInfiniteMask = 4;
+const SpvLoopControlDependencyLengthMask = 8;
+const SpvLoopControlMinIterationsMask = 16;
+const SpvLoopControlMaxIterationsMask = 32;
+const SpvLoopControlIterationMultipleMask = 64;
+const SpvLoopControlPeelCountMask = 128;
+const SpvLoopControlPartialCountMask = 256;
+
+const SpvScopeCrossDevice = 0;
+const SpvScopeDevice = 1;
+const SpvScopeWorkgroup = 2;
+const SpvScopeSubgroup = 3;
+const SpvScopeInvocation = 4;
+const SpvScopeQueueFamily = 5;
+const SpvScopeShaderCallKHR = 6;
+
+const SpvMemorySemanticsMaskNone = 0;
+const SpvMemorySemanticsAcquireMask = 2;
+const SpvMemorySemanticsReleaseMask = 4;
+const SpvMemorySemanticsAcquireReleaseMask = 8;
+const SpvMemorySemanticsSequentiallyConsistentMask = 16;
+const SpvMemorySemanticsUniformMemoryMask = 64;
+const SpvMemorySemanticsSubgroupMemoryMask = 128;
+const SpvMemorySemanticsWorkgroupMemoryMask = 256;
+const SpvMemorySemanticsCrossWorkgroupMemoryMask = 512;
+const SpvMemorySemanticsAtomicCounterMemoryMask = 1024;
+const SpvMemorySemanticsImageMemoryMask = 2048;
+const SpvMemorySemanticsOutputMemoryMask = 4096;
+const SpvMemorySemanticsMakeAvailableMask = 8192;
+const SpvMemorySemanticsMakeVisibleMask = 16384;
+const SpvMemorySemanticsVolatileMask = 32768;
+
+const SpvMemoryAccessMaskNone = 0;
+const SpvMemoryAccessVolatileMask = 1;
+const SpvMemoryAccessAlignedMask = 2;
+const SpvMemoryAccessNontemporalMask = 4;
+const SpvMemoryAccessMakePointerAvailableMask = 8;
+const SpvMemoryAccessMakePointerVisibleMask = 16;
+const SpvMemoryAccessNonPrivatePointerMask = 32;
+
+const SpvImageOperandsMaskNone = 0;
+const SpvImageOperandsBiasMask = 1;
+const SpvImageOperandsLodMask = 2;
+const SpvImageOperandsGradMask = 4;
+const SpvImageOperandsConstOffsetMask = 8;
+const SpvImageOperandsOffsetMask = 16;
+const SpvImageOperandsConstOffsetsMask = 32;
+const SpvImageOperandsSampleMask = 64;
+const SpvImageOperandsMinLodMask = 128;
+const SpvImageOperandsMakeTexelAvailableMask = 256;
+const SpvImageOperandsMakeTexelVisibleMask = 512;
+const SpvImageOperandsNonPrivateTexelMask = 1024;
+const SpvImageOperandsVolatileTexelMask = 2048;
+const SpvImageOperandsSignExtendMask = 4096;
+const SpvImageOperandsZeroExtendMask = 8192;
+const SpvImageOperandsNontemporalMask = 16384;
+const SpvImageOperandsOffsetsMask = 65536;
+
+const SpvRayFlagsMaskNone = 0;
+const SpvRayFlagsOpaqueKHRMask = 1;
+const SpvRayFlagsNoOpaqueKHRMask = 2;
+const SpvRayFlagsTerminateOnFirstHitKHRMask = 4;
+const SpvRayFlagsSkipClosestHitShaderKHRMask = 8;
+const SpvRayFlagsCullBackFacingTrianglesKHRMask = 16;
+const SpvRayFlagsCullFrontFacingTrianglesKHRMask = 32;
+const SpvRayFlagsCullOpaqueKHRMask = 64;
+const SpvRayFlagsCullNoOpaqueKHRMask = 128;
+const SpvRayFlagsSkipTrianglesKHRMask = 256;
+const SpvRayFlagsSkipAABBsKHRMask = 512;
+const SpvRayFlagsForceOpacityMicromap2StateEXTMask = 1024;
+
+const SpvRayQueryIntersectionRayQueryCandidateIntersectionKHR = 0;
+const SpvRayQueryIntersectionRayQueryCommittedIntersectionKHR = 1;
+
+const SpvRayQueryCommittedIntersectionTypeRayQueryCommittedIntersectionNoneKHR = 0;
+const SpvRayQueryCommittedIntersectionTypeRayQueryCommittedIntersectionTriangleKHR = 1;
+const SpvRayQueryCommittedIntersectionTypeRayQueryCommittedIntersectionGeneratedKHR = 2;
+
+const SpvRayQueryCandidateIntersectionTypeRayQueryCandidateIntersectionTriangleKHR = 0;
+const SpvRayQueryCandidateIntersectionTypeRayQueryCandidateIntersectionAABBKHR = 1;
+
+const SpvGroupOperationReduce = 0;
+const SpvGroupOperationInclusiveScan = 1;
+const SpvGroupOperationExclusiveScan = 2;
+const SpvGroupOperationClusteredReduce = 3;
+const SpvGroupOperationPartitionedReduceEXT = 6;
+const SpvGroupOperationPartitionedInclusiveScanEXT = 7;
+const SpvGroupOperationPartitionedExclusiveScanEXT = 8;
+
+const GLSLstd450Round = 1;
+const GLSLstd450RoundEven = 2;
+const GLSLstd450Trunc = 3;
+const GLSLstd450FAbs = 4;
+const GLSLstd450SAbs = 5;
+const GLSLstd450FSign = 6;
+const GLSLstd450SSign = 7;
+const GLSLstd450Floor = 8;
+const GLSLstd450Ceil = 9;
+const GLSLstd450Fract = 10;
+const GLSLstd450Radians = 11;
+const GLSLstd450Degrees = 12;
+const GLSLstd450Sin = 13;
+const GLSLstd450Cos = 14;
+const GLSLstd450Tan = 15;
+const GLSLstd450Asin = 16;
+const GLSLstd450Acos = 17;
+const GLSLstd450Atan = 18;
+const GLSLstd450Sinh = 19;
+const GLSLstd450Cosh = 20;
+const GLSLstd450Tanh = 21;
+const GLSLstd450Asinh = 22;
+const GLSLstd450Acosh = 23;
+const GLSLstd450Atanh = 24;
+const GLSLstd450Atan2 = 25;
+const GLSLstd450Pow = 26;
+const GLSLstd450Exp = 27;
+const GLSLstd450Log = 28;
+const GLSLstd450Exp2 = 29;
+const GLSLstd450Log2 = 30;
+const GLSLstd450Sqrt = 31;
+const GLSLstd450InverseSqrt = 32;
+const GLSLstd450Determinant = 33;
+const GLSLstd450MatrixInverse = 34;
+const GLSLstd450Modf = 35;
+const GLSLstd450ModfStruct = 36;
+const GLSLstd450FMin = 37;
+const GLSLstd450UMin = 38;
+const GLSLstd450SMin = 39;
+const GLSLstd450FMax = 40;
+const GLSLstd450UMax = 41;
+const GLSLstd450SMax = 42;
+const GLSLstd450FClamp = 43;
+const GLSLstd450UClamp = 44;
+const GLSLstd450SClamp = 45;
+const GLSLstd450FMix = 46;
+const GLSLstd450IMix = 47;
+const GLSLstd450Step = 48;
+const GLSLstd450SmoothStep = 49;
+const GLSLstd450Fma = 50;
+const GLSLstd450Frexp = 51;
+const GLSLstd450FrexpStruct = 52;
+const GLSLstd450Ldexp = 53;
+const GLSLstd450PackSnorm4x8 = 54;
+const GLSLstd450PackUnorm4x8 = 55;
+const GLSLstd450PackSnorm2x16 = 56;
+const GLSLstd450PackUnorm2x16 = 57;
+const GLSLstd450PackHalf2x16 = 58;
+const GLSLstd450PackDouble2x32 = 59;
+const GLSLstd450UnpackSnorm2x16 = 60;
+const GLSLstd450UnpackUnorm2x16 = 61;
+const GLSLstd450UnpackHalf2x16 = 62;
+const GLSLstd450UnpackSnorm4x8 = 63;
+const GLSLstd450UnpackUnorm4x8 = 64;
+const GLSLstd450UnpackDouble2x32 = 65;
+const GLSLstd450Length = 66;
+const GLSLstd450Distance = 67;
+const GLSLstd450Cross = 68;
+const GLSLstd450Normalize = 69;
+const GLSLstd450FaceForward = 70;
+const GLSLstd450Reflect = 71;
+const GLSLstd450Refract = 72;
+const GLSLstd450FindILsb = 73;
+const GLSLstd450FindSMsb = 74;
+const GLSLstd450FindUMsb = 75;
+const GLSLstd450InterpolateAtCentroid = 76;
+const GLSLstd450InterpolateAtSample = 77;
+const GLSLstd450InterpolateAtOffset = 78;
+const GLSLstd450NMin = 79;
+const GLSLstd450NMax = 80;
+const GLSLstd450NClamp = 81;
+
+const SPVK_CAPABILITY = 100;
+const SPVK_EXECUTION_MODEL = 101;
+const SPVK_ADDRESSING_MODEL = 102;
+const SPVK_MEMORY_MODEL = 103;
+const SPVK_EXECUTION_MODE = 104;
+const SPVK_STORAGE_CLASS = 105;
+const SPVK_DECORATION = 106;
+const SPVK_BUILT_IN = 107;
+const SPVK_DIM = 108;
+const SPVK_IMAGE_FORMAT = 109;
+const SPVK_FUNCTION_CONTROL = 110;
+const SPVK_SELECTION_CONTROL = 111;
+const SPVK_LOOP_CONTROL = 112;
+const SPVK_SCOPE = 113;
+const SPVK_MEMORY_SEMANTICS = 114;
+const SPVK_MEMORY_ACCESS = 115;
+const SPVK_IMAGE_OPERANDS = 116;
+const SPVK_RAY_FLAGS = 117;
+const SPVK_RAY_QUERY_INTERSECTION = 118;
+const SPVK_RAY_QUERY_COMMITTED_INTERSECTION_TYPE = 119;
+const SPVK_RAY_QUERY_CANDIDATE_INTERSECTION_TYPE = 120;
+const SPVK_GROUP_OPERATION = 121;
+
+fn spv_enum_is_mask(kind: int) -> bool {
+    if kind == SPVK_FUNCTION_CONTROL { return true; }
+    if kind == SPVK_SELECTION_CONTROL { return true; }
+    if kind == SPVK_LOOP_CONTROL { return true; }
+    if kind == SPVK_MEMORY_SEMANTICS { return true; }
+    if kind == SPVK_MEMORY_ACCESS { return true; }
+    if kind == SPVK_IMAGE_OPERANDS { return true; }
+    if kind == SPVK_RAY_FLAGS { return true; }
+    return false;
+}
+
+fn spv_enum_name(kind: int, v: int) -> string {
+    if kind == SPVK_CAPABILITY { return spv_name_capability(v); }
+    if kind == SPVK_EXECUTION_MODEL { return spv_name_execution_model(v); }
+    if kind == SPVK_ADDRESSING_MODEL { return spv_name_addressing_model(v); }
+    if kind == SPVK_MEMORY_MODEL { return spv_name_memory_model(v); }
+    if kind == SPVK_EXECUTION_MODE { return spv_name_execution_mode(v); }
+    if kind == SPVK_STORAGE_CLASS { return spv_name_storage_class(v); }
+    if kind == SPVK_DECORATION { return spv_name_decoration(v); }
+    if kind == SPVK_BUILT_IN { return spv_name_built_in(v); }
+    if kind == SPVK_DIM { return spv_name_dim(v); }
+    if kind == SPVK_IMAGE_FORMAT { return spv_name_image_format(v); }
+    if kind == SPVK_FUNCTION_CONTROL { return spv_name_function_control(v); }
+    if kind == SPVK_SELECTION_CONTROL { return spv_name_selection_control(v); }
+    if kind == SPVK_LOOP_CONTROL { return spv_name_loop_control(v); }
+    if kind == SPVK_SCOPE { return spv_name_scope(v); }
+    if kind == SPVK_MEMORY_SEMANTICS { return spv_name_memory_semantics(v); }
+    if kind == SPVK_MEMORY_ACCESS { return spv_name_memory_access(v); }
+    if kind == SPVK_IMAGE_OPERANDS { return spv_name_image_operands(v); }
+    if kind == SPVK_RAY_FLAGS { return spv_name_ray_flags(v); }
+    if kind == SPVK_RAY_QUERY_INTERSECTION { return spv_name_ray_query_intersection(v); }
+    if kind == SPVK_RAY_QUERY_COMMITTED_INTERSECTION_TYPE { return spv_name_ray_query_committed_intersection_type(v); }
+    if kind == SPVK_RAY_QUERY_CANDIDATE_INTERSECTION_TYPE { return spv_name_ray_query_candidate_intersection_type(v); }
+    if kind == SPVK_GROUP_OPERATION { return spv_name_group_operation(v); }
+    return "";
+}
+
+fn spv_op_name(v: int) -> string {
+    if v == 0 { return "OpNop"; }
+    if v == 1 { return "OpUndef"; }
+    if v == 2 { return "OpSourceContinued"; }
+    if v == 3 { return "OpSource"; }
+    if v == 4 { return "OpSourceExtension"; }
+    if v == 5 { return "OpName"; }
+    if v == 6 { return "OpMemberName"; }
+    if v == 7 { return "OpString"; }
+    if v == 8 { return "OpLine"; }
+    if v == 10 { return "OpExtension"; }
+    if v == 11 { return "OpExtInstImport"; }
+    if v == 12 { return "OpExtInst"; }
+    if v == 14 { return "OpMemoryModel"; }
+    if v == 15 { return "OpEntryPoint"; }
+    if v == 16 { return "OpExecutionMode"; }
+    if v == 17 { return "OpCapability"; }
+    if v == 19 { return "OpTypeVoid"; }
+    if v == 20 { return "OpTypeBool"; }
+    if v == 21 { return "OpTypeInt"; }
+    if v == 22 { return "OpTypeFloat"; }
+    if v == 23 { return "OpTypeVector"; }
+    if v == 24 { return "OpTypeMatrix"; }
+    if v == 25 { return "OpTypeImage"; }
+    if v == 26 { return "OpTypeSampler"; }
+    if v == 27 { return "OpTypeSampledImage"; }
+    if v == 28 { return "OpTypeArray"; }
+    if v == 29 { return "OpTypeRuntimeArray"; }
+    if v == 30 { return "OpTypeStruct"; }
+    if v == 31 { return "OpTypeOpaque"; }
+    if v == 32 { return "OpTypePointer"; }
+    if v == 33 { return "OpTypeFunction"; }
+    if v == 34 { return "OpTypeEvent"; }
+    if v == 35 { return "OpTypeDeviceEvent"; }
+    if v == 36 { return "OpTypeReserveId"; }
+    if v == 37 { return "OpTypeQueue"; }
+    if v == 38 { return "OpTypePipe"; }
+    if v == 39 { return "OpTypeForwardPointer"; }
+    if v == 41 { return "OpConstantTrue"; }
+    if v == 42 { return "OpConstantFalse"; }
+    if v == 43 { return "OpConstant"; }
+    if v == 44 { return "OpConstantComposite"; }
+    if v == 45 { return "OpConstantSampler"; }
+    if v == 46 { return "OpConstantNull"; }
+    if v == 48 { return "OpSpecConstantTrue"; }
+    if v == 49 { return "OpSpecConstantFalse"; }
+    if v == 50 { return "OpSpecConstant"; }
+    if v == 51 { return "OpSpecConstantComposite"; }
+    if v == 52 { return "OpSpecConstantOp"; }
+    if v == 54 { return "OpFunction"; }
+    if v == 55 { return "OpFunctionParameter"; }
+    if v == 56 { return "OpFunctionEnd"; }
+    if v == 57 { return "OpFunctionCall"; }
+    if v == 59 { return "OpVariable"; }
+    if v == 60 { return "OpImageTexelPointer"; }
+    if v == 61 { return "OpLoad"; }
+    if v == 62 { return "OpStore"; }
+    if v == 63 { return "OpCopyMemory"; }
+    if v == 64 { return "OpCopyMemorySized"; }
+    if v == 65 { return "OpAccessChain"; }
+    if v == 66 { return "OpInBoundsAccessChain"; }
+    if v == 67 { return "OpPtrAccessChain"; }
+    if v == 68 { return "OpArrayLength"; }
+    if v == 69 { return "OpGenericPtrMemSemantics"; }
+    if v == 70 { return "OpInBoundsPtrAccessChain"; }
+    if v == 71 { return "OpDecorate"; }
+    if v == 72 { return "OpMemberDecorate"; }
+    if v == 73 { return "OpDecorationGroup"; }
+    if v == 74 { return "OpGroupDecorate"; }
+    if v == 75 { return "OpGroupMemberDecorate"; }
+    if v == 77 { return "OpVectorExtractDynamic"; }
+    if v == 78 { return "OpVectorInsertDynamic"; }
+    if v == 79 { return "OpVectorShuffle"; }
+    if v == 80 { return "OpCompositeConstruct"; }
+    if v == 81 { return "OpCompositeExtract"; }
+    if v == 82 { return "OpCompositeInsert"; }
+    if v == 83 { return "OpCopyObject"; }
+    if v == 84 { return "OpTranspose"; }
+    if v == 86 { return "OpSampledImage"; }
+    if v == 87 { return "OpImageSampleImplicitLod"; }
+    if v == 88 { return "OpImageSampleExplicitLod"; }
+    if v == 89 { return "OpImageSampleDrefImplicitLod"; }
+    if v == 90 { return "OpImageSampleDrefExplicitLod"; }
+    if v == 91 { return "OpImageSampleProjImplicitLod"; }
+    if v == 92 { return "OpImageSampleProjExplicitLod"; }
+    if v == 93 { return "OpImageSampleProjDrefImplicitLod"; }
+    if v == 94 { return "OpImageSampleProjDrefExplicitLod"; }
+    if v == 95 { return "OpImageFetch"; }
+    if v == 96 { return "OpImageGather"; }
+    if v == 97 { return "OpImageDrefGather"; }
+    if v == 98 { return "OpImageRead"; }
+    if v == 99 { return "OpImageWrite"; }
+    if v == 100 { return "OpImage"; }
+    if v == 101 { return "OpImageQueryFormat"; }
+    if v == 102 { return "OpImageQueryOrder"; }
+    if v == 103 { return "OpImageQuerySizeLod"; }
+    if v == 104 { return "OpImageQuerySize"; }
+    if v == 105 { return "OpImageQueryLod"; }
+    if v == 106 { return "OpImageQueryLevels"; }
+    if v == 107 { return "OpImageQuerySamples"; }
+    if v == 109 { return "OpConvertFToU"; }
+    if v == 110 { return "OpConvertFToS"; }
+    if v == 111 { return "OpConvertSToF"; }
+    if v == 112 { return "OpConvertUToF"; }
+    if v == 113 { return "OpUConvert"; }
+    if v == 114 { return "OpSConvert"; }
+    if v == 115 { return "OpFConvert"; }
+    if v == 116 { return "OpQuantizeToF16"; }
+    if v == 117 { return "OpConvertPtrToU"; }
+    if v == 118 { return "OpSatConvertSToU"; }
+    if v == 119 { return "OpSatConvertUToS"; }
+    if v == 120 { return "OpConvertUToPtr"; }
+    if v == 121 { return "OpPtrCastToGeneric"; }
+    if v == 122 { return "OpGenericCastToPtr"; }
+    if v == 123 { return "OpGenericCastToPtrExplicit"; }
+    if v == 124 { return "OpBitcast"; }
+    if v == 126 { return "OpSNegate"; }
+    if v == 127 { return "OpFNegate"; }
+    if v == 128 { return "OpIAdd"; }
+    if v == 129 { return "OpFAdd"; }
+    if v == 130 { return "OpISub"; }
+    if v == 131 { return "OpFSub"; }
+    if v == 132 { return "OpIMul"; }
+    if v == 133 { return "OpFMul"; }
+    if v == 134 { return "OpUDiv"; }
+    if v == 135 { return "OpSDiv"; }
+    if v == 136 { return "OpFDiv"; }
+    if v == 137 { return "OpUMod"; }
+    if v == 138 { return "OpSRem"; }
+    if v == 139 { return "OpSMod"; }
+    if v == 140 { return "OpFRem"; }
+    if v == 141 { return "OpFMod"; }
+    if v == 142 { return "OpVectorTimesScalar"; }
+    if v == 143 { return "OpMatrixTimesScalar"; }
+    if v == 144 { return "OpVectorTimesMatrix"; }
+    if v == 145 { return "OpMatrixTimesVector"; }
+    if v == 146 { return "OpMatrixTimesMatrix"; }
+    if v == 147 { return "OpOuterProduct"; }
+    if v == 148 { return "OpDot"; }
+    if v == 149 { return "OpIAddCarry"; }
+    if v == 150 { return "OpISubBorrow"; }
+    if v == 151 { return "OpUMulExtended"; }
+    if v == 152 { return "OpSMulExtended"; }
+    if v == 154 { return "OpAny"; }
+    if v == 155 { return "OpAll"; }
+    if v == 156 { return "OpIsNan"; }
+    if v == 157 { return "OpIsInf"; }
+    if v == 158 { return "OpIsFinite"; }
+    if v == 159 { return "OpIsNormal"; }
+    if v == 160 { return "OpSignBitSet"; }
+    if v == 161 { return "OpLessOrGreater"; }
+    if v == 162 { return "OpOrdered"; }
+    if v == 163 { return "OpUnordered"; }
+    if v == 164 { return "OpLogicalEqual"; }
+    if v == 165 { return "OpLogicalNotEqual"; }
+    if v == 166 { return "OpLogicalOr"; }
+    if v == 167 { return "OpLogicalAnd"; }
+    if v == 168 { return "OpLogicalNot"; }
+    if v == 169 { return "OpSelect"; }
+    if v == 170 { return "OpIEqual"; }
+    if v == 171 { return "OpINotEqual"; }
+    if v == 172 { return "OpUGreaterThan"; }
+    if v == 173 { return "OpSGreaterThan"; }
+    if v == 174 { return "OpUGreaterThanEqual"; }
+    if v == 175 { return "OpSGreaterThanEqual"; }
+    if v == 176 { return "OpULessThan"; }
+    if v == 177 { return "OpSLessThan"; }
+    if v == 178 { return "OpULessThanEqual"; }
+    if v == 179 { return "OpSLessThanEqual"; }
+    if v == 180 { return "OpFOrdEqual"; }
+    if v == 181 { return "OpFUnordEqual"; }
+    if v == 182 { return "OpFOrdNotEqual"; }
+    if v == 183 { return "OpFUnordNotEqual"; }
+    if v == 184 { return "OpFOrdLessThan"; }
+    if v == 185 { return "OpFUnordLessThan"; }
+    if v == 186 { return "OpFOrdGreaterThan"; }
+    if v == 187 { return "OpFUnordGreaterThan"; }
+    if v == 188 { return "OpFOrdLessThanEqual"; }
+    if v == 189 { return "OpFUnordLessThanEqual"; }
+    if v == 190 { return "OpFOrdGreaterThanEqual"; }
+    if v == 191 { return "OpFUnordGreaterThanEqual"; }
+    if v == 194 { return "OpShiftRightLogical"; }
+    if v == 195 { return "OpShiftRightArithmetic"; }
+    if v == 196 { return "OpShiftLeftLogical"; }
+    if v == 197 { return "OpBitwiseOr"; }
+    if v == 198 { return "OpBitwiseXor"; }
+    if v == 199 { return "OpBitwiseAnd"; }
+    if v == 200 { return "OpNot"; }
+    if v == 201 { return "OpBitFieldInsert"; }
+    if v == 202 { return "OpBitFieldSExtract"; }
+    if v == 203 { return "OpBitFieldUExtract"; }
+    if v == 204 { return "OpBitReverse"; }
+    if v == 205 { return "OpBitCount"; }
+    if v == 207 { return "OpDPdx"; }
+    if v == 208 { return "OpDPdy"; }
+    if v == 209 { return "OpFwidth"; }
+    if v == 210 { return "OpDPdxFine"; }
+    if v == 211 { return "OpDPdyFine"; }
+    if v == 212 { return "OpFwidthFine"; }
+    if v == 213 { return "OpDPdxCoarse"; }
+    if v == 214 { return "OpDPdyCoarse"; }
+    if v == 215 { return "OpFwidthCoarse"; }
+    if v == 218 { return "OpEmitVertex"; }
+    if v == 219 { return "OpEndPrimitive"; }
+    if v == 220 { return "OpEmitStreamVertex"; }
+    if v == 221 { return "OpEndStreamPrimitive"; }
+    if v == 224 { return "OpControlBarrier"; }
+    if v == 225 { return "OpMemoryBarrier"; }
+    if v == 227 { return "OpAtomicLoad"; }
+    if v == 228 { return "OpAtomicStore"; }
+    if v == 229 { return "OpAtomicExchange"; }
+    if v == 230 { return "OpAtomicCompareExchange"; }
+    if v == 231 { return "OpAtomicCompareExchangeWeak"; }
+    if v == 232 { return "OpAtomicIIncrement"; }
+    if v == 233 { return "OpAtomicIDecrement"; }
+    if v == 234 { return "OpAtomicIAdd"; }
+    if v == 235 { return "OpAtomicISub"; }
+    if v == 236 { return "OpAtomicSMin"; }
+    if v == 237 { return "OpAtomicUMin"; }
+    if v == 238 { return "OpAtomicSMax"; }
+    if v == 239 { return "OpAtomicUMax"; }
+    if v == 240 { return "OpAtomicAnd"; }
+    if v == 241 { return "OpAtomicOr"; }
+    if v == 242 { return "OpAtomicXor"; }
+    if v == 245 { return "OpPhi"; }
+    if v == 246 { return "OpLoopMerge"; }
+    if v == 247 { return "OpSelectionMerge"; }
+    if v == 248 { return "OpLabel"; }
+    if v == 249 { return "OpBranch"; }
+    if v == 250 { return "OpBranchConditional"; }
+    if v == 251 { return "OpSwitch"; }
+    if v == 252 { return "OpKill"; }
+    if v == 253 { return "OpReturn"; }
+    if v == 254 { return "OpReturnValue"; }
+    if v == 255 { return "OpUnreachable"; }
+    if v == 256 { return "OpLifetimeStart"; }
+    if v == 257 { return "OpLifetimeStop"; }
+    if v == 259 { return "OpGroupAsyncCopy"; }
+    if v == 260 { return "OpGroupWaitEvents"; }
+    if v == 261 { return "OpGroupAll"; }
+    if v == 262 { return "OpGroupAny"; }
+    if v == 263 { return "OpGroupBroadcast"; }
+    if v == 264 { return "OpGroupIAdd"; }
+    if v == 265 { return "OpGroupFAdd"; }
+    if v == 266 { return "OpGroupFMin"; }
+    if v == 267 { return "OpGroupUMin"; }
+    if v == 268 { return "OpGroupSMin"; }
+    if v == 269 { return "OpGroupFMax"; }
+    if v == 270 { return "OpGroupUMax"; }
+    if v == 271 { return "OpGroupSMax"; }
+    if v == 274 { return "OpReadPipe"; }
+    if v == 275 { return "OpWritePipe"; }
+    if v == 276 { return "OpReservedReadPipe"; }
+    if v == 277 { return "OpReservedWritePipe"; }
+    if v == 278 { return "OpReserveReadPipePackets"; }
+    if v == 279 { return "OpReserveWritePipePackets"; }
+    if v == 280 { return "OpCommitReadPipe"; }
+    if v == 281 { return "OpCommitWritePipe"; }
+    if v == 282 { return "OpIsValidReserveId"; }
+    if v == 283 { return "OpGetNumPipePackets"; }
+    if v == 284 { return "OpGetMaxPipePackets"; }
+    if v == 285 { return "OpGroupReserveReadPipePackets"; }
+    if v == 286 { return "OpGroupReserveWritePipePackets"; }
+    if v == 287 { return "OpGroupCommitReadPipe"; }
+    if v == 288 { return "OpGroupCommitWritePipe"; }
+    if v == 291 { return "OpEnqueueMarker"; }
+    if v == 292 { return "OpEnqueueKernel"; }
+    if v == 293 { return "OpGetKernelNDrangeSubGroupCount"; }
+    if v == 294 { return "OpGetKernelNDrangeMaxSubGroupSize"; }
+    if v == 295 { return "OpGetKernelWorkGroupSize"; }
+    if v == 296 { return "OpGetKernelPreferredWorkGroupSizeMultiple"; }
+    if v == 297 { return "OpRetainEvent"; }
+    if v == 298 { return "OpReleaseEvent"; }
+    if v == 299 { return "OpCreateUserEvent"; }
+    if v == 300 { return "OpIsValidEvent"; }
+    if v == 301 { return "OpSetUserEventStatus"; }
+    if v == 302 { return "OpCaptureEventProfilingInfo"; }
+    if v == 303 { return "OpGetDefaultQueue"; }
+    if v == 304 { return "OpBuildNDRange"; }
+    if v == 305 { return "OpImageSparseSampleImplicitLod"; }
+    if v == 306 { return "OpImageSparseSampleExplicitLod"; }
+    if v == 307 { return "OpImageSparseSampleDrefImplicitLod"; }
+    if v == 308 { return "OpImageSparseSampleDrefExplicitLod"; }
+    if v == 309 { return "OpImageSparseSampleProjImplicitLod"; }
+    if v == 310 { return "OpImageSparseSampleProjExplicitLod"; }
+    if v == 311 { return "OpImageSparseSampleProjDrefImplicitLod"; }
+    if v == 312 { return "OpImageSparseSampleProjDrefExplicitLod"; }
+    if v == 313 { return "OpImageSparseFetch"; }
+    if v == 314 { return "OpImageSparseGather"; }
+    if v == 315 { return "OpImageSparseDrefGather"; }
+    if v == 316 { return "OpImageSparseTexelsResident"; }
+    if v == 317 { return "OpNoLine"; }
+    if v == 318 { return "OpAtomicFlagTestAndSet"; }
+    if v == 319 { return "OpAtomicFlagClear"; }
+    if v == 320 { return "OpImageSparseRead"; }
+    if v == 321 { return "OpSizeOf"; }
+    if v == 322 { return "OpTypePipeStorage"; }
+    if v == 323 { return "OpConstantPipeStorage"; }
+    if v == 324 { return "OpCreatePipeFromPipeStorage"; }
+    if v == 325 { return "OpGetKernelLocalSizeForSubgroupCount"; }
+    if v == 326 { return "OpGetKernelMaxNumSubgroups"; }
+    if v == 327 { return "OpTypeNamedBarrier"; }
+    if v == 328 { return "OpNamedBarrierInitialize"; }
+    if v == 329 { return "OpMemoryNamedBarrier"; }
+    if v == 330 { return "OpModuleProcessed"; }
+    if v == 331 { return "OpExecutionModeId"; }
+    if v == 332 { return "OpDecorateId"; }
+    if v == 333 { return "OpGroupNonUniformElect"; }
+    if v == 334 { return "OpGroupNonUniformAll"; }
+    if v == 335 { return "OpGroupNonUniformAny"; }
+    if v == 336 { return "OpGroupNonUniformAllEqual"; }
+    if v == 337 { return "OpGroupNonUniformBroadcast"; }
+    if v == 338 { return "OpGroupNonUniformBroadcastFirst"; }
+    if v == 339 { return "OpGroupNonUniformBallot"; }
+    if v == 340 { return "OpGroupNonUniformInverseBallot"; }
+    if v == 341 { return "OpGroupNonUniformBallotBitExtract"; }
+    if v == 342 { return "OpGroupNonUniformBallotBitCount"; }
+    if v == 343 { return "OpGroupNonUniformBallotFindLSB"; }
+    if v == 344 { return "OpGroupNonUniformBallotFindMSB"; }
+    if v == 345 { return "OpGroupNonUniformShuffle"; }
+    if v == 346 { return "OpGroupNonUniformShuffleXor"; }
+    if v == 347 { return "OpGroupNonUniformShuffleUp"; }
+    if v == 348 { return "OpGroupNonUniformShuffleDown"; }
+    if v == 349 { return "OpGroupNonUniformIAdd"; }
+    if v == 350 { return "OpGroupNonUniformFAdd"; }
+    if v == 351 { return "OpGroupNonUniformIMul"; }
+    if v == 352 { return "OpGroupNonUniformFMul"; }
+    if v == 353 { return "OpGroupNonUniformSMin"; }
+    if v == 354 { return "OpGroupNonUniformUMin"; }
+    if v == 355 { return "OpGroupNonUniformFMin"; }
+    if v == 356 { return "OpGroupNonUniformSMax"; }
+    if v == 357 { return "OpGroupNonUniformUMax"; }
+    if v == 358 { return "OpGroupNonUniformFMax"; }
+    if v == 359 { return "OpGroupNonUniformBitwiseAnd"; }
+    if v == 360 { return "OpGroupNonUniformBitwiseOr"; }
+    if v == 361 { return "OpGroupNonUniformBitwiseXor"; }
+    if v == 362 { return "OpGroupNonUniformLogicalAnd"; }
+    if v == 363 { return "OpGroupNonUniformLogicalOr"; }
+    if v == 364 { return "OpGroupNonUniformLogicalXor"; }
+    if v == 365 { return "OpGroupNonUniformQuadBroadcast"; }
+    if v == 366 { return "OpGroupNonUniformQuadSwap"; }
+    if v == 400 { return "OpCopyLogical"; }
+    if v == 401 { return "OpPtrEqual"; }
+    if v == 402 { return "OpPtrNotEqual"; }
+    if v == 403 { return "OpPtrDiff"; }
+    if v == 4160 { return "OpColorAttachmentReadEXT"; }
+    if v == 4161 { return "OpDepthAttachmentReadEXT"; }
+    if v == 4162 { return "OpStencilAttachmentReadEXT"; }
+    if v == 4416 { return "OpTerminateInvocation"; }
+    if v == 4417 { return "OpTypeUntypedPointerKHR"; }
+    if v == 4418 { return "OpUntypedVariableKHR"; }
+    if v == 4419 { return "OpUntypedAccessChainKHR"; }
+    if v == 4420 { return "OpUntypedInBoundsAccessChainKHR"; }
+    if v == 4421 { return "OpSubgroupBallotKHR"; }
+    if v == 4422 { return "OpSubgroupFirstInvocationKHR"; }
+    if v == 4423 { return "OpUntypedPtrAccessChainKHR"; }
+    if v == 4424 { return "OpUntypedInBoundsPtrAccessChainKHR"; }
+    if v == 4425 { return "OpUntypedArrayLengthKHR"; }
+    if v == 4426 { return "OpUntypedPrefetchKHR"; }
+    if v == 4427 { return "OpFmaKHR"; }
+    if v == 4428 { return "OpSubgroupAllKHR"; }
+    if v == 4429 { return "OpSubgroupAnyKHR"; }
+    if v == 4430 { return "OpSubgroupAllEqualKHR"; }
+    if v == 4431 { return "OpGroupNonUniformRotateKHR"; }
+    if v == 4432 { return "OpSubgroupReadInvocationKHR"; }
+    if v == 4433 { return "OpExtInstWithForwardRefsKHR"; }
+    if v == 4434 { return "OpUntypedGroupAsyncCopyKHR"; }
+    if v == 4445 { return "OpTraceRayKHR"; }
+    if v == 4446 { return "OpExecuteCallableKHR"; }
+    if v == 4447 { return "OpConvertUToAccelerationStructureKHR"; }
+    if v == 4448 { return "OpIgnoreIntersectionKHR"; }
+    if v == 4449 { return "OpTerminateRayKHR"; }
+    if v == 4450 { return "OpSDot"; }
+    if v == 4451 { return "OpUDot"; }
+    if v == 4452 { return "OpSUDot"; }
+    if v == 4453 { return "OpSDotAccSat"; }
+    if v == 4454 { return "OpUDotAccSat"; }
+    if v == 4455 { return "OpSUDotAccSat"; }
+    if v == 4456 { return "OpTypeCooperativeMatrixKHR"; }
+    if v == 4457 { return "OpCooperativeMatrixLoadKHR"; }
+    if v == 4458 { return "OpCooperativeMatrixStoreKHR"; }
+    if v == 4459 { return "OpCooperativeMatrixMulAddKHR"; }
+    if v == 4460 { return "OpCooperativeMatrixLengthKHR"; }
+    if v == 4461 { return "OpConstantCompositeReplicateEXT"; }
+    if v == 4462 { return "OpSpecConstantCompositeReplicateEXT"; }
+    if v == 4463 { return "OpCompositeConstructReplicateEXT"; }
+    if v == 4472 { return "OpTypeRayQueryKHR"; }
+    if v == 4473 { return "OpRayQueryInitializeKHR"; }
+    if v == 4474 { return "OpRayQueryTerminateKHR"; }
+    if v == 4475 { return "OpRayQueryGenerateIntersectionKHR"; }
+    if v == 4476 { return "OpRayQueryConfirmIntersectionKHR"; }
+    if v == 4477 { return "OpRayQueryProceedKHR"; }
+    if v == 4479 { return "OpRayQueryGetIntersectionTypeKHR"; }
+    if v == 5056 { return "OpReadClockKHR"; }
+    if v == 5110 { return "OpGroupNonUniformQuadAllKHR"; }
+    if v == 5111 { return "OpGroupNonUniformQuadAnyKHR"; }
+    if v == 5115 { return "OpTypeBufferEXT"; }
+    if v == 5119 { return "OpBufferPointerEXT"; }
+    if v == 5126 { return "OpUntypedImageTexelPointerEXT"; }
+    if v == 5127 { return "OpMemberDecorateIdEXT"; }
+    if v == 5129 { return "OpConstantSizeOfEXT"; }
+    if v == 5288 { return "OpTypeVectorIdEXT"; }
+    if v == 5294 { return "OpEmitMeshTasksEXT"; }
+    if v == 5295 { return "OpSetMeshOutputsEXT"; }
+    if v == 5296 { return "OpGroupNonUniformPartitionEXT"; }
+    if v == 5304 { return "OpHitObjectRecordFromQueryEXT"; }
+    if v == 5305 { return "OpHitObjectRecordMissEXT"; }
+    if v == 5306 { return "OpHitObjectRecordMissMotionEXT"; }
+    if v == 5307 { return "OpHitObjectGetIntersectionTriangleVertexPositionsEXT"; }
+    if v == 5308 { return "OpHitObjectGetRayFlagsEXT"; }
+    if v == 5309 { return "OpHitObjectSetShaderBindingTableRecordIndexEXT"; }
+    if v == 5310 { return "OpHitObjectReorderExecuteShaderEXT"; }
+    if v == 5311 { return "OpHitObjectTraceReorderExecuteEXT"; }
+    if v == 5312 { return "OpHitObjectTraceMotionReorderExecuteEXT"; }
+    if v == 5313 { return "OpTypeHitObjectEXT"; }
+    if v == 5314 { return "OpReorderThreadWithHintEXT"; }
+    if v == 5315 { return "OpReorderThreadWithHitObjectEXT"; }
+    if v == 5316 { return "OpHitObjectTraceRayEXT"; }
+    if v == 5317 { return "OpHitObjectTraceRayMotionEXT"; }
+    if v == 5318 { return "OpHitObjectRecordEmptyEXT"; }
+    if v == 5319 { return "OpHitObjectExecuteShaderEXT"; }
+    if v == 5320 { return "OpHitObjectGetCurrentTimeEXT"; }
+    if v == 5321 { return "OpHitObjectGetAttributesEXT"; }
+    if v == 5322 { return "OpHitObjectGetHitKindEXT"; }
+    if v == 5323 { return "OpHitObjectGetPrimitiveIndexEXT"; }
+    if v == 5324 { return "OpHitObjectGetGeometryIndexEXT"; }
+    if v == 5325 { return "OpHitObjectGetInstanceIdEXT"; }
+    if v == 5326 { return "OpHitObjectGetInstanceCustomIndexEXT"; }
+    if v == 5327 { return "OpHitObjectGetObjectRayOriginEXT"; }
+    if v == 5328 { return "OpHitObjectGetObjectRayDirectionEXT"; }
+    if v == 5329 { return "OpHitObjectGetWorldRayDirectionEXT"; }
+    if v == 5330 { return "OpHitObjectGetWorldRayOriginEXT"; }
+    if v == 5331 { return "OpHitObjectGetObjectToWorldEXT"; }
+    if v == 5332 { return "OpHitObjectGetWorldToObjectEXT"; }
+    if v == 5333 { return "OpHitObjectGetRayTMaxEXT"; }
+    if v == 5334 { return "OpReportIntersectionKHR"; }
+    if v == 5340 { return "OpRayQueryGetIntersectionTriangleVertexPositionsKHR"; }
+    if v == 5341 { return "OpTypeAccelerationStructureKHR"; }
+    if v == 5347 { return "OpHitObjectGetRayTMinEXT"; }
+    if v == 5348 { return "OpHitObjectGetShaderBindingTableRecordIndexEXT"; }
+    if v == 5349 { return "OpHitObjectGetShaderRecordBufferHandleEXT"; }
+    if v == 5350 { return "OpHitObjectIsEmptyEXT"; }
+    if v == 5351 { return "OpHitObjectIsHitEXT"; }
+    if v == 5352 { return "OpHitObjectIsMissEXT"; }
+    if v == 5364 { return "OpBeginInvocationInterlockEXT"; }
+    if v == 5365 { return "OpEndInvocationInterlockEXT"; }
+    if v == 5380 { return "OpDemoteToHelperInvocation"; }
+    if v == 5381 { return "OpIsHelperInvocationEXT"; }
+    if v == 5614 { return "OpAtomicFMinEXT"; }
+    if v == 5615 { return "OpAtomicFMaxEXT"; }
+    if v == 5630 { return "OpAssumeTrueKHR"; }
+    if v == 5631 { return "OpExpectKHR"; }
+    if v == 5632 { return "OpDecorateString"; }
+    if v == 5633 { return "OpMemberDecorateString"; }
+    if v == 6016 { return "OpRayQueryGetRayTMinKHR"; }
+    if v == 6017 { return "OpRayQueryGetRayFlagsKHR"; }
+    if v == 6018 { return "OpRayQueryGetIntersectionTKHR"; }
+    if v == 6019 { return "OpRayQueryGetIntersectionInstanceCustomIndexKHR"; }
+    if v == 6020 { return "OpRayQueryGetIntersectionInstanceIdKHR"; }
+    if v == 6021 { return "OpRayQueryGetIntersectionInstanceShaderBindingTableRecordOffsetKHR"; }
+    if v == 6022 { return "OpRayQueryGetIntersectionGeometryIndexKHR"; }
+    if v == 6023 { return "OpRayQueryGetIntersectionPrimitiveIndexKHR"; }
+    if v == 6024 { return "OpRayQueryGetIntersectionBarycentricsKHR"; }
+    if v == 6025 { return "OpRayQueryGetIntersectionFrontFaceKHR"; }
+    if v == 6026 { return "OpRayQueryGetIntersectionCandidateAABBOpaqueKHR"; }
+    if v == 6027 { return "OpRayQueryGetIntersectionObjectRayDirectionKHR"; }
+    if v == 6028 { return "OpRayQueryGetIntersectionObjectRayOriginKHR"; }
+    if v == 6029 { return "OpRayQueryGetWorldRayDirectionKHR"; }
+    if v == 6030 { return "OpRayQueryGetWorldRayOriginKHR"; }
+    if v == 6031 { return "OpRayQueryGetIntersectionObjectToWorldKHR"; }
+    if v == 6032 { return "OpRayQueryGetIntersectionWorldToObjectKHR"; }
+    if v == 6035 { return "OpAtomicFAddEXT"; }
+    if v == 6145 { return "OpArithmeticFenceEXT"; }
+    if v == 6401 { return "OpGroupIMulKHR"; }
+    if v == 6402 { return "OpGroupFMulKHR"; }
+    if v == 6403 { return "OpGroupBitwiseAndKHR"; }
+    if v == 6404 { return "OpGroupBitwiseOrKHR"; }
+    if v == 6405 { return "OpGroupBitwiseXorKHR"; }
+    if v == 6406 { return "OpGroupLogicalAndKHR"; }
+    if v == 6407 { return "OpGroupLogicalOrKHR"; }
+    if v == 6408 { return "OpGroupLogicalXorKHR"; }
+    return "";
+}
+
+fn spv_name_capability(v: int) -> string {
+    if v == 0 { return "Matrix"; }
+    if v == 1 { return "Shader"; }
+    if v == 2 { return "Geometry"; }
+    if v == 3 { return "Tessellation"; }
+    if v == 4 { return "Addresses"; }
+    if v == 5 { return "Linkage"; }
+    if v == 6 { return "Kernel"; }
+    if v == 7 { return "Vector16"; }
+    if v == 8 { return "Float16Buffer"; }
+    if v == 9 { return "Float16"; }
+    if v == 10 { return "Float64"; }
+    if v == 11 { return "Int64"; }
+    if v == 12 { return "Int64Atomics"; }
+    if v == 13 { return "ImageBasic"; }
+    if v == 14 { return "ImageReadWrite"; }
+    if v == 15 { return "ImageMipmap"; }
+    if v == 17 { return "Pipes"; }
+    if v == 18 { return "Groups"; }
+    if v == 19 { return "DeviceEnqueue"; }
+    if v == 20 { return "LiteralSampler"; }
+    if v == 21 { return "AtomicStorage"; }
+    if v == 22 { return "Int16"; }
+    if v == 23 { return "TessellationPointSize"; }
+    if v == 24 { return "GeometryPointSize"; }
+    if v == 25 { return "ImageGatherExtended"; }
+    if v == 27 { return "StorageImageMultisample"; }
+    if v == 28 { return "UniformBufferArrayDynamicIndexing"; }
+    if v == 29 { return "SampledImageArrayDynamicIndexing"; }
+    if v == 30 { return "StorageBufferArrayDynamicIndexing"; }
+    if v == 31 { return "StorageImageArrayDynamicIndexing"; }
+    if v == 32 { return "ClipDistance"; }
+    if v == 33 { return "CullDistance"; }
+    if v == 34 { return "ImageCubeArray"; }
+    if v == 35 { return "SampleRateShading"; }
+    if v == 36 { return "ImageRect"; }
+    if v == 37 { return "SampledRect"; }
+    if v == 38 { return "GenericPointer"; }
+    if v == 39 { return "Int8"; }
+    if v == 40 { return "InputAttachment"; }
+    if v == 41 { return "SparseResidency"; }
+    if v == 42 { return "MinLod"; }
+    if v == 43 { return "Sampled1D"; }
+    if v == 44 { return "Image1D"; }
+    if v == 45 { return "SampledCubeArray"; }
+    if v == 46 { return "SampledBuffer"; }
+    if v == 47 { return "ImageBuffer"; }
+    if v == 48 { return "ImageMSArray"; }
+    if v == 49 { return "StorageImageExtendedFormats"; }
+    if v == 50 { return "ImageQuery"; }
+    if v == 51 { return "DerivativeControl"; }
+    if v == 52 { return "InterpolationFunction"; }
+    if v == 53 { return "TransformFeedback"; }
+    if v == 54 { return "GeometryStreams"; }
+    if v == 55 { return "StorageImageReadWithoutFormat"; }
+    if v == 56 { return "StorageImageWriteWithoutFormat"; }
+    if v == 57 { return "MultiViewport"; }
+    if v == 58 { return "SubgroupDispatch"; }
+    if v == 59 { return "NamedBarrier"; }
+    if v == 60 { return "PipeStorage"; }
+    if v == 61 { return "GroupNonUniform"; }
+    if v == 62 { return "GroupNonUniformVote"; }
+    if v == 63 { return "GroupNonUniformArithmetic"; }
+    if v == 64 { return "GroupNonUniformBallot"; }
+    if v == 65 { return "GroupNonUniformShuffle"; }
+    if v == 66 { return "GroupNonUniformShuffleRelative"; }
+    if v == 67 { return "GroupNonUniformClustered"; }
+    if v == 68 { return "GroupNonUniformQuad"; }
+    if v == 69 { return "ShaderLayer"; }
+    if v == 70 { return "ShaderViewportIndex"; }
+    if v == 71 { return "UniformDecoration"; }
+    if v == 4166 { return "TileImageColorReadAccessEXT"; }
+    if v == 4167 { return "TileImageDepthReadAccessEXT"; }
+    if v == 4168 { return "TileImageStencilReadAccessEXT"; }
+    if v == 4212 { return "Float8EXT"; }
+    if v == 4213 { return "Float8CooperativeMatrixEXT"; }
+    if v == 4422 { return "FragmentShadingRateKHR"; }
+    if v == 4423 { return "SubgroupBallotKHR"; }
+    if v == 4427 { return "DrawParameters"; }
+    if v == 4428 { return "WorkgroupMemoryExplicitLayoutKHR"; }
+    if v == 4429 { return "WorkgroupMemoryExplicitLayout8BitAccessKHR"; }
+    if v == 4430 { return "WorkgroupMemoryExplicitLayout16BitAccessKHR"; }
+    if v == 4431 { return "SubgroupVoteKHR"; }
+    if v == 4433 { return "StorageBuffer16BitAccess"; }
+    if v == 4434 { return "UniformAndStorageBuffer16BitAccess"; }
+    if v == 4435 { return "StoragePushConstant16"; }
+    if v == 4436 { return "StorageInputOutput16"; }
+    if v == 4437 { return "DeviceGroup"; }
+    if v == 4439 { return "MultiView"; }
+    if v == 4441 { return "VariablePointersStorageBuffer"; }
+    if v == 4442 { return "VariablePointers"; }
+    if v == 4445 { return "AtomicStorageOps"; }
+    if v == 4447 { return "SampleMaskPostDepthCoverage"; }
+    if v == 4448 { return "StorageBuffer8BitAccess"; }
+    if v == 4449 { return "UniformAndStorageBuffer8BitAccess"; }
+    if v == 4450 { return "StoragePushConstant8"; }
+    if v == 4464 { return "DenormPreserve"; }
+    if v == 4465 { return "DenormFlushToZero"; }
+    if v == 4466 { return "SignedZeroInfNanPreserve"; }
+    if v == 4467 { return "RoundingModeRTE"; }
+    if v == 4468 { return "RoundingModeRTZ"; }
+    if v == 4471 { return "RayQueryProvisionalKHR"; }
+    if v == 4472 { return "RayQueryKHR"; }
+    if v == 4473 { return "UntypedPointersKHR"; }
+    if v == 4478 { return "RayTraversalPrimitiveCullingKHR"; }
+    if v == 4479 { return "RayTracingKHR"; }
+    if v == 5013 { return "StencilExportEXT"; }
+    if v == 5016 { return "Int64ImageEXT"; }
+    if v == 5055 { return "ShaderClockKHR"; }
+    if v == 5087 { return "QuadControlKHR"; }
+    if v == 5116 { return "BFloat16TypeKHR"; }
+    if v == 5117 { return "BFloat16DotProductKHR"; }
+    if v == 5118 { return "BFloat16CooperativeMatrixKHR"; }
+    if v == 5128 { return "DescriptorHeapEXT"; }
+    if v == 5254 { return "ShaderViewportIndexLayerEXT"; }
+    if v == 5265 { return "FragmentFullyCoveredEXT"; }
+    if v == 5283 { return "MeshShadingEXT"; }
+    if v == 5284 { return "FragmentBarycentricKHR"; }
+    if v == 5288 { return "ComputeDerivativeGroupQuadsKHR"; }
+    if v == 5291 { return "FragmentDensityEXT"; }
+    if v == 5297 { return "GroupNonUniformPartitionedEXT"; }
+    if v == 5301 { return "ShaderNonUniform"; }
+    if v == 5302 { return "RuntimeDescriptorArray"; }
+    if v == 5303 { return "InputAttachmentArrayDynamicIndexing"; }
+    if v == 5304 { return "UniformTexelBufferArrayDynamicIndexing"; }
+    if v == 5305 { return "StorageTexelBufferArrayDynamicIndexing"; }
+    if v == 5306 { return "UniformBufferArrayNonUniformIndexing"; }
+    if v == 5307 { return "SampledImageArrayNonUniformIndexing"; }
+    if v == 5308 { return "StorageBufferArrayNonUniformIndexing"; }
+    if v == 5309 { return "StorageImageArrayNonUniformIndexing"; }
+    if v == 5310 { return "InputAttachmentArrayNonUniformIndexing"; }
+    if v == 5311 { return "UniformTexelBufferArrayNonUniformIndexing"; }
+    if v == 5312 { return "StorageTexelBufferArrayNonUniformIndexing"; }
+    if v == 5336 { return "RayTracingPositionFetchKHR"; }
+    if v == 5345 { return "VulkanMemoryModel"; }
+    if v == 5346 { return "VulkanMemoryModelDeviceScope"; }
+    if v == 5347 { return "PhysicalStorageBufferAddresses"; }
+    if v == 5350 { return "ComputeDerivativeGroupLinearKHR"; }
+    if v == 5353 { return "RayTracingProvisionalKHR"; }
+    if v == 5363 { return "FragmentShaderSampleInterlockEXT"; }
+    if v == 5372 { return "FragmentShaderShadingRateInterlockEXT"; }
+    if v == 5378 { return "FragmentShaderPixelInterlockEXT"; }
+    if v == 5379 { return "DemoteToHelperInvocation"; }
+    if v == 5381 { return "RayTracingOpacityMicromapEXT"; }
+    if v == 5388 { return "ShaderInvocationReorderEXT"; }
+    if v == 5391 { return "RayQueryPositionFetchKHR"; }
+    if v == 5425 { return "LongVectorEXT"; }
+    if v == 5426 { return "Shader64BitIndexingEXT"; }
+    if v == 5612 { return "AtomicFloat32MinMaxEXT"; }
+    if v == 5613 { return "AtomicFloat64MinMaxEXT"; }
+    if v == 5616 { return "AtomicFloat16MinMaxEXT"; }
+    if v == 5629 { return "ExpectAssumeKHR"; }
+    if v == 6016 { return "DotProductInputAll"; }
+    if v == 6017 { return "DotProductInput4x8Bit"; }
+    if v == 6018 { return "DotProductInput4x8BitPacked"; }
+    if v == 6019 { return "DotProduct"; }
+    if v == 6020 { return "RayCullMaskKHR"; }
+    if v == 6022 { return "CooperativeMatrixKHR"; }
+    if v == 6024 { return "ReplicatedCompositesEXT"; }
+    if v == 6025 { return "BitInstructions"; }
+    if v == 6026 { return "GroupNonUniformRotateKHR"; }
+    if v == 6029 { return "FloatControls2"; }
+    if v == 6030 { return "FMAKHR"; }
+    if v == 6033 { return "AtomicFloat32AddEXT"; }
+    if v == 6034 { return "AtomicFloat64AddEXT"; }
+    if v == 6094 { return "OptNoneEXT"; }
+    if v == 6095 { return "AtomicFloat16AddEXT"; }
+    if v == 6144 { return "ArithmeticFenceEXT"; }
+    if v == 6400 { return "GroupUniformArithmeticKHR"; }
+    return "";
+}
+
+fn spv_name_execution_model(v: int) -> string {
+    if v == 0 { return "Vertex"; }
+    if v == 1 { return "TessellationControl"; }
+    if v == 2 { return "TessellationEvaluation"; }
+    if v == 3 { return "Geometry"; }
+    if v == 4 { return "Fragment"; }
+    if v == 5 { return "GLCompute"; }
+    if v == 6 { return "Kernel"; }
+    if v == 5313 { return "RayGenerationKHR"; }
+    if v == 5314 { return "IntersectionKHR"; }
+    if v == 5315 { return "AnyHitKHR"; }
+    if v == 5316 { return "ClosestHitKHR"; }
+    if v == 5317 { return "MissKHR"; }
+    if v == 5318 { return "CallableKHR"; }
+    if v == 5364 { return "TaskEXT"; }
+    if v == 5365 { return "MeshEXT"; }
+    return "";
+}
+
+fn spv_name_addressing_model(v: int) -> string {
+    if v == 0 { return "Logical"; }
+    if v == 1 { return "Physical32"; }
+    if v == 2 { return "Physical64"; }
+    if v == 5348 { return "PhysicalStorageBuffer64"; }
+    return "";
+}
+
+fn spv_name_memory_model(v: int) -> string {
+    if v == 0 { return "Simple"; }
+    if v == 1 { return "GLSL450"; }
+    if v == 2 { return "OpenCL"; }
+    if v == 3 { return "Vulkan"; }
+    return "";
+}
+
+fn spv_name_execution_mode(v: int) -> string {
+    if v == 0 { return "Invocations"; }
+    if v == 1 { return "SpacingEqual"; }
+    if v == 2 { return "SpacingFractionalEven"; }
+    if v == 3 { return "SpacingFractionalOdd"; }
+    if v == 4 { return "VertexOrderCw"; }
+    if v == 5 { return "VertexOrderCcw"; }
+    if v == 6 { return "PixelCenterInteger"; }
+    if v == 7 { return "OriginUpperLeft"; }
+    if v == 8 { return "OriginLowerLeft"; }
+    if v == 9 { return "EarlyFragmentTests"; }
+    if v == 10 { return "PointMode"; }
+    if v == 11 { return "Xfb"; }
+    if v == 12 { return "DepthReplacing"; }
+    if v == 14 { return "DepthGreater"; }
+    if v == 15 { return "DepthLess"; }
+    if v == 16 { return "DepthUnchanged"; }
+    if v == 17 { return "LocalSize"; }
+    if v == 18 { return "LocalSizeHint"; }
+    if v == 19 { return "InputPoints"; }
+    if v == 20 { return "InputLines"; }
+    if v == 21 { return "InputLinesAdjacency"; }
+    if v == 22 { return "Triangles"; }
+    if v == 23 { return "InputTrianglesAdjacency"; }
+    if v == 24 { return "Quads"; }
+    if v == 25 { return "Isolines"; }
+    if v == 26 { return "OutputVertices"; }
+    if v == 27 { return "OutputPoints"; }
+    if v == 28 { return "OutputLineStrip"; }
+    if v == 29 { return "OutputTriangleStrip"; }
+    if v == 30 { return "VecTypeHint"; }
+    if v == 31 { return "ContractionOff"; }
+    if v == 33 { return "Initializer"; }
+    if v == 34 { return "Finalizer"; }
+    if v == 35 { return "SubgroupSize"; }
+    if v == 36 { return "SubgroupsPerWorkgroup"; }
+    if v == 37 { return "SubgroupsPerWorkgroupId"; }
+    if v == 38 { return "LocalSizeId"; }
+    if v == 39 { return "LocalSizeHintId"; }
+    if v == 4169 { return "NonCoherentColorAttachmentReadEXT"; }
+    if v == 4170 { return "NonCoherentDepthAttachmentReadEXT"; }
+    if v == 4171 { return "NonCoherentStencilAttachmentReadEXT"; }
+    if v == 4421 { return "SubgroupUniformControlFlowKHR"; }
+    if v == 4446 { return "PostDepthCoverage"; }
+    if v == 4459 { return "DenormPreserve"; }
+    if v == 4460 { return "DenormFlushToZero"; }
+    if v == 4461 { return "SignedZeroInfNanPreserve"; }
+    if v == 4462 { return "RoundingModeRTE"; }
+    if v == 4463 { return "RoundingModeRTZ"; }
+    if v == 5027 { return "StencilRefReplacingEXT"; }
+    if v == 5088 { return "QuadDerivativesKHR"; }
+    if v == 5089 { return "RequireFullQuadsKHR"; }
+    if v == 5269 { return "OutputLinesEXT"; }
+    if v == 5270 { return "OutputPrimitivesEXT"; }
+    if v == 5289 { return "DerivativeGroupQuadsKHR"; }
+    if v == 5290 { return "DerivativeGroupLinearKHR"; }
+    if v == 5298 { return "OutputTrianglesEXT"; }
+    if v == 5366 { return "PixelInterlockOrderedEXT"; }
+    if v == 5367 { return "PixelInterlockUnorderedEXT"; }
+    if v == 5368 { return "SampleInterlockOrderedEXT"; }
+    if v == 5369 { return "SampleInterlockUnorderedEXT"; }
+    if v == 5370 { return "ShadingRateInterlockOrderedEXT"; }
+    if v == 5371 { return "ShadingRateInterlockUnorderedEXT"; }
+    if v == 5427 { return "Shader64BitIndexingEXT"; }
+    if v == 6023 { return "MaximallyReconvergesKHR"; }
+    if v == 6028 { return "FPFastMathDefault"; }
+    return "";
+}
+
+fn spv_name_storage_class(v: int) -> string {
+    if v == 0 { return "UniformConstant"; }
+    if v == 1 { return "Input"; }
+    if v == 2 { return "Uniform"; }
+    if v == 3 { return "Output"; }
+    if v == 4 { return "Workgroup"; }
+    if v == 5 { return "CrossWorkgroup"; }
+    if v == 6 { return "Private"; }
+    if v == 7 { return "Function"; }
+    if v == 8 { return "Generic"; }
+    if v == 9 { return "PushConstant"; }
+    if v == 10 { return "AtomicCounter"; }
+    if v == 11 { return "Image"; }
+    if v == 12 { return "StorageBuffer"; }
+    if v == 4172 { return "TileImageEXT"; }
+    if v == 5328 { return "CallableDataKHR"; }
+    if v == 5329 { return "IncomingCallableDataKHR"; }
+    if v == 5338 { return "RayPayloadKHR"; }
+    if v == 5339 { return "HitAttributeKHR"; }
+    if v == 5342 { return "IncomingRayPayloadKHR"; }
+    if v == 5343 { return "ShaderRecordBufferKHR"; }
+    if v == 5349 { return "PhysicalStorageBuffer"; }
+    if v == 5402 { return "TaskPayloadWorkgroupEXT"; }
+    if v == 5411 { return "HitObjectAttributeEXT"; }
+    return "";
+}
+
+fn spv_name_decoration(v: int) -> string {
+    if v == 0 { return "RelaxedPrecision"; }
+    if v == 1 { return "SpecId"; }
+    if v == 2 { return "Block"; }
+    if v == 3 { return "BufferBlock"; }
+    if v == 4 { return "RowMajor"; }
+    if v == 5 { return "ColMajor"; }
+    if v == 6 { return "ArrayStride"; }
+    if v == 7 { return "MatrixStride"; }
+    if v == 8 { return "GLSLShared"; }
+    if v == 9 { return "GLSLPacked"; }
+    if v == 10 { return "CPacked"; }
+    if v == 11 { return "BuiltIn"; }
+    if v == 13 { return "NoPerspective"; }
+    if v == 14 { return "Flat"; }
+    if v == 15 { return "Patch"; }
+    if v == 16 { return "Centroid"; }
+    if v == 17 { return "Sample"; }
+    if v == 18 { return "Invariant"; }
+    if v == 19 { return "Restrict"; }
+    if v == 20 { return "Aliased"; }
+    if v == 21 { return "Volatile"; }
+    if v == 22 { return "Constant"; }
+    if v == 23 { return "Coherent"; }
+    if v == 24 { return "NonWritable"; }
+    if v == 25 { return "NonReadable"; }
+    if v == 26 { return "Uniform"; }
+    if v == 27 { return "UniformId"; }
+    if v == 28 { return "SaturatedConversion"; }
+    if v == 29 { return "Stream"; }
+    if v == 30 { return "Location"; }
+    if v == 31 { return "Component"; }
+    if v == 32 { return "Index"; }
+    if v == 33 { return "Binding"; }
+    if v == 34 { return "DescriptorSet"; }
+    if v == 35 { return "Offset"; }
+    if v == 36 { return "XfbBuffer"; }
+    if v == 37 { return "XfbStride"; }
+    if v == 38 { return "FuncParamAttr"; }
+    if v == 39 { return "FPRoundingMode"; }
+    if v == 40 { return "FPFastMathMode"; }
+    if v == 41 { return "LinkageAttributes"; }
+    if v == 42 { return "NoContraction"; }
+    if v == 43 { return "InputAttachmentIndex"; }
+    if v == 44 { return "Alignment"; }
+    if v == 45 { return "MaxByteOffset"; }
+    if v == 46 { return "AlignmentId"; }
+    if v == 47 { return "MaxByteOffsetId"; }
+    if v == 4216 { return "SaturatedToLargestFloat8NormalConversionEXT"; }
+    if v == 4469 { return "NoSignedWrap"; }
+    if v == 4470 { return "NoUnsignedWrap"; }
+    if v == 5124 { return "ArrayStrideIdEXT"; }
+    if v == 5125 { return "OffsetIdEXT"; }
+    if v == 5271 { return "PerPrimitiveEXT"; }
+    if v == 5285 { return "PerVertexKHR"; }
+    if v == 5300 { return "NonUniform"; }
+    if v == 5355 { return "RestrictPointer"; }
+    if v == 5356 { return "AliasedPointer"; }
+    if v == 5389 { return "HitObjectShaderRecordBufferEXT"; }
+    if v == 5634 { return "CounterBuffer"; }
+    if v == 5635 { return "UserSemantic"; }
+    return "";
+}
+
+fn spv_name_built_in(v: int) -> string {
+    if v == 0 { return "Position"; }
+    if v == 1 { return "PointSize"; }
+    if v == 3 { return "ClipDistance"; }
+    if v == 4 { return "CullDistance"; }
+    if v == 5 { return "VertexId"; }
+    if v == 6 { return "InstanceId"; }
+    if v == 7 { return "PrimitiveId"; }
+    if v == 8 { return "InvocationId"; }
+    if v == 9 { return "Layer"; }
+    if v == 10 { return "ViewportIndex"; }
+    if v == 11 { return "TessLevelOuter"; }
+    if v == 12 { return "TessLevelInner"; }
+    if v == 13 { return "TessCoord"; }
+    if v == 14 { return "PatchVertices"; }
+    if v == 15 { return "FragCoord"; }
+    if v == 16 { return "PointCoord"; }
+    if v == 17 { return "FrontFacing"; }
+    if v == 18 { return "SampleId"; }
+    if v == 19 { return "SamplePosition"; }
+    if v == 20 { return "SampleMask"; }
+    if v == 22 { return "FragDepth"; }
+    if v == 23 { return "HelperInvocation"; }
+    if v == 24 { return "NumWorkgroups"; }
+    if v == 25 { return "WorkgroupSize"; }
+    if v == 26 { return "WorkgroupId"; }
+    if v == 27 { return "LocalInvocationId"; }
+    if v == 28 { return "GlobalInvocationId"; }
+    if v == 29 { return "LocalInvocationIndex"; }
+    if v == 30 { return "WorkDim"; }
+    if v == 31 { return "GlobalSize"; }
+    if v == 32 { return "EnqueuedWorkgroupSize"; }
+    if v == 33 { return "GlobalOffset"; }
+    if v == 34 { return "GlobalLinearId"; }
+    if v == 36 { return "SubgroupSize"; }
+    if v == 37 { return "SubgroupMaxSize"; }
+    if v == 38 { return "NumSubgroups"; }
+    if v == 39 { return "NumEnqueuedSubgroups"; }
+    if v == 40 { return "SubgroupId"; }
+    if v == 41 { return "SubgroupLocalInvocationId"; }
+    if v == 42 { return "VertexIndex"; }
+    if v == 43 { return "InstanceIndex"; }
+    if v == 4416 { return "SubgroupEqMask"; }
+    if v == 4417 { return "SubgroupGeMask"; }
+    if v == 4418 { return "SubgroupGtMask"; }
+    if v == 4419 { return "SubgroupLeMask"; }
+    if v == 4420 { return "SubgroupLtMask"; }
+    if v == 4424 { return "BaseVertex"; }
+    if v == 4425 { return "BaseInstance"; }
+    if v == 4426 { return "DrawIndex"; }
+    if v == 4432 { return "PrimitiveShadingRateKHR"; }
+    if v == 4438 { return "DeviceIndex"; }
+    if v == 4440 { return "ViewIndex"; }
+    if v == 4444 { return "ShadingRateKHR"; }
+    if v == 5014 { return "FragStencilRefEXT"; }
+    if v == 5122 { return "SamplerHeapEXT"; }
+    if v == 5123 { return "ResourceHeapEXT"; }
+    if v == 5264 { return "FullyCoveredEXT"; }
+    if v == 5286 { return "BaryCoordKHR"; }
+    if v == 5287 { return "BaryCoordNoPerspKHR"; }
+    if v == 5292 { return "FragSizeEXT"; }
+    if v == 5293 { return "FragInvocationCountEXT"; }
+    if v == 5294 { return "PrimitivePointIndicesEXT"; }
+    if v == 5295 { return "PrimitiveLineIndicesEXT"; }
+    if v == 5296 { return "PrimitiveTriangleIndicesEXT"; }
+    if v == 5299 { return "CullPrimitiveEXT"; }
+    if v == 5319 { return "LaunchIdKHR"; }
+    if v == 5320 { return "LaunchSizeKHR"; }
+    if v == 5321 { return "WorldRayOriginKHR"; }
+    if v == 5322 { return "WorldRayDirectionKHR"; }
+    if v == 5323 { return "ObjectRayOriginKHR"; }
+    if v == 5324 { return "ObjectRayDirectionKHR"; }
+    if v == 5325 { return "RayTminKHR"; }
+    if v == 5326 { return "RayTmaxKHR"; }
+    if v == 5327 { return "InstanceCustomIndexKHR"; }
+    if v == 5330 { return "ObjectToWorldKHR"; }
+    if v == 5331 { return "WorldToObjectKHR"; }
+    if v == 5333 { return "HitKindKHR"; }
+    if v == 5335 { return "HitTriangleVertexPositionsKHR"; }
+    if v == 5351 { return "IncomingRayFlagsKHR"; }
+    if v == 5352 { return "RayGeometryIndexKHR"; }
+    if v == 6021 { return "CullMaskKHR"; }
+    return "";
+}
+
+fn spv_name_dim(v: int) -> string {
+    if v == 0 { return "1D"; }
+    if v == 1 { return "2D"; }
+    if v == 2 { return "3D"; }
+    if v == 3 { return "Cube"; }
+    if v == 4 { return "Rect"; }
+    if v == 5 { return "Buffer"; }
+    if v == 6 { return "SubpassData"; }
+    if v == 4173 { return "TileImageDataEXT"; }
+    return "";
+}
+
+fn spv_name_image_format(v: int) -> string {
+    if v == 0 { return "Unknown"; }
+    if v == 1 { return "Rgba32f"; }
+    if v == 2 { return "Rgba16f"; }
+    if v == 3 { return "R32f"; }
+    if v == 4 { return "Rgba8"; }
+    if v == 5 { return "Rgba8Snorm"; }
+    if v == 6 { return "Rg32f"; }
+    if v == 7 { return "Rg16f"; }
+    if v == 8 { return "R11fG11fB10f"; }
+    if v == 9 { return "R16f"; }
+    if v == 10 { return "Rgba16"; }
+    if v == 11 { return "Rgb10A2"; }
+    if v == 12 { return "Rg16"; }
+    if v == 13 { return "Rg8"; }
+    if v == 14 { return "R16"; }
+    if v == 15 { return "R8"; }
+    if v == 16 { return "Rgba16Snorm"; }
+    if v == 17 { return "Rg16Snorm"; }
+    if v == 18 { return "Rg8Snorm"; }
+    if v == 19 { return "R16Snorm"; }
+    if v == 20 { return "R8Snorm"; }
+    if v == 21 { return "Rgba32i"; }
+    if v == 22 { return "Rgba16i"; }
+    if v == 23 { return "Rgba8i"; }
+    if v == 24 { return "R32i"; }
+    if v == 25 { return "Rg32i"; }
+    if v == 26 { return "Rg16i"; }
+    if v == 27 { return "Rg8i"; }
+    if v == 28 { return "R16i"; }
+    if v == 29 { return "R8i"; }
+    if v == 30 { return "Rgba32ui"; }
+    if v == 31 { return "Rgba16ui"; }
+    if v == 32 { return "Rgba8ui"; }
+    if v == 33 { return "R32ui"; }
+    if v == 34 { return "Rgb10a2ui"; }
+    if v == 35 { return "Rg32ui"; }
+    if v == 36 { return "Rg16ui"; }
+    if v == 37 { return "Rg8ui"; }
+    if v == 38 { return "R16ui"; }
+    if v == 39 { return "R8ui"; }
+    if v == 40 { return "R64ui"; }
+    if v == 41 { return "R64i"; }
+    return "";
+}
+
+fn spv_name_function_control(v: int) -> string {
+    if v == 0 { return "None"; }
+    if v == 1 { return "Inline"; }
+    if v == 2 { return "DontInline"; }
+    if v == 4 { return "Pure"; }
+    if v == 8 { return "Const"; }
+    if v == 65536 { return "OptNoneEXT"; }
+    return "";
+}
+
+fn spv_name_selection_control(v: int) -> string {
+    if v == 0 { return "None"; }
+    if v == 1 { return "Flatten"; }
+    if v == 2 { return "DontFlatten"; }
+    return "";
+}
+
+fn spv_name_loop_control(v: int) -> string {
+    if v == 0 { return "None"; }
+    if v == 1 { return "Unroll"; }
+    if v == 2 { return "DontUnroll"; }
+    if v == 4 { return "DependencyInfinite"; }
+    if v == 8 { return "DependencyLength"; }
+    if v == 16 { return "MinIterations"; }
+    if v == 32 { return "MaxIterations"; }
+    if v == 64 { return "IterationMultiple"; }
+    if v == 128 { return "PeelCount"; }
+    if v == 256 { return "PartialCount"; }
+    return "";
+}
+
+fn spv_name_scope(v: int) -> string {
+    if v == 0 { return "CrossDevice"; }
+    if v == 1 { return "Device"; }
+    if v == 2 { return "Workgroup"; }
+    if v == 3 { return "Subgroup"; }
+    if v == 4 { return "Invocation"; }
+    if v == 5 { return "QueueFamily"; }
+    if v == 6 { return "ShaderCallKHR"; }
+    return "";
+}
+
+fn spv_name_memory_semantics(v: int) -> string {
+    if v == 0 { return "Relaxed"; }
+    if v == 2 { return "Acquire"; }
+    if v == 4 { return "Release"; }
+    if v == 8 { return "AcquireRelease"; }
+    if v == 16 { return "SequentiallyConsistent"; }
+    if v == 64 { return "UniformMemory"; }
+    if v == 128 { return "SubgroupMemory"; }
+    if v == 256 { return "WorkgroupMemory"; }
+    if v == 512 { return "CrossWorkgroupMemory"; }
+    if v == 1024 { return "AtomicCounterMemory"; }
+    if v == 2048 { return "ImageMemory"; }
+    if v == 4096 { return "OutputMemory"; }
+    if v == 8192 { return "MakeAvailable"; }
+    if v == 16384 { return "MakeVisible"; }
+    if v == 32768 { return "Volatile"; }
+    return "";
+}
+
+fn spv_name_memory_access(v: int) -> string {
+    if v == 0 { return "None"; }
+    if v == 1 { return "Volatile"; }
+    if v == 2 { return "Aligned"; }
+    if v == 4 { return "Nontemporal"; }
+    if v == 8 { return "MakePointerAvailable"; }
+    if v == 16 { return "MakePointerVisible"; }
+    if v == 32 { return "NonPrivatePointer"; }
+    return "";
+}
+
+fn spv_name_image_operands(v: int) -> string {
+    if v == 0 { return "None"; }
+    if v == 1 { return "Bias"; }
+    if v == 2 { return "Lod"; }
+    if v == 4 { return "Grad"; }
+    if v == 8 { return "ConstOffset"; }
+    if v == 16 { return "Offset"; }
+    if v == 32 { return "ConstOffsets"; }
+    if v == 64 { return "Sample"; }
+    if v == 128 { return "MinLod"; }
+    if v == 256 { return "MakeTexelAvailable"; }
+    if v == 512 { return "MakeTexelVisible"; }
+    if v == 1024 { return "NonPrivateTexel"; }
+    if v == 2048 { return "VolatileTexel"; }
+    if v == 4096 { return "SignExtend"; }
+    if v == 8192 { return "ZeroExtend"; }
+    if v == 16384 { return "Nontemporal"; }
+    if v == 65536 { return "Offsets"; }
+    return "";
+}
+
+fn spv_name_ray_flags(v: int) -> string {
+    if v == 0 { return "NoneKHR"; }
+    if v == 1 { return "OpaqueKHR"; }
+    if v == 2 { return "NoOpaqueKHR"; }
+    if v == 4 { return "TerminateOnFirstHitKHR"; }
+    if v == 8 { return "SkipClosestHitShaderKHR"; }
+    if v == 16 { return "CullBackFacingTrianglesKHR"; }
+    if v == 32 { return "CullFrontFacingTrianglesKHR"; }
+    if v == 64 { return "CullOpaqueKHR"; }
+    if v == 128 { return "CullNoOpaqueKHR"; }
+    if v == 256 { return "SkipTrianglesKHR"; }
+    if v == 512 { return "SkipAABBsKHR"; }
+    if v == 1024 { return "ForceOpacityMicromap2StateEXT"; }
+    return "";
+}
+
+fn spv_name_ray_query_intersection(v: int) -> string {
+    if v == 0 { return "RayQueryCandidateIntersectionKHR"; }
+    if v == 1 { return "RayQueryCommittedIntersectionKHR"; }
+    return "";
+}
+
+fn spv_name_ray_query_committed_intersection_type(v: int) -> string {
+    if v == 0 { return "RayQueryCommittedIntersectionNoneKHR"; }
+    if v == 1 { return "RayQueryCommittedIntersectionTriangleKHR"; }
+    if v == 2 { return "RayQueryCommittedIntersectionGeneratedKHR"; }
+    return "";
+}
+
+fn spv_name_ray_query_candidate_intersection_type(v: int) -> string {
+    if v == 0 { return "RayQueryCandidateIntersectionTriangleKHR"; }
+    if v == 1 { return "RayQueryCandidateIntersectionAABBKHR"; }
+    return "";
+}
+
+fn spv_name_group_operation(v: int) -> string {
+    if v == 0 { return "Reduce"; }
+    if v == 1 { return "InclusiveScan"; }
+    if v == 2 { return "ExclusiveScan"; }
+    if v == 3 { return "ClusteredReduce"; }
+    if v == 6 { return "PartitionedReduceEXT"; }
+    if v == 7 { return "PartitionedInclusiveScanEXT"; }
+    if v == 8 { return "PartitionedExclusiveScanEXT"; }
+    return "";
+}
+
+fn spv_glsl_name(v: int) -> string {
+    if v == 1 { return "Round"; }
+    if v == 2 { return "RoundEven"; }
+    if v == 3 { return "Trunc"; }
+    if v == 4 { return "FAbs"; }
+    if v == 5 { return "SAbs"; }
+    if v == 6 { return "FSign"; }
+    if v == 7 { return "SSign"; }
+    if v == 8 { return "Floor"; }
+    if v == 9 { return "Ceil"; }
+    if v == 10 { return "Fract"; }
+    if v == 11 { return "Radians"; }
+    if v == 12 { return "Degrees"; }
+    if v == 13 { return "Sin"; }
+    if v == 14 { return "Cos"; }
+    if v == 15 { return "Tan"; }
+    if v == 16 { return "Asin"; }
+    if v == 17 { return "Acos"; }
+    if v == 18 { return "Atan"; }
+    if v == 19 { return "Sinh"; }
+    if v == 20 { return "Cosh"; }
+    if v == 21 { return "Tanh"; }
+    if v == 22 { return "Asinh"; }
+    if v == 23 { return "Acosh"; }
+    if v == 24 { return "Atanh"; }
+    if v == 25 { return "Atan2"; }
+    if v == 26 { return "Pow"; }
+    if v == 27 { return "Exp"; }
+    if v == 28 { return "Log"; }
+    if v == 29 { return "Exp2"; }
+    if v == 30 { return "Log2"; }
+    if v == 31 { return "Sqrt"; }
+    if v == 32 { return "InverseSqrt"; }
+    if v == 33 { return "Determinant"; }
+    if v == 34 { return "MatrixInverse"; }
+    if v == 35 { return "Modf"; }
+    if v == 36 { return "ModfStruct"; }
+    if v == 37 { return "FMin"; }
+    if v == 38 { return "UMin"; }
+    if v == 39 { return "SMin"; }
+    if v == 40 { return "FMax"; }
+    if v == 41 { return "UMax"; }
+    if v == 42 { return "SMax"; }
+    if v == 43 { return "FClamp"; }
+    if v == 44 { return "UClamp"; }
+    if v == 45 { return "SClamp"; }
+    if v == 46 { return "FMix"; }
+    if v == 47 { return "IMix"; }
+    if v == 48 { return "Step"; }
+    if v == 49 { return "SmoothStep"; }
+    if v == 50 { return "Fma"; }
+    if v == 51 { return "Frexp"; }
+    if v == 52 { return "FrexpStruct"; }
+    if v == 53 { return "Ldexp"; }
+    if v == 54 { return "PackSnorm4x8"; }
+    if v == 55 { return "PackUnorm4x8"; }
+    if v == 56 { return "PackSnorm2x16"; }
+    if v == 57 { return "PackUnorm2x16"; }
+    if v == 58 { return "PackHalf2x16"; }
+    if v == 59 { return "PackDouble2x32"; }
+    if v == 60 { return "UnpackSnorm2x16"; }
+    if v == 61 { return "UnpackUnorm2x16"; }
+    if v == 62 { return "UnpackHalf2x16"; }
+    if v == 63 { return "UnpackSnorm4x8"; }
+    if v == 64 { return "UnpackUnorm4x8"; }
+    if v == 65 { return "UnpackDouble2x32"; }
+    if v == 66 { return "Length"; }
+    if v == 67 { return "Distance"; }
+    if v == 68 { return "Cross"; }
+    if v == 69 { return "Normalize"; }
+    if v == 70 { return "FaceForward"; }
+    if v == 71 { return "Reflect"; }
+    if v == 72 { return "Refract"; }
+    if v == 73 { return "FindILsb"; }
+    if v == 74 { return "FindSMsb"; }
+    if v == 75 { return "FindUMsb"; }
+    if v == 76 { return "InterpolateAtCentroid"; }
+    if v == 77 { return "InterpolateAtSample"; }
+    if v == 78 { return "InterpolateAtOffset"; }
+    if v == 79 { return "NMin"; }
+    if v == 80 { return "NMax"; }
+    if v == 81 { return "NClamp"; }
+    return "";
+}

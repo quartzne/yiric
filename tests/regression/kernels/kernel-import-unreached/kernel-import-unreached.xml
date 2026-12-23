@@ -1,0 +1,95 @@
+<yiri version="1.0">
+  <struct name="LibCam">
+    <field name="eye">
+      <type name="float4" />
+    </field>
+    <field name="gain">
+      <type name="float4" />
+    </field>
+  </struct>
+  <fn name="lib_scale">
+    <param name="x" inout="false">
+      <type name="float" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <return>
+        <binary op="add">
+          <binary op="mul">
+            <ident name="x" />
+            <lit kind="float" value="2.0" />
+          </binary>
+          <lit kind="float" value="1.0" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="lib_unused_clean">
+    <param name="x" inout="false">
+      <type name="float" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <return>
+        <binary op="sub">
+          <call callee="lib_scale">
+            <arg>
+              <ident name="x" />
+            </arg>
+          </call>
+          <lit kind="float" value="1.0" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <resource name="src_vals">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <resource name="out_vals">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <fn name="scale_all">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out_vals" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <call callee="lib_scale">
+            <arg>
+              <index>
+                <ident name="src_vals" />
+                <member name="x">
+                  <ident name="d" />
+                </member>
+              </index>
+            </arg>
+          </call>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

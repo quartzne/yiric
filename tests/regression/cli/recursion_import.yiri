@@ -1,0 +1,13 @@
+import reccyclelib;
+
+resource out_i: buffer<int>;
+
+fn again(n: int) -> int {
+    return lib_even(n);
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_i[d.x] = lib_even(int(d.x));
+}

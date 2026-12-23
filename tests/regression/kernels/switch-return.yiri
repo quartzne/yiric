@@ -1,0 +1,62 @@
+resource src: buffer<uint>;
+resource outp: buffer<uint>;
+
+fn first_returns(w: uint) -> uint {
+    switch w {
+        case 0u:
+            return 1u;
+        case 1u:
+            break;
+    }
+    return 7u;
+}
+
+fn last_returns(w: uint) -> uint {
+    switch w {
+        case 0u:
+            break;
+        case 1u:
+            return 2u;
+    }
+    return 8u;
+}
+
+fn several(w: uint) -> uint {
+    let x = 4u;
+    switch w {
+        case 0u:
+        case 5u:
+            return 11u;
+        case 1u:
+            x = 6u;
+            break;
+        case 2u:
+        case 3u:
+            break;
+        case 4u:
+            return x + 8u;
+    }
+    return x * 10u;
+}
+
+fn bump(w: uint, inout n: uint) {
+    switch w {
+        case 0u:
+            n = n + 100u;
+            return;
+        case 1u:
+            n = n + 1u;
+            break;
+    }
+    n = n * 2u;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn switch_return(@dispatch_id dtid: uint3) {
+    let i = dtid.x;
+    let m = src[i];
+    let n = 3u;
+    bump(m % 3u, n);
+    outp[i] = first_returns(m) + last_returns(m) * 10u + several(m) * 100u + n * 100000u;
+}

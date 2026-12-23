@@ -1,0 +1,22 @@
+resource out_f: buffer<float>;
+
+fn shadow_param(x: float) -> float {
+    let x = 2.0;
+    return x;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn shadow(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let n = 10.0;
+    if idx > 0u {
+        let n = 3.0;
+        out_f[idx] = n;
+    }
+    for (let i = 0; i < 3; i += 1) {
+        let n = 2.0;
+        out_f[idx + 2u] = n;
+    }
+    out_f[idx + 1u] = n + shadow_param(n);
+}

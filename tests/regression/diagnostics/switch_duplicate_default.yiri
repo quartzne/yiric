@@ -1,0 +1,21 @@
+resource src: buffer<uint>;
+resource outp: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let x = src[d.x];
+    let r = 0u;
+    switch x {
+        default:
+            r = 1u;
+            break;
+        case 2u:
+            r = 2u;
+            break;
+        default:
+            r = 3u;
+            break;
+    }
+    outp[d.x] = r;
+}

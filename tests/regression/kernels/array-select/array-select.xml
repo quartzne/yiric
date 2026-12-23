@@ -1,0 +1,218 @@
+<yiri version="1.0">
+  <const name="TABLE">
+    <array type="float[4]">
+      <lit kind="float" value="0.1" />
+      <lit kind="float" value="0.2" />
+      <lit kind="float" value="0.3" />
+      <lit kind="float" value="0.4" />
+    </array>
+  </const>
+  <struct name="Pal">
+    <field name="w">
+      <type name="float[4]" />
+    </field>
+    <field name="taps">
+      <type name="float4[2]" />
+    </field>
+    <field name="n">
+      <type name="uint" />
+    </field>
+  </struct>
+  <resource name="pals">
+    <type name="buffer">
+      <type name="Pal" />
+    </type>
+  </resource>
+  <resource name="result">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <fn name="select_arrays">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="d" />
+        </member>
+      </let>
+      <let name="k">
+        <binary op="mod">
+          <ident name="i" />
+          <lit kind="uint" value="4" />
+        </binary>
+      </let>
+      <let name="a">
+        <array type="float[4]">
+          <call callee="float">
+            <arg>
+              <ident name="i" />
+            </arg>
+          </call>
+          <lit kind="float" value="2.0" />
+          <lit kind="float" value="3.0" />
+          <lit kind="float" value="4.0" />
+        </array>
+      </let>
+      <let name="b">
+        <array type="float[4]">
+          <lit kind="float" value="5.0" />
+          <lit kind="float" value="6.0" />
+          <lit kind="float" value="7.0" />
+          <lit kind="float" value="8.0" />
+        </array>
+      </let>
+      <let name="local">
+        <ternary>
+          <binary op="eq">
+            <binary op="mod">
+              <ident name="i" />
+              <lit kind="uint" value="2" />
+            </binary>
+            <lit kind="uint" value="0" />
+          </binary>
+          <ident name="a" />
+          <ident name="b" />
+        </ternary>
+      </let>
+      <let name="field">
+        <ternary>
+          <binary op="gt">
+            <member name="n">
+              <index>
+                <ident name="pals" />
+                <ident name="i" />
+              </index>
+            </member>
+            <lit kind="uint" value="2" />
+          </binary>
+          <member name="w">
+            <index>
+              <ident name="pals" />
+              <ident name="i" />
+            </index>
+          </member>
+          <ident name="a" />
+        </ternary>
+      </let>
+      <let name="table">
+        <ternary>
+          <binary op="gt">
+            <member name="n">
+              <index>
+                <ident name="pals" />
+                <ident name="i" />
+              </index>
+            </member>
+            <lit kind="uint" value="5" />
+          </binary>
+          <ident name="TABLE" />
+          <ident name="b" />
+        </ternary>
+      </let>
+      <let name="spare">
+        <array type="float4[2]">
+          <call callee="float4">
+            <arg>
+              <lit kind="float" value="1.0" />
+            </arg>
+            <arg>
+              <lit kind="float" value="1.0" />
+            </arg>
+            <arg>
+              <lit kind="float" value="1.0" />
+            </arg>
+            <arg>
+              <lit kind="float" value="1.0" />
+            </arg>
+          </call>
+          <call callee="float4">
+            <arg>
+              <call callee="float">
+                <arg>
+                  <ident name="i" />
+                </arg>
+              </call>
+            </arg>
+            <arg>
+              <lit kind="float" value="0.0" />
+            </arg>
+            <arg>
+              <lit kind="float" value="0.0" />
+            </arg>
+            <arg>
+              <lit kind="float" value="0.0" />
+            </arg>
+          </call>
+        </array>
+      </let>
+      <let name="taps">
+        <ternary>
+          <binary op="gt">
+            <member name="n">
+              <index>
+                <ident name="pals" />
+                <ident name="i" />
+              </index>
+            </member>
+            <lit kind="uint" value="7" />
+          </binary>
+          <member name="taps">
+            <index>
+              <ident name="pals" />
+              <ident name="i" />
+            </index>
+          </member>
+          <ident name="spare" />
+        </ternary>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="result" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <binary op="add">
+                <index>
+                  <ident name="local" />
+                  <ident name="k" />
+                </index>
+                <index>
+                  <ident name="field" />
+                  <ident name="k" />
+                </index>
+              </binary>
+              <index>
+                <ident name="table" />
+                <ident name="k" />
+              </index>
+            </binary>
+            <index>
+              <index>
+                <ident name="taps" />
+                <binary op="mod">
+                  <ident name="i" />
+                  <lit kind="uint" value="2" />
+                </binary>
+              </index>
+              <ident name="k" />
+            </index>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

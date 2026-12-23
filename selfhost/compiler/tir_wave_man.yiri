@@ -1,0 +1,403 @@
+module tir_wave_man;
+
+import util;
+import parser;
+import tir;
+import tir_wave_cut;
+
+fn twm_word(inout m: TMod, t: int) -> bool {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_FLOAT { return tir_ty_width(m, t) == 32; }
+    if k == TTY_INT { return tir_ty_width(m, t) == 32; }
+    return false;
+}
+
+fn twm_leaf_size(inout m: TMod, t: int) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_BOOL { return 4; }
+    if k == TTY_INT || k == TTY_FLOAT {
+        if twm_word(m, t) { return 4; }
+        return 0;
+    }
+    if k == TTY_VEC {
+        if !twm_word(m, tir_ty_elem(m, t)) { return 0; }
+        return 4 * tir_ty_len(m, t);
+    }
+    if k == TTY_MAT {
+        let col: int = tir_ty_elem(m, t);
+        if !twm_word(m, tir_ty_elem(m, col)) || tir_ty_kind(m, tir_ty_elem(m, col)) != TTY_FLOAT { return 0; }
+        if tir_ty_len(m, col) == 3 && tir_ty_len(m, t) == 3 { return 48; }
+        if tir_ty_len(m, col) == 4 && tir_ty_len(m, t) == 4 { return 64; }
+        return 0;
+    }
+    if k == TTY_STRUCT && m.tys[t].a == TBS_HIT { return 24; }
+    return 0;
+}
+
+fn twm_leaf_align(inout m: TMod, t: int) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_VEC {
+        if tir_ty_len(m, t) == 2 { return 8; }
+        return 16;
+    }
+    if k == TTY_MAT { return 16; }
+    if k == TTY_STRUCT && m.tys[t].a == TBS_HIT { return 8; }
+    return 4;
+}
+
+fn twm_user_struct(inout m: TMod, t: int) -> bool {
+    return tir_ty_kind(m, t) == TTY_STRUCT && m.tys[t].a == 0;
+}
+
+fn twm_struct_size(inout m: TMod, inout tys: vec<int>, std140: bool, depth: int) -> int;
+
+fn twm_field_size(inout m: TMod, t: int, std140: bool, depth: int) -> int {
+    if tir_ty_kind(m, t) == TTY_ARRAY { return twm_array_size(m, t, std140, depth); }
+    if std140 && tir_ty_kind(m, t) == TTY_STRUCT && m.tys[t].a == TBS_HIT { return 32; }
+    let leaf: int = twm_leaf_size(m, t);
+    if leaf > 0 { return leaf; }
+    if depth > 8 { return 0; }
+    if twm_user_struct(m, t) {
+        let tys: vec<int> = vec_new();
+        let i: int = 0;
+        while i < tir_ty_nfields(m, t) {
+            tys.push(tir_ty_field(m, t, i));
+            i = i + 1;
+        }
+        return twm_struct_size(m, tys, std140, depth + 1);
+    }
+    return 0;
+}
+
+fn twm_field_align(inout m: TMod, t: int, std140: bool, depth: int) -> int {
+    if tir_ty_kind(m, t) == TTY_ARRAY { return twm_array_align(m, t, std140, depth); }
+    if std140 && tir_ty_kind(m, t) == TTY_STRUCT && m.tys[t].a == TBS_HIT { return 16; }
+    if twm_leaf_size(m, t) > 0 { return twm_leaf_align(m, t); }
+    if std140 { return 16; }
+    if depth > 8 { return 0; }
+    if twm_user_struct(m, t) {
+        let worst: int = 4;
+        let i: int = 0;
+        while i < tir_ty_nfields(m, t) {
+            let a: int = twm_field_align(m, tir_ty_field(m, t, i), std140, depth + 1);
+            if a == 0 { return 0; }
+            if a > worst { worst = a; }
+            i = i + 1;
+        }
+        return worst;
+    }
+    return 0;
+}
+
+fn twm_struct_size(inout m: TMod, inout tys: vec<int>, std140: bool, depth: int) -> int {
+    let off: int = 0;
+    let worst: int = 4;
+    let i: int = 0;
+    while i < tys.len() {
+        let sz: int = twm_field_size(m, tys[i], std140, depth);
+        let al: int = twm_field_align(m, tys[i], std140, depth);
+        if sz == 0 || al == 0 { return 0; }
+        if al > worst { worst = al; }
+        off = (off + al - 1) / al * al;
+        off = off + sz;
+        i = i + 1;
+    }
+    if std140 && worst < 16 { worst = 16; }
+    return (off + worst - 1) / worst * worst;
+}
+
+fn twm_buffer_stride(inout m: TMod, elem: int) -> int {
+    let sz: int = twm_leaf_size(m, elem);
+    if sz > 0 {
+        let a: int = twm_leaf_align(m, elem);
+        return (sz + a - 1) / a * a;
+    }
+    return twm_field_size(m, elem, false, 0);
+}
+
+fn twm_const_size(inout m: TMod, st: int) -> int {
+    return twm_field_size(m, st, true, 0);
+}
+
+fn twm_state_stride(inout m: TMod, inout sl: TWSlice) -> int {
+    let tys: vec<int> = vec_new();
+    let i: int = 0;
+    while i < sl.fu.len() {
+        if i == sl.falive { tys.push(tir_ty_u32(m)); }
+        tys.push(sl.uty[sl.fu[i]]);
+        i = i + 1;
+    }
+    if sl.falive >= sl.fu.len() { tys.push(tir_ty_u32(m)); }
+    return twm_struct_size(m, tys, false, 0);
+}
+
+fn twm_resources(inout m: TMod) -> vec<int> {
+    let out: vec<int> = vec_new();
+    let i: int = 0;
+    while i < m.globals.len() {
+        let g: int = m.globals[i];
+        if m.insts[g].b >= 0 { out.push(g); }
+        i = i + 1;
+    }
+    return out;
+}
+
+fn twm_used(inout m: TMod, f: int) -> vec<bool> {
+    let used: vec<bool> = tw_bools(m.insts.len());
+    let fmark: vec<bool> = tw_bools(m.fns.len());
+    let work: vec<int> = vec_new();
+    work.push(f);
+    fmark[f] = true;
+    let wi: int = 0;
+    while wi < work.len() {
+        let g: int = work[wi];
+        let b: int = m.fns[g].bfirst;
+        while b >= 0 {
+            let x: int = m.blks[b].first;
+            while x >= 0 {
+                let step: int = 1;
+                if m.insts[x].op == TOP_PHI { step = 2; }
+                let k: int = 0;
+                while k < m.insts[x].on {
+                    let v: int = m.ops[m.insts[x].o0 + k];
+                    if v >= 0 && v < m.insts.len() && m.insts[v].op == TOP_GLOBAL && m.insts[v].b >= 0 { used[v] = true; }
+                    k = k + step;
+                }
+                if m.insts[x].op == TOP_CALL {
+                    let c: int = m.insts[x].a;
+                    if c >= 0 && c < m.fns.len() && !fmark[c] {
+                        fmark[c] = true;
+                        work.push(c);
+                    }
+                }
+                x = m.insts[x].next;
+            }
+            b = m.blks[b].next;
+        }
+        let d: int = 0;
+        while d < m.fns[g].dead.len() {
+            let r: int = m.fns[g].dead[d];
+            if r >= 0 { used[r] = true; }
+            if r < 0 && !fmark[0 - 1 - r] {
+                fmark[0 - 1 - r] = true;
+                work.push(0 - 1 - r);
+            }
+            d = d + 1;
+        }
+        wi = wi + 1;
+    }
+    return used;
+}
+
+fn twm_kind(inout m: TMod, rt: int) -> string {
+    let k: int = tir_ty_kind(m, rt);
+    if k == TTY_ACCEL { return "accel"; }
+    if k == TTY_BUFFER { return "buffer"; }
+    if k == TTY_TEX2D { return "texture2d"; }
+    if k == TTY_RWTEX2D { return "rwtexture2d"; }
+    if k == TTY_TEX3D { return "texture3d"; }
+    if k == TTY_RWTEX3D { return "rwtexture3d"; }
+    if k == TTY_SAMPLER { return "sampler"; }
+    if k == TTY_CONSTANT { return "constant"; }
+    if k == TTY_PUSH { return "push"; }
+    return tir_ty_str(m, rt);
+}
+
+fn twm_push_size(inout m: TMod, st: int) -> int {
+    return twm_field_size(m, st, false, 0);
+}
+
+fn twm_user_binds(inout m: TMod, inout res: vec<int>, inout used: vec<bool>) -> string {
+    let o: string = "";
+    let n: int = 0;
+    let i: int = 0;
+    while i < res.len() {
+        let g: int = res[i];
+        if used[g] {
+            if n > 0 { str_push(o, ",\n"); }
+            n = n + 1;
+            let rt: int = tir_ty_elem(m, m.insts[g].ty);
+            str_push(o, "        { \"slot\": " + int_to_str(i) + ", \"name\": " + quote_json(m.insts[g].name) + ", \"kind\": " + quote_json(twm_kind(m, rt)));
+            let k: int = tir_ty_kind(m, rt);
+            if (k == TTY_TEX2D || k == TTY_RWTEX2D) && tir_ty_fmt(m, rt) != TFMT_NONE {
+                str_push(o, ", \"format\": " + quote_json(tir_fmt_name(tir_ty_fmt(m, rt))));
+            }
+            if (k == TTY_TEX3D || k == TTY_RWTEX3D) && tir_ty_fmt(m, rt) != TFMT_NONE {
+                str_push(o, ", \"format\": " + quote_json(tir_fmt_name(tir_ty_fmt(m, rt))));
+            }
+            let st: int = 0;
+            if k == TTY_BUFFER { st = twm_buffer_stride(m, tir_ty_elem(m, rt)); }
+            if k == TTY_CONSTANT { st = twm_const_size(m, tir_ty_elem(m, rt)); }
+            if k == TTY_PUSH { st = twm_push_size(m, tir_ty_elem(m, rt)); }
+            if st > 0 { str_push(o, ", \"stride\": " + int_to_str(st)); }
+            str_push(o, ", \"generated\": false }");
+        }
+        i = i + 1;
+    }
+    return o;
+}
+
+fn twm_nt_json(inout f: Func) -> string {
+    return "[" + int_to_str(tw_nt(f, 0)) + ", " + int_to_str(tw_nt(f, 1)) + ", " + int_to_str(tw_nt(f, 2)) + "]";
+}
+
+fn twm_mega_json(inout f: Func, binds: string) -> string {
+    let disp: string = "rays";
+    if tw_nt(f, 1) > 1 || tw_nt(f, 2) > 1 { disp = "extent"; }
+    let o: string = "    {\n      \"name\": " + quote_json(f.name) + ",\n      \"schedule\": \"megakernel\",\n      \"numthreads\": " + twm_nt_json(f) + ",\n      \"stages\": [\n";
+    str_push(o, "        { \"entry\": " + quote_json(f.name) + ", \"dispatch\": " + quote_json(disp) + ", \"per_bounce\": false }\n");
+    str_push(o, "      ],\n      \"bindings\": [\n" + binds + "\n      ]\n    }");
+    return o;
+}
+
+fn twm_stage(name: string, disp: string, per: bool, last: bool) -> string {
+    let o: string = "        { \"entry\": " + quote_json(name) + ", \"dispatch\": \"" + disp + "\", \"per_bounce\": ";
+    if per { str_push(o, "true }"); } else { str_push(o, "false }"); }
+    if !last { str_push(o, ","); }
+    str_push(o, "\n");
+    return o;
+}
+
+fn twm_gen_bind(slot: int, name: string, stride: int, domain: string) -> string {
+    return "        { \"slot\": " + int_to_str(slot) + ", \"name\": " + quote_json(name) + ", \"kind\": \"buffer\", \"generated\": true, \"stride\": " + int_to_str(stride) + ", \"domain\": \"" + domain + "\" }";
+}
+
+fn twm_json_str(s: string) -> string {
+    let hex: string = "0123456789abcdef";
+    let o: string = "\"";
+    let i: int = 0;
+    while i < s.len() {
+        let c: int = s.byte(i);
+        i = i + 1;
+        if c == 34 {
+            str_push(o, "\\\"");
+            continue;
+        }
+        if c == 92 {
+            str_push(o, "\\\\");
+            continue;
+        }
+        if c == 10 {
+            str_push(o, "\\n");
+            continue;
+        }
+        if c == 9 {
+            str_push(o, "\\t");
+            continue;
+        }
+        if c == 13 {
+            str_push(o, "\\r");
+            continue;
+        }
+        if c == 8 {
+            str_push(o, "\\b");
+            continue;
+        }
+        if c == 12 {
+            str_push(o, "\\f");
+            continue;
+        }
+        if c < 32 {
+            str_push(o, "\\u00" + hex.slice(c / 16, c / 16 + 1) + hex.slice(c % 16, c % 16 + 1));
+            continue;
+        }
+        str_push(o, str_from_byte(c));
+    }
+    return o + "\"";
+}
+
+fn twm_wave_json(inout f: Func, binds_user: string, nres: int, buckets: int, bounces: int, stride: int) -> string {
+    return twm_wave_json_items(f, binds_user, nres, buckets, bounces, stride, 32);
+}
+
+fn twm_wave_json_items(inout f: Func, binds_user: string, nres: int, buckets: int, bounces: int, stride: int, istride: int) -> string {
+    let k: string = f.name;
+    let extra: string = "";
+    let stages: string = "";
+    let binds: string = binds_user;
+    let material: bool = tw_is_material(f);
+    let cap: int = tw_ann_int(f, "capacity", 0);
+    if material {
+        let kb: int = tw_ann_int(f, "sort_buckets", 8);
+        str_push(extra, "      \"queue\": " + twm_json_str(tw_ann_arg(f, "queue", "hits")) + ",\n");
+        str_push(extra, "      \"sort\": \"material\",\n");
+        str_push(extra, "      \"bounces\": " + int_to_str(bounces) + ",\n");
+        str_push(extra, "      \"sort_buckets\": " + int_to_str(kb) + ",\n");
+        if cap > 0 { str_push(extra, "      \"capacity\": " + int_to_str(cap) + ",\n"); }
+        str_push(stages, twm_stage(k + "_init", "rays", false, false));
+        str_push(stages, twm_stage(k + "_queue_reset", "single", true, false));
+        str_push(stages, twm_stage(k + "_generate", "rays", true, false));
+        str_push(stages, twm_stage(k + "_prepare_dispatch", "single", true, false));
+        str_push(stages, twm_stage(k + "_sort_count", "queue", true, false));
+        str_push(stages, twm_stage(k + "_sort_offsets", "single", true, false));
+        str_push(stages, twm_stage(k + "_sort_scatter", "queue", true, false));
+        str_push(stages, twm_stage(k + "_shade", "queue", true, false));
+        str_push(stages, twm_stage(k + "_resolve", "rays", false, true));
+        if binds != "" { str_push(binds, ",\n"); }
+        str_push(binds, twm_gen_bind(nres, "yiri_" + k + "_header", 8 + buckets * 8, "single") + ",\n");
+        str_push(binds, twm_gen_bind(nres + 1, "yiri_" + k + "_items", istride, "queue") + ",\n");
+        str_push(binds, twm_gen_bind(nres + 2, "yiri_" + k + "_sorted", istride, "queue") + ",\n");
+        str_push(binds, twm_gen_bind(nres + 3, "yiri_" + k + "_state", stride, "rays") + ",\n");
+        str_push(binds, twm_gen_bind(nres + 4, "yiri_" + k + "_dispatch", 4, "indirect"));
+    } else {
+        str_push(extra, "      \"fused\": true,\n");
+        str_push(extra, "      \"queue\": " + twm_json_str(tw_ann_arg(f, "queue", "hits")) + ",\n");
+        str_push(extra, "      \"sort\": \"none\",\n");
+        str_push(extra, "      \"bounces\": " + int_to_str(bounces) + ",\n");
+        if cap > 0 { str_push(extra, "      \"capacity\": " + int_to_str(cap) + ",\n"); }
+        str_push(stages, twm_stage(k + "_init", "rays", false, false));
+        str_push(stages, twm_stage(k + "_bounce", "rays", true, false));
+        str_push(stages, twm_stage(k + "_resolve", "rays", false, true));
+        if binds != "" { str_push(binds, ",\n"); }
+        str_push(binds, twm_gen_bind(nres, "yiri_" + k + "_state", stride, "rays"));
+    }
+    let o: string = "    {\n      \"name\": " + quote_json(k) + ",\n      \"schedule\": \"wavefront\",\n      \"numthreads\": " + twm_nt_json(f) + ",\n";
+    str_push(o, extra);
+    str_push(o, "      \"stages\": [\n" + stages + "      ],\n      \"bindings\": [\n" + binds + "\n      ]\n    }");
+    return o;
+}
+
+fn twm_wrap(inout kjsons: vec<string>) -> string {
+    let man: string = "{\n  \"schema\": 1,\n  \"kernels\": [\n";
+    let i: int = 0;
+    while i < kjsons.len() {
+        if i > 0 { str_push(man, ",\n"); }
+        str_push(man, kjsons[i]);
+        i = i + 1;
+    }
+    str_push(man, "\n  ]\n}\n");
+    return man;
+}
+
+fn twm_buckets(inout u: Unit, force_mega: bool) -> int {
+    let buckets: int = 1;
+    if force_mega { return buckets; }
+    let i: int = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_FN && tw_is_wave(u.items[i].func) && tw_is_material(u.items[i].func) {
+            let kb: int = tw_ann_int(u.items[i].func, "sort_buckets", 8);
+            if kb > buckets { buckets = kb; }
+        }
+        i = i + 1;
+    }
+    return buckets;
+}
+
+fn twm_array_align(inout m: TMod, t: int, std140: bool, depth: int) -> int {
+    if depth > 8 { return 0; }
+    let a: int = twm_field_align(m, tir_ty_elem(m, t), std140, depth + 1);
+    if a == 0 { return 0; }
+    if std140 && a < 16 { a = 16; }
+    return a;
+}
+
+fn twm_array_size(inout m: TMod, t: int, std140: bool, depth: int) -> int {
+    if depth > 8 { return 0; }
+    let el: int = tir_ty_elem(m, t);
+    let sz: int = twm_field_size(m, el, std140, depth + 1);
+    let al: int = twm_field_align(m, el, std140, depth + 1);
+    if sz == 0 || al == 0 { return 0; }
+    let stride: int = (sz + al - 1) / al * al;
+    if std140 { stride = (stride + 15) / 16 * 16; }
+    return stride * tir_ty_len(m, t);
+}

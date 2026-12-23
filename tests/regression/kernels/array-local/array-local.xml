@@ -1,0 +1,273 @@
+<yiri version="1.0">
+  <resource name="src">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <resource name="dst">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <fn name="sum_tail">
+    <param name="a" inout="false">
+      <type name="float[4]" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="a" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <lit kind="float" value="0.0" />
+        </value>
+      </assign>
+      <return>
+        <binary op="add">
+          <binary op="add">
+            <index>
+              <ident name="a" />
+              <lit kind="int" value="1" />
+            </index>
+            <index>
+              <ident name="a" />
+              <lit kind="int" value="2" />
+            </index>
+          </binary>
+          <index>
+            <ident name="a" />
+            <lit kind="int" value="3" />
+          </index>
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="scale">
+    <param name="a" inout="true">
+      <type name="float[4]" />
+    </param>
+    <param name="k" inout="false">
+      <type name="float" />
+    </param>
+    <body>
+      <for>
+        <init>
+          <let name="t">
+            <lit kind="int" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="t" />
+            <lit kind="int" value="4" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="t" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="mul">
+            <target>
+              <index>
+                <ident name="a" />
+                <ident name="t" />
+              </index>
+            </target>
+            <value>
+              <ident name="k" />
+            </value>
+          </assign>
+        </body>
+      </for>
+    </body>
+  </fn>
+  <fn name="local_arrays">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="d" />
+        </member>
+      </let>
+      <let name="window">
+        <type name="float[4]" />
+      </let>
+      <for>
+        <init>
+          <let name="t">
+            <lit kind="uint" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="t" />
+            <lit kind="uint" value="4" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="t" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="window" />
+                <ident name="t" />
+              </index>
+            </target>
+            <value>
+              <index>
+                <ident name="src" />
+                <binary op="add">
+                  <ident name="i" />
+                  <ident name="t" />
+                </binary>
+              </index>
+            </value>
+          </assign>
+        </body>
+      </for>
+      <exprstmt>
+        <call callee="scale">
+          <arg>
+            <ident name="window" />
+          </arg>
+          <arg>
+            <lit kind="float" value="0.5" />
+          </arg>
+        </call>
+      </exprstmt>
+      <let name="pick">
+        <index>
+          <ident name="window" />
+          <binary op="mod">
+            <ident name="i" />
+            <lit kind="uint" value="4" />
+          </binary>
+        </index>
+      </let>
+      <let name="fixed">
+        <array type="float[3]">
+          <lit kind="float" value="1.0" />
+          <lit kind="float" value="2.0" />
+          <lit kind="float" value="3.0" />
+        </array>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="fixed" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <ident name="pick" />
+        </value>
+      </assign>
+      <let name="copy">
+        <ident name="window" />
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="copy" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <lit kind="float" value="100.0" />
+        </value>
+      </assign>
+      <let name="last">
+        <index>
+          <ident name="window" />
+          <binary op="sub">
+            <call callee="int">
+              <arg>
+                <ident name="i" />
+              </arg>
+            </call>
+            <lit kind="int" value="1" />
+          </binary>
+        </index>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="dst" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <binary op="add">
+                <binary op="add">
+                  <binary op="add">
+                    <binary op="add">
+                      <call callee="sum_tail">
+                        <arg>
+                          <ident name="window" />
+                        </arg>
+                      </call>
+                      <index>
+                        <ident name="window" />
+                        <lit kind="int" value="0" />
+                      </index>
+                    </binary>
+                    <index>
+                      <ident name="fixed" />
+                      <lit kind="int" value="0" />
+                    </index>
+                  </binary>
+                  <index>
+                    <ident name="fixed" />
+                    <lit kind="int" value="1" />
+                  </index>
+                </binary>
+                <index>
+                  <ident name="fixed" />
+                  <lit kind="int" value="2" />
+                </index>
+              </binary>
+              <index>
+                <ident name="copy" />
+                <lit kind="int" value="0" />
+              </index>
+            </binary>
+            <ident name="last" />
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

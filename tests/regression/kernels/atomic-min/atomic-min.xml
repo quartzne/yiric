@@ -1,0 +1,93 @@
+<yiri version="1.0">
+  <resource name="winner">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <resource name="counter">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <resource name="result">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <const name="TILES">
+    <lit kind="uint" value="8" />
+  </const>
+  <fn name="resolve">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="dtid" />
+        </member>
+      </let>
+      <if>
+        <cond>
+          <binary op="ge">
+            <ident name="i" />
+            <lit kind="uint" value="64" />
+          </binary>
+        </cond>
+        <then>
+          <return />
+        </then>
+      </if>
+      <let name="old">
+        <call callee="atomic_min">
+          <arg>
+            <index>
+              <ident name="winner" />
+              <binary op="mod">
+                <ident name="i" />
+                <ident name="TILES" />
+              </binary>
+            </index>
+          </arg>
+          <arg>
+            <ident name="i" />
+          </arg>
+        </call>
+      </let>
+      <let name="seen">
+        <call callee="atomic_add">
+          <arg>
+            <index>
+              <ident name="counter" />
+              <lit kind="uint" value="0" />
+            </index>
+          </arg>
+          <arg>
+            <lit kind="uint" value="1" />
+          </arg>
+        </call>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="result" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <ident name="old" />
+            <ident name="seen" />
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

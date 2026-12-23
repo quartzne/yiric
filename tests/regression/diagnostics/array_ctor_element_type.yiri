@@ -1,0 +1,8 @@
+resource result: buffer<float>;
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let n = 3;
+    let w = float[2](1, n);
+    result[d.x] = w[0];
+}

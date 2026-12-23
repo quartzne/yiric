@@ -1,0 +1,120 @@
+import dnlib;
+
+resource camera: constant<CameraParams>;
+resource hist_mom_write: buffer<float4>;
+resource in_surface: buffer<float4>;
+resource tmp_ill: buffer<float4>;
+resource tmp_g: buffer<float4>;
+resource tmp_pong: buffer<float4>;
+
+const DN_VAR_MIN_HIST = 8.0;
+
+const DN_VAR_RADIUS = 3;
+const DN_VAR_NDOT = 0.8;
+const DN_VAR_PLANE = 3.0;
+
+const DN_MIR_REL_SD = 0.6;
+const DN_MIR_PRIOR_N = 2.0;
+
+const DN_FIX_N = 4.0;
+const DN_FIX_STRIDE = 14.0;
+const DN_FIX_RADIUS = 2;
+
+@kernel
+@numthreads(64, 1, 1)
+fn dn_variance(@dispatch_id dtid: uint3) {
+    let w = uint(camera.params.x);
+    let h = uint(camera.params.y);
+    let npx = w * h;
+    let i = dtid.x;
+    if i >= npx { return; }
+    let x = i % w;
+    let y = i / w;
+
+    let c = tmp_ill[i];
+    let g = tmp_g[i];
+    if g.w < 0.5 {
+        tmp_pong[i] = float4(c.x, c.y, c.z, 0.0);
+        return;
+    }
+
+    let nlen = max(c.w, 1.0);
+    let var = 0.0;
+    let mirror = saturate(in_surface[i].x * 4.0) < 0.5;
+    if mirror && nlen < DN_VAR_MIN_HIST {
+        let m = hist_mom_write[i];
+        let s2 = nlen > 1.5 ? max(m.y - m.x * m.x, 0.0) * nlen / (nlen - 1.0) : 0.0;
+        let prior = DN_MIR_REL_SD * DN_MIR_REL_SD * m.x * m.x;
+        var = ((nlen - 1.0) * s2 + DN_MIR_PRIOR_N * prior)
+            / (nlen - 1.0 + DN_MIR_PRIOR_N) / nlen;
+    } else if nlen >= DN_VAR_MIN_HIST {
+        let m = hist_mom_write[i];
+        var = max(m.y - m.x * m.x, 0.0) / nlen;
+    } else {
+        let cur = dn_view(camera.eye, camera.forward, camera.rightv, camera.up,
+                          camera.params);
+        let nc = dn_oct_decode(g.xy);
+        let pc = dn_pos_from_z(cur, float(x), float(y), g.z);
+        let fp = dn_footprint(cur, g.z);
+        let s1 = 0.0;
+        let s2 = 0.0;
+        let sw = 0.0;
+        for (let dy = -DN_VAR_RADIUS; dy <= DN_VAR_RADIUS; dy++) {
+            for (let dx = -DN_VAR_RADIUS; dx <= DN_VAR_RADIUS; dx++) {
+                let px = int(x) + dx;
+                let py = int(y) + dy;
+                if px < 0 || py < 0 || px >= int(w) || py >= int(h) { continue; }
+                let j = uint(py) * w + uint(px);
+                let gt = tmp_g[j];
+                if abs(gt.w - g.w) > 0.5 { continue; }
+                if dot(dn_oct_decode(gt.xy), nc) < DN_VAR_NDOT { continue; }
+                let pt = dn_pos_from_z(cur, float(px), float(py), gt.z);
+                if abs(dot(nc, pt - pc)) > fp * DN_VAR_PLANE { continue; }
+                let l = dn_luma(tmp_ill[j].xyz);
+                s1 += l;
+                s2 += l * l;
+                sw += 1.0;
+            }
+        }
+        if sw > 1.5 {
+            let mean = s1 / sw;
+            var = max(s2 - s1 * mean, 0.0) / (sw - 1.0);
+        } else {
+            let l = dn_luma(c.xyz);
+            var = l * l;
+        }
+    }
+
+    let col = c.xyz;
+    let fix = saturate((DN_FIX_N - nlen) / (DN_FIX_N - 1.0)) * dn_fb_keep(in_surface[i].x);
+    if fix > 0.0 {
+        let cur = dn_view(camera.eye, camera.forward, camera.rightv, camera.up,
+                          camera.params);
+        let nc = dn_oct_decode(g.xy);
+        let pc = dn_pos_from_z(cur, float(x), float(y), g.z);
+        let fp = dn_footprint(cur, g.z);
+        let stride = max(1, int(DN_FIX_STRIDE * (float(h) / 400.0) * fix + 0.5));
+        let fsum = float3(0.0, 0.0, 0.0);
+        let fw = 0.0;
+        for (let dy = -DN_FIX_RADIUS; dy <= DN_FIX_RADIUS; dy++) {
+            for (let dx = -DN_FIX_RADIUS; dx <= DN_FIX_RADIUS; dx++) {
+                let px = int(x) + dx * stride;
+                let py = int(y) + dy * stride;
+                if px < 0 || py < 0 || px >= int(w) || py >= int(h) { continue; }
+                let j = uint(py) * w + uint(px);
+                let gt = tmp_g[j];
+                if abs(gt.w - g.w) > 0.5 { continue; }
+                if dot(dn_oct_decode(gt.xy), nc) < DN_VAR_NDOT { continue; }
+                let pt = dn_pos_from_z(cur, float(px), float(py), gt.z);
+                if abs(dot(nc, pt - pc)) > fp * DN_VAR_PLANE { continue; }
+                let t = tmp_ill[j];
+                let tw = 1.0 + t.w;
+                fsum += t.xyz * tw;
+                fw += tw;
+            }
+        }
+        if fw > 0.0 { col = lerp(col, fsum / fw, fix); }
+    }
+
+    tmp_pong[i] = float4(col.x, col.y, col.z, var);
+}

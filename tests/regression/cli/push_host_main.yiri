@@ -1,0 +1,7 @@
+module push_host_main;
+
+import push_host_lib;
+
+fn main() -> int {
+    return 0;
+}

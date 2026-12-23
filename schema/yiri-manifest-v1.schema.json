@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yiri.dev/schema/yiri-manifest-v1.schema.json",
+  "title": "yiri kernel manifest",
+  "description": "Manifest schema 1. Breaking field or meaning changes require a schema bump. Optional fields may be added within schema 1: a reader ignores the fields it does not know, so this schema allows them. The XML interchange is a separate version axis.",
+  "type": "object",
+  "required": ["schema", "kernels"],
+  "properties": {
+    "schema": { "const": 1 },
+    "kernels": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/kernel" }
+    }
+  },
+  "$defs": {
+    "kernel": {
+      "type": "object",
+      "required": ["name", "schedule", "numthreads", "stages", "bindings"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "schedule": { "enum": ["megakernel", "wavefront"] },
+        "numthreads": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "type": "integer", "minimum": 1 }
+        },
+        "queue": { "type": "string" },
+        "sort": { "enum": ["material", "none"] },
+        "fused": { "type": "boolean" },
+        "bounces": { "type": "integer", "minimum": 1 },
+        "capacity": { "type": "integer", "minimum": 1 },
+        "sort_buckets": { "type": "integer", "minimum": 1, "maximum": 1024 },
+        "stages": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/stage" }
+        },
+        "bindings": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/binding" }
+        }
+      }
+    },
+    "stage": {
+      "type": "object",
+      "required": ["entry", "dispatch", "per_bounce"],
+      "properties": {
+        "entry": { "type": "string", "minLength": 1 },
+        "dispatch": { "enum": ["rays", "queue", "single", "extent"] },
+        "per_bounce": { "type": "boolean" }
+      }
+    },
+    "binding": {
+      "type": "object",
+      "required": ["slot", "name", "kind", "generated"],
+      "properties": {
+        "slot": { "type": "integer", "minimum": 0 },
+        "name": { "type": "string", "minLength": 1 },
+        "kind": {
+          "enum": ["accel", "buffer", "texture2d", "rwtexture2d", "texture3d", "rwtexture3d", "sampler", "constant", "push"]
+        },
+        "format": { "enum": ["r8_unorm", "r8_uint", "rg8_unorm", "rgba8_unorm", "rgba8_snorm", "r16_float", "r16_unorm", "r16_uint", "rg16_float", "rgba16_float", "rgba16_unorm", "rgba16_snorm", "r32_float", "r32_uint", "rg32_float", "rgba32_float", "rgb10a2_unorm"] },
+        "generated": { "type": "boolean" },
+        "stride": { "type": "integer", "minimum": 1 },
+        "domain": { "enum": ["rays", "queue", "single", "indirect"] }
+      }
+    }
+  }
+}

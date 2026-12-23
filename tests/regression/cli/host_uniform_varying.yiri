@@ -1,0 +1,8 @@
+module host_uniform_varying;
+
+@kernel
+@numthreads(64, 1, 1)
+fn mark(@dispatch_id dtid: uint3) {
+    @uniform let bad = dtid.x;
+    let y = bad;
+}

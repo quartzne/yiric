@@ -1,0 +1,57 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+resource material_ids: buffer<uint>;
+
+const TMIN = 0.001;
+const TMAX = 1000.0;
+const MAX_BOUNCE = 4;
+
+struct PathState {
+    throughput: float3,
+    accum: float3,
+}
+
+fn sky(dir: float3) -> float3 {
+    let t = saturate(dir.y * 0.5 + 0.5);
+    return lerp(float3(1.0, 1.0, 1.0), float3(0.5, 0.7, 1.0), t);
+}
+
+fn albedo(id: uint) -> float3 {
+    let f = float(id % 8u) * 0.125;
+    return float3(0.9 - f * 0.4, 0.8 - f * 0.3, 0.7 + f * 0.2);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn path_trace(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let o = origins[idx];
+    let state = PathState(float3(1.0, 1.0, 1.0), float3(0.0, 0.0, 0.0));
+    let pos = o.xyz;
+    let dir = normalize(float3(0.0, 1.0, 0.0));
+
+    for (let bounce = 0; bounce < MAX_BOUNCE; bounce += 1) {
+        let r = ray_make(pos, TMIN, dir, TMAX);
+        let q = ray_query();
+        q.trace(scene, flags: 0u, mask: 0xFFu, r);
+        while q.proceed() {
+            if q.candidate_is_nonopaque_triangle() {
+                q.commit_candidate();
+            }
+        }
+
+        if !q.committed() {
+            state.accum += state.throughput * sky(dir);
+            break;
+        } else {
+            let h = q.committed_hit();
+            let mat = material_ids[h.primitive];
+            state.throughput = state.throughput * albedo(mat);
+            pos = pos + dir * h.t;
+            dir = normalize(dir + float3(0.01, 0.02, 0.03));
+        }
+    }
+
+    radiance[idx] = float4(state.accum.x, state.accum.y, state.accum.z, 1.0);
+}

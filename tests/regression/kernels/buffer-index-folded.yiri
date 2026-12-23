@@ -1,0 +1,18 @@
+resource src: buffer<float>;
+resource steps: buffer<uint>;
+resource out_buf: buffer<float>;
+
+fn left_of(at: int, alive: bool) -> float {
+    if alive { return src[at - 1]; }
+    return 0.0;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let first = left_of(0, steps[0] > 1000u);
+    let second = left_of(1, true);
+    let past = 0.0;
+    if steps[1] > 1000u { past = src[uint(-1)]; }
+    out_buf[d.x] = first + second + past;
+}

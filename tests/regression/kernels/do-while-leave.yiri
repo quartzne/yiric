@@ -1,0 +1,100 @@
+resource src: buffer<uint>;
+resource outp: buffer<uint>;
+resource calls: buffer<uint>;
+
+fn probe(x: uint) -> uint {
+    calls[x] = calls[x] + 1u;
+    return x;
+}
+
+fn either(w: uint) -> uint {
+    let n = w;
+    do {
+        n += 1u;
+        if w > 3u { break; } else { return n * 100u; }
+    } while probe(n) < 4u;
+    return n;
+}
+
+fn both(w: uint) -> uint {
+    do {
+        if w > 3u { return 1u; } else { return 2u; }
+    } while probe(w) < 4u;
+    return 3u;
+}
+
+fn sections(w: uint) -> uint {
+    do {
+        switch w {
+            case 0u:
+                return 5u;
+            default:
+                return 6u;
+        }
+    } while probe(w) < 4u;
+    return 7u;
+}
+
+fn again(w: uint) -> uint {
+    let n = 0u;
+    do {
+        n += 1u;
+        if n < w { continue; } else { break; }
+    } while probe(n) < 4u;
+    return n;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn do_while_leave(@dispatch_id dtid: uint3) {
+    let i = dtid.x;
+    let m = src[i];
+    let a = 0u;
+    do {
+        a += 1u;
+        break;
+    } while probe(a) < 4u;
+    let b = 0u;
+    do {
+        b += 1u;
+        if m > 3u {
+            b += 10u;
+            break;
+        } else {
+            b += 20u;
+            break;
+        }
+    } while b < 40u && probe(b) < 40u;
+    let c = 0u;
+    do {
+        c += 1u;
+        break;
+        continue;
+    } while c < 4u;
+    let s = 0u;
+    for (let k = 0u; k < 3u; k++) {
+        do {
+            s += k;
+            if s > 2u { break; } else { s += 5u; break; }
+        } while s < 100u;
+        switch src[k] {
+            case 0u:
+                do {
+                    if s > 9u { break; } else { s += 7u; break; }
+                } while s < 100u;
+                break;
+            case 1u:
+                continue;
+            default:
+                s += 1u;
+                break;
+        }
+        s += 2u;
+    }
+    outp[i] = a + b * 10u + c * 1000u + s * 10000u;
+    outp[i + 64u] = either(m) + both(m) * 1000u + sections(m) * 10000u + again(m) * 100000u;
+    do {
+        if m > 2u { break; } else { return; }
+    } while m < 100u;
+    outp[i + 128u] = 1u;
+}

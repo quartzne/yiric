@@ -1,0 +1,28 @@
+resource counts: buffer<uint>;
+
+@kernel
+@numthreads(8, 1, 1)
+fn loop_continue(@dispatch_id dtid: uint3) {
+    let plain = 0u;
+    for (let i = 0u; i < 8u; i += 1u) {
+        if i == 3u { continue; }
+        plain += 1u;
+    }
+
+    let nested = 0u;
+    for (let y = 0u; y < 4u; y += 1u) {
+        for (let x = 0u; x < 4u; x += 1u) {
+            if x == y { continue; }
+            nested += 1u;
+        }
+    }
+
+    let mixed = 0u;
+    for (let k = 0u; k < 16u; k += 1u) {
+        if k > 9u { break; }
+        if k % 2u == 0u { continue; }
+        mixed += 1u;
+    }
+
+    counts[dtid.x] = plain + nested * 100u + mixed * 10000u;
+}

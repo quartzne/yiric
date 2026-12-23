@@ -1,0 +1,18 @@
+resource out_buf: buffer<int>;
+
+fn never() -> int {
+    let a = 1;
+}
+
+fn pick(c: bool) -> int {
+    if c {
+        return never();
+    }
+    return 7;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn inl(@dispatch_id d: uint3) {
+    out_buf[d.x] = pick(false);
+}

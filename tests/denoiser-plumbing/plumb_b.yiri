@@ -1,0 +1,23 @@
+struct CameraParams {
+    eye: float4, forward: float4, rightv: float4, up: float4,
+    params: float4, prev_eye: float4, prev_forward: float4, prev_rightv: float4,
+    prev_up: float4, prev_params: float4, tuning: float4, tuning2: float4,
+}
+resource camera: constant<CameraParams>;
+resource in_radiance: buffer<float4>;
+resource out_radiance: buffer<float4>;
+resource tmp_stage: buffer<float4>;
+@kernel
+@numthreads(64, 1, 1)
+fn plumb_b(@dispatch_id dtid: uint3) {
+    let w = uint(camera.params.x); let h = uint(camera.params.y);
+    let i = dtid.x; if i >= w * h { return; }
+    let bad_t2 = abs(camera.tuning2.x - 2.0) > 0.001 || abs(camera.tuning2.y - 7.0) > 0.001;
+    let s = tmp_stage[i];
+    let fail = s.x + s.y + s.z + (bad_t2 ? 1.0 : 0.0);
+    if fail > 0.5 {
+        out_radiance[i] = bad_t2 ? float4(1.0, 0.0, 1.0, 0.0) : float4(s.x, s.y, s.z, 0.0);
+        return;
+    }
+    out_radiance[i] = in_radiance[i];
+}

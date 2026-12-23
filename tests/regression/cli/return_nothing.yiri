@@ -1,0 +1,33 @@
+resource outf: buffer<float>;
+
+struct Pair { a: float, b: float }
+
+fn clip(x: float) -> float {
+    if x > 1.0 {
+        return;
+    }
+    return x;
+}
+
+fn pair(x: float) -> Pair {
+    if x < 0.0 { return; }
+    return Pair(x, x);
+}
+
+fn write(i: uint) {
+    if i > 7u { return; }
+    outf[i] = 1.0;
+}
+
+fn write_again(i: uint) -> void {
+    if i > 7u { return; }
+    outf[i] = 2.0;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    write(d.x);
+    write_again(d.y);
+    outf[d.z] = clip(2.0) + pair(1.0).a;
+}

@@ -1,0 +1,86 @@
+resource src: buffer<uint>;
+resource outp: buffer<uint>;
+resource calls: buffer<uint>;
+
+const LIMIT = 3u;
+const LATE = LIMIT > 2u && probe(LIMIT);
+
+fn probe(x: uint) -> bool {
+    calls[x] = calls[x] + 1u;
+    return x > 1u;
+}
+
+fn either(w: uint) -> uint {
+    let k = false;
+    for (let c = w; c < 9u; k = c > 1u && probe(c)) {
+        if src[c & 7u] > 3u { break; } else { return 100u + c; }
+    }
+    return k ? 1u : 2u;
+}
+
+fn sections(w: uint) -> uint {
+    let k = true;
+    for (let c = 0u; c < 4u; k = c > 9u || probe(c)) {
+        switch w & 3u {
+            case 0u:
+                return 5u;
+            default:
+                return 6u;
+        }
+    }
+    return k ? 7u : 8u;
+}
+
+fn again(w: uint) -> uint {
+    let k = false;
+    let n = 0u;
+    for (let c = 0u; c < 6u; k = c > 2u && probe(c)) {
+        c += 1u;
+        if c < w { continue; } else { n = c; break; }
+    }
+    return n + (k ? 10u : 0u);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn for_step_leave(@dispatch_id dtid: uint3) {
+    let i = dtid.x;
+    let m = src[i & 7u];
+    let k = false;
+    let a = 0u;
+    for (let c = 0u; c < 9u; k = LATE) {
+        a += 1u;
+        break;
+    }
+    for (let c = 0u; c < 9u; outp[m > 1u && probe(c) ? 0u : 1u] = 7u) {
+        a += 10u;
+        break;
+        continue;
+    }
+    let s = 0u;
+    for (let j = 0u; j < 3u; j++) {
+        for (let c = j; c < 9u; k = k || probe(c)) {
+            s += c;
+            if s > 2u { break; } else { s += 5u; break; }
+        }
+        switch src[j] {
+            case 0u:
+                for (let c = 0u; c < 9u; k = s > 4u && (k || probe(c))) {
+                    if s > 9u { break; } else { s += 7u; break; }
+                }
+                break;
+            case 1u:
+                continue;
+            default:
+                s += 1u;
+                break;
+        }
+        s += 2u;
+    }
+    outp[i + 2u] = a + s * 100u + (k ? 10000u : 0u);
+    outp[i + 66u] = either(m) + sections(m) * 1000u + again(m) * 10000u;
+    for (let c = 0u; c < 9u; k = m > 1u && probe(c)) {
+        if m > 2u { break; } else { return; }
+    }
+    outp[i + 130u] = 1u;
+}

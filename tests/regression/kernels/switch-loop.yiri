@@ -1,0 +1,62 @@
+resource mats: buffer<uint>;
+resource outp: buffer<uint>;
+
+fn first_of(base: uint, n: uint) -> uint {
+    for (let j = 0u; j < n; j++) {
+        switch mats[base + j] {
+            case 5u:
+                return j;
+            case 6u:
+                continue;
+            default:
+                break;
+        }
+    }
+    return 99u;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn switch_loop(@dispatch_id dtid: uint3) {
+    let i = dtid.x;
+    let s = 0u;
+    for (let k = 0u; k < 12u; k++) {
+        switch (k + i) % 5u {
+            case 0u:
+                continue;
+            case 1u:
+                if k > 6u { break; }
+                s += 10u;
+                break;
+            case 2u:
+                switch k % 2u {
+                    case 0u:
+                        s += 100u;
+                        break;
+                    default:
+                        s += 200u;
+                        break;
+                }
+                s += 1u;
+                break;
+            default:
+                s += 1000u;
+                break;
+        }
+        s += 3u;
+    }
+    let n = 0u;
+    let w = i % 7u;
+    while w < 20u {
+        switch w % 3u {
+            case 0u:
+                w += 1u;
+                continue;
+            default:
+                w += 2u;
+                break;
+        }
+        n += 1u;
+    }
+    outp[i] = s + n * 100000u + first_of(i, 8u) * 10000000u;
+}

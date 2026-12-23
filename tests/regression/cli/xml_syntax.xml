@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Legal XML that yiric itself never writes. Before the root: a > b, "one quote, and <yiri> </yiri>. -->
+<!DOCTYPE yiri [
+  <!-- not the end: ]> -->
+  <!ELEMENT yiri ANY>
+  <!ENTITY note "a > b ]>">
+]>
+<yiri version = '1.0'>
+  <!-- <fn name="k"><body><frob /></body></fn> -->
+  <resource name='out_buf'>
+    <type
+        name = "buffer">
+      <type name='uint'/>
+    </type>
+  </resource>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads"><arg kind='int' value='1'/><arg kind='int' value='1'/><arg kind='int' value='1'/></annotation>
+    <param name="d" inout = "false"><annotation name="dispatch_id"/><type name="uint3"/></param>
+    <body>
+      <!-- a comment between statements - with - dashes -->
+      <![CDATA[ text with <tags> ]]>
+      <assign op="assign">
+        <target><index><ident name="out_buf"/><member name="x"><ident name="d"/></member></index></target>
+        <value>
+          <binary op='add'>
+            <!-- between operands -->
+            <lit kind="uint" value="&#52;&#x32;"/>
+            <lit kind = 'uint' value = '1000'/>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>
+<!-- after the root -->

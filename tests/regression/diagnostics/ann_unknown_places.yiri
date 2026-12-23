@@ -1,0 +1,22 @@
+@binding(3)
+resource out_buf: buffer<uint>;
+
+@packed
+struct Cell { @align(16) a: uint, b: uint }
+
+@inline const SCALE = 2u;
+
+@export enum Mode { A, B }
+
+@noinline
+fn twice(@restrict(to = (SCALE)) x: uint) -> uint { return x * SCALE; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatchid id: uint3) {
+    @varying let x = twice(id.x);
+    @unroll(SCALE)
+    for (let i = 0; i < 4; i++) { out_buf[id.x] += x; }
+    @branch if x > 1u { out_buf[0] = 1u; }
+    @flatten switch x { default: break; }
+}

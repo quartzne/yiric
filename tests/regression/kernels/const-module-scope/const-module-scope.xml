@@ -1,0 +1,426 @@
+<yiri version="1.0">
+  <resource name="outi">
+    <type name="buffer">
+      <type name="int" />
+    </type>
+  </resource>
+  <resource name="outf">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <resource name="src">
+    <type name="buffer">
+      <type name="int" />
+    </type>
+  </resource>
+  <struct name="Pair">
+    <field name="a">
+      <type name="int" />
+    </field>
+    <field name="b">
+      <type name="int" />
+    </field>
+  </struct>
+  <const name="K">
+    <binary op="mul">
+      <ident name="J" />
+      <lit kind="int" value="2" />
+    </binary>
+  </const>
+  <const name="J">
+    <lit kind="int" value="3" />
+  </const>
+  <const name="A">
+    <binary op="add">
+      <ident name="B" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="B">
+    <binary op="mul">
+      <ident name="C" />
+      <lit kind="int" value="2" />
+    </binary>
+  </const>
+  <const name="C">
+    <lit kind="int" value="5" />
+  </const>
+  <const name="FROM_ID">
+    <type name="int" />
+    <binary op="add">
+      <ident name="dtid" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="dtid">
+    <lit kind="int" value="40" />
+  </const>
+  <const name="FROM_BUF">
+    <index>
+      <ident name="src" />
+      <lit kind="int" value="1" />
+    </index>
+  </const>
+  <const name="CALLED">
+    <call callee="twice">
+      <arg>
+        <ident name="J" />
+      </arg>
+    </call>
+  </const>
+  <const name="P">
+    <call callee="Pair">
+      <arg>
+        <ident name="J" />
+      </arg>
+      <arg>
+        <ident name="C" />
+      </arg>
+    </call>
+  </const>
+  <const name="FROM_FIELD">
+    <binary op="mul">
+      <member name="b">
+        <ident name="P" />
+      </member>
+      <lit kind="int" value="10" />
+    </binary>
+  </const>
+  <const name="TABLE">
+    <array type="float[3]">
+      <ident name="S" />
+      <lit kind="float" value="2.0" />
+      <binary op="mul">
+        <ident name="S" />
+        <lit kind="float" value="2.0" />
+      </binary>
+    </array>
+  </const>
+  <const name="S">
+    <lit kind="float" value="0.5" />
+  </const>
+  <const name="GATE">
+    <type name="bool" />
+    <binary op="and">
+      <ident name="ON" />
+      <binary op="gt">
+        <index>
+          <ident name="src" />
+          <lit kind="int" value="0" />
+        </index>
+        <lit kind="int" value="1" />
+      </binary>
+    </binary>
+  </const>
+  <const name="ON">
+    <lit kind="bool" value="true" />
+  </const>
+  <fn name="twice">
+    <param name="x" inout="false">
+      <type name="int" />
+    </param>
+    <returns>
+      <type name="int" />
+    </returns>
+    <body>
+      <return>
+        <binary op="add">
+          <binary op="mul">
+            <ident name="x" />
+            <lit kind="int" value="2" />
+          </binary>
+          <ident name="J" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="by_param">
+    <param name="J" inout="false">
+      <type name="int" />
+    </param>
+    <returns>
+      <type name="int" />
+    </returns>
+    <body>
+      <return>
+        <binary op="add">
+          <ident name="K" />
+          <ident name="J" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="scope">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="J">
+        <lit kind="int" value="100" />
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <ident name="K" />
+            <ident name="J" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <call callee="by_param">
+            <arg>
+              <lit kind="int" value="7" />
+            </arg>
+          </call>
+        </value>
+      </assign>
+      <let name="sum">
+        <lit kind="int" value="0" />
+      </let>
+      <for>
+        <init>
+          <let name="C">
+            <lit kind="int" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="C" />
+            <lit kind="int" value="4" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="C" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="add">
+            <target>
+              <ident name="sum" />
+            </target>
+            <value>
+              <ident name="A" />
+            </value>
+          </assign>
+        </body>
+      </for>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="2" />
+          </index>
+        </target>
+        <value>
+          <ident name="sum" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="3" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <ident name="FROM_ID" />
+            <call callee="int">
+              <arg>
+                <member name="x">
+                  <ident name="dtid" />
+                </member>
+              </arg>
+            </call>
+          </binary>
+        </value>
+      </assign>
+      <if>
+        <cond>
+          <binary op="gt">
+            <member name="x">
+              <ident name="dtid" />
+            </member>
+            <lit kind="uint" value="1" />
+          </binary>
+        </cond>
+        <then>
+          <let name="C">
+            <lit kind="int" value="1000" />
+          </let>
+          <let name="x">
+            <lit kind="int" value="9" />
+          </let>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="outi" />
+                <lit kind="int" value="4" />
+              </index>
+            </target>
+            <value>
+              <binary op="add">
+                <binary op="add">
+                  <binary op="add">
+                    <ident name="A" />
+                    <ident name="CALLED" />
+                  </binary>
+                  <ident name="C" />
+                </binary>
+                <ident name="x" />
+              </binary>
+            </value>
+          </assign>
+        </then>
+      </if>
+      <let name="src">
+        <lit kind="int" value="7" />
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="5" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <ident name="FROM_BUF" />
+            <ident name="src" />
+          </binary>
+        </value>
+      </assign>
+      <let name="P">
+        <call callee="Pair">
+          <arg>
+            <lit kind="int" value="1" />
+          </arg>
+          <arg>
+            <lit kind="int" value="2" />
+          </arg>
+        </call>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="6" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <ident name="FROM_FIELD" />
+            <member name="b">
+              <ident name="P" />
+            </member>
+          </binary>
+        </value>
+      </assign>
+      <let name="S">
+        <lit kind="float" value="8.0" />
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outf" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <index>
+              <ident name="TABLE" />
+              <member name="y">
+                <ident name="dtid" />
+              </member>
+            </index>
+            <ident name="S" />
+          </binary>
+        </value>
+      </assign>
+      <let name="ON">
+        <lit kind="bool" value="false" />
+      </let>
+      <let name="i">
+        <lit kind="int" value="0" />
+      </let>
+      <while>
+        <cond>
+          <binary op="and">
+            <ident name="GATE" />
+            <binary op="lt">
+              <ident name="i" />
+              <lit kind="int" value="3" />
+            </binary>
+          </binary>
+        </cond>
+        <body>
+          <assign op="add">
+            <target>
+              <ident name="i" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </body>
+      </while>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="7" />
+          </index>
+        </target>
+        <value>
+          <ident name="i" />
+        </value>
+      </assign>
+      <if>
+        <cond>
+          <ident name="ON" />
+        </cond>
+        <then>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="outi" />
+                <lit kind="int" value="8" />
+              </index>
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </then>
+      </if>
+    </body>
+  </fn>
+</yiri>

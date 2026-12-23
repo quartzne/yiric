@@ -1,0 +1,54 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+resource material_ids: buffer<uint>;
+
+const TMIN = 0.001;
+const TMAX = 1000.0;
+const MAX_BOUNCE = 4;
+
+struct Path {
+    weights: float2[4],
+    depth: uint,
+}
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits", sort: "material", sort_buckets: 4)
+fn array_sorted(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let o = origins[idx];
+    let hist: float[4];
+    let mats = uint[4](0u, 0u, 0u, 0u);
+    let path: Path;
+    let pos = o.xyz;
+    let dir = normalize(float3(0.0, 1.0, 0.0));
+
+    for (let bounce = 0; bounce < MAX_BOUNCE; bounce += 1) {
+        let r = ray_make(pos, TMIN, dir, TMAX);
+        let q = ray_query();
+        q.trace(scene, flags: 0u, mask: 0xFFu, r);
+        while q.proceed() {
+            if q.candidate_is_nonopaque_triangle() {
+                q.commit_candidate();
+            }
+        }
+
+        if !q.committed() {
+            break;
+        } else {
+            let h = q.committed_hit();
+            @sort_key let mat = material_ids[h.primitive];
+            mats[bounce] = mat;
+            hist[bounce] = h.t;
+            path.weights[bounce] = h.bary;
+            path.depth = uint(bounce) + 1u;
+            pos = pos + dir * h.t;
+            dir = normalize(dir + float3(0.01, 0.02, 0.03));
+        }
+    }
+
+    let s = hist[0] + hist[1] + hist[2] + hist[3];
+    let w = path.weights[path.depth % 4u];
+    radiance[idx] = float4(s, float(mats[0] + mats[3]), w.x + w.y, float(path.depth));
+}

@@ -1,0 +1,1326 @@
+[
+  {
+    "name": "undefined_renamed",
+    "code": 1,
+    "contains": [
+      "undefined name",
+      "missing_symbol"
+    ]
+  },
+  {
+    "name": "wrong_arity_renamed",
+    "code": 1,
+    "contains": [
+      "takes 1 arguments",
+      "helper"
+    ]
+  },
+  {
+    "name": "assign_const_renamed",
+    "code": 1,
+    "contains": [
+      "not assignable",
+      "CAP"
+    ]
+  },
+  {
+    "name": "invalid_swizzle_renamed",
+    "code": 1,
+    "contains": [
+      "invalid swizzle"
+    ]
+  },
+  {
+    "name": "texture2d_index_renamed",
+    "code": 1,
+    "contains": [
+      "not indexable"
+    ]
+  },
+  {
+    "name": "nested_undefined",
+    "code": 1,
+    "contains": [
+      "undefined name",
+      "inner_missing"
+    ]
+  },
+  {
+    "name": "duplicate_name",
+    "code": 1,
+    "contains": [
+      "duplicate"
+    ]
+  },
+  {
+    "name": "duplicate_field",
+    "code": 1,
+    "contains": [
+      "duplicate_field.yiri:1:41: warning: duplicate field `gain` in struct `Cell`: the first one counts",
+      "duplicate_field.yiri:10:5: error: type mismatch",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "return_type_mismatch",
+    "code": 1,
+    "contains": [
+      "return"
+    ]
+  },
+  {
+    "name": "break_outside_loop",
+    "code": 1,
+    "contains": [
+      "`break` outside of a loop"
+    ]
+  },
+  {
+    "name": "direct_recursion",
+    "code": 1,
+    "contains": [
+      "recursion"
+    ]
+  },
+  {
+    "name": "recursion_pair",
+    "code": 1,
+    "contains": [
+      "recursion_pair.yiri:5:12: error: recursion is not allowed in kernels: `down` calls itself; write a loop instead",
+      "recursion_pair.yiri:10:12: error: recursion is not allowed in kernels: `even` calls `odd`, which leads back to `even` ",
+      "`even` -> `odd` -> `even`",
+      "recursion_pair.yiri:15:12: error: recursion is not allowed in kernels: `odd` calls `even`, which leads back to `odd` ",
+      "`odd` -> `even` -> `odd`",
+      "yiric: 3 error"
+    ]
+  },
+  {
+    "name": "recursion_cycle",
+    "code": 1,
+    "contains": [
+      "recursion_cycle.yiri:5:12: error: recursion is not allowed in kernels: `a` calls `b`, which leads back to `a` ",
+      "`a` -> `b` -> `c` -> `a`",
+      "; write a loop instead",
+      "recursion_cycle.yiri:9:12: error: recursion is not allowed in kernels: `b` calls `c`, which leads back to `b` ",
+      "`b` -> `c` -> `a` -> `b`",
+      "recursion_cycle.yiri:13:23: error: recursion is not allowed in kernels: `c` calls `d`, which leads back to `c` ",
+      "`c` -> `d` -> `a` -> `b` -> `c`",
+      "recursion_cycle.yiri:14:12: error: recursion is not allowed in kernels: `c` calls `a`, which leads back to `c` ",
+      "`c` -> `a` -> `b` -> `c`",
+      "recursion_cycle.yiri:18:12: error: recursion is not allowed in kernels: `d` calls `a`, which leads back to `d` ",
+      "recursion_cycle.yiri:23:18: error: recursion is not allowed in kernels: `p` calls `q`, which leads back to `p` ",
+      "`p` -> `q` -> `p`",
+      "recursion_cycle.yiri:29:33: error: recursion is not allowed in kernels: `q` calls `p`, which leads back to `q` ",
+      "yiric: 7 error",
+      ", 0 warning"
+    ]
+  },
+  {
+    "name": "inout_not_lvalue",
+    "code": 1,
+    "contains": [
+      "lvalue"
+    ]
+  },
+  {
+    "name": "sort_key_not_after_hit",
+    "code": 1,
+    "contains": [
+      "@sort_key"
+    ]
+  },
+  {
+    "name": "sort_key_with_none",
+    "code": 1,
+    "contains": [
+      "@sort_key"
+    ]
+  },
+  {
+    "name": "wavefront_unknown_key",
+    "code": 1,
+    "contains": [
+      "unknown"
+    ]
+  },
+  {
+    "name": "wavefront_positional",
+    "code": 1,
+    "contains": [
+      "named"
+    ]
+  },
+  {
+    "name": "ann_on_if",
+    "code": 1,
+    "contains": [
+      "annotation"
+    ]
+  },
+  {
+    "name": "ann_unknown_function",
+    "code": 1,
+    "contains": [
+      "ann_unknown_function.yiri:6:1: error: unknown annotation `@wavefrnt`: a function takes `@kernel`, `@numthreads`, `@wavefront` or `@host`, and no other declaration takes any",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "ann_unknown_places",
+    "code": 1,
+    "contains": [
+      "ann_unknown_places.yiri:1:1: error: unknown annotation `@binding`: a function takes `@kernel`, `@numthreads`, `@wavefront` or `@host`, and no other declaration takes any",
+      "ann_unknown_places.yiri:4:1: error: unknown annotation `@packed`: a function takes `@kernel`, `@numthreads`, `@wavefront` or `@host`, and no other declaration takes any",
+      "ann_unknown_places.yiri:5:15: error: unknown annotation `@align`: a struct field takes none",
+      "ann_unknown_places.yiri:7:1: error: unknown annotation `@inline`: a function takes `@kernel`, `@numthreads`, `@wavefront` or `@host`, and no other declaration takes any",
+      "ann_unknown_places.yiri:9:1: error: unknown annotation `@export`: a function takes `@kernel`, `@numthreads`, `@wavefront` or `@host`, and no other declaration takes any",
+      "ann_unknown_places.yiri:11:1: error: unknown annotation `@noinline`: a function takes `@kernel`, `@numthreads`, `@wavefront` or `@host`, and no other declaration takes any",
+      "ann_unknown_places.yiri:12:10: error: unknown annotation `@restrict`: a kernel parameter takes `@dispatch_id`, `@group_id`, `@group_thread_id` or `@group_index`",
+      "ann_unknown_places.yiri:16:6: error: unknown annotation `@dispatchid`: a kernel parameter takes `@dispatch_id`, `@group_id`, `@group_thread_id` or `@group_index`",
+      "ann_unknown_places.yiri:17:5: error: unknown annotation `@varying`: the only statement that takes one is `let`, with `@uniform` or `@sort_key`",
+      "ann_unknown_places.yiri:18:5: error: unknown annotation `@unroll`: the only statement that takes one is `let`, with `@uniform` or `@sort_key`",
+      "ann_unknown_places.yiri:20:5: error: unknown annotation `@branch`: the only statement that takes one is `let`, with `@uniform` or `@sort_key`",
+      "ann_unknown_places.yiri:21:5: error: unknown annotation `@flatten`: the only statement that takes one is `let`, with `@uniform` or `@sort_key`",
+      "yiric: 12 error"
+    ]
+  },
+  {
+    "name": "ann_known_statement",
+    "code": 1,
+    "contains": [
+      "ann_known_statement.yiri:6:14: error: statement annotation `@kernel` is not allowed on `let`: it belongs on a function",
+      "ann_known_statement.yiri:7:5: error: statement annotation is only allowed on `let`",
+      "ann_known_statement.yiri:8:5: error: yiri has no `@extern`",
+      "ann_known_statement.yiri:11:15: error: `@uniform` is not allowed on a struct field: it belongs on a `let` statement",
+      "yiric: 4 error"
+    ]
+  },
+  {
+    "name": "ann_unknown_import",
+    "code": 1,
+    "contains": [
+      "annlib.yiri:1:1: error: unknown annotation `@pure`: a function takes `@kernel`, `@numthreads`, `@wavefront` or `@host`, and no other declaration takes any",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "sv_wrong_type",
+    "code": 1,
+    "contains": [
+      "system-value"
+    ]
+  },
+  {
+    "name": "decl_positions",
+    "code": 1,
+    "contains": [
+      "decl_positions.yiri:15:4: error: `t5` is reserved",
+      "decl_positions.yiri:15:17: error: `t6` is reserved",
+      "decl_positions.yiri:1:31: error: struct `Query`: field `q` is a `ray_query`",
+      "decl_positions.yiri:5:10: error: resource type must be",
+      "decl_positions.yiri:6:33: error: unknown texture storage format `r9_bad`",
+      "decl_positions.yiri:7:33: error: texture storage format requires element type `uint`",
+      "decl_positions.yiri:8:25: error: `texture3d` texels must be",
+      "decl_positions.yiri:3:29: error: push struct `World` field `row` has type `float4x4`",
+      "decl_positions.yiri:12:10: error: second push constant block `second`",
+      "decl_positions.yiri:13:10: error: duplicate name `plain`",
+      "decl_positions.yiri:14:7: error: duplicate name `Wide`",
+      "decl_positions.yiri:9:10: error: resource `trail`: field `Wide.dirs` is",
+      "decl_positions.yiri:10:10: error: resource `table`: field `Wide.dirs` is an array",
+      "decl_positions.yiri:16:9: error: fn `pick`: parameter `qs`: `ray_query` values cannot be array elements",
+      "decl_positions.yiri:17:4: error: fn `both` returns",
+      "yiric: 15 error"
+    ]
+  },
+  {
+    "name": "kernel_positions",
+    "code": 1,
+    "contains": [
+      "kernel_positions.yiri:4:4: error: @kernel function `no_size` requires @numthreads",
+      "kernel_positions.yiri:8:4: error: @kernel function `returns` must not declare a return type",
+      "kernel_positions.yiri:12:11: error: kernel parameter `bare` needs a system-value annotation: `@dispatch_id`",
+      "kernel_positions.yiri:12:24: error: unknown system-value annotation `@uniform`",
+      "kernel_positions.yiri:12:60: error: system-value `@group_index` requires type `uint`",
+      "kernel_positions.yiri:15:1: error: @wavefront dispatch is 1-D",
+      "kernel_positions.yiri:16:1: error: `@wavefront` needs a bounce loop, and `flat` has none",
+      "kernel_positions.yiri:16:33: error: `sort: \"material\"` needs a `@sort_key` binding",
+      "yiric: 8 error"
+    ]
+  },
+  {
+    "name": "decl_position_import",
+    "code": 1,
+    "contains": [
+      "declposlib.yiri:1:31: error: push struct `LibPass` field `world` has type `float4x4`",
+      "decl_position_import.yiri:6:4: error: duplicate name `shared_name`",
+      "declposlib.yiri:3:4: error: fn `lib_pair` returns",
+      "decl_position_import.yiri:9:4: error: @kernel function `k` requires @numthreads",
+      "yiric: 4 error"
+    ]
+  },
+  {
+    "name": "call_arg_type",
+    "code": 1,
+    "contains": [
+      "argument"
+    ]
+  },
+  {
+    "name": "named_args",
+    "code": 1,
+    "contains": [
+      "named_args.yiri:9:21: error: argument 1 of `order` is named `a`, not `b`: names do not reorder arguments, write them in the order",
+      "named_args.yiri:14:13: error: argument 1 of `@numthreads` is named `x`, not `z`: names do not reorder arguments, write them in the order",
+      "named_args.yiri:16:25: error: argument 1 of `order` is named `a`, not `b`: names do not reorder arguments, write them in the order",
+      "named_args.yiri:17:30: error: argument 2 of `order` is named `b`, not `bb`: write `b:` or no name",
+      "named_args.yiri:18:31: error: argument 2 of `order` is named `b`, not `a`: names do not reorder arguments, write them in the order",
+      "named_args.yiri:19:33: error: argument 1 of `order` is named `a`, not `b`: names do not reorder arguments, write them in the order",
+      "named_args.yiri:20:21: error: argument 1 of `Cell` is named `weight`, not `count`: names do not reorder arguments, write them in the order",
+      "named_args.yiri:21:22: error: argument 1 of `Cell` is named `weight`, not `count`: names do not reorder arguments, write them in the order",
+      "named_args.yiri:22:43: error: argument 2 of `ray_make` is named `tmin`, not `dir`: names do not reorder arguments, write them in the order",
+      "named_args.yiri:24:20: error: argument 2 of `.trace` is named `flags`, not `mask`: names do not reorder arguments, write them in the order",
+      "named_args.yiri:25:44: error: argument 4 of `.trace` is named `r`, not `dir`: write `r:` or no name",
+      "named_args.yiri:26:21: error: argument 1 of `.proceed` has no name: drop `until:`",
+      "named_args.yiri:27:27: error: argument 2 of `clamp` is named `lo`, not `hi`: names do not reorder arguments, write them in the order",
+      "named_args.yiri:28:22: error: argument 1 of `pow` is named `x`, not `base`: write `x:` or no name",
+      "named_args.yiri:29:23: error: argument 1 of `float3` has no name: drop `x:`",
+      "named_args.yiri:30:26: error: argument 1 of `atomic_add` has no name: drop `buf:`",
+      "named_args.yiri:31:39: error: argument 2 of `.sample` is named `uv`, not `coord`: write `uv:` or no name",
+      "yiric: 17 error"
+    ]
+  },
+  {
+    "name": "named_args_import",
+    "code": 1,
+    "contains": [
+      "namelib.yiri:4:21: error: argument 1 of `LibCell` is named `lo`, not `hi`: names do not reorder arguments, write them in the order",
+      "named_args_import.yiri:9:25: error: argument 1 of `lib_span` is named `near`, not `far`: names do not reorder arguments, write them in the order",
+      "yiric: 2 error"
+    ]
+  },
+  {
+    "name": "builtin_name_calls",
+    "code": 1,
+    "contains": [
+      "builtin_name_calls.yiri:5:37: error: recursion is not allowed",
+      "builtin_name_calls.yiri:13:16: error: function `saturate` takes 1 arguments",
+      "builtin_name_calls.yiri:14:25: error: argument type mismatch",
+      "builtin_name_calls.yiri:15:5: error: type mismatch",
+      "yiric: 4 error"
+    ]
+  },
+  {
+    "name": "stray_byte_mid_file",
+    "code": 1,
+    "contains": [
+      "unexpected character"
+    ]
+  },
+  {
+    "name": "stray_byte_at_start",
+    "code": 1,
+    "contains": [
+      "stray_byte_at_start.yiri:1:1: error: unexpected character",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "ann_numthreads_ident",
+    "code": 1,
+    "contains": [
+      "expected a literal in annotation arguments"
+    ]
+  },
+  {
+    "name": "ann_numthreads_empty",
+    "code": 1,
+    "contains": [
+      "`@numthreads` takes exactly three arguments, got 0"
+    ]
+  },
+  {
+    "name": "ann_numthreads_zero",
+    "code": 1,
+    "contains": [
+      "`@numthreads` dimensions must be positive"
+    ]
+  },
+  {
+    "name": "ann_numthreads_negative",
+    "code": 1,
+    "contains": [
+      "`@numthreads` dimensions must be positive"
+    ]
+  },
+  {
+    "name": "ann_numthreads_overflow",
+    "code": 1,
+    "contains": [
+      "ann_numthreads_overflow.yiri:4:13: error: `@numthreads",
+      "4096, 4096, 4096",
+      "` of `a` multiplies to more than 4294967295 threads in a group, which does not fit in 32 bits; use a smaller group",
+      "ann_numthreads_overflow.yiri:10:13: error: `@numthreads",
+      "3000000000, 3000000000, 3000000000",
+      "` of `b` multiplies to more than",
+      "ann_numthreads_overflow.yiri:16:13: error: `@numthreads",
+      "4294967296, 1, 1",
+      "` of `c` multiplies to more than",
+      "yiric: 3 error"
+    ]
+  },
+  {
+    "name": "let_no_type_no_init",
+    "code": 1,
+    "contains": [
+      "`let x` needs a type annotation or an initializer"
+    ]
+  },
+  {
+    "name": "let_no_init_host",
+    "code": 1,
+    "contains": [
+      "`let bonus` needs a type annotation or an initializer"
+    ]
+  },
+  {
+    "name": "assign_type_mismatch",
+    "code": 1,
+    "contains": [
+      "type mismatch"
+    ]
+  },
+  {
+    "name": "assign_narrowing",
+    "code": 1,
+    "contains": [
+      "type mismatch"
+    ]
+  },
+  {
+    "name": "unknown_method",
+    "code": 1,
+    "contains": [
+      "unknown method",
+      "frobnicate"
+    ]
+  },
+  {
+    "name": "committed_t_not_lowered",
+    "code": 1,
+    "contains": [
+      "committed_t",
+      "not implemented"
+    ]
+  },
+  {
+    "name": "arith_struct_scalar",
+    "code": 1,
+    "contains": [
+      "cannot apply arithmetic"
+    ]
+  },
+  {
+    "name": "compare_structs",
+    "code": 1,
+    "contains": [
+      "cannot compare these types"
+    ]
+  },
+  {
+    "name": "ctor_component_sum",
+    "code": 1,
+    "contains": [
+      "components adding to 4"
+    ]
+  },
+  {
+    "name": "sort_key_not_uint",
+    "code": 1,
+    "contains": [
+      "@sort_key",
+      "uint"
+    ]
+  },
+  {
+    "name": "wavefront_numthreads_2d",
+    "code": 1,
+    "contains": [
+      "@wavefront dispatch is 1-D"
+    ]
+  },
+  {
+    "name": "import_parse_error",
+    "code": 1,
+    "contains": [
+      "badimportlib.yiri",
+      "expected a declaration",
+      "1 error"
+    ]
+  },
+  {
+    "name": "reserved_temp_name",
+    "code": 1,
+    "contains": [
+      "reserved",
+      "t5",
+      "t2"
+    ]
+  },
+  {
+    "name": "wavefront_cond_bare_not",
+    "code": 1,
+    "contains": [
+      "wavefront_cond_bare_not.yiri:26:9: error: the first `if` after the trace of `path_trace` must test `q.committed"
+    ]
+  },
+  {
+    "name": "enum_kernel_checked",
+    "code": 1,
+    "contains": [
+      "type mismatch"
+    ]
+  },
+  {
+    "name": "wavefront_trace_two_deep",
+    "code": 1,
+    "contains": [
+      "nested too deep",
+      "path_trace"
+    ]
+  },
+  {
+    "name": "wavefront_guard_tail",
+    "code": 1,
+    "contains": [
+      "statements after the",
+      "holds the trace"
+    ]
+  },
+  {
+    "name": "kernel_host_builtin",
+    "code": 1,
+    "contains": [
+      "undefined name",
+      "print"
+    ]
+  },
+  {
+    "name": "texture_load_coord",
+    "code": 1,
+    "contains": [
+      "texture2d.load requires one int2 or uint2 coordinate",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "texture_load_receiver",
+    "code": 1,
+    "contains": [
+      "load requires a texture2d receiver",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "texture_format_unknown",
+    "code": 1,
+    "contains": [
+      "unknown texture storage format"
+    ]
+  },
+  {
+    "name": "texture_format_element",
+    "code": 1,
+    "contains": [
+      "texture storage format requires element type"
+    ]
+  },
+  {
+    "name": "texture_format_arity",
+    "code": 1,
+    "contains": [
+      "expected `>`"
+    ]
+  },
+  {
+    "name": "texture_half_bool_texel",
+    "code": 1,
+    "contains": [
+      "texture_half_bool_texel.yiri:1:27: error: `texture2d` texels must be a 32-bit float, int or uint scalar or vector, not `half` ",
+      "resource `depth`",
+      "; write `texture2d<float, r16_float>` for 16-bit texels",
+      "yiri:2:29: error: `rwtexture2d` texels must be a 32-bit float, int or uint scalar or vector, not `half` ",
+      "resource `shade`",
+      "yiri:3:27: error: `texture2d` texels must be a 32-bit float, int or uint scalar or vector, not `bool` ",
+      "resource `solid`",
+      "yiri:4:29: error: `rwtexture2d` texels must be a 32-bit float, int or uint scalar or vector, not `bool` ",
+      "resource `dirty`",
+      "; write `rwtexture2d<uint>`",
+      "yiric: 4 error"
+    ]
+  },
+  {
+    "name": "texture_texel_type",
+    "code": 1,
+    "contains": [
+      "texture_texel_type.yiri:5:27: error: `texture2d` texels must be a 32-bit float, int or uint scalar or vector, not `Cell` ",
+      "resource `cells`",
+      "yiri:6:30: error: `rwtexture2d` texels must be a 32-bit float, int or uint scalar or vector, not `float4x4` ",
+      "resource `worlds`",
+      "yiri:7:27: error: `texture2d` texels must be a 32-bit float, int or uint scalar or vector, not `Celll` ",
+      "resource `names`",
+      "yiri:8:26: error: `texture2d` texels must be a 32-bit float, int or uint scalar or vector, not `half` ",
+      "resource `fine`",
+      "yiric: 4 error"
+    ]
+  },
+  {
+    "name": "finite_predicate_vector",
+    "code": 1,
+    "contains": [
+      "require a scalar float or half",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "cross_width",
+    "code": 1,
+    "contains": [
+      "cross_width.yiri:1:18: error: `cross` takes two 3-component vectors, not `float2`; the cross product of two 2-component vectors is `a.x ",
+      "cross_width.yiri:10:22: error: `cross` takes two 3-component vectors, not `float4`; write `.xyz`",
+      "cross_width.yiri:11:22: error: `cross` takes two 3-component vectors, not `float2`",
+      "cross_width.yiri:12:21: error: `cross` takes two 3-component vectors, not `float`",
+      "cross_width.yiri:13:23: error: `cross` takes two 3-component vectors, not `half`",
+      "yiric: 5 error"
+    ]
+  },
+  {
+    "name": "cross_mixed_width",
+    "code": 1,
+    "contains": [
+      "cross_mixed_width.yiri:7:43: error: `cross` takes two 3-component vectors, not `float4`; write `.xyz`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "atomic_float_element",
+    "code": 1,
+    "contains": [
+      "atomic_min",
+      "buffer<uint>"
+    ]
+  },
+  {
+    "name": "removed_extern",
+    "code": 1,
+    "contains": [
+      "yiri has no `@extern`: define the function in yiri",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "removed_hlsl_include",
+    "code": 1,
+    "contains": [
+      "yiri has no `@hlsl_include`: yiric does not include HLSL files",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "len_non_buffer",
+    "code": 1,
+    "contains": [
+      "counts the elements of a `buffer<T>` resource",
+      "not a value of type `texture2d<float4>`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "len_value",
+    "code": 1,
+    "contains": [
+      "counts the elements of a `buffer<T>` resource",
+      "not a value of type `uint`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "size_sampler",
+    "code": 1,
+    "contains": [
+      "gives the size of a texture2d, rwtexture2d, texture3d or rwtexture3d resource",
+      "not a value of type `sampler`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "size_args",
+    "code": 1,
+    "contains": [
+      "takes no arguments: it is the size of mip 0",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "tex3d_load_coord",
+    "code": 1,
+    "contains": [
+      "texture3d.load requires one int3 or uint3 coordinate",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "tex3d_load_rw",
+    "code": 1,
+    "contains": [
+      "read an rwtexture3d by indexing it with one uint3 or int3 coordinate",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "tex3d_sample_rw",
+    "code": 1,
+    "contains": [
+      "an rwtexture3d is not sampled",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "tex3d_sample_coord",
+    "code": 1,
+    "contains": [
+      "texture3d.sample requires a sampler resource and one float3 coordinate",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "tex3d_sample_int",
+    "code": 1,
+    "contains": [
+      "so it needs a float texel type, not `uint`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "tex3d_index_coord",
+    "code": 1,
+    "contains": [
+      "rwtexture3d is indexed with one uint3 or int3 coordinate, not `uint2`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "tex3d_not_indexable",
+    "code": 1,
+    "contains": [
+      "value of type `texture3d` is not indexable",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "tex3d_format_mismatch",
+    "code": 1,
+    "contains": [
+      "texture storage format `r8_unorm` requires element type `float`, not `float4`",
+      "resource `vol`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "tex3d_bad_elem",
+    "code": 1,
+    "contains": [
+      "texels must be a 32-bit float, int or uint scalar or vector, not `Cell`",
+      "resource `vol`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "import_reached_undeclared",
+    "code": 1,
+    "contains": [
+      "undefined name `lib_table`"
+    ]
+  },
+  {
+    "name": "array_index_out_of_range",
+    "code": 1,
+    "contains": [
+      "index 4 is out of range for",
+      "valid indices are 0 to 3",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_index_const_name",
+    "code": 1,
+    "contains": [
+      "index 4 is out of range for",
+      "valid indices are 0 to 3",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "vector_index_out_of_range",
+    "code": 1,
+    "contains": [
+      "index 3 is out of range for `float3`",
+      "valid indices are 0 to 2",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "buffer_index_negative",
+    "code": 1,
+    "contains": [
+      "buffer_index_negative.yiri:20:20: error: index -1 into `src` is negative: the elements of a buffer start at index 0",
+      "buffer_index_negative.yiri:21:9: error: index -2 into `src` is negative",
+      "buffer_index_negative.yiri:22:11: error: index -2 into `items` is negative",
+      "buffer_index_negative.yiri:23:23: error: index -1 into `counts` is negative",
+      "buffer_index_negative.yiri:24:15: error: index -1 into `src` is negative",
+      "yiric: 5 error"
+    ]
+  },
+  {
+    "name": "array_index_not_int",
+    "code": 1,
+    "contains": [
+      "must be an int or uint scalar, not `float`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_of_arrays",
+    "code": 1,
+    "contains": [
+      "arrays of arrays are not supported: flatten",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_length_not_literal",
+    "code": 1,
+    "contains": [
+      "array length must be an integer literal, not the name `N`: write the number itself",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_length_zero",
+    "code": 1,
+    "contains": [
+      "array length must be a positive integer literal: write",
+      "N >= 1",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_ctor_length_zero",
+    "code": 1,
+    "contains": [
+      "array length must be a positive integer literal",
+      "N >= 1",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_length_too_large",
+    "code": 1,
+    "contains": [
+      "array length 2147483648 is too large",
+      "at most 2147483647",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_ctor_length_too_large",
+    "code": 1,
+    "contains": [
+      "array length 2147483648 is too large",
+      "at most 2147483647",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_return_type",
+    "code": 1,
+    "contains": [
+      "functions cannot return arrays",
+      "HLSL has no array return type",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_of_resources",
+    "code": 1,
+    "contains": [
+      "arrays of resources are not supported",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_resource_element",
+    "code": 1,
+    "contains": [
+      "element type cannot be an array",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_ray_query",
+    "code": 1,
+    "contains": [
+      "`ray_query` values cannot be array elements: a ray query lives in one `let`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_ctor_count",
+    "code": 1,
+    "contains": [
+      "takes 3 element",
+      "got 2",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_ctor_element_type",
+    "code": 1,
+    "contains": [
+      "element 1 of",
+      "is `int`, not `float`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_ctor_named_element",
+    "code": 1,
+    "contains": [
+      "array elements are positional",
+      "drop `lo:`",
+      "yiric: 2 error"
+    ]
+  },
+  {
+    "name": "array_in_constant_buffer",
+    "code": 1,
+    "contains": [
+      "arrays cannot live in a constant buffer",
+      "`Params.weights`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_vec3_in_buffer",
+    "code": 1,
+    "contains": [
+      "`Trail.dirs` is `float3",
+      "an array in a buffer may hold scalars",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_compound_assign",
+    "code": 1,
+    "contains": [
+      "cannot apply arithmetic to these types",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_const_table_write",
+    "code": 1,
+    "contains": [
+      "`W` is not assignable",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_value_write",
+    "code": 1,
+    "contains": [
+      "left-hand side is not assignable",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_const_table_inout",
+    "code": 1,
+    "contains": [
+      "`W` is not assignable, so it cannot be passed to an `inout` parameter",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_self_struct",
+    "code": 1,
+    "contains": [
+      "struct `Node` contains itself through the array field `kids`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "struct_holds_itself",
+    "code": 1,
+    "contains": [
+      "struct_holds_itself.yiri:3:11: error: struct `Node` contains itself through the field `next`: a value cannot hold itself",
+      "store an index into a buffer instead",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "struct_holds_itself_through",
+    "code": 1,
+    "contains": [
+      "struct_holds_itself_through.yiri:3:11: error: struct `Tree` contains itself through the field `left` ",
+      "`Tree` -> `Branch` -> `Tree`",
+      ": a value cannot hold itself; store an index into a buffer instead",
+      "struct_holds_itself_through.yiri:7:12: error: struct `Branch` contains itself through the array field `twins` ",
+      "`Branch` -> `Tree` -> `Branch`",
+      "yiric: 2 error"
+    ]
+  },
+  {
+    "name": "struct_resource_field",
+    "code": 1,
+    "contains": [
+      "struct_resource_field.yiri:8:13: error: struct `Scene`: field `lights` has the resource type `buffer<Light>`: a struct holds only values",
+      "declare `resource lights: buffer<Light>;` and use it by name",
+      "yiri:9:10: error: struct `Scene`: field `sun` has the resource type `constant<Light>`",
+      "yiri:10:11: error: struct `Scene`: field `pass` has the resource type `push<Light>`",
+      "yiri:11:13: error: struct `Scene`: field `albedo` has the resource type `texture2d<float4>`",
+      "yiri:12:13: error: struct `Scene`: field `target` has the resource type `rwtexture2d<float4>`",
+      "yiri:13:10: error: struct `Scene`: field `fog` has the resource type `texture3d<float>`",
+      "yiri:14:11: error: struct `Scene`: field `grid` has the resource type `rwtexture3d<float>`",
+      "yiri:15:10: error: struct `Scene`: field `smp` has the resource type `sampler`",
+      "yiri:16:12: error: struct `Scene`: field `world` has the resource type `accel`",
+      "yiri:17:12: error: struct `Scene`: field `query` is a `ray_query`",
+      "yiri:18:11: error: struct `Scene`: field `pair`: arrays of resources are not supported",
+      "yiric: 11 error"
+    ]
+  },
+
+  {
+    "name": "array_const_mismatch",
+    "code": 1,
+    "contains": [
+      "const `W`: type mismatch",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "array_wavefront_vec3_state",
+    "code": 1,
+    "contains": [
+      "`dirs` ",
+      "lives across a wavefront stage cut",
+      "4-component vector"
+    ]
+  },
+  {
+    "name": "push_two",
+    "code": 1,
+    "contains": [
+      "second push constant block `second`",
+      "at most one `push<T>`"
+    ]
+  },
+  {
+    "name": "push_too_big",
+    "code": 1,
+    "contains": [
+      "`push<Big>` is 144 bytes",
+      "at most 128"
+    ]
+  },
+  {
+    "name": "push_not_struct",
+    "code": 1,
+    "contains": [
+      "`push<float4>` needs a struct type"
+    ]
+  },
+  {
+    "name": "push_field_type",
+    "code": 1,
+    "contains": [
+      "field `world` has type `float4x4`",
+      "32-bit scalars and their vectors"
+    ]
+  },
+  {
+    "name": "push_host",
+    "code": 1,
+    "contains": [
+      "push constants exist only in kernels",
+      "`params`"
+    ]
+  },
+  {
+    "name": "push_assign",
+    "code": 1,
+    "contains": [
+      "push_assign.yiri:11:5: error: cannot assign to `params`: only the host writes a `push<T>`"
+    ]
+  },
+  {
+    "name": "push_in_library",
+    "code": 1,
+    "contains": [
+      "imported `pushlib` declares resource `lib_params`"
+    ]
+  },
+  {
+    "name": "switch_fallthrough",
+    "code": 1,
+    "contains": [
+      "`switch` case falls through: end it with `break",
+      "no implicit fallthrough",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "switch_fallthrough_last",
+    "code": 1,
+    "contains": [
+      "`switch` case falls through",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "switch_duplicate_label",
+    "code": 1,
+    "contains": [
+      "duplicate `case` label 3",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "switch_duplicate_default",
+    "code": 1,
+    "contains": [
+      "duplicate `default` in `switch`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "switch_duplicate_default_grouped",
+    "code": 1,
+    "contains": [
+      "duplicate `default` in `switch`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "switch_label_not_const",
+    "code": 1,
+    "contains": [
+      "`case` label must be an integer constant",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "switch_label_shadowed",
+    "code": 1,
+    "contains": [
+      "`case` label must be an integer constant",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "switch_label_arith",
+    "code": 1,
+    "contains": [
+      "`case` label must be an integer constant",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "switch_label_out_of_range",
+    "code": 1,
+    "contains": [
+      "`case` label -1 does not fit the selector type `uint`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "switch_label_float",
+    "code": 1,
+    "contains": [
+      "`case` label must be an integer, not `float`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "switch_selector_float",
+    "code": 1,
+    "contains": [
+      "`switch` needs an `int` or `uint` selector, not `float`"
+    ]
+  },
+  {
+    "name": "switch_empty",
+    "code": 1,
+    "contains": [
+      "`switch` has no `case` or `default`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "switch_case_no_statements",
+    "code": 1,
+    "contains": [
+      "`switch` case has no statements: end it with `break",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "switch_continue_outside_loop",
+    "code": 1,
+    "contains": [
+      "`continue` outside of a loop",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "switch_statement_before_label",
+    "code": 1,
+    "contains": [
+      "expected `case` or `default` in a `switch`"
+    ]
+  },
+  {
+    "name": "case_outside_switch",
+    "code": 1,
+    "contains": [
+      "`case` outside of a `switch`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "default_outside_switch",
+    "code": 1,
+    "contains": [
+      "`default` outside of a `switch`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "do_missing_while",
+    "code": 1,
+    "contains": [
+      "expected `while` after the body of `do`"
+    ]
+  },
+  {
+    "name": "do_condition_scope",
+    "code": 1,
+    "contains": [
+      "undefined name `z`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "wavefront_switch_trace",
+    "code": 1,
+    "contains": [
+      "a `switch` cannot hold the @wavefront trace: put the trace at the top level of the bounce loop",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "wavefront_do_trace",
+    "code": 1,
+    "contains": [
+      "a `do`/`while` loop cannot hold the @wavefront trace",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "wavefront_do_bounce_loop",
+    "code": 1,
+    "contains": [
+      "a `do`/`while` loop cannot hold the @wavefront trace"
+    ]
+  },
+  {
+    "name": "import_reached_undeclared_ret",
+    "code": 1,
+    "contains": [
+      "undefined name `lib_nrm`",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "import_missing_module",
+    "code": 1,
+    "contains": [
+      "import_missing_module.yiri:1:8: error: cannot find module `yiri_n4_absent_module`",
+      "the importing file's directory",
+      "YIRI_LIB",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "import_missing_nested",
+    "code": 1,
+    "contains": [
+      "nestmissinglib.yiri:1:8: error: cannot find module `yiri_n4_absent_leaf`",
+      "the importing file's directory",
+      "yiric: 1 error"
+    ]
+  },
+  {
+    "name": "import_lib_error",
+    "code": 1,
+    "contains": [
+      "liberrlib.yiri:4:31: error: undefined name `lib_missing_n4`",
+      "import_lib_error.yiri:8:41: error: undefined name `main_missing_n4`",
+      "yiric: 2 error"
+    ]
+  },
+  {
+    "name": "import_nested_lib_error",
+    "code": 1,
+    "contains": [
+      "nestleaflib.yiri:2:21: error: undefined name `leaf_missing_n4`",
+      "nestmidlib.yiri:5:16: error: undefined name `mid_missing_n4`",
+      "yiric: 2 error"
+    ]
+  },
+  {
+    "name": "stmt_position",
+    "code": 1,
+    "contains": [
+      "stmt_position.yiri:5:5: error: return type mismatch",
+      "stmt_position.yiri:12:5: error: `break` outside of a loop",
+      "stmt_position.yiri:13:5: error: type mismatch",
+      "yiric: 3 error"
+    ]
+  },
+  {
+    "name": "lex_int_out_of_range",
+    "code": 1,
+    "contains": [
+      "lex_int_out_of_range.yiri:7:18: error: integer literal `9223372036854775808` is out of range",
+      "lex_int_out_of_range.yiri:8:18: error: integer literal `18446744073709551616u` is out of range",
+      "yiric: 2 error"
+    ]
+  },
+  {
+    "name": "lex_float_out_of_range",
+    "code": 1,
+    "contains": [
+      "lex_float_out_of_range.yiri:6:18: error: float literal `1.0e309` is out of range",
+      "lex_float_out_of_range.yiri:6:28: error: float literal `1.0e-400` is out of range",
+      "yiric: 2 error"
+    ]
+  },
+  {
+    "name": "const_recursion",
+    "code": 1,
+    "contains": [
+      ":3:11: error: recursion is not allowed in kernels: const `J` calls `g`, which leads back to `J`",
+      "`J` -> `g` -> `J`"
+    ]
+  }
+]

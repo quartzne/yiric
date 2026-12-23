@@ -1,0 +1,10 @@
+resource out_f: buffer<float>;
+
+@extern
+fn foreign_value(i: uint) -> float;
+
+@kernel
+@numthreads(64, 1, 1)
+fn go(@dispatch_id d: uint3) {
+    out_f[d.x] = foreign_value(d.x);
+}

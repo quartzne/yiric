@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "atrous",
+      "schedule": "megakernel",
+      "numthreads": [8, 8, 1],
+      "stages": [
+        { "entry": "atrous", "dispatch": "extent", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "img", "kind": "texture2d", "generated": false },
+        { "slot": 1, "name": "dst", "kind": "rwtexture2d", "generated": false }
+      ]
+    }
+  ]
+}

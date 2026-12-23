@@ -1,0 +1,34 @@
+struct Path {
+    r: ray,
+    h: hit,
+    world: float4x4,
+    weights: float[4],
+    seed: uint,
+    done: bool,
+}
+
+struct Pixel {
+    color: float3,
+    small: half,
+}
+
+resource albedo: texture2d<float4>;
+resource smp: sampler;
+resource out_buf: buffer<float4>;
+resource small: buffer<half>;
+
+@kernel
+@numthreads(8, 8, 1)
+fn k(@dispatch_id d: uint3) {
+    let p: Path;
+    p.r = ray_make(float3(0.0), 0.0, float3(0.0, 0.0, 1.0), 10.0);
+    p.h.t = 2.0;
+    p.weights[d.x] = 0.5;
+    p.seed = d.x;
+    p.done = p.h.t > p.r.tmin;
+    let px: Pixel;
+    px.color = albedo.sample(smp, float2(0.5)).xyz * p.weights[d.y];
+    px.small = small[p.seed];
+    if p.done { px.color += p.r.dir; }
+    out_buf[p.seed] = float4(px.color, float(px.small));
+}

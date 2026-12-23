@@ -1,0 +1,49 @@
+resource out_i: buffer<int>;
+
+fn a(n: int) -> int {
+    if n > 0 { return b(n - 1); }
+    return 0;
+}
+
+fn b(n: int) -> int {
+    if n > 0 { return c(n - 1); }
+    return 0;
+}
+
+fn c(n: int) -> int {
+    if n > 0 { return a(n - 1); }
+    return 0;
+}
+
+fn p(n: int) -> int {
+    for (let i = q(n); i < 3; i++) {
+    }
+    return 0;
+}
+
+fn q(n: int) -> int {
+    for (let i = p(n); i < 3; i++) {
+    }
+    return 0;
+}
+
+fn leaf(n: int) -> int {
+    return n + 1;
+}
+
+const K = t(1);
+
+fn s(n: int) -> int {
+    let K = n + 1;
+    return K;
+}
+
+fn t(n: int) -> int {
+    return s(n);
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_i[d.x] = leaf(2);
+}

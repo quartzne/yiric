@@ -1,0 +1,307 @@
+<yiri version="1.0">
+  <resource name="src">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <resource name="outp">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="first_returns">
+    <param name="w" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <switch>
+        <selector>
+          <ident name="w" />
+        </selector>
+        <case>
+          <label>
+            <lit kind="uint" value="0" />
+          </label>
+          <body>
+            <return>
+              <lit kind="uint" value="1" />
+            </return>
+          </body>
+        </case>
+        <case>
+          <label>
+            <lit kind="uint" value="1" />
+          </label>
+          <body>
+            <break />
+          </body>
+        </case>
+      </switch>
+      <return>
+        <lit kind="uint" value="7" />
+      </return>
+    </body>
+  </fn>
+  <fn name="last_returns">
+    <param name="w" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <switch>
+        <selector>
+          <ident name="w" />
+        </selector>
+        <case>
+          <label>
+            <lit kind="uint" value="0" />
+          </label>
+          <body>
+            <break />
+          </body>
+        </case>
+        <case>
+          <label>
+            <lit kind="uint" value="1" />
+          </label>
+          <body>
+            <return>
+              <lit kind="uint" value="2" />
+            </return>
+          </body>
+        </case>
+      </switch>
+      <return>
+        <lit kind="uint" value="8" />
+      </return>
+    </body>
+  </fn>
+  <fn name="several">
+    <param name="w" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="uint" />
+    </returns>
+    <body>
+      <let name="x">
+        <lit kind="uint" value="4" />
+      </let>
+      <switch>
+        <selector>
+          <ident name="w" />
+        </selector>
+        <case>
+          <label>
+            <lit kind="uint" value="0" />
+          </label>
+          <label>
+            <lit kind="uint" value="5" />
+          </label>
+          <body>
+            <return>
+              <lit kind="uint" value="11" />
+            </return>
+          </body>
+        </case>
+        <case>
+          <label>
+            <lit kind="uint" value="1" />
+          </label>
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="x" />
+              </target>
+              <value>
+                <lit kind="uint" value="6" />
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+        <case>
+          <label>
+            <lit kind="uint" value="2" />
+          </label>
+          <label>
+            <lit kind="uint" value="3" />
+          </label>
+          <body>
+            <break />
+          </body>
+        </case>
+        <case>
+          <label>
+            <lit kind="uint" value="4" />
+          </label>
+          <body>
+            <return>
+              <binary op="add">
+                <ident name="x" />
+                <lit kind="uint" value="8" />
+              </binary>
+            </return>
+          </body>
+        </case>
+      </switch>
+      <return>
+        <binary op="mul">
+          <ident name="x" />
+          <lit kind="uint" value="10" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="bump">
+    <param name="w" inout="false">
+      <type name="uint" />
+    </param>
+    <param name="n" inout="true">
+      <type name="uint" />
+    </param>
+    <body>
+      <switch>
+        <selector>
+          <ident name="w" />
+        </selector>
+        <case>
+          <label>
+            <lit kind="uint" value="0" />
+          </label>
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="n" />
+              </target>
+              <value>
+                <binary op="add">
+                  <ident name="n" />
+                  <lit kind="uint" value="100" />
+                </binary>
+              </value>
+            </assign>
+            <return />
+          </body>
+        </case>
+        <case>
+          <label>
+            <lit kind="uint" value="1" />
+          </label>
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="n" />
+              </target>
+              <value>
+                <binary op="add">
+                  <ident name="n" />
+                  <lit kind="uint" value="1" />
+                </binary>
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+      </switch>
+      <assign op="assign">
+        <target>
+          <ident name="n" />
+        </target>
+        <value>
+          <binary op="mul">
+            <ident name="n" />
+            <lit kind="uint" value="2" />
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="switch_return">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="dtid" />
+        </member>
+      </let>
+      <let name="m">
+        <index>
+          <ident name="src" />
+          <ident name="i" />
+        </index>
+      </let>
+      <let name="n">
+        <lit kind="uint" value="3" />
+      </let>
+      <exprstmt>
+        <call callee="bump">
+          <arg>
+            <binary op="mod">
+              <ident name="m" />
+              <lit kind="uint" value="3" />
+            </binary>
+          </arg>
+          <arg>
+            <ident name="n" />
+          </arg>
+        </call>
+      </exprstmt>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <binary op="add">
+                <call callee="first_returns">
+                  <arg>
+                    <ident name="m" />
+                  </arg>
+                </call>
+                <binary op="mul">
+                  <call callee="last_returns">
+                    <arg>
+                      <ident name="m" />
+                    </arg>
+                  </call>
+                  <lit kind="uint" value="10" />
+                </binary>
+              </binary>
+              <binary op="mul">
+                <call callee="several">
+                  <arg>
+                    <ident name="m" />
+                  </arg>
+                </call>
+                <lit kind="uint" value="100" />
+              </binary>
+            </binary>
+            <binary op="mul">
+              <ident name="n" />
+              <lit kind="uint" value="100000" />
+            </binary>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

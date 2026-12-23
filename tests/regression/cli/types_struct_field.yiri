@@ -1,0 +1,19 @@
+struct Light {
+    pos: float3,
+    power: float,
+    id: uint,
+}
+struct Camera {
+    origin: float4,
+}
+resource lights: buffer<Light>;
+resource cam: constant<Camera>;
+resource out_f: buffer<float>;
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let li: Light = lights[d.x];
+    let p = li.pos;
+    let w = lights[d.x].power;
+    out_f[d.x] = p.x * w + float(li.id) + cam.origin.w;
+}

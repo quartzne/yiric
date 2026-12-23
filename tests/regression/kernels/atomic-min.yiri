@@ -1,0 +1,13 @@
+resource winner: buffer<uint>;
+resource counter: buffer<uint>;
+resource result: buffer<uint>;
+const TILES = 8u;
+@kernel
+@numthreads(64, 1, 1)
+fn resolve(@dispatch_id dtid: uint3) {
+    let i = dtid.x;
+    if i >= 64u { return; }
+    let old = atomic_min(winner[i % TILES], i);
+    let seen = atomic_add(counter[0u], 1u);
+    result[i] = old + seen;
+}

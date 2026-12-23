@@ -1,0 +1,29 @@
+struct Params {
+    axis_w: float4,
+    tint: float3,
+    gain: float,
+}
+
+resource params: constant<Params>;
+resource vecs: buffer<float4>;
+resource tex: rwtexture2d<float4>;
+resource dst: buffer<float>;
+
+fn by_ternary(v: float3, k: uint) -> float {
+    return k == 0u ? v.x : (k == 1u ? v.y : v.z);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn vector_index(@dispatch_id d: uint3) {
+    let i = d.x;
+    let k = i % 3u;
+    let n = normalize(float3(1.0, 2.0, 2.0));
+    let v = float3(4.0, 5.0, 6.0);
+    v[k] = n[k];
+    vecs[i][k] += params.axis_w[k];
+    let c = uint2(i, 0u);
+    tex[c][k] = params.tint[k];
+    let sw = v.zyx[k];
+    dst[i] = v[k] + sw + by_ternary(v, k) + v[2] + tex[c][3] * params.gain;
+}

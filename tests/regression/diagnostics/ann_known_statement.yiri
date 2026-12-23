@@ -1,0 +1,11 @@
+resource out_buf: buffer<uint>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    @uniform @kernel let x = 1u;
+    @uniform out_buf[id.x] = x;
+    @extern let y = 1u;
+}
+
+struct Cell { @uniform a: uint }

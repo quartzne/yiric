@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "named",
+      "schedule": "megakernel",
+      "numthreads": [8, 4, 1],
+      "stages": [
+        { "entry": "named", "dispatch": "extent", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "out_f", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 2, "name": "out_v", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 3, "name": "counter", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 4, "name": "albedo", "kind": "texture2d", "generated": false },
+        { "slot": 5, "name": "volume", "kind": "texture3d", "generated": false },
+        { "slot": 6, "name": "smp", "kind": "sampler", "generated": false }
+      ]
+    }
+  ]
+}

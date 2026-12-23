@@ -1,0 +1,158 @@
+module tir_opt;
+
+import util;
+import tir;
+import tir_verify;
+import tir_opt_core;
+import tir_opt_cfg;
+import tir_opt_mem;
+import tir_opt_fold;
+import tir_opt_inline;
+
+struct TOptCfg {
+    level: int,
+    contract_off: bool,
+    verify_each: bool,
+}
+
+fn tir_optimize(inout m: TMod, level: int) {
+    let ve: bool = env_get("YIRI_TIR_VERIFY_EACH") == "1";
+    tir_optimize_ex(m, level, ve);
+}
+
+fn topt_each_clean(inout o: TOpt, inout m: TMod) {
+    let f: int = 0;
+    while f < m.fns.len() {
+        topt_clean_fn(o, m, f);
+        f = f + 1;
+    }
+}
+
+fn tir_optimize_ex(inout m: TMod, level: int, verify_each: bool) -> int {
+    if level <= 0 { return 0; }
+    let o: TOpt = topt_state(level, verify_each);
+    topt_grow(o, m);
+    topt_check(o, m, "input");
+    topt_each_clean(o, m);
+    topt_check(o, m, "clean");
+    topt_inline_module(o, m);
+    topt_check(o, m, "inline");
+    topt_drop_fns(o, m);
+    topt_check(o, m, "drop-fns");
+    topt_each_clean(o, m);
+    topt_check(o, m, "clean");
+    let f: int = 0;
+    while f < m.fns.len() {
+        topt_m2r_fn(o, m, f);
+        f = f + 1;
+    }
+    topt_check(o, m, "mem2reg");
+    let iter: int = 0;
+    while iter < 12 {
+        o.changed = false;
+        o.cut = false;
+        f = 0;
+        while f < m.fns.len() {
+            topt_fold_fn(o, m, f);
+            f = f + 1;
+        }
+        f = 0;
+        while o.cut && f < m.fns.len() {
+            topt_dead_cont_fn(m, f);
+            f = f + 1;
+        }
+        topt_check(o, m, "fold");
+        f = 0;
+        while f < m.fns.len() {
+            topt_clean_fn(o, m, f);
+            topt_empty_sel_fn(o, m, f);
+            topt_empty_switch_fn(o, m, f);
+            topt_single_trip_fn(o, m, f);
+            topt_remerge_fn(o, m, f);
+            topt_clean_fn(o, m, f);
+            topt_merge_fn(o, m, f);
+            f = f + 1;
+        }
+        topt_check(o, m, "cfg");
+        f = 0;
+        while f < m.fns.len() {
+            topt_m2r_fn(o, m, f);
+            f = f + 1;
+        }
+        topt_check(o, m, "mem2reg");
+        f = 0;
+        while f < m.fns.len() {
+            topt_cse_fn(o, m, f);
+            f = f + 1;
+        }
+        topt_check(o, m, "cse");
+        f = 0;
+        while f < m.fns.len() {
+            topt_lf_fn(o, m, f);
+            f = f + 1;
+        }
+        topt_check(o, m, "load-forward");
+        f = 0;
+        while f < m.fns.len() {
+            topt_dce_fn(o, m, f);
+            f = f + 1;
+        }
+        topt_check(o, m, "dce");
+        if !o.changed { break; }
+        iter = iter + 1;
+    }
+    f = 0;
+    while f < m.fns.len() {
+        tir_fn_sort_rpo(m, f);
+        f = f + 1;
+    }
+    topt_check(o, m, "layout");
+    return o.nverify;
+}
+
+fn tir_opt_expands_fp(inout m: TMod, x: int) -> bool {
+    let op: int = m.insts[x].op;
+    if op != TOP_DIV && op != TOP_BUILTIN { return false; }
+    let sc: int = tir_ty_scalar(m, m.insts[x].ty);
+    if tir_ty_kind(m, sc) != TTY_FLOAT { return false; }
+    if op == TOP_DIV { return true; }
+    let n: string = tir_str(m, m.insts[x].a);
+    if n == "dot" || n == "length" || n == "normalize" || n == "lerp" || n == "cross" || n == "reflect" || n == "pow" { return true; }
+    if n == "sqrt" || n == "rsqrt" || n == "exp" || n == "exp2" || n == "log" || n == "log2" { return true; }
+    if n == "sin" || n == "cos" || n == "tan" || n == "asin" || n == "acos" || n == "atan" || n == "atan2" { return true; }
+    return false;
+}
+
+fn tir_mark_nocontract(inout m: TMod) -> int {
+    let n: int = 0;
+    let f: int = 0;
+    while f < m.fns.len() {
+        let b: int = m.fns[f].bfirst;
+        while b >= 0 {
+            let x: int = m.blks[b].first;
+            while x >= 0 {
+                let op: int = m.insts[x].op;
+                if op == TOP_ADD || op == TOP_SUB || op == TOP_MUL {
+                    let sc: int = tir_ty_scalar(m, m.insts[x].ty);
+                    if tir_ty_kind(m, sc) == TTY_FLOAT {
+                        m.insts[x].flags = m.insts[x].flags | TIF_NOCONTRACT;
+                        n = n + 1;
+                    }
+                }
+                if tir_opt_expands_fp(m, x) {
+                    m.insts[x].flags = m.insts[x].flags | TIF_PRECISE_HLSL;
+                }
+                x = m.insts[x].next;
+            }
+            b = m.blks[b].next;
+        }
+        f = f + 1;
+    }
+    return n;
+}
+
+fn tir_opt_run(inout m: TMod, cfg: TOptCfg) {
+    let ve: bool = cfg.verify_each || env_get("YIRI_TIR_VERIFY_EACH") == "1";
+    tir_optimize_ex(m, cfg.level, ve);
+    if cfg.contract_off { tir_mark_nocontract(m); }
+}

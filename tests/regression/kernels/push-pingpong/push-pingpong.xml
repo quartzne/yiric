@@ -1,0 +1,194 @@
+<yiri version="1.0">
+  <struct name="Step">
+    <field name="mul">
+      <type name="float" />
+    </field>
+    <field name="add">
+      <type name="float" />
+    </field>
+    <field name="width">
+      <type name="uint" />
+    </field>
+    <field name="seed">
+      <type name="uint" />
+    </field>
+  </struct>
+  <resource name="src">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <resource name="dst">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <resource name="src_img">
+    <type name="rwtexture2d">
+      <type name="float4" />
+      <type name="rgba32_float" />
+    </type>
+  </resource>
+  <resource name="dst_img">
+    <type name="rwtexture2d">
+      <type name="float4" />
+      <type name="rgba32_float" />
+    </type>
+  </resource>
+  <resource name="params">
+    <type name="push">
+      <type name="Step" />
+    </type>
+  </resource>
+  <fn name="pingpong">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="d" />
+        </member>
+      </let>
+      <let name="x">
+        <index>
+          <ident name="src" />
+          <ident name="i" />
+        </index>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="dst" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="mul">
+              <ident name="x" />
+              <member name="mul">
+                <ident name="params" />
+              </member>
+            </binary>
+            <member name="add">
+              <ident name="params" />
+            </member>
+          </binary>
+        </value>
+      </assign>
+      <let name="c">
+        <call callee="uint2">
+          <arg>
+            <binary op="mod">
+              <ident name="i" />
+              <member name="width">
+                <ident name="params" />
+              </member>
+            </binary>
+          </arg>
+          <arg>
+            <binary op="div">
+              <ident name="i" />
+              <member name="width">
+                <ident name="params" />
+              </member>
+            </binary>
+          </arg>
+        </call>
+      </let>
+      <let name="prev">
+        <call callee="float4">
+          <arg>
+            <ident name="x" />
+          </arg>
+          <arg>
+            <binary op="add">
+              <ident name="x" />
+              <lit kind="float" value="1.0" />
+            </binary>
+          </arg>
+          <arg>
+            <binary op="add">
+              <ident name="x" />
+              <lit kind="float" value="2.0" />
+            </binary>
+          </arg>
+          <arg>
+            <binary op="add">
+              <ident name="x" />
+              <lit kind="float" value="3.0" />
+            </binary>
+          </arg>
+        </call>
+      </let>
+      <if>
+        <cond>
+          <binary op="eq">
+            <member name="seed">
+              <ident name="params" />
+            </member>
+            <lit kind="uint" value="0" />
+          </binary>
+        </cond>
+        <then>
+          <assign op="assign">
+            <target>
+              <ident name="prev" />
+            </target>
+            <value>
+              <index>
+                <ident name="src_img" />
+                <ident name="c" />
+              </index>
+            </value>
+          </assign>
+        </then>
+      </if>
+      <let name="a">
+        <member name="add">
+          <ident name="params" />
+        </member>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="dst_img" />
+            <ident name="c" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="mul">
+              <ident name="prev" />
+              <member name="mul">
+                <ident name="params" />
+              </member>
+            </binary>
+            <call callee="float4">
+              <arg>
+                <ident name="a" />
+              </arg>
+              <arg>
+                <ident name="a" />
+              </arg>
+              <arg>
+                <ident name="a" />
+              </arg>
+              <arg>
+                <ident name="a" />
+              </arg>
+            </call>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

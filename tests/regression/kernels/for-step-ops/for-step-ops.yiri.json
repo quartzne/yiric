@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "for_step_ops",
+      "schedule": "megakernel",
+      "numthreads": [8, 1, 1],
+      "stages": [
+        { "entry": "for_step_ops", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "counts", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

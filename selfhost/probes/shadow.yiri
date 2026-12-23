@@ -1,0 +1,61 @@
+module shadow_probe;
+
+fn make_dirs(p: string) -> int {
+    return p.len() * 10;
+}
+
+fn str_len(s: string) -> int {
+    return 7;
+}
+
+fn int_to_str(v: int) -> string {
+    if v == 0 {
+        return "<0>";
+    }
+    let n = v;
+    let neg = false;
+    if n < 0 {
+        neg = true;
+        n = 0 - n;
+    }
+    let d = "";
+    while n > 0 {
+        d = str_from_byte(48 + n % 10) + d;
+        n = n / 10;
+    }
+    if neg {
+        d = "-" + d;
+    }
+    return "<" + d + ">";
+}
+
+fn file_exists(p: string) -> string {
+    return "maybe:" + p;
+}
+
+fn env_get(name: string) -> string {
+    return "env:" + name;
+}
+
+fn str_slice(s: string) -> string {
+    return "whole:" + s;
+}
+
+fn vec_new(n: int) -> int {
+    return n + 1;
+}
+
+fn main() -> int {
+    let a = make_dirs("abc");
+    let b = str_len("hello");
+    let c = int_to_str(a + b);
+    let fe = file_exists("x.yiri");
+    let e = env_get("HOME");
+    let s1 = str_slice("abcdef");
+    let s3 = str_slice("abcdef", 1, 3);
+    let v = vec_new(41);
+    let empty: vec<string> = vec_new();
+    print(c + " " + fe + " " + e + "\n");
+    print(s1 + " " + s3 + " " + int_to_str(v) + " " + int_to_str(empty.len()) + "\n");
+    return 0;
+}

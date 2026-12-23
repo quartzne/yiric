@@ -1,0 +1,11 @@
+module push_host;
+
+struct P {
+    x: float,
+}
+
+resource params: push<P>;
+
+fn main() -> int {
+    return 0;
+}

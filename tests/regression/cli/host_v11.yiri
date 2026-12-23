@@ -1,0 +1,11 @@
+module host_v11;
+
+resource vol: texture3d<float4>;
+
+fn main() -> int {
+    let xs: vec<int> = vec_new();
+    xs.push(1);
+    let n = xs.len();
+    let s = xs.size();
+    return n;
+}

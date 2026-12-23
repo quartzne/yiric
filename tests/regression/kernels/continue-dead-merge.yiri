@@ -1,0 +1,86 @@
+resource src: buffer<uint>;
+resource outp: buffer<uint>;
+
+fn scan(w: uint, v: uint) -> uint {
+    let x = 7u;
+    for (let i = 0u; i < 3u; i++) {
+        if src[i] > w {
+            if v > 1u { return 1u; } else { break; }
+        }
+        x += 1u;
+    }
+    return x;
+}
+
+fn pick(w: uint) -> uint {
+    for (let i = w; i < 9u; i += 1u) {
+        switch i & 3u {
+            case 0u:
+                return 2u;
+            case 1u:
+                continue;
+            default:
+                if src[i & 7u] > 4u { return 3u; } else { continue; }
+        }
+    }
+    return 1u;
+}
+
+fn settle(w: uint) -> uint {
+    let n = w;
+    while true {
+        if n < 3u { return n + 1u; }
+        n -= 2u;
+    }
+}
+
+fn count(w: uint, inout acc: uint) {
+    for (let i = 0u; i < 4u; i += 1u) {
+        if src[i] == w {
+            acc += i;
+            if i > 1u { return; } else { break; }
+        }
+    }
+    acc += 10u;
+}
+
+fn inner(w: uint) -> uint {
+    let s = 0u;
+    for (let i = 0u; i < 2u; i += scan(w + i, w) & 1u | 1u) { s += i + 1u; }
+    return s;
+}
+
+fn middle(w: uint) -> uint {
+    let s = w;
+    let n = 0u;
+    do {
+        n += 1u;
+        s += n;
+        if s > 40u { return s; }
+    } while n < 3u && inner(s) < 9u;
+    count(s & 3u, s);
+    return s;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn continue_dead_merge(@dispatch_id dtid: uint3) {
+    let i = dtid.x;
+    let m = src[i & 7u];
+    let a = 0u;
+    for (let c = 0u; c < 40u; c += scan(c, m)) { a += c; }
+    let b = 0u;
+    do {
+        b += pick(b + m);
+    } while settle(b) < 4u && pick(b) < 3u && b < 30u;
+    let e = 0u;
+    let f = 1u;
+    for (let k = 0u; e < 5u; f = f * 3u + middle(f & 7u)) {
+        e += 1u;
+        k = k + f;
+        if k > 900u { break; }
+    }
+    outp[i] = a + b * 1000u;
+    outp[i + 64u] = e + f * 10u;
+    outp[i + 128u] = scan(m, i);
+}

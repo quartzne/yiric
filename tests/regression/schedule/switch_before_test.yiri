@@ -1,0 +1,27 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits", sort: "none")
+fn path_trace(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let accum = float3(0.0, 0.0, 0.0);
+    let beam = ray_make(origins[idx].xyz, 0.001, float3(0.0, 1.0, 0.0), 1000.0);
+    for (let bounce = 0; bounce < 4; bounce += 1) {
+        let q = ray_query();
+        q.trace(scene, flags: 0u, mask: 255u, beam);
+        while q.proceed() { }
+        switch idx % 2u {
+            case 0u: accum += float3(0.1, 0.0, 0.0); break;
+            default: break;
+        }
+        if q.committed() {
+            let h = q.committed_hit();
+            beam = ray_make(beam.origin + beam.dir * h.t, 0.001, beam.dir, 1000.0);
+        } else {
+            break;
+        }
+    }
+    radiance[idx] = float4(accum, 1.0);
+}

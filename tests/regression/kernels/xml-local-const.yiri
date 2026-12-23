@@ -1,0 +1,16 @@
+resource outv: buffer<float>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn xml_local_const(@dispatch_id id: uint3) {
+    const k: float = 2.0;
+    const n = 3u;
+    let p = 0.12345678901234567;
+    let big = 1234567890123456.0;
+    if id.x < n {
+        outv[id.x] = k * 0.5 + p;
+    }
+    if id.x == 9u {
+        outv[0u] = big;
+    }
+}

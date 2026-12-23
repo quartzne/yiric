@@ -1,0 +1,1691 @@
+module xml;
+
+import util;
+import lexer;
+import parser;
+import diagnostics;
+
+fn esc_attr(s: string) -> string {
+    let o = "";
+    let i = 0;
+    while i < s.len() {
+        let c = s.byte(i);
+        if c == 38 { o = o + "&amp;"; }
+        else {
+            if c == 60 { o = o + "&lt;"; }
+            else {
+                if c == 62 { o = o + "&gt;"; }
+                else {
+                    if c == 34 { o = o + "&quot;"; }
+                    else { o = o + str_from_byte(c); }
+                }
+            }
+        }
+        i = i + 1;
+    }
+    return o;
+}
+
+const XML_IND_MAX = 100;
+
+fn pad2(n: int) -> string {
+    let o = "";
+    let i = 0;
+    while i < n && i < XML_IND_MAX {
+        o = o + "  ";
+        i = i + 1;
+    }
+    return o;
+}
+
+fn xml_bop(op: int) -> string {
+    if op == BOP_ADD { return "add"; }
+    if op == BOP_SUB { return "sub"; }
+    if op == BOP_MUL { return "mul"; }
+    if op == BOP_DIV { return "div"; }
+    if op == BOP_MOD { return "mod"; }
+    if op == BOP_EQ { return "eq"; }
+    if op == BOP_NE { return "ne"; }
+    if op == BOP_LT { return "lt"; }
+    if op == BOP_LE { return "le"; }
+    if op == BOP_GT { return "gt"; }
+    if op == BOP_GE { return "ge"; }
+    if op == BOP_AND { return "and"; }
+    if op == BOP_OR { return "or"; }
+    if op == BOP_BAND { return "bitand"; }
+    if op == BOP_BOR { return "bitor"; }
+    if op == BOP_BXOR { return "bitxor"; }
+    if op == BOP_SHL { return "shl"; }
+    if op == BOP_SHR { return "shr"; }
+    return "add";
+}
+
+fn xml_uop(op: int) -> string {
+    if op == UOP_NOT { return "not"; }
+    if op == UOP_NEG { return "neg"; }
+    if op == UOP_BNOT { return "bitnot"; }
+    return "not";
+}
+
+fn xml_aop(op: int) -> string {
+    if op == AOP_ADD { return "add"; }
+    if op == AOP_SUB { return "sub"; }
+    if op == AOP_MUL { return "mul"; }
+    if op == AOP_DIV { return "div"; }
+    if op == AOP_MOD { return "mod"; }
+    if op == AOP_BAND { return "band"; }
+    if op == AOP_BOR { return "bor"; }
+    if op == AOP_BXOR { return "bxor"; }
+    if op == AOP_SHL { return "shl"; }
+    if op == AOP_SHR { return "shr"; }
+    return "assign";
+}
+
+fn xml_type(inout t: TypeN, ind: int) -> string;
+fn xml_expr(inout e: Expr, ind: int) -> string;
+fn xml_stmt(inout s: Stmt, ind: int) -> string;
+fn xml_stmts(inout sts: vec<Stmt>, ind: int) -> string;
+fn xml_ann(inout a: Ann, ind: int) -> string;
+fn xml_block(tag: string, inout sts: vec<Stmt>, ind: int) -> string;
+
+fn xml_type(inout t: TypeN, ind: int) -> string {
+    if t.args.len() == 0 {
+        return pad2(ind) + "<type name=\"" + esc_attr(t.name) + "\" />\n";
+    }
+    let o: string = pad2(ind) + "<type name=\"" + esc_attr(t.name) + "\">\n";
+    let i = 0;
+    while i < t.args.len() {
+        o = o + xml_type(t.args[i], ind + 1);
+        i = i + 1;
+    }
+    o = o + pad2(ind) + "</type>\n";
+    return o;
+}
+
+fn xml_lit(inout e: Expr, ind: int) -> string {
+    let k = "int";
+    let v = int_to_str(e.u);
+    if e.litk == LIT_UINT {
+        k = "uint";
+        v = int_to_str(e.u);
+    }
+    if e.litk == LIT_FLOAT {
+        k = "float";
+        v = float_lit_rt(e.f);
+    }
+    if e.litk == LIT_BOOL {
+        k = "bool";
+        if e.b { v = "true"; } else { v = "false"; }
+    }
+    if e.litk == LIT_STR {
+        k = "str";
+        v = e.s;
+    }
+    return pad2(ind) + "<lit kind=\"" + k + "\" value=\"" + esc_attr(v) + "\" />\n";
+}
+
+fn xml_expr(inout e: Expr, ind: int) -> string {
+    let o: string = "";
+    xml_put(o, e, ind);
+    return o;
+}
+
+fn xml_put_arg(inout o: string, inout e: Expr, ind: int) {
+    if e.key != "" {
+        str_push(o, pad2(ind) + "<arg key=\"" + esc_attr(e.key) + "\">\n");
+    } else {
+        str_push(o, pad2(ind) + "<arg>\n");
+    }
+    xml_put(o, e, ind + 1);
+    str_push(o, pad2(ind) + "</arg>\n");
+}
+
+fn xml_put(inout o: string, inout e: Expr, ind: int) {
+    if e.kind == EX_BIN {
+        xml_chain(o, e, ind);
+        return;
+    }
+    if e.kind == EX_LIT {
+        str_push(o, xml_lit(e, ind));
+        return;
+    }
+    let tag: string = "";
+    let head: string = "";
+    if e.kind == EX_ARRAY {
+        tag = "array";
+        head = " type=\"" + esc_attr(e.name) + "\"";
+    }
+    if e.kind == EX_CALL {
+        tag = "call";
+        head = " callee=\"" + esc_attr(e.name) + "\"";
+    }
+    if e.kind == EX_MEMBER {
+        tag = "member";
+        head = " name=\"" + esc_attr(e.name) + "\"";
+    }
+    if e.kind == EX_INDEX { tag = "index"; }
+    if e.kind == EX_UN {
+        tag = "unary";
+        head = " op=\"" + xml_uop(e.uop) + "\"";
+    }
+    if e.kind == EX_METHOD {
+        tag = "method";
+        head = " name=\"" + esc_attr(e.name) + "\"";
+    }
+    if e.kind == EX_TERN { tag = "ternary"; }
+    if tag == "" {
+        let nm: string = "_";
+        if e.kind == EX_IDENT { nm = e.name; }
+        str_push(o, pad2(ind) + "<ident name=\"" + esc_attr(nm) + "\" />\n");
+        return;
+    }
+    str_push(o, pad2(ind) + "<" + tag + head + ">\n");
+    let n: int = e.kids.len();
+    if (e.kind == EX_MEMBER || e.kind == EX_UN) && n > 1 { n = 1; }
+    if e.kind == EX_INDEX && n > 2 { n = 2; }
+    if e.kind == EX_TERN && n > 3 { n = 3; }
+    let i: int = 0;
+    if e.kind == EX_METHOD {
+        str_push(o, pad2(ind + 1) + "<recv>\n");
+        if e.kids.len() > 0 { xml_put(o, e.kids[0], ind + 2); }
+        str_push(o, pad2(ind + 1) + "</recv>\n");
+        i = 1;
+    }
+    while i < n {
+        if e.kind == EX_CALL || e.kind == EX_METHOD {
+            xml_put_arg(o, e.kids[i], ind + 1);
+        } else {
+            xml_put(o, e.kids[i], ind + 1);
+        }
+        i = i + 1;
+    }
+    str_push(o, pad2(ind) + "</" + tag + ">\n");
+}
+
+fn xml_chain(inout o: string, inout e: Expr, ind: int) {
+    xml_chain_tag(o, e, ind, true);
+    if e.kids.len() > 0 {
+        if e.kids[0].kind == EX_BIN { xml_chain(o, e.kids[0], ind + 1); } else { xml_put(o, e.kids[0], ind + 1); }
+    }
+    if e.kids.len() > 1 { xml_put(o, e.kids[1], ind + 1); }
+    xml_chain_tag(o, e, ind, false);
+}
+
+fn xml_chain_tag(inout o: string, inout e: Expr, ind: int, open: bool) {
+    if open {
+        str_push(o, pad2(ind) + "<binary op=\"" + xml_bop(e.bop) + "\">\n");
+    } else {
+        str_push(o, pad2(ind) + "</binary>\n");
+    }
+}
+
+fn xml_ann(inout a: Ann, ind: int) -> string {
+    if a.args.len() == 0 {
+        return pad2(ind) + "<annotation name=\"" + esc_attr(a.name) + "\" />\n";
+    }
+    let o: string = pad2(ind) + "<annotation name=\"" + esc_attr(a.name) + "\">\n";
+    let i = 0;
+    while i < a.args.len() {
+        let e: Expr = a.args[i];
+        let k = "int";
+        let v = int_to_str(e.u);
+        if e.litk == LIT_UINT { k = "uint"; v = int_to_str(e.u); }
+        if e.litk == LIT_STR { k = "str"; v = e.s; }
+        if e.litk == LIT_FLOAT { k = "float"; v = float_lit_rt(e.f); }
+        if e.litk == LIT_BOOL {
+            k = "bool";
+            if e.b { v = "true"; } else { v = "false"; }
+        }
+        if e.key != "" {
+            o = o + pad2(ind + 1) + "<arg key=\"" + esc_attr(e.key) + "\" kind=\"" + k + "\" value=\"" + esc_attr(v) + "\" />\n";
+        } else {
+            o = o + pad2(ind + 1) + "<arg kind=\"" + k + "\" value=\"" + esc_attr(v) + "\" />\n";
+        }
+        i = i + 1;
+    }
+    return o + pad2(ind) + "</annotation>\n";
+}
+
+fn xml_stmts(inout sts: vec<Stmt>, ind: int) -> string {
+    let o: string = "";
+    let i = 0;
+    while i < sts.len() {
+        o = o + xml_stmt(sts[i], ind);
+        i = i + 1;
+    }
+    return o;
+}
+
+fn xml_block(tag: string, inout sts: vec<Stmt>, ind: int) -> string {
+    return pad2(ind) + "<" + tag + ">\n" + xml_stmts(sts, ind + 1) + pad2(ind) + "</" + tag + ">\n";
+}
+
+fn xml_stmt(inout s: Stmt, ind: int) -> string {
+    if s.kind == ST_LET {
+        let o: string = pad2(ind) + "<let name=\"" + esc_attr(s.name) + "\">\n";
+        let i = 0;
+        while i < s.anns.len() {
+            o = o + pad2(ind + 1) + "<annotation name=\"" + esc_attr(s.anns[i]) + "\" />\n";
+            i = i + 1;
+        }
+        if s.has_ty { o = o + xml_type(s.ty, ind + 1); }
+        if s.e.kind != 0 { o = o + xml_expr(s.e, ind + 1); }
+        return o + pad2(ind) + "</let>\n";
+    }
+    if s.kind == ST_CONST {
+        let o: string = pad2(ind) + "<const name=\"" + esc_attr(s.name) + "\">\n";
+        if s.has_ty { o = o + xml_type(s.ty, ind + 1); }
+        o = o + xml_expr(s.e, ind + 1);
+        return o + pad2(ind) + "</const>\n";
+    }
+    if s.kind == ST_ASSIGN {
+        let o: string = pad2(ind) + "<assign op=\"" + xml_aop(s.aop) + "\">\n";
+        o = o + pad2(ind + 1) + "<target>\n" + xml_expr(s.e, ind + 2) + pad2(ind + 1) + "</target>\n";
+        o = o + pad2(ind + 1) + "<value>\n" + xml_expr(s.e2, ind + 2) + pad2(ind + 1) + "</value>\n";
+        return o + pad2(ind) + "</assign>\n";
+    }
+    if s.kind == ST_IF {
+        let o: string = pad2(ind) + "<if>\n";
+        o = o + pad2(ind + 1) + "<cond>\n" + xml_expr(s.e, ind + 2) + pad2(ind + 1) + "</cond>\n";
+        o = o + xml_block("then", s.body, ind + 1);
+        if s.has_else { o = o + xml_block("else", s.else_b, ind + 1); }
+        return o + pad2(ind) + "</if>\n";
+    }
+    if s.kind == ST_WHILE {
+        let o: string = pad2(ind) + "<while>\n";
+        o = o + pad2(ind + 1) + "<cond>\n" + xml_expr(s.e, ind + 2) + pad2(ind + 1) + "</cond>\n";
+        o = o + xml_block("body", s.body, ind + 1);
+        return o + pad2(ind) + "</while>\n";
+    }
+    if s.kind == ST_FOR {
+        let o: string = pad2(ind) + "<for>\n";
+        o = o + pad2(ind + 1) + "<init>\n";
+        if s.init.len() > 0 { o = o + xml_stmt(s.init[0], ind + 2); }
+        o = o + pad2(ind + 1) + "</init>\n";
+        o = o + pad2(ind + 1) + "<cond>\n" + xml_expr(s.e, ind + 2) + pad2(ind + 1) + "</cond>\n";
+        o = o + pad2(ind + 1) + "<step>\n";
+        if s.step.len() > 0 { o = o + xml_stmt(s.step[0], ind + 2); }
+        o = o + pad2(ind + 1) + "</step>\n";
+        o = o + xml_block("body", s.body, ind + 1);
+        return o + pad2(ind) + "</for>\n";
+    }
+    if s.kind == ST_RETURN {
+        if s.e.kind == 0 { return pad2(ind) + "<return />\n"; }
+        return pad2(ind) + "<return>\n" + xml_expr(s.e, ind + 1) + pad2(ind) + "</return>\n";
+    }
+    if s.kind == ST_BREAK { return pad2(ind) + "<break />\n"; }
+    if s.kind == ST_CONTINUE { return pad2(ind) + "<continue />\n"; }
+    if s.kind == ST_SWITCH || s.kind == ST_DO { return xml_stmt_v11(s, ind); }
+    return pad2(ind) + "<exprstmt>\n" + xml_expr(s.e, ind + 1) + pad2(ind) + "</exprstmt>\n";
+}
+
+fn xml_stmt_v11(inout s: Stmt, ind: int) -> string {
+    if s.kind == ST_DO {
+        let o: string = pad2(ind) + "<do>\n";
+        o = o + xml_block("body", s.body, ind + 1);
+        o = o + pad2(ind + 1) + "<cond>\n" + xml_expr(s.e, ind + 2) + pad2(ind + 1) + "</cond>\n";
+        return o + pad2(ind) + "</do>\n";
+    }
+    let o: string = pad2(ind) + "<switch>\n";
+    o = o + pad2(ind + 1) + "<selector>\n" + xml_expr(s.e, ind + 2) + pad2(ind + 1) + "</selector>\n";
+    let i = 0;
+    while i < s.body.len() {
+        o = o + pad2(ind + 1) + "<case>\n";
+        let j = 0;
+        while j < s.body[i].init.len() {
+            o = o + pad2(ind + 2) + "<label>\n" + xml_expr(s.body[i].init[j].e, ind + 3) + pad2(ind + 2) + "</label>\n";
+            j = j + 1;
+        }
+        if s.body[i].has_else { o = o + pad2(ind + 2) + "<default />\n"; }
+        o = o + xml_block("body", s.body[i].body, ind + 2);
+        o = o + pad2(ind + 1) + "</case>\n";
+        i = i + 1;
+    }
+    return o + pad2(ind) + "</switch>\n";
+}
+
+fn to_xml(inout u: Unit) -> string {
+    let o: string = "<yiri version=\"1.0\">\n";
+    let i = 0;
+    while i < u.items.len() {
+        if u.items[i].kind == IT_RES {
+            o = o + "  <resource name=\"" + esc_attr(u.items[i].name) + "\">\n";
+            o = o + xml_type(u.items[i].ty, 2);
+            o = o + "  </resource>\n";
+        }
+        if u.items[i].kind == IT_CONST {
+            o = o + "  <const name=\"" + esc_attr(u.items[i].name) + "\">\n";
+            if u.items[i].ty.name != "" { o = o + xml_type(u.items[i].ty, 2); }
+            o = o + xml_expr(u.items[i].cst, 2);
+            o = o + "  </const>\n";
+        }
+        if u.items[i].kind == IT_STRUCT {
+            o = o + "  <struct name=\"" + esc_attr(u.items[i].name) + "\">\n";
+            let j = 0;
+            while j < u.items[i].fields.len() {
+                o = o + "    <field name=\"" + esc_attr(u.items[i].fields[j].name) + "\">\n";
+                o = o + xml_type(u.items[i].fields[j].ty, 3);
+                o = o + "    </field>\n";
+                j = j + 1;
+            }
+            o = o + "  </struct>\n";
+        }
+        if u.items[i].kind == IT_FN {
+            o = o + "  <fn name=\"" + esc_attr(u.items[i].func.name) + "\">\n";
+            let j = 0;
+            while j < u.items[i].func.anns.len() {
+                o = o + xml_ann(u.items[i].func.anns[j], 2);
+                j = j + 1;
+            }
+            j = 0;
+            while j < u.items[i].func.params.len() {
+                let io = "false";
+                if u.items[i].func.params[j].is_inout { io = "true"; }
+                o = o + "    <param name=\"" + esc_attr(u.items[i].func.params[j].name) + "\" inout=\"" + io + "\">\n";
+                if u.items[i].func.params[j].ann != "" {
+                    o = o + "      <annotation name=\"" + esc_attr(u.items[i].func.params[j].ann) + "\" />\n";
+                }
+                o = o + xml_type(u.items[i].func.params[j].ty, 3);
+                o = o + "    </param>\n";
+                j = j + 1;
+            }
+            if u.items[i].func.has_ret {
+                o = o + "    <returns>\n" + xml_type(u.items[i].func.ret, 3) + "    </returns>\n";
+            }
+            o = o + xml_block("body", u.items[i].func.body, 2);
+            o = o + "  </fn>\n";
+        }
+        i = i + 1;
+    }
+    return o + "</yiri>\n";
+}
+
+struct XNode {
+    tag: string,
+    akeys: vec<string>,
+    avals: vec<string>,
+    avoff: vec<int>,
+    avend: vec<int>,
+    kids: vec<XNode>,
+    off: int,
+    end: int,
+}
+
+struct XRead {
+    path: string,
+    src: string,
+    errs: int,
+    warns: int,
+    unclosed: string,
+    unused: bool,
+    level: int,
+    blocks: int,
+    chain: int,
+    deep: bool,
+}
+
+fn empty_xnode() -> XNode {
+    return XNode("", vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), 0, 0);
+}
+
+fn x_diag(inout r: XRead, off: int, end: int, sev: string, msg: string) {
+    if r.deep { return; }
+    let no_notes: vec<string> = vec_new();
+    emit_diag_full(r.path, r.src, off, end, sev, msg, "", no_notes);
+    if sev == "error" { r.errs = r.errs + 1; } else { r.warns = r.warns + 1; }
+}
+
+fn x_stop(inout r: XRead, inout n: XNode, msg: string) {
+    x_diag(r, n.off, n.end, "error", msg);
+    r.deep = true;
+}
+
+fn x_enter(inout r: XRead, inout n: XNode, what: int) -> bool {
+    r.level = r.level + 1;
+    if r.level <= NEST_MAX { return true; }
+    let w: int = what;
+    if w == NEST_EXPR && r.blocks * 2 > NEST_MAX { w = NEST_STMT; }
+    x_stop(r, n, nest_msg(w));
+    return false;
+}
+
+fn xattr_i(inout n: XNode, key: string) -> int {
+    let i = 0;
+    while i < n.akeys.len() {
+        if n.akeys[i] == key { return i; }
+        i = i + 1;
+    }
+    return 0 - 1;
+}
+
+fn xattr(inout n: XNode, key: string) -> string {
+    let i: int = xattr_i(n, key);
+    if i < 0 { return ""; }
+    return n.avals[i];
+}
+
+fn x_diag_attr(inout r: XRead, inout n: XNode, key: string, sev: string, msg: string) {
+    let i: int = xattr_i(n, key);
+    if i < 0 {
+        x_diag(r, n.off, n.end, sev, msg);
+    } else {
+        x_diag(r, n.avoff[i], n.avend[i], sev, msg);
+    }
+}
+
+fn x_gap(inout r: XRead, inout n: XNode, msg: string) {
+    let sev: string = "error";
+    if r.unused { sev = "warning"; }
+    x_diag(r, n.off, n.end, sev, msg);
+}
+
+fn xchild(inout n: XNode, tag: string) -> int {
+    let i = 0;
+    while i < n.kids.len() {
+        if n.kids[i].tag == tag { return i; }
+        i = i + 1;
+    }
+    return 0 - 1;
+}
+
+fn is_expr_tag(t: string) -> bool {
+    if t == "array" { return true; }
+    return t == "lit" || t == "ident" || t == "binary" || t == "unary" || t == "ternary" || t == "call" || t == "method" || t == "member" || t == "index";
+}
+
+fn first_expr_i(inout n: XNode) -> int {
+    let i = 0;
+    while i < n.kids.len() {
+        if is_expr_tag(n.kids[i].tag) { return i; }
+        i = i + 1;
+    }
+    return 0 - 1;
+}
+
+fn xml_utf8(c: int) -> string {
+    if c < 128 { return str_from_byte(c); }
+    if c < 2048 { return str_from_byte(192 + c / 64) + str_from_byte(128 + c % 64); }
+    let low: string = str_from_byte(128 + c / 64 % 64) + str_from_byte(128 + c % 64);
+    if c < 65536 { return str_from_byte(224 + c / 4096) + low; }
+    return str_from_byte(240 + c / 262144) + str_from_byte(128 + c / 4096 % 64) + low;
+}
+
+fn xml_ref_text(t: string) -> string {
+    if t == "amp" { return "&"; }
+    if t == "lt" { return "<"; }
+    if t == "gt" { return ">"; }
+    if t == "quot" { return "\""; }
+    if t == "apos" { return "'"; }
+    if t.len() < 2 || t.byte(0) != 35 { return ""; }
+    let hex: bool = t.byte(1) == 120;
+    let i: int = 1;
+    if hex { i = 2; }
+    if i >= t.len() { return ""; }
+    let v: int = 0;
+    while i < t.len() {
+        let c: int = t.byte(i);
+        if hex {
+            if !is_hex(c) { return ""; }
+            v = v * 16 + hex_val(c);
+        } else {
+            if !is_digit(c) { return ""; }
+            v = v * 10 + (c - 48);
+        }
+        if v > 1114111 { return ""; }
+        i = i + 1;
+    }
+    if v == 0 || (v >= 55296 && v <= 57343) { return ""; }
+    return xml_utf8(v);
+}
+
+fn unesc_attr(s: string) -> string {
+    let o = "";
+    let i = 0;
+    while i < s.len() {
+        if s.byte(i) == 38 {
+            let e: int = i + 1;
+            while is_alnum(s.byte(e)) || s.byte(e) == 35 { e = e + 1; }
+            let t: string = "";
+            if s.byte(e) == 59 { t = xml_ref_text(s.slice(i + 1, e)); }
+            if t != "" {
+                str_push(o, t);
+                i = e + 1;
+                continue;
+            }
+        }
+        str_push(o, str_from_byte(s.byte(i)));
+        i = i + 1;
+    }
+    return o;
+}
+
+fn xml_unknown_name(inout r: XRead, inout n: XNode, key: string, what: string, as_name: string) {
+    x_diag_attr(r, n, key, "warning", "unknown " + what + " \"" + xattr(n, key) + "\"; read as \"" + as_name + "\"");
+}
+
+fn xml_bop_of(inout r: XRead, inout n: XNode) -> int {
+    let s: string = xattr(n, "op");
+    if s == "add" { return BOP_ADD; }
+    if s == "sub" { return BOP_SUB; }
+    if s == "mul" { return BOP_MUL; }
+    if s == "div" { return BOP_DIV; }
+    if s == "mod" { return BOP_MOD; }
+    if s == "eq" { return BOP_EQ; }
+    if s == "ne" { return BOP_NE; }
+    if s == "lt" { return BOP_LT; }
+    if s == "le" { return BOP_LE; }
+    if s == "gt" { return BOP_GT; }
+    if s == "ge" { return BOP_GE; }
+    if s == "and" { return BOP_AND; }
+    if s == "or" { return BOP_OR; }
+    if s == "bitand" { return BOP_BAND; }
+    if s == "bitor" { return BOP_BOR; }
+    if s == "bitxor" { return BOP_BXOR; }
+    if s == "shl" { return BOP_SHL; }
+    if s == "shr" { return BOP_SHR; }
+    xml_unknown_name(r, n, "op", "<binary> op", "add");
+    return BOP_ADD;
+}
+
+fn xml_uop_of(inout r: XRead, inout n: XNode) -> int {
+    let s: string = xattr(n, "op");
+    if s == "neg" { return UOP_NEG; }
+    if s == "not" { return UOP_NOT; }
+    if s == "bitnot" { return UOP_BNOT; }
+    xml_unknown_name(r, n, "op", "<unary> op", "not");
+    return UOP_NOT;
+}
+
+fn xml_aop_of(inout r: XRead, inout n: XNode) -> int {
+    let s: string = xattr(n, "op");
+    if s == "assign" { return AOP_ASSIGN; }
+    if s == "add" { return AOP_ADD; }
+    if s == "mod" { return AOP_MOD; }
+    if s == "band" { return AOP_BAND; }
+    if s == "bor" { return AOP_BOR; }
+    if s == "bxor" { return AOP_BXOR; }
+    if s == "shl" { return AOP_SHL; }
+    if s == "shr" { return AOP_SHR; }
+    if s == "sub" { return AOP_SUB; }
+    if s == "mul" { return AOP_MUL; }
+    if s == "div" { return AOP_DIV; }
+    xml_unknown_name(r, n, "op", "<assign> op", "assign");
+    return AOP_ASSIGN;
+}
+
+fn xml_skip_space(s: string, i: int) -> int {
+    let k: int = i;
+    while is_space(s.byte(k)) || s.byte(k) == 11 || s.byte(k) == 12 { k = k + 1; }
+    return k;
+}
+
+fn xml_num_ends(s: string, i: int, suf: int) -> bool {
+    let k: int = i;
+    if s.byte(k) == suf || s.byte(k) == suf - 32 { k = k + 1; }
+    return xml_skip_space(s, k) >= s.len();
+}
+
+fn xml_hex_digits(s: string) -> int {
+    let v: int = 0;
+    let i: int = 0;
+    while i < s.len() {
+        v = v * 16 + hex_val(s.byte(i));
+        i = i + 1;
+    }
+    return v;
+}
+
+fn x_no_number(inout r: XRead, inout n: XNode, what: string, hint: string) {
+    if xattr_i(n, "value") < 0 {
+        x_diag(r, n.off, n.end, "error", "<" + n.tag + "> has no value: write value=\"...\" with " + hint);
+        return;
+    }
+    x_diag_attr(r, n, "value", "error", "<" + n.tag + "> value \"" + xattr(n, "value") + "\" is not " + what + ": write " + hint);
+}
+
+fn x_int_value(inout r: XRead, inout n: XNode) -> int {
+    let s: string = xattr(n, "value");
+    let i: int = xml_skip_space(s, 0);
+    let neg: bool = s.byte(i) == 45;
+    if neg || s.byte(i) == 43 { i = i + 1; }
+    let v: int = 0;
+    let from: int = i;
+    if s.byte(i) == 48 && (s.byte(i + 1) == 120 || s.byte(i + 1) == 88) && is_hex(s.byte(i + 2)) {
+        i = i + 2;
+        while s.byte(i) == 48 { i = i + 1; }
+        from = i;
+        while is_hex(s.byte(i)) { i = i + 1; }
+        if i - from > 16 {
+            x_diag_attr(r, n, "value", "warning", "<" + n.tag + "> value \"" + s + "\" does not fit in 64 bits; its low 64 bits are used");
+            from = i - 16;
+        }
+        let mid: int = from;
+        if i - from > 8 { mid = i - 8; }
+        let hi: int = i32_wrap(xml_hex_digits(s.slice(from, mid)));
+        let lo: int = xml_hex_digits(s.slice(mid, i));
+        v = hi * 4294967296 + lo;
+        if neg && (hi != 0 - 2147483648 || lo != 0) { v = 0 - v; }
+    } else {
+        while is_digit(s.byte(i)) { i = i + 1; }
+        if i == from {
+            x_no_number(r, n, "an integer", "digits, as in 16 or 0x10");
+            return 0;
+        }
+        let ds: string = s.slice(from, i);
+        if !lex_int_fits(ds) && !(neg && ds == "9223372036854775808") {
+            x_diag_attr(r, n, "value", "error", "<" + n.tag + "> value \"" + s + "\" is out of range: it does not fit in 64 bits");
+            return 0;
+        }
+        if neg { ds = "-" + ds; }
+        v = parse_int(ds);
+    }
+    if !xml_num_ends(s, i, 117) {
+        x_diag_attr(r, n, "value", "warning", "<" + n.tag + "> value \"" + s + "\" is not an integer; read as " + int_to_str(v));
+    }
+    return v;
+}
+
+fn xml_hex_float_fits(s: string, inout i: int) -> bool {
+    let v: float = 0.0;
+    let p: int = 0;
+    let nd: int = 0;
+    let nz: int = 0;
+    let dot: bool = false;
+    while is_hex(s.byte(i)) || (s.byte(i) == 46 && !dot) {
+        if s.byte(i) == 46 {
+            dot = true;
+        } else {
+            if dot { p = p - 4; }
+            if s.byte(i) != 48 { nz = nz + 1; }
+            if nd < 16 {
+                v = v * 16.0 + hex_val(s.byte(i));
+                if v > 0.0 { nd = nd + 1; }
+            } else {
+                p = p + 4;
+            }
+        }
+        i = i + 1;
+    }
+    if s.byte(i) == 112 || s.byte(i) == 80 {
+        let k: int = i + 1;
+        let neg: bool = s.byte(k) == 45;
+        if neg || s.byte(k) == 43 { k = k + 1; }
+        if is_digit(s.byte(k)) {
+            let e: int = 0;
+            while is_digit(s.byte(k)) {
+                if e < 1000000000 { e = e * 10 + (s.byte(k) - 48); }
+                k = k + 1;
+            }
+            if neg { e = 0 - e; }
+            p = p + e;
+            i = k;
+        }
+    }
+    if nz == 0 { return true; }
+    while v >= 2.0 {
+        v = v / 2.0;
+        p = p + 1;
+    }
+    if p == 0 - 1075 { return v > 1.0 || nz > 1; }
+    return p > 0 - 1075 && p < 1024;
+}
+
+fn x_float_value(inout r: XRead, inout n: XNode) -> float {
+    let s: string = xattr(n, "value");
+    let from: int = xml_skip_space(s, 0);
+    let i: int = from;
+    if s.byte(i) == 45 || s.byte(i) == 43 { i = i + 1; }
+    let at: int = i;
+    let v: float = 0.0;
+    if s.byte(i) == 48 && (s.byte(i + 1) == 120 || s.byte(i + 1) == 88) && (is_hex(s.byte(i + 2)) || (s.byte(i + 2) == 46 && is_hex(s.byte(i + 3)))) {
+        i = i + 2;
+        if !xml_hex_float_fits(s, i) {
+            x_diag_attr(r, n, "value", "error", "<" + n.tag + "> value \"" + s + "\" is out of range for a 64-bit float");
+            return 0.0;
+        }
+        v = parse_float(s.slice(from, i));
+    } else {
+        while is_digit(s.byte(i)) { i = i + 1; }
+        let nd: int = i - at;
+        if s.byte(i) == 46 && (nd > 0 || is_digit(s.byte(i + 1))) {
+            i = i + 1;
+            while is_digit(s.byte(i)) {
+                nd = nd + 1;
+                i = i + 1;
+            }
+        }
+        if nd == 0 {
+            let w: string = xml_lower(s.slice(i, s.len()));
+            if !starts_with(w, "inf") && !starts_with(w, "nan") {
+                x_no_number(r, n, "a number", "it as in 0.5 or 1e-3");
+                return 0.0;
+            }
+            if !xml_special_ends(w) {
+                x_diag_attr(r, n, "value", "warning", "<" + n.tag + "> value \"" + s + "\" is not a number; read as " + s.slice(from, i + 3));
+            }
+            return parse_float(s);
+        }
+        let x: int = i + 1;
+        if s.byte(x) == 43 || s.byte(x) == 45 { x = x + 1; }
+        if (s.byte(i) == 101 || s.byte(i) == 69) && is_digit(s.byte(x)) {
+            while is_digit(s.byte(x)) { x = x + 1; }
+            i = x;
+        }
+        if lex_float_out_of_range(s.slice(at, i)) {
+            x_diag_attr(r, n, "value", "error", "<" + n.tag + "> value \"" + s + "\" is out of range for a 64-bit float");
+            return 0.0;
+        }
+        v = parse_float(s.slice(from, i));
+    }
+    if !xml_num_ends(s, i, 102) {
+        x_diag_attr(r, n, "value", "warning", "<" + n.tag + "> value \"" + s + "\" is not a number; read as " + float_lit(v));
+    }
+    return v;
+}
+
+fn xml_lower(s: string) -> string {
+    let o: string = "";
+    let i: int = 0;
+    while i < s.len() {
+        let c: int = s.byte(i);
+        if c >= 65 && c <= 90 { c = c + 32; }
+        str_push(o, str_from_byte(c));
+        i = i + 1;
+    }
+    return o;
+}
+
+fn xml_special_ends(w: string) -> bool {
+    let e: int = w.len();
+    while e > 3 && is_space(w.byte(e - 1)) { e = e - 1; }
+    let t: string = w.slice(3, e);
+    return t == "" || t == ".0" || t == "inity" || t == "inity.0" || (w.byte(0) == 110 && t.byte(0) == 40);
+}
+
+fn x_lit(inout r: XRead, inout n: XNode) -> Expr {
+    let e = empty_expr();
+    let kind: string = xattr(n, "kind");
+    let value: string = xattr(n, "value");
+    e.kind = EX_LIT;
+    e.start = n.off;
+    e.end = n.end;
+    if kind == "float" {
+        e.litk = LIT_FLOAT;
+        e.f = x_float_value(r, n);
+        return e;
+    }
+    if kind == "bool" {
+        e.litk = LIT_BOOL;
+        e.b = value == "true";
+        if value != "true" && value != "false" {
+            x_diag_attr(r, n, "value", "warning", "<" + n.tag + "> value \"" + value + "\" is neither true nor false; read as false");
+        }
+        return e;
+    }
+    if kind == "str" {
+        e.litk = LIT_STR;
+        e.s = value;
+        return e;
+    }
+    e.litk = LIT_INT;
+    if kind == "uint" { e.litk = LIT_UINT; }
+    if kind != "uint" && kind != "int" { xml_unknown_name(r, n, "kind", "literal kind", "int"); }
+    e.u = x_int_value(r, n);
+    return e;
+}
+
+fn xml_quote_end(inout r: XRead, i: int) -> int {
+    let k: int = i + 1;
+    while k < r.src.len() && r.src.byte(k) != 60 {
+        if r.src.byte(k) == 39 { return k; }
+        k = k + 1;
+    }
+    return 0 - 1;
+}
+
+fn xml_tag_end(inout r: XRead, from: int) -> int {
+    let i: int = from;
+    let inq: bool = false;
+    let eq: bool = false;
+    while i < r.src.len() {
+        let c: int = r.src.byte(i);
+        if c == 34 { inq = !inq; }
+        if c == 62 && !inq { return i; }
+        if c == 39 && eq && !inq {
+            let q: int = xml_quote_end(r, i);
+            if q >= 0 { i = q; }
+        }
+        if !is_space(c) { eq = c == 61; }
+        i = i + 1;
+    }
+    return i;
+}
+
+fn xml_past(inout r: XRead, from: int, what: string) -> int {
+    let i: int = from;
+    while i + what.len() <= r.src.len() {
+        if r.src.byte(i) == what.byte(0) && r.src.slice(i, i + what.len()) == what { return i + what.len(); }
+        i = i + 1;
+    }
+    return 0 - 1;
+}
+
+fn xml_skip_bang(inout r: XRead, from: int) -> int {
+    if r.src.slice(from, from + 3) == "!--" { return xml_past(r, from + 3, "-->"); }
+    if r.src.slice(from, from + 8) == "![CDATA[" { return xml_past(r, from + 8, "]]>"); }
+    if r.src.slice(from, from + 8) != "!DOCTYPE" { return from; }
+    let i: int = from;
+    let depth: int = 0;
+    while i < r.src.len() {
+        let c: int = r.src.byte(i);
+        if c == 60 && r.src.slice(i, i + 4) == "<!--" {
+            i = xml_past(r, i + 4, "-->");
+            if i < 0 { return i; }
+            continue;
+        }
+        if c == 34 || c == 39 {
+            i = xml_past(r, i + 1, str_from_byte(c));
+            if i < 0 { return i; }
+            continue;
+        }
+        if c == 91 { depth = depth + 1; }
+        if c == 93 { depth = depth - 1; }
+        if c == 62 && depth <= 0 { return i + 1; }
+        i = i + 1;
+    }
+    return 0 - 1;
+}
+
+fn parse_xattrs(inout r: XRead, from: int, to: int, inout n: XNode) {
+    let pass: int = 0;
+    while pass < 2 {
+        let i: int = from;
+        while i < to {
+            while i < to && is_space(r.src.byte(i)) { i = i + 1; }
+            let ks: int = i;
+            while i < to && r.src.byte(i) != 61 { i = i + 1; }
+            if i >= to { break; }
+            let ke: int = i;
+            while ke > ks && is_space(r.src.byte(ke - 1)) { ke = ke - 1; }
+            let mine: bool = (ke == i) == (pass == 0);
+            i = i + 1;
+            while i < to && is_space(r.src.byte(i)) { i = i + 1; }
+            let q: int = 34;
+            if i < to && r.src.byte(i) == 39 && xml_quote_end(r, i) >= 0 { q = 39; }
+            if i >= to || r.src.byte(i) != q {
+                if mine { x_diag(r, ks, ke, "warning", "the value of attribute `" + r.src.slice(ks, ke) + "` is not in quotes"); }
+                while i < to && r.src.byte(i) != 34 { i = i + 1; }
+            }
+            i = i + 1;
+            let vs: int = i;
+            while i < to && r.src.byte(i) != q { i = i + 1; }
+            if mine {
+                n.akeys.push(r.src.slice(ks, ke));
+                n.avals.push(unesc_attr(r.src.slice(vs, i)));
+                n.avoff.push(vs);
+                n.avend.push(i);
+            }
+            i = i + 1;
+        }
+        pass = pass + 1;
+    }
+}
+
+const XT_END = 0;
+const XT_OPEN = 1;
+const XT_EMPTY = 2;
+const XT_CLOSE = 3;
+
+fn x_next_tag(inout r: XRead, inout pos: int, inout n: XNode) -> int {
+    while true {
+        while pos < r.src.len() && r.src.byte(pos) != 60 { pos = pos + 1; }
+        if pos >= r.src.len() { return XT_END; }
+        let lt: int = pos;
+        pos = pos + 1;
+        if r.src.byte(pos) == 63 {
+            while pos < r.src.len() && r.src.byte(pos) != 62 { pos = pos + 1; }
+            pos = pos + 1;
+            continue;
+        }
+        if r.src.byte(pos) == 33 {
+            let past: int = xml_skip_bang(r, pos);
+            if past > pos {
+                pos = past;
+                continue;
+            }
+            if past < 0 { x_diag(r, lt, pos + 1, "warning", "this comment, CDATA section or DOCTYPE is never closed; it is read as an element"); }
+        }
+        let kind: int = XT_OPEN;
+        if r.src.byte(pos) == 47 {
+            kind = XT_CLOSE;
+            pos = pos + 1;
+        }
+        let from: int = pos;
+        let to: int = xml_tag_end(r, from);
+        if to >= r.src.len() {
+            pos = to;
+            return XT_END;
+        }
+        pos = to + 1;
+        if to > from && r.src.byte(to - 1) == 47 {
+            to = to - 1;
+            if kind == XT_OPEN { kind = XT_EMPTY; }
+        }
+        let te: int = from;
+        while te < to && !is_space(r.src.byte(te)) { te = te + 1; }
+        n.tag = r.src.slice(from, te);
+        n.off = lt;
+        n.end = pos;
+        if kind != XT_CLOSE { parse_xattrs(r, te, to, n); }
+        return kind;
+    }
+    return XT_END;
+}
+
+const XML_NEST_MAX = 52000;
+
+fn x_read_kids(inout r: XRead, inout pos: int, inout up: XNode, depth: int) -> bool {
+    while true {
+        let k: int = x_read_kid(r, pos, up, depth);
+        if k == XT_CLOSE { return true; }
+        if k == XT_OPEN {
+            if !x_read_kids(r, pos, up.kids[up.kids.len() - 1], depth + 1) { k = XT_END; }
+        }
+        if k == XT_END {
+            x_unclosed(r, up, depth);
+            return false;
+        }
+    }
+    return false;
+}
+
+fn x_read_kid(inout r: XRead, inout pos: int, inout up: XNode, depth: int) -> int {
+    let n: XNode = empty_xnode();
+    let k: int = x_next_tag(r, pos, n);
+    if k == XT_CLOSE && n.tag != up.tag { x_diag(r, n.off, n.end, "warning", "</" + n.tag + "> closes <" + up.tag + ">"); }
+    if k == XT_OPEN && depth >= XML_NEST_MAX {
+        x_stop(r, n, "XML elements nest more than " + int_to_str(XML_NEST_MAX) + " levels deep here; close some of the elements around this one");
+        return XT_END;
+    }
+    if k == XT_OPEN || k == XT_EMPTY { up.kids.push(n); }
+    return k;
+}
+
+fn x_unclosed(inout r: XRead, inout up: XNode, depth: int) {
+    let nm: string = "<" + up.tag + ">";
+    if depth > 20 { nm = "..."; }
+    if r.unclosed == "" || depth > 20 { r.unclosed = nm; } else { r.unclosed = nm + ", " + r.unclosed; }
+}
+
+fn parse_xnodes(inout r: XRead) -> vec<XNode> {
+    let roots: vec<XNode> = vec_new();
+    let pos: int = 0;
+    while true {
+        let n: XNode = empty_xnode();
+        let k: int = x_next_tag(r, pos, n);
+        if k == XT_END { break; }
+        if k == XT_CLOSE {
+            x_diag(r, n.off, n.end, "warning", "stray </" + n.tag + "> ignored");
+            continue;
+        }
+        if k == XT_OPEN && !x_read_kids(r, pos, n, 1) {
+            x_diag(r, n.off, n.end, "warning", "not closed at the end of the input, dropped: " + r.unclosed);
+            break;
+        }
+        roots.push(n);
+    }
+    return roots;
+}
+
+fn x_type_name(inout r: XRead, inout n: XNode, key: string) -> string {
+    let t: string = xattr(n, key);
+    let i: int = 0;
+    while i < t.len() {
+        i = i + 1;
+        if t.byte(i - 1) == 91 {
+            let from: int = i;
+            while is_digit(t.byte(i)) { i = i + 1; }
+            let ds: string = t.slice(from, i);
+            let fits: bool = lex_int_fits(ds);
+            let msg: string = "";
+            if i == from || t.byte(i) != 93 || (fits && parse_int(ds) < 1) {
+                msg = "array length must be a positive integer literal: write `T[N]` with N >= 1, not `" + t + "`";
+            } else {
+                if !fits || parse_int(ds) > ARRAY_LEN_MAX {
+                    msg = "array length " + ds + " is too large: at most " + int_to_str(ARRAY_LEN_MAX) + ", so every index fits an `int`";
+                }
+            }
+            if msg != "" {
+                x_diag_attr(r, n, key, "error", msg);
+                return t.slice(0, from - 1);
+            }
+        }
+    }
+    return t;
+}
+
+fn x_type(inout r: XRead, inout n: XNode) -> TypeN {
+    let name = x_type_name(r, n, "name");
+    let args: vec<TypeN> = vec_new();
+    let i = 0;
+    while i < n.kids.len() {
+        if n.kids[i].tag == "type" {
+            if x_enter(r, n.kids[i], NEST_TYPE) { args.push(x_type(r, n.kids[i])); }
+            r.level = r.level - 1;
+        }
+        i = i + 1;
+    }
+    return TypeN(name, args, n.off);
+}
+
+fn x_expr(inout r: XRead, inout n: XNode) -> Expr;
+fn x_stmt(inout r: XRead, inout n: XNode) -> Stmt;
+fn x_block(inout r: XRead, inout n: XNode) -> vec<Stmt>;
+
+fn x_expr(inout r: XRead, inout n: XNode) -> Expr {
+    let e: Expr = empty_expr();
+    r.chain = r.chain + 1;
+    if x_enter(r, n, NEST_EXPR) && x_chain_fits(r, n) {
+        if n.tag == "binary" {
+            x_chain(r, n, e);
+        } else {
+            e = x_expr_node(r, n);
+            x_expr_end(r, n, e);
+        }
+    }
+    r.level = r.level - 1;
+    r.chain = r.chain - 1;
+    return e;
+}
+
+fn x_expr_end(inout r: XRead, inout n: XNode, inout e: Expr) {
+    e.start = n.off;
+    e.end = n.end;
+    let msg: string = x_arity_msg(e);
+    if msg != "" { x_diag(r, n.off, n.end, "error", msg); }
+}
+
+fn x_chain_fits(inout r: XRead, inout n: XNode) -> bool {
+    if r.chain <= CHAIN_MAX { return true; }
+    x_stop(r, n, nest_msg(NEST_CHAIN));
+    return false;
+}
+
+fn x_chain(inout r: XRead, inout n: XNode, inout e: Expr) {
+    let i: int = x_chain_head(r, n, e);
+    if i >= 0 && n.kids[i].tag == "binary" {
+        r.chain = r.chain + 1;
+        if x_chain_fits(r, n.kids[i]) { x_chain(r, n.kids[i], e.kids[0]); }
+        r.chain = r.chain - 1;
+    }
+    x_chain_rest(r, n, e);
+}
+
+fn x_chain_head(inout r: XRead, inout n: XNode, inout e: Expr) -> int {
+    e.kind = EX_BIN;
+    e.bop = xml_bop_of(r, n);
+    let i: int = 0;
+    while i < n.kids.len() {
+        if is_expr_tag(n.kids[i].tag) { e.kids.push(empty_expr()); }
+        i = i + 1;
+    }
+    return first_expr_i(n);
+}
+
+fn x_chain_rest(inout r: XRead, inout n: XNode, inout e: Expr) {
+    let k: int = 0;
+    let i: int = 0;
+    while i < n.kids.len() {
+        if is_expr_tag(n.kids[i].tag) {
+            if k > 0 || n.kids[i].tag != "binary" { e.kids[k] = x_expr(r, n.kids[i]); }
+            k = k + 1;
+        }
+        i = i + 1;
+    }
+    x_expr_end(r, n, e);
+}
+
+fn x_expr_node(inout r: XRead, inout n: XNode) -> Expr {
+    if n.tag == "lit" { return x_lit(r, n); }
+    if n.tag == "array" { return x_array(r, n); }
+    if n.tag == "ident" {
+        let e = empty_expr();
+        e.kind = EX_IDENT;
+        e.name = xattr(n, "name");
+        return e;
+    }
+    if n.tag == "unary" {
+        let e = empty_expr();
+        e.kind = EX_UN;
+        e.uop = xml_uop_of(r, n);
+        let fi = first_expr_i(n);
+        if fi >= 0 { e.kids.push(x_expr(r, n.kids[fi])); }
+        return e;
+    }
+    if n.tag == "ternary" {
+        let e = empty_expr();
+        e.kind = EX_TERN;
+        let i = 0;
+        while i < n.kids.len() {
+            if is_expr_tag(n.kids[i].tag) { e.kids.push(x_expr(r, n.kids[i])); }
+            i = i + 1;
+        }
+        return e;
+    }
+    if n.tag == "call" {
+        let e = empty_expr();
+        e.kind = EX_CALL;
+        e.name = xattr(n, "callee");
+        let i = 0;
+        while i < n.kids.len() {
+            if n.kids[i].tag == "arg" {
+                let fi = first_expr_i(n.kids[i]);
+                if fi >= 0 {
+                    e.kids.push(x_expr(r, n.kids[i].kids[fi]));
+                    e.kids[e.kids.len() - 1].key = xattr(n.kids[i], "key");
+                }
+            }
+            i = i + 1;
+        }
+        return e;
+    }
+    if n.tag == "method" {
+        let e = empty_expr();
+        e.kind = EX_METHOD;
+        e.name = xattr(n, "name");
+        let ri = xchild(n, "recv");
+        if ri >= 0 {
+            let fi = first_expr_i(n.kids[ri]);
+            if fi >= 0 { e.kids.push(x_expr(r, n.kids[ri].kids[fi])); }
+        }
+        let i = 0;
+        while i < n.kids.len() {
+            if n.kids[i].tag == "arg" {
+                let fi = first_expr_i(n.kids[i]);
+                if fi >= 0 {
+                    e.kids.push(x_expr(r, n.kids[i].kids[fi]));
+                    e.kids[e.kids.len() - 1].key = xattr(n.kids[i], "key");
+                }
+            }
+            i = i + 1;
+        }
+        return e;
+    }
+    if n.tag == "member" {
+        let e = empty_expr();
+        e.kind = EX_MEMBER;
+        e.name = xattr(n, "name");
+        let fi = first_expr_i(n);
+        if fi >= 0 { e.kids.push(x_expr(r, n.kids[fi])); }
+        return e;
+    }
+    if n.tag == "index" {
+        let e = empty_expr();
+        e.kind = EX_INDEX;
+        let i = 0;
+        while i < n.kids.len() {
+            if is_expr_tag(n.kids[i].tag) { e.kids.push(x_expr(r, n.kids[i])); }
+            i = i + 1;
+        }
+        return e;
+    }
+    return empty_expr();
+}
+
+fn x_ann(inout r: XRead, inout n: XNode) -> Ann {
+    let args: vec<Expr> = vec_new();
+    let i = 0;
+    while i < n.kids.len() {
+        if n.kids[i].tag == "arg" {
+            let e = x_lit(r, n.kids[i]);
+            e.key = xattr(n.kids[i], "key");
+            args.push(e);
+        }
+        i = i + 1;
+    }
+    return Ann(xattr(n, "name"), args, n.off);
+}
+
+fn x_block(inout r: XRead, inout n: XNode) -> vec<Stmt> {
+    let out: vec<Stmt> = vec_new();
+    let i = 0;
+    r.blocks = r.blocks + 1;
+    if x_enter(r, n, NEST_STMT) {
+        while i < n.kids.len() {
+            out.push(x_stmt(r, n.kids[i]));
+            i = i + 1;
+        }
+    }
+    r.level = r.level - 1;
+    r.blocks = r.blocks - 1;
+    return out;
+}
+
+fn x_slot(inout r: XRead, inout n: XNode, tag: string) -> Expr {
+    let i: int = xchild(n, tag);
+    if i < 0 {
+        x_gap(r, n, "<" + n.tag + "> has no <" + tag + ">: add one with an expression in it");
+        return empty_expr();
+    }
+    return x_only_expr(r, n.kids[i]);
+}
+
+fn x_only_expr(inout r: XRead, inout n: XNode) -> Expr {
+    let i: int = first_expr_i(n);
+    if i >= 0 { return x_expr(r, n.kids[i]); }
+    x_gap(r, n, "<" + n.tag + "> holds no expression: put one expression element in it");
+    return empty_expr();
+}
+
+fn x_optional_expr(inout r: XRead, inout n: XNode) -> Expr {
+    let i: int = first_expr_i(n);
+    if i >= 0 { return x_expr(r, n.kids[i]); }
+    i = 0;
+    while i < n.kids.len() {
+        let t: string = n.kids[i].tag;
+        if t != "type" && t != "annotation" {
+            x_diag(r, n.kids[i].off, n.kids[i].end, "warning", "<" + t + "> is not an expression; <" + n.tag + "> is read without one");
+        }
+        i = i + 1;
+    }
+    return empty_expr();
+}
+
+fn x_stmt(inout r: XRead, inout n: XNode) -> Stmt {
+    let s: Stmt = x_stmt_node(r, n);
+    s.start = n.off;
+    return s;
+}
+
+fn x_stmt_node(inout r: XRead, inout n: XNode) -> Stmt {
+    if n.tag == "let" {
+        let s = empty_stmt();
+        s.kind = ST_LET;
+        s.name = xattr(n, "name");
+        let ti = xchild(n, "type");
+        if ti >= 0 {
+            s.has_ty = true;
+            s.ty = x_type(r, n.kids[ti]);
+        }
+        let i = 0;
+        while i < n.kids.len() {
+            if n.kids[i].tag == "annotation" { s.anns.push(xattr(n.kids[i], "name")); }
+            i = i + 1;
+        }
+        s.e = x_optional_expr(r, n);
+        if !s.has_ty && s.e.kind == 0 {
+            x_gap(r, n, "`let " + s.name + "` needs a type annotation or an initializer: add a <type> or an expression element");
+        }
+        return s;
+    }
+    if n.tag == "const" {
+        let s = empty_stmt();
+        s.kind = ST_CONST;
+        s.name = xattr(n, "name");
+        let ti = xchild(n, "type");
+        if ti >= 0 {
+            s.has_ty = true;
+            s.ty = x_type(r, n.kids[ti]);
+        }
+        if s.has_ty && first_expr_i(n) < 0 {
+            x_diag(r, n.off, n.end, "warning", "`const " + s.name + "` has no initializer; it is zero");
+        } else {
+            s.e = x_only_expr(r, n);
+        }
+        return s;
+    }
+    if n.tag == "assign" {
+        let s = empty_stmt();
+        s.kind = ST_ASSIGN;
+        s.aop = xml_aop_of(r, n);
+        s.e = x_slot(r, n, "target");
+        s.e2 = x_slot(r, n, "value");
+        return s;
+    }
+    if n.tag == "if" {
+        let s = empty_stmt();
+        s.kind = ST_IF;
+        s.e = x_slot(r, n, "cond");
+        let thi = xchild(n, "then");
+        if thi >= 0 { s.body = x_block(r, n.kids[thi]); }
+        let ei = xchild(n, "else");
+        if ei >= 0 {
+            s.has_else = true;
+            s.else_b = x_block(r, n.kids[ei]);
+        }
+        return s;
+    }
+    if n.tag == "while" {
+        let s = empty_stmt();
+        s.kind = ST_WHILE;
+        s.e = x_slot(r, n, "cond");
+        let bi = xchild(n, "body");
+        if bi >= 0 { s.body = x_block(r, n.kids[bi]); }
+        return s;
+    }
+    if n.tag == "for" {
+        let s = empty_stmt();
+        s.kind = ST_FOR;
+        let ii = xchild(n, "init");
+        if ii >= 0 && n.kids[ii].kids.len() > 0 {
+            s.init.push(x_stmt(r, n.kids[ii].kids[0]));
+            x_one_stmt(r, n.kids[ii]);
+            if s.init[0].kind == ST_RETURN { x_diag(r, s.init[0].start, xml_tag_end(r, s.init[0].start + 1) + 1, "error", "<return> cannot stand in the <init> of a <for>; put it before the loop"); }
+        }
+        s.e = x_slot(r, n, "cond");
+        let bi = xchild(n, "body");
+        if bi >= 0 { s.body = x_block(r, n.kids[bi]); }
+        let si = xchild(n, "step");
+        if si >= 0 && n.kids[si].kids.len() > 0 {
+            s.step.push(x_stmt(r, n.kids[si].kids[0]));
+            x_one_stmt(r, n.kids[si]);
+            let was: bool = r.unused;
+            let k: int = s.step[0].kind;
+            if k != ST_RETURN && k != ST_BREAK && k != ST_CONTINUE && !x_loops(s.body) { r.unused = true; }
+            x_step_leaves(r, s.step[0], false, false);
+            r.unused = was;
+        }
+        return s;
+    }
+    if n.tag == "return" {
+        let s = empty_stmt();
+        s.kind = ST_RETURN;
+        s.e = x_optional_expr(r, n);
+        return s;
+    }
+    if n.tag == "break" {
+        let s = empty_stmt();
+        s.kind = ST_BREAK;
+        return s;
+    }
+    if n.tag == "continue" {
+        let s = empty_stmt();
+        s.kind = ST_CONTINUE;
+        return s;
+    }
+    if n.tag == "exprstmt" {
+        let s = empty_stmt();
+        s.kind = ST_EXPR;
+        s.e = x_optional_expr(r, n);
+        return s;
+    }
+    if n.tag == "switch" || n.tag == "do" { return x_stmt_v11(r, n); }
+    if is_expr_tag(n.tag) {
+        x_gap(r, n, "<" + n.tag + "> is an expression, not a statement: put it inside <exprstmt>");
+    } else {
+        x_gap(r, n, "unknown statement element <" + n.tag + ">: write one of let, const, assign, if, while, for, do, switch, return, break, continue, exprstmt");
+    }
+    return empty_stmt();
+}
+
+fn x_one_stmt(inout r: XRead, inout n: XNode) {
+    if n.kids.len() < 2 { return; }
+    x_diag(r, n.kids[1].off, n.kids[1].end, "warning", "<" + n.tag + "> holds one statement; from this <" + n.kids[1].tag + "> on its elements are ignored");
+}
+
+fn x_step_leaves(inout r: XRead, inout st: Stmt, loop: bool, sw: bool) {
+    let what: string = "";
+    if st.kind == ST_RETURN { what = "return"; }
+    if st.kind == ST_BREAK && !loop && !sw { what = "break"; }
+    if st.kind == ST_CONTINUE && !loop { what = "continue"; }
+    if what != "" {
+        let sev: string = "error";
+        if r.unused { sev = "warning"; }
+        x_diag(r, st.start, xml_tag_end(r, st.start + 1) + 1, sev, "<" + what + "> cannot stand in the <step> of a <for>, which always goes on to the <cond>; leave the loop in the <body> or with the <cond>");
+    }
+    let lo: bool = loop || st.kind == ST_WHILE || st.kind == ST_FOR || st.kind == ST_DO;
+    let s2: bool = sw || st.kind == ST_SWITCH;
+    let i: int = 0;
+    while i < st.body.len() {
+        x_step_leaves(r, st.body[i], lo, s2);
+        i = i + 1;
+    }
+    i = 0;
+    while i < st.else_b.len() {
+        x_step_leaves(r, st.else_b[i], lo, s2);
+        i = i + 1;
+    }
+}
+
+fn x_loops(inout sts: vec<Stmt>) -> bool {
+    let cont: bool = false;
+    let brk: bool = false;
+    let falls: bool = x_falls(sts, cont, brk);
+    return falls || cont;
+}
+
+fn x_falls(inout sts: vec<Stmt>, inout cont: bool, inout brk: bool) -> bool {
+    let i: int = 0;
+    while i < sts.len() {
+        let k: int = sts[i].kind;
+        if k == ST_BREAK { brk = true; }
+        if k == ST_CONTINUE { cont = true; }
+        if k == ST_BREAK || k == ST_CONTINUE || k == ST_RETURN { return false; }
+        let on: bool = true;
+        if k == ST_IF {
+            on = x_falls(sts[i].body, cont, brk);
+            if !sts[i].has_else || x_falls(sts[i].else_b, cont, brk) { on = true; }
+        }
+        if k == ST_DO {
+            let c: bool = false;
+            let b: bool = false;
+            on = x_falls(sts[i].body, c, b);
+            if c || b { on = true; }
+        }
+        if k == ST_SWITCH {
+            let b: bool = true;
+            let out: bool = false;
+            let j: int = 0;
+            while j < sts[i].body.len() {
+                if sts[i].body[j].has_else { b = false; }
+                if x_falls(sts[i].body[j].body, cont, out) { out = true; }
+                j = j + 1;
+            }
+            on = b || out;
+        }
+        if !on { return false; }
+        i = i + 1;
+    }
+    return true;
+}
+
+fn x_stmt_v11(inout r: XRead, inout n: XNode) -> Stmt {
+    let s = empty_stmt();
+    if n.tag == "do" {
+        s.kind = ST_DO;
+        let bi = xchild(n, "body");
+        if bi >= 0 { s.body = x_block(r, n.kids[bi]); }
+        let was: bool = r.unused;
+        if !x_loops(s.body) { r.unused = true; }
+        s.e = x_slot(r, n, "cond");
+        r.unused = was;
+        return s;
+    }
+    s.kind = ST_SWITCH;
+    s.e = x_slot(r, n, "selector");
+    let i = 0;
+    while i < n.kids.len() {
+        if n.kids[i].tag == "case" {
+            let sec = empty_stmt();
+            sec.kind = ST_CASE;
+            sec.start = n.kids[i].off;
+            s.body.push(sec);
+            let k: int = s.body.len() - 1;
+            let j = 0;
+            while j < n.kids[i].kids.len() {
+                let kt: string = n.kids[i].kids[j].tag;
+                if kt == "label" {
+                    let le = empty_stmt();
+                    le.kind = ST_EXPR;
+                    le.start = n.kids[i].kids[j].off;
+                    r.level = r.level + 1;
+                    le.e = x_only_expr(r, n.kids[i].kids[j]);
+                    r.level = r.level - 1;
+                    s.body[k].init.push(le);
+                }
+                if kt == "default" { s.body[k].has_else = true; }
+                if kt == "body" { s.body[k].body = x_block(r, n.kids[i].kids[j]); }
+                j = j + 1;
+            }
+        }
+        i = i + 1;
+    }
+    return s;
+}
+
+fn x_item(inout r: XRead, inout n: XNode) -> Item {
+    let tags: vec<string> = vec_new();
+    let fields: vec<Field> = vec_new();
+    let anns: vec<Ann> = vec_new();
+    let params: vec<Param> = vec_new();
+    let body: vec<Stmt> = vec_new();
+    let func = Func("", anns, params, empty_ty(), false, body);
+    let it = Item(0, "", empty_ty(), fields, tags, func, empty_expr(), false, n.off, vec_new());
+    if n.tag == "resource" {
+        it.kind = IT_RES;
+        it.name = xattr(n, "name");
+        let ti = xchild(n, "type");
+        if ti >= 0 { it.ty = x_type(r, n.kids[ti]); }
+        return it;
+    }
+    if n.tag == "const" {
+        it.kind = IT_CONST;
+        it.name = xattr(n, "name");
+        let ti = xchild(n, "type");
+        if ti >= 0 { it.ty = x_type(r, n.kids[ti]); }
+        let fi = first_expr_i(n);
+        if fi >= 0 {
+            it.cst = x_expr(r, n.kids[fi]);
+            it.has_cst = true;
+        }
+        return it;
+    }
+    if n.tag == "struct" {
+        it.kind = IT_STRUCT;
+        it.name = xattr(n, "name");
+        let i = 0;
+        while i < n.kids.len() {
+            if n.kids[i].tag == "field" {
+                let ty = empty_ty();
+                let ti = xchild(n.kids[i], "type");
+                if ti >= 0 { ty = x_type(r, n.kids[i].kids[ti]); }
+                it.fields.push(Field(xattr(n.kids[i], "name"), ty, n.kids[i].off));
+            }
+            i = i + 1;
+        }
+        return it;
+    }
+    if n.tag == "fn" {
+        it.kind = IT_FN;
+        it.name = xattr(n, "name");
+        it.func.name = it.name;
+        let i = 0;
+        while i < n.kids.len() {
+            if n.kids[i].tag == "annotation" {
+                it.func.anns.push(x_ann(r, n.kids[i]));
+                let gone: string = removed_ann_msg(xattr(n.kids[i], "name"));
+                if gone != "" { x_diag(r, n.kids[i].off, n.kids[i].end, "error", gone); }
+            }
+            if n.kids[i].tag == "param" {
+                let ty = empty_ty();
+                let ti = xchild(n.kids[i], "type");
+                if ti >= 0 { ty = x_type(r, n.kids[i].kids[ti]); }
+                let ann = "";
+                let ai = xchild(n.kids[i], "annotation");
+                if ai >= 0 { ann = xattr(n.kids[i].kids[ai], "name"); }
+                let io: string = xattr(n.kids[i], "inout");
+                if io != "" && io != "true" && io != "false" {
+                    x_diag_attr(r, n.kids[i], "inout", "warning", "inout \"" + io + "\" is neither true nor false; read as false");
+                }
+                it.func.params.push(Param(xattr(n.kids[i], "name"), ty, ann, io == "true", n.kids[i].off, n.kids[i].off));
+            }
+            if n.kids[i].tag == "returns" {
+                let ti = xchild(n.kids[i], "type");
+                if ti >= 0 {
+                    it.func.has_ret = true;
+                    it.func.ret = x_type(r, n.kids[i].kids[ti]);
+                }
+            }
+            if n.kids[i].tag == "body" { it.func.body = x_block(r, n.kids[i]); }
+            i = i + 1;
+        }
+        return it;
+    }
+    return it;
+}
+
+fn x_arity_msg(inout e: Expr) -> string {
+    let n: int = e.kids.len();
+    let tag: string = "";
+    let want: int = 0;
+    if e.kind == EX_BIN {
+        tag = "binary";
+        want = 2;
+    }
+    if e.kind == EX_INDEX {
+        tag = "index";
+        want = 2;
+    }
+    if e.kind == EX_TERN {
+        tag = "ternary";
+        want = 3;
+    }
+    if e.kind == EX_UN {
+        tag = "unary";
+        want = 1;
+    }
+    if e.kind == EX_MEMBER {
+        tag = "member";
+        want = 1;
+    }
+    if e.kind == EX_METHOD {
+        tag = "method";
+        want = 1;
+    }
+    if tag == "" || n >= want { return ""; }
+    return "<" + tag + "> needs " + int_to_str(want) + " operand(s), has " + int_to_str(n) + ": add the missing expression element(s)";
+}
+
+fn from_xml(path: string, src: string, inout errs: int, inout warns: int) -> Unit {
+    let r: XRead = XRead(path, src, 0, 0, "", false, 0, 0, 0, false);
+    let roots: vec<XNode> = parse_xnodes(r);
+    let items: vec<Item> = vec_new();
+    let ri = 0;
+    while ri < roots.len() && roots[ri].tag != "yiri" { ri = ri + 1; }
+    if ri < roots.len() {
+        let i = 0;
+        while i < roots[ri].kids.len() {
+            items.push(x_item(r, roots[ri].kids[i]));
+            i = i + 1;
+        }
+    } else {
+        x_diag(r, 0, 0 - 1, "error", "missing <yiri> root element: put the items between <yiri version=\"1.0\"> and </yiri>");
+    }
+    errs = r.errs;
+    warns = warns + r.warns;
+    return Unit("", vec_new(), items, false, vec_new(), 0);
+}
+
+fn x_array_len(t: string) -> int {
+    if t.len() < 3 || t.byte(t.len() - 1) != 93 { return 0; }
+    let i = t.len() - 2;
+    while i > 0 && t.byte(i) != 91 {
+        if !is_digit(t.byte(i)) { return 0; }
+        i = i - 1;
+    }
+    if i <= 0 || i >= t.len() - 2 { return 0; }
+    return parse_int(t.slice(i + 1, t.len() - 1));
+}
+
+fn x_array(inout r: XRead, inout n: XNode) -> Expr {
+    let e = empty_expr();
+    e.kind = EX_ARRAY;
+    e.name = x_type_name(r, n, "type");
+    e.u = x_array_len(e.name);
+    let i = 0;
+    while i < n.kids.len() {
+        if is_expr_tag(n.kids[i].tag) { e.kids.push(x_expr(r, n.kids[i])); }
+        i = i + 1;
+    }
+    return e;
+}

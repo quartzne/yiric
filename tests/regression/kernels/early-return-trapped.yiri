@@ -1,0 +1,46 @@
+resource src: buffer<uint>;
+resource outp: buffer<uint>;
+
+fn trapped(w: uint) -> uint {
+    let y = 0u;
+    let x = 0u;
+    if w > 1u {
+        if src[3] > 3u { return 2u; }
+        x = 3u;
+    } else {
+        if src[1] > 3u {
+            if src[2] > 3u { return 1u; }
+            y = 1u;
+        }
+        return 4u + y;
+    }
+    return x + w;
+}
+
+fn one_section(w: uint) -> uint {
+    switch w {
+        default:
+            if src[4] > w { break; }
+            return 2u;
+    }
+    return 7u;
+}
+
+fn dissolves(w: uint) -> uint {
+    let x = 0u;
+    if w > 2u {
+        if src[6] > 3u { return 1u; }
+        x = 3u;
+    } else {
+        return 4u;
+    }
+    return x + w;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn early_return_trapped(@dispatch_id dtid: uint3) {
+    let i = dtid.x;
+    let m = src[i];
+    outp[i] = trapped(m) + one_section(m) * 100u + dissolves(m) * 1000u;
+}

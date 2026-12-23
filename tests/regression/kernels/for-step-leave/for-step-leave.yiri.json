@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "for_step_leave",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "for_step_leave", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "src", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 1, "name": "outp", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 2, "name": "calls", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

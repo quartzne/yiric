@@ -1,0 +1,24 @@
+struct Particle { id: uint, vel: float3, mass: float }
+
+struct Inner { a: float, v: float2 }
+
+struct Outer { k: uint, inner: Inner, h: hit, tail: float }
+
+resource scene: accel;
+resource parts: buffer<Particle>;
+resource outs: buffer<Outer>;
+resource out_f: buffer<float>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn pad_probe(@dispatch_id d: uint3) {
+    let i = d.x;
+    let p = parts[i];
+    let q = ray_query();
+    q.trace(scene, 0u, 0xFFu, ray_make(p.vel, 0.0, float3(0.0, 0.0, 1.0), 100.0));
+    while q.proceed() {
+    }
+    let h = q.committed_hit();
+    outs[i] = Outer(p.id, Inner(p.mass, p.vel.xy), h, p.mass * 2.0);
+    out_f[i] = parts[i].mass + outs[i].inner.v.y + outs[i].h.t + float(outs[i].h.instance);
+}

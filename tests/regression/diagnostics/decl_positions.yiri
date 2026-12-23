@@ -1,0 +1,17 @@
+struct Query { hits: uint, q: ray_query }
+struct Wide { dirs: float3[4] }
+struct World { gain: float, row: float4x4 }
+
+resource plain: float;
+resource odd: texture2d<float4, r9_bad>;
+resource ids: texture2d<float4, r32_uint>;
+resource vol: texture3d<half>;
+resource trail: buffer<Wide>;
+resource table: constant<Wide>;
+resource pass: push<World>;
+resource second: push<World>;
+resource plain: buffer<uint>;
+const Wide = 1;
+fn t5(ok: uint, t6: uint) { }
+fn pick(qs: ray_query[2]) -> uint { return 1u; }
+fn both() -> float[2] { return float[2](1.0, 2.0); }

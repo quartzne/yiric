@@ -1,0 +1,31 @@
+resource src: buffer<float>;
+resource dst: buffer<float>;
+
+fn sum_tail(a: float[4]) -> float {
+    a[0] = 0.0;
+    return a[1] + a[2] + a[3];
+}
+
+fn scale(inout a: float[4], k: float) {
+    for (let t = 0; t < 4; t++) {
+        a[t] *= k;
+    }
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn local_arrays(@dispatch_id d: uint3) {
+    let i = d.x;
+    let window: float[4];
+    for (let t = 0u; t < 4u; t++) {
+        window[t] = src[i + t];
+    }
+    scale(window, 0.5);
+    let pick = window[i % 4u];
+    let fixed = float[3](1.0, 2.0, 3.0);
+    fixed[1] = pick;
+    let copy = window;
+    copy[0] = 100.0;
+    let last = window[int(i) - 1];
+    dst[i] = sum_tail(window) + window[0] + fixed[0] + fixed[1] + fixed[2] + copy[0] + last;
+}

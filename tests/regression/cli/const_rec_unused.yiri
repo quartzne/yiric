@@ -1,0 +1,41 @@
+resource outi: buffer<int>;
+
+const IDLE = idle(1);
+
+fn idle(x: int) -> int {
+    return x + IDLE;
+}
+
+const SPARE = spare(1);
+
+fn spare(x: int) -> int {
+    return x * SPARE;
+}
+
+fn nobody() -> int {
+    return SPARE;
+}
+
+const K = J * 2;
+const J = twice(3);
+
+fn twice(J: int) -> int {
+    return J + K;
+}
+
+const N = count(4);
+
+fn count(x: int) -> int {
+    let n = 0;
+    for (let N = 0; N < x; N++) {
+        n += N;
+    }
+    return n;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outi[0] = K;
+    outi[1] = N;
+}

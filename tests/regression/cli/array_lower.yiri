@@ -1,0 +1,15 @@
+const W = float[5](0.0625, 0.25, 0.375, 0.25, 0.0625);
+
+resource src: buffer<float>;
+resource dst: buffer<float>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn lower(@dispatch_id d: uint3) {
+    let i = d.x;
+    let acc: float[5];
+    for (let k = 0; k < 5; k++) {
+        acc[k] = src[i + uint(k)] * W[k];
+    }
+    dst[i] = acc[i % 5u] + acc[0];
+}

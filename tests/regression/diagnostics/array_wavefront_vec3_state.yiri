@@ -1,0 +1,27 @@
+resource scene: accel;
+resource radiance: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits", sort: "none")
+fn trace_dirs(@dispatch_id d: uint3) {
+    let dirs: float3[4];
+    let pos = float3(0.0, 0.0, 0.0);
+    let dir = float3(0.0, 1.0, 0.0);
+    for (let bounce = 0; bounce < 4; bounce += 1) {
+        let r = ray_make(pos, 0.001, dir, 1000.0);
+        let q = ray_query();
+        q.trace(scene, flags: 0u, mask: 0xFFu, r);
+        while q.proceed() {
+            q.commit_candidate();
+        }
+        if !q.committed() {
+            break;
+        } else {
+            let h = q.committed_hit();
+            dirs[bounce] = dir;
+            pos = pos + dir * h.t;
+        }
+    }
+    radiance[d.x] = float4(dirs[0] + dirs[3], 1.0);
+}

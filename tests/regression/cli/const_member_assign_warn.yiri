@@ -1,0 +1,17 @@
+resource out_f: buffer<float>;
+
+fn bump(inout x: float) {
+    x = x + 1.0;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    const c = float3(0.0, 0.0, 0.0);
+    c.x = 1.0;
+    bump(c.y);
+    let v = float3(0.0, 0.0, 0.0);
+    v.x = 2.0;
+    bump(v.y);
+    out_f[d.x] = c.x + c.y + v.x + v.y;
+}

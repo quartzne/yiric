@@ -1,0 +1,23 @@
+resource src: texture2d<float4>;
+resource dst: rwtexture2d<float4>;
+
+const B3 = float[5](0.0625, 0.25, 0.375, 0.25, 0.0625);
+
+@kernel
+@numthreads(8, 8, 1)
+fn blur_x(@dispatch_id d: uint3) {
+    let size = src.size();
+    if d.x >= size.x || d.y >= size.y { return; }
+    let p = int2(d.xy);
+    let last = int(size.x) - 1;
+    let taps: float4[5];
+    for (let k = 0; k < 5; k++) {
+        taps[k] = src.load(int2(clamp(p.x + k - 2, 0, last), p.y));
+    }
+    let sum = float4(0.0, 0.0, 0.0, 0.0);
+    for (let k = 0; k < 5; k++) {
+        sum += taps[k] * B3[k];
+    }
+    let center = taps[2];
+    dst[d.xy] = float4(sum.xyz, center[d.x % 4u]);
+}

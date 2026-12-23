@@ -1,0 +1,196 @@
+<yiri version="1.0">
+  <resource name="counts">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="for_step_ops">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="add_n">
+        <lit kind="uint" value="0" />
+      </let>
+      <for>
+        <init>
+          <let name="a">
+            <lit kind="uint" value="1" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="a" />
+            <lit kind="uint" value="5" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="a" />
+            </target>
+            <value>
+              <lit kind="uint" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="add">
+            <target>
+              <ident name="add_n" />
+            </target>
+            <value>
+              <lit kind="uint" value="1" />
+            </value>
+          </assign>
+        </body>
+      </for>
+      <let name="sub_n">
+        <lit kind="uint" value="0" />
+      </let>
+      <for>
+        <init>
+          <let name="s">
+            <lit kind="uint" value="16" />
+          </let>
+        </init>
+        <cond>
+          <binary op="gt">
+            <ident name="s" />
+            <lit kind="uint" value="0" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="sub">
+            <target>
+              <ident name="s" />
+            </target>
+            <value>
+              <lit kind="uint" value="4" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="add">
+            <target>
+              <ident name="sub_n" />
+            </target>
+            <value>
+              <lit kind="uint" value="1" />
+            </value>
+          </assign>
+        </body>
+      </for>
+      <let name="mul_n">
+        <lit kind="uint" value="0" />
+      </let>
+      <for>
+        <init>
+          <let name="m">
+            <lit kind="uint" value="1" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="m" />
+            <lit kind="uint" value="64" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="mul">
+            <target>
+              <ident name="m" />
+            </target>
+            <value>
+              <lit kind="uint" value="2" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="add">
+            <target>
+              <ident name="mul_n" />
+            </target>
+            <value>
+              <lit kind="uint" value="1" />
+            </value>
+          </assign>
+        </body>
+      </for>
+      <let name="div_n">
+        <lit kind="uint" value="0" />
+      </let>
+      <for>
+        <init>
+          <let name="d">
+            <lit kind="uint" value="64" />
+          </let>
+        </init>
+        <cond>
+          <binary op="gt">
+            <ident name="d" />
+            <lit kind="uint" value="0" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="div">
+            <target>
+              <ident name="d" />
+            </target>
+            <value>
+              <lit kind="uint" value="4" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="add">
+            <target>
+              <ident name="div_n" />
+            </target>
+            <value>
+              <lit kind="uint" value="1" />
+            </value>
+          </assign>
+        </body>
+      </for>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="counts" />
+            <member name="x">
+              <ident name="dtid" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <binary op="add">
+                <ident name="add_n" />
+                <binary op="mul">
+                  <ident name="sub_n" />
+                  <lit kind="uint" value="10" />
+                </binary>
+              </binary>
+              <binary op="mul">
+                <ident name="mul_n" />
+                <lit kind="uint" value="100" />
+              </binary>
+            </binary>
+            <binary op="mul">
+              <ident name="div_n" />
+              <lit kind="uint" value="1000" />
+            </binary>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

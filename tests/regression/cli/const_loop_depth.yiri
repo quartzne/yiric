@@ -1,0 +1,19 @@
+resource outi: buffer<int>;
+resource src: buffer<int>;
+
+const D1 = D2; const D2 = D3; const D3 = D4; const D4 = D5; const D5 = D6;
+const D6 = D7; const D7 = D8; const D8 = D9; const D9 = D10; const D10 = X;
+const X = E1;
+const E1 = E2; const E2 = E3; const E3 = E4; const E4 = E5; const E5 = E6;
+const E6 = E7; const E7 = E8; const E8 = E9; const E9 = EFFECT;
+const EFFECT = src[0] > 1 && src[1] > 1;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let n = 0;
+    while D1 && X && n < 3 {
+        n += 1;
+    }
+    outi[d.x] = n;
+}

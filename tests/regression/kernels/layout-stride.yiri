@@ -1,0 +1,27 @@
+struct Inner {
+    x: float,
+    y: float,
+}
+
+struct Outer {
+    a: float,
+    m3: float3x3,
+    b: float,
+    m4: float4x4,
+    inner: Inner,
+    c: float,
+}
+
+resource cb: constant<Outer>;
+resource elems: buffer<Outer>;
+resource v3: buffer<float3>;
+resource plain: buffer<uint>;
+resource out_buf: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn layout_probe(@dispatch_id dtid: uint3) {
+    let i = dtid.x;
+    let s = elems[i].a + cb.a + cb.inner.y + v3[i].z + float(plain[i]);
+    out_buf[i] = float4(s, 0.0, 0.0, 1.0);
+}

@@ -1,0 +1,9 @@
+fn lib_even(n: int) -> int {
+    if n == 0 { return 1; }
+    return lib_odd(n - 1);
+}
+
+fn lib_odd(n: int) -> int {
+    if n == 0 { return 0; }
+    return again(n - 1);
+}

@@ -1,0 +1,7 @@
+resource layers: texture2d<float4>[2];
+resource result: buffer<float>;
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    result[d.x] = 0.0;
+}

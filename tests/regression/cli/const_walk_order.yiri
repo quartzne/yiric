@@ -1,0 +1,31 @@
+resource outi: buffer<int>;
+
+const C = D + p(1);
+const D = E + q(1);
+const E = C + r(1);
+
+fn f(x: int) -> int {
+    return x + C;
+}
+
+fn back(x: int) -> int {
+    return f(x);
+}
+
+fn p(x: int) -> int {
+    return back(x);
+}
+
+fn q(x: int) -> int {
+    return back(x);
+}
+
+fn r(x: int) -> int {
+    return back(x);
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outi[d.x] = 1;
+}

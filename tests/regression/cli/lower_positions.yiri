@@ -1,0 +1,42 @@
+struct Cam { eye: float3, fov: float }
+struct Tone { gain: float, id: uint }
+
+resource cam: constant<Cam>;
+resource tex: texture2d<float4>;
+resource smp: sampler;
+resource img: rwtexture2d<float4>;
+resource pts: buffer<float4>;
+resource hits: buffer<uint>;
+resource scene: accel;
+
+const LIMIT: float = float3(1.0, 2.0, 3.0);
+
+fn reset(inout v: float) {
+    v = 0.0;
+}
+
+@kernel
+@numthreads(8, 8, 1)
+fn k(@dispatch_id id: uint3) {
+    let a = pts[id.x].xyz;
+    let b = pts[id.y].xyz;
+    if a == b { hits[0u] = 1u; }
+    if a { hits[1u] = 1u; }
+    let wide = float3(a.xy);
+    let sum = a.xy + b;
+    let pick = id.x > 0u ? 1.0 : b;
+    let turn = dot(1.0, 2.0);
+    let copy = pts;
+    let whole = cam;
+    cam.fov = 1.0;
+    reset(cam.fov);
+    pts[id] = float4(1.0);
+    img[id] = float4(1.0);
+    let texel = tex.sample(smp, a);
+    let tone = Tone(1.0);
+    let q = ray_query();
+    q.trace(scene, 0u, 255u, a);
+    let again = q;
+    hits[2u] = uint(LIMIT);
+    hits[3u] = uint(wide.x + sum.x + pick + turn + copy[0u].x + whole.fov + texel.x + tone.gain);
+}

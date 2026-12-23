@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "padded_arrays",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "padded_arrays", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "slabs", "kind": "buffer", "stride": 192, "generated": false },
+        { "slot": 1, "name": "result", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

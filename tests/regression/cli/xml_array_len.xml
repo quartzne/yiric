@@ -1,0 +1,23 @@
+<yiri version="1.0">
+  <resource name="b"><type name="buffer"><type name="float" /></type></resource>
+  <const name="W">
+    <type name="float[0]" />
+    <array type="float[0]" />
+  </const>
+  <struct name="Tap"><field name="w"><type name="float[4294967300]" /></field></struct>
+  <fn name="first">
+    <param name="v" inout="true"><type name="float2[99999999999999999999]" /></param>
+    <returns><type name="float" /></returns>
+    <body><return><member name="x"><index><ident name="v" /><lit kind="int" value="0" /></index></member></return></body>
+  </fn>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads"><arg kind="int" value="1" /><arg kind="int" value="1" /><arg kind="int" value="1" /></annotation>
+    <param name="d" inout="false"><annotation name="dispatch_id" /><type name="uint3" /></param>
+    <body>
+      <let name="a"><type name="float[]" /></let>
+      <let name="c"><array type="float[n]"><lit kind="float" value="1.0" /></array></let>
+      <assign op="assign"><target><index><ident name="b" /><lit kind="uint" value="0" /></index></target><value><index><ident name="a" /><lit kind="int" value="0" /></index></value></assign>
+    </body>
+  </fn>
+</yiri>

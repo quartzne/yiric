@@ -1,0 +1,50 @@
+resource src: buffer<uint>;
+resource outp: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn do_while(@dispatch_id dtid: uint3) {
+    let i = dtid.x;
+    let n = 0u;
+    let s = 0u;
+    do {
+        n += 1u;
+        if n % 3u == 0u { continue; }
+        if src[n] == i { break; }
+        s += n;
+    } while n < 10u;
+    let once = 0u;
+    do {
+        once += 1u;
+    } while once > 5u;
+    let f = 0u;
+    do {
+        f = src[i] + 1u;
+        if f > 100u { break; }
+    } while false;
+    let a = 0u;
+    let b = 0u;
+    do {
+        let c = 0u;
+        do {
+            c += 1u;
+            if c == 2u { continue; }
+            b += c;
+        } while c < 4u;
+        a += 1u;
+    } while a < 3u;
+    let t = 0u;
+    let v = 0u;
+    do {
+        t += 1u;
+        switch t % 3u {
+            case 0u:
+                continue;
+            default:
+                v += t;
+                break;
+        }
+        v += 100u;
+    } while t < 7u;
+    outp[i] = s + n * 100u + once * 10000u + f * 100000u + (a + b) * 10000000u + v * 3u;
+}

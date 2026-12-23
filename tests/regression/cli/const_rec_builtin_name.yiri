@@ -1,0 +1,13 @@
+resource out_f: buffer<float>;
+
+const LOOP = abs(1.0);
+const HELD = max(1.0, 2.0);
+
+fn abs(x: float) -> float { return x + LOOP; }
+fn max(a: float, b: float, c: float) -> float { return a + b + c + HELD; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    out_f[id.x] = abs(2.0) + max(1.0, 2.0, 3.0);
+}

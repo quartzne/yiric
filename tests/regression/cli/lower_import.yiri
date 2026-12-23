@@ -1,0 +1,12 @@
+import lowerlib;
+
+resource pts: buffer<float4>;
+resource hits: buffer<uint>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) {
+    let same = lower_lib_same(pts[0u].xyz, pts[1u].xyz);
+    hits[id.x] = same ? 1u : 0u;
+    hits[pts[1u].xy] = uint(lower_lib_gain(pts[2u].x));
+}

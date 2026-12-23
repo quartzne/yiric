@@ -1,0 +1,8 @@
+resource out_buf: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn store_scalar(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    out_buf[idx] = 0.5;
+}

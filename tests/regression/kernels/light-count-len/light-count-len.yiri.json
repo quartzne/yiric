@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "light_count",
+      "schedule": "wavefront",
+      "numthreads": [64, 1, 1],
+      "fused": true,
+      "queue": "hits",
+      "sort": "none",
+      "bounces": 3,
+      "stages": [
+        { "entry": "light_count_init", "dispatch": "rays", "per_bounce": false },
+        { "entry": "light_count_bounce", "dispatch": "rays", "per_bounce": true },
+        { "entry": "light_count_resolve", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "origins", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "radiance", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 3, "name": "lights", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 4, "name": "irradiance", "kind": "texture3d", "generated": false },
+        { "slot": 5, "name": "samp", "kind": "sampler", "generated": false },
+        { "slot": 6, "name": "yiri_light_count_state", "kind": "buffer", "generated": true, "stride": 64, "domain": "rays" }
+      ]
+    }
+  ]
+}

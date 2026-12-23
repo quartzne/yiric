@@ -1,0 +1,36 @@
+<yiri version="1.0">
+  <resource name="out_u">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="fill">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="65536" />
+      <arg kind="int" value="65536" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out_u" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <member name="y">
+            <ident name="d" />
+          </member>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

@@ -1,0 +1,1300 @@
+<yiri version="1.0">
+  <resource name="outi">
+    <type name="buffer">
+      <type name="int" />
+    </type>
+  </resource>
+  <resource name="src">
+    <type name="buffer">
+      <type name="int" />
+    </type>
+  </resource>
+  <const name="C0">
+    <binary op="add">
+      <ident name="C1" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C1">
+    <binary op="add">
+      <ident name="C2" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C2">
+    <binary op="add">
+      <ident name="C3" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C3">
+    <binary op="add">
+      <ident name="C4" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C4">
+    <binary op="add">
+      <ident name="C5" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C5">
+    <binary op="add">
+      <ident name="C6" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C6">
+    <binary op="add">
+      <ident name="C7" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C7">
+    <binary op="add">
+      <ident name="C8" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C8">
+    <binary op="add">
+      <ident name="C9" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C9">
+    <binary op="add">
+      <ident name="C10" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C10">
+    <binary op="add">
+      <ident name="C11" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C11">
+    <binary op="add">
+      <ident name="C12" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C12">
+    <binary op="add">
+      <ident name="C13" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C13">
+    <binary op="add">
+      <ident name="C14" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C14">
+    <binary op="add">
+      <ident name="C15" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C15">
+    <binary op="add">
+      <ident name="C16" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C16">
+    <binary op="add">
+      <ident name="C17" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C17">
+    <binary op="add">
+      <ident name="C18" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C18">
+    <binary op="add">
+      <ident name="C19" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C19">
+    <binary op="add">
+      <ident name="C20" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C20">
+    <binary op="add">
+      <ident name="C21" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C21">
+    <binary op="add">
+      <ident name="C22" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C22">
+    <binary op="add">
+      <ident name="C23" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="C23">
+    <lit kind="int" value="1" />
+  </const>
+  <const name="W0">
+    <lit kind="int" value="1" />
+  </const>
+  <const name="W1">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W0" />
+        <ident name="W0" />
+      </binary>
+      <ident name="W0" />
+    </binary>
+  </const>
+  <const name="W2">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W1" />
+        <ident name="W1" />
+      </binary>
+      <ident name="W1" />
+    </binary>
+  </const>
+  <const name="W3">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W2" />
+        <ident name="W2" />
+      </binary>
+      <ident name="W2" />
+    </binary>
+  </const>
+  <const name="W4">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W3" />
+        <ident name="W3" />
+      </binary>
+      <ident name="W3" />
+    </binary>
+  </const>
+  <const name="W5">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W4" />
+        <ident name="W4" />
+      </binary>
+      <ident name="W4" />
+    </binary>
+  </const>
+  <const name="W6">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W5" />
+        <ident name="W5" />
+      </binary>
+      <ident name="W5" />
+    </binary>
+  </const>
+  <const name="W7">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W6" />
+        <ident name="W6" />
+      </binary>
+      <ident name="W6" />
+    </binary>
+  </const>
+  <const name="W8">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W7" />
+        <ident name="W7" />
+      </binary>
+      <ident name="W7" />
+    </binary>
+  </const>
+  <const name="W9">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W8" />
+        <ident name="W8" />
+      </binary>
+      <ident name="W8" />
+    </binary>
+  </const>
+  <const name="W10">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W9" />
+        <ident name="W9" />
+      </binary>
+      <ident name="W9" />
+    </binary>
+  </const>
+  <const name="W11">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W10" />
+        <ident name="W10" />
+      </binary>
+      <ident name="W10" />
+    </binary>
+  </const>
+  <const name="W12">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W11" />
+        <ident name="W11" />
+      </binary>
+      <ident name="W11" />
+    </binary>
+  </const>
+  <const name="W13">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W12" />
+        <ident name="W12" />
+      </binary>
+      <ident name="W12" />
+    </binary>
+  </const>
+  <const name="W14">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W13" />
+        <ident name="W13" />
+      </binary>
+      <ident name="W13" />
+    </binary>
+  </const>
+  <const name="W15">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W14" />
+        <ident name="W14" />
+      </binary>
+      <ident name="W14" />
+    </binary>
+  </const>
+  <const name="W16">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W15" />
+        <ident name="W15" />
+      </binary>
+      <ident name="W15" />
+    </binary>
+  </const>
+  <const name="W17">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W16" />
+        <ident name="W16" />
+      </binary>
+      <ident name="W16" />
+    </binary>
+  </const>
+  <const name="W18">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W17" />
+        <ident name="W17" />
+      </binary>
+      <ident name="W17" />
+    </binary>
+  </const>
+  <const name="W19">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W18" />
+        <ident name="W18" />
+      </binary>
+      <ident name="W18" />
+    </binary>
+  </const>
+  <const name="W20">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W19" />
+        <ident name="W19" />
+      </binary>
+      <ident name="W19" />
+    </binary>
+  </const>
+  <const name="W21">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W20" />
+        <ident name="W20" />
+      </binary>
+      <ident name="W20" />
+    </binary>
+  </const>
+  <const name="W22">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W21" />
+        <ident name="W21" />
+      </binary>
+      <ident name="W21" />
+    </binary>
+  </const>
+  <const name="W23">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W22" />
+        <ident name="W22" />
+      </binary>
+      <ident name="W22" />
+    </binary>
+  </const>
+  <const name="W24">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W23" />
+        <ident name="W23" />
+      </binary>
+      <ident name="W23" />
+    </binary>
+  </const>
+  <const name="W25">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W24" />
+        <ident name="W24" />
+      </binary>
+      <ident name="W24" />
+    </binary>
+  </const>
+  <const name="W26">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W25" />
+        <ident name="W25" />
+      </binary>
+      <ident name="W25" />
+    </binary>
+  </const>
+  <const name="W27">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W26" />
+        <ident name="W26" />
+      </binary>
+      <ident name="W26" />
+    </binary>
+  </const>
+  <const name="W28">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W27" />
+        <ident name="W27" />
+      </binary>
+      <ident name="W27" />
+    </binary>
+  </const>
+  <const name="W29">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W28" />
+        <ident name="W28" />
+      </binary>
+      <ident name="W28" />
+    </binary>
+  </const>
+  <const name="W30">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W29" />
+        <ident name="W29" />
+      </binary>
+      <ident name="W29" />
+    </binary>
+  </const>
+  <const name="W31">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W30" />
+        <ident name="W30" />
+      </binary>
+      <ident name="W30" />
+    </binary>
+  </const>
+  <const name="W32">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W31" />
+        <ident name="W31" />
+      </binary>
+      <ident name="W31" />
+    </binary>
+  </const>
+  <const name="W33">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W32" />
+        <ident name="W32" />
+      </binary>
+      <ident name="W32" />
+    </binary>
+  </const>
+  <const name="W34">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W33" />
+        <ident name="W33" />
+      </binary>
+      <ident name="W33" />
+    </binary>
+  </const>
+  <const name="W35">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W34" />
+        <ident name="W34" />
+      </binary>
+      <ident name="W34" />
+    </binary>
+  </const>
+  <const name="W36">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W35" />
+        <ident name="W35" />
+      </binary>
+      <ident name="W35" />
+    </binary>
+  </const>
+  <const name="W37">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W36" />
+        <ident name="W36" />
+      </binary>
+      <ident name="W36" />
+    </binary>
+  </const>
+  <const name="W38">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W37" />
+        <ident name="W37" />
+      </binary>
+      <ident name="W37" />
+    </binary>
+  </const>
+  <const name="W39">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W38" />
+        <ident name="W38" />
+      </binary>
+      <ident name="W38" />
+    </binary>
+  </const>
+  <const name="W40">
+    <binary op="add">
+      <binary op="sub">
+        <ident name="W39" />
+        <ident name="W39" />
+      </binary>
+      <ident name="W39" />
+    </binary>
+  </const>
+  <const name="R0">
+    <index>
+      <ident name="src" />
+      <lit kind="int" value="0" />
+    </index>
+  </const>
+  <const name="R1">
+    <binary op="add">
+      <ident name="R0" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R2">
+    <binary op="add">
+      <ident name="R1" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R3">
+    <binary op="add">
+      <ident name="R2" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R4">
+    <binary op="add">
+      <ident name="R3" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R5">
+    <binary op="add">
+      <ident name="R4" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R6">
+    <binary op="add">
+      <ident name="R5" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R7">
+    <binary op="add">
+      <ident name="R6" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R8">
+    <binary op="add">
+      <ident name="R7" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R9">
+    <binary op="add">
+      <ident name="R8" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R10">
+    <binary op="add">
+      <ident name="R9" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R11">
+    <binary op="add">
+      <ident name="R10" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R12">
+    <binary op="add">
+      <ident name="R11" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R13">
+    <binary op="add">
+      <ident name="R12" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R14">
+    <binary op="add">
+      <ident name="R13" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R15">
+    <binary op="add">
+      <ident name="R14" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R16">
+    <binary op="add">
+      <ident name="R15" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R17">
+    <binary op="add">
+      <ident name="R16" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R18">
+    <binary op="add">
+      <ident name="R17" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R19">
+    <binary op="add">
+      <ident name="R18" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="R20">
+    <binary op="add">
+      <ident name="R19" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="F0">
+    <lit kind="int" value="1" />
+  </const>
+  <const name="F1">
+    <call callee="two">
+      <arg>
+        <ident name="F0" />
+      </arg>
+    </call>
+  </const>
+  <const name="F2">
+    <call callee="two">
+      <arg>
+        <ident name="F1" />
+      </arg>
+    </call>
+  </const>
+  <const name="F3">
+    <call callee="two">
+      <arg>
+        <ident name="F2" />
+      </arg>
+    </call>
+  </const>
+  <const name="F4">
+    <call callee="two">
+      <arg>
+        <ident name="F3" />
+      </arg>
+    </call>
+  </const>
+  <const name="F5">
+    <call callee="two">
+      <arg>
+        <ident name="F4" />
+      </arg>
+    </call>
+  </const>
+  <const name="F6">
+    <call callee="two">
+      <arg>
+        <ident name="F5" />
+      </arg>
+    </call>
+  </const>
+  <const name="F7">
+    <call callee="two">
+      <arg>
+        <ident name="F6" />
+      </arg>
+    </call>
+  </const>
+  <const name="F8">
+    <call callee="two">
+      <arg>
+        <ident name="F7" />
+      </arg>
+    </call>
+  </const>
+  <const name="F9">
+    <call callee="two">
+      <arg>
+        <ident name="F8" />
+      </arg>
+    </call>
+  </const>
+  <const name="F10">
+    <call callee="two">
+      <arg>
+        <ident name="F9" />
+      </arg>
+    </call>
+  </const>
+  <const name="F11">
+    <call callee="two">
+      <arg>
+        <ident name="F10" />
+      </arg>
+    </call>
+  </const>
+  <const name="F12">
+    <call callee="two">
+      <arg>
+        <ident name="F11" />
+      </arg>
+    </call>
+  </const>
+  <const name="F13">
+    <call callee="two">
+      <arg>
+        <ident name="F12" />
+      </arg>
+    </call>
+  </const>
+  <const name="F14">
+    <call callee="two">
+      <arg>
+        <ident name="F13" />
+      </arg>
+    </call>
+  </const>
+  <const name="F15">
+    <call callee="two">
+      <arg>
+        <ident name="F14" />
+      </arg>
+    </call>
+  </const>
+  <const name="F16">
+    <call callee="two">
+      <arg>
+        <ident name="F15" />
+      </arg>
+    </call>
+  </const>
+  <const name="F17">
+    <call callee="two">
+      <arg>
+        <ident name="F16" />
+      </arg>
+    </call>
+  </const>
+  <const name="F18">
+    <call callee="two">
+      <arg>
+        <ident name="F17" />
+      </arg>
+    </call>
+  </const>
+  <const name="F19">
+    <call callee="two">
+      <arg>
+        <ident name="F18" />
+      </arg>
+    </call>
+  </const>
+  <const name="F20">
+    <call callee="two">
+      <arg>
+        <ident name="F19" />
+      </arg>
+    </call>
+  </const>
+  <const name="S0">
+    <binary op="and">
+      <binary op="gt">
+        <index>
+          <ident name="src" />
+          <lit kind="int" value="0" />
+        </index>
+        <lit kind="int" value="1" />
+      </binary>
+      <binary op="gt">
+        <index>
+          <ident name="src" />
+          <lit kind="int" value="1" />
+        </index>
+        <lit kind="int" value="1" />
+      </binary>
+    </binary>
+  </const>
+  <const name="S1">
+    <ident name="S0" />
+  </const>
+  <const name="S2">
+    <ident name="S1" />
+  </const>
+  <const name="S3">
+    <ident name="S2" />
+  </const>
+  <const name="S4">
+    <ident name="S3" />
+  </const>
+  <const name="S5">
+    <ident name="S4" />
+  </const>
+  <const name="S6">
+    <ident name="S5" />
+  </const>
+  <const name="S7">
+    <ident name="S6" />
+  </const>
+  <const name="S8">
+    <ident name="S7" />
+  </const>
+  <const name="S9">
+    <ident name="S8" />
+  </const>
+  <const name="S10">
+    <ident name="S9" />
+  </const>
+  <const name="S11">
+    <ident name="S10" />
+  </const>
+  <const name="S12">
+    <ident name="S11" />
+  </const>
+  <const name="S13">
+    <ident name="S12" />
+  </const>
+  <const name="S14">
+    <ident name="S13" />
+  </const>
+  <const name="S15">
+    <ident name="S14" />
+  </const>
+  <const name="S16">
+    <ident name="S15" />
+  </const>
+  <const name="S17">
+    <ident name="S16" />
+  </const>
+  <const name="S18">
+    <ident name="S17" />
+  </const>
+  <const name="S19">
+    <ident name="S18" />
+  </const>
+  <const name="S20">
+    <ident name="S19" />
+  </const>
+  <const name="L0">
+    <lit kind="int" value="7" />
+  </const>
+  <const name="L1">
+    <ident name="L0" />
+  </const>
+  <const name="L2">
+    <ident name="L1" />
+  </const>
+  <const name="L3">
+    <ident name="L2" />
+  </const>
+  <const name="L4">
+    <ident name="L3" />
+  </const>
+  <const name="L5">
+    <ident name="L4" />
+  </const>
+  <const name="L6">
+    <ident name="L5" />
+  </const>
+  <const name="L7">
+    <ident name="L6" />
+  </const>
+  <const name="L8">
+    <ident name="L7" />
+  </const>
+  <const name="L9">
+    <ident name="L8" />
+  </const>
+  <const name="L10">
+    <ident name="L9" />
+  </const>
+  <const name="L11">
+    <ident name="L10" />
+  </const>
+  <const name="L12">
+    <ident name="L11" />
+  </const>
+  <const name="L13">
+    <ident name="L12" />
+  </const>
+  <const name="L14">
+    <ident name="L13" />
+  </const>
+  <const name="L15">
+    <ident name="L14" />
+  </const>
+  <const name="L16">
+    <ident name="L15" />
+  </const>
+  <const name="L17">
+    <ident name="L16" />
+  </const>
+  <const name="L18">
+    <ident name="L17" />
+  </const>
+  <const name="L19">
+    <ident name="L18" />
+  </const>
+  <const name="L20">
+    <ident name="L19" />
+  </const>
+  <const name="L21">
+    <ident name="L20" />
+  </const>
+  <const name="L22">
+    <ident name="L21" />
+  </const>
+  <const name="L23">
+    <ident name="L22" />
+  </const>
+  <const name="L24">
+    <ident name="L23" />
+  </const>
+  <const name="L25">
+    <ident name="L24" />
+  </const>
+  <const name="L26">
+    <ident name="L25" />
+  </const>
+  <const name="L27">
+    <ident name="L26" />
+  </const>
+  <const name="L28">
+    <ident name="L27" />
+  </const>
+  <const name="L29">
+    <ident name="L28" />
+  </const>
+  <const name="L30">
+    <ident name="L29" />
+  </const>
+  <const name="L31">
+    <ident name="L30" />
+  </const>
+  <const name="L32">
+    <ident name="L31" />
+  </const>
+  <const name="L33">
+    <ident name="L32" />
+  </const>
+  <const name="L34">
+    <ident name="L33" />
+  </const>
+  <const name="L35">
+    <ident name="L34" />
+  </const>
+  <const name="L36">
+    <ident name="L35" />
+  </const>
+  <const name="L37">
+    <ident name="L36" />
+  </const>
+  <const name="L38">
+    <ident name="L37" />
+  </const>
+  <const name="L39">
+    <ident name="L38" />
+  </const>
+  <const name="L40">
+    <ident name="L39" />
+  </const>
+  <const name="Z0">
+    <binary op="add">
+      <ident name="Z1" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z1">
+    <binary op="add">
+      <ident name="Z2" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z2">
+    <binary op="add">
+      <ident name="Z3" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z3">
+    <binary op="add">
+      <ident name="Z4" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z4">
+    <binary op="add">
+      <ident name="Z5" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z5">
+    <binary op="add">
+      <ident name="Z6" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z6">
+    <binary op="add">
+      <ident name="Z7" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z7">
+    <binary op="add">
+      <ident name="Z8" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z8">
+    <binary op="add">
+      <ident name="Z9" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z9">
+    <binary op="add">
+      <ident name="Z10" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z10">
+    <binary op="add">
+      <ident name="Z11" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z11">
+    <binary op="add">
+      <ident name="Z12" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z12">
+    <binary op="add">
+      <ident name="Z13" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z13">
+    <binary op="add">
+      <ident name="Z14" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z14">
+    <binary op="add">
+      <ident name="Z15" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z15">
+    <binary op="add">
+      <ident name="Z16" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z16">
+    <binary op="add">
+      <ident name="Z17" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z17">
+    <binary op="add">
+      <ident name="Z18" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z18">
+    <binary op="add">
+      <ident name="Z19" />
+      <lit kind="int" value="1" />
+    </binary>
+  </const>
+  <const name="Z19">
+    <ident name="Z0" />
+  </const>
+  <const name="IDLE">
+    <ident name="OTHER" />
+  </const>
+  <const name="OTHER">
+    <ident name="IDLE" />
+  </const>
+  <fn name="two">
+    <param name="x" inout="false">
+      <type name="int" />
+    </param>
+    <returns>
+      <type name="int" />
+    </returns>
+    <body>
+      <return>
+        <binary op="add">
+          <ident name="x" />
+          <lit kind="int" value="2" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <ident name="C0" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <ident name="W40" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="2" />
+          </index>
+        </target>
+        <value>
+          <ident name="R20" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="src" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <lit kind="int" value="5" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="3" />
+          </index>
+        </target>
+        <value>
+          <ident name="R20" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="4" />
+          </index>
+        </target>
+        <value>
+          <ident name="F20" />
+        </value>
+      </assign>
+      <let name="n">
+        <lit kind="int" value="0" />
+      </let>
+      <while>
+        <cond>
+          <binary op="and">
+            <ident name="S20" />
+            <binary op="lt">
+              <ident name="n" />
+              <lit kind="int" value="3" />
+            </binary>
+          </binary>
+        </cond>
+        <body>
+          <assign op="add">
+            <target>
+              <ident name="n" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </body>
+      </while>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="5" />
+          </index>
+        </target>
+        <value>
+          <ident name="n" />
+        </value>
+      </assign>
+      <switch>
+        <selector>
+          <member name="x">
+            <ident name="d" />
+          </member>
+        </selector>
+        <case>
+          <label>
+            <ident name="L40" />
+          </label>
+          <body>
+            <assign op="assign">
+              <target>
+                <index>
+                  <ident name="outi" />
+                  <lit kind="int" value="6" />
+                </index>
+              </target>
+              <value>
+                <ident name="C5" />
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+        <case>
+          <default />
+          <body>
+            <assign op="assign">
+              <target>
+                <index>
+                  <ident name="outi" />
+                  <lit kind="int" value="6" />
+                </index>
+              </target>
+              <value>
+                <binary op="add">
+                  <ident name="C1" />
+                  <ident name="C2" />
+                </binary>
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+      </switch>
+      <let name="Z19">
+        <lit kind="int" value="100" />
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outi" />
+            <lit kind="int" value="7" />
+          </index>
+        </target>
+        <value>
+          <ident name="Z0" />
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

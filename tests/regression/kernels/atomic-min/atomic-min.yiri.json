@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "resolve",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "resolve", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "winner", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 1, "name": "counter", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 2, "name": "result", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

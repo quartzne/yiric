@@ -1,0 +1,3 @@
+fn host_lib_value(x: int) -> int {
+    return x + host_missing_n4;
+}

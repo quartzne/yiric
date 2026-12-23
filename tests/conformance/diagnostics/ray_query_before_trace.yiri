@@ -1,0 +1,8 @@
+resource scene: accel;
+resource out_buf: buffer<uint>;
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let q = ray_query();
+    out_buf[d.x] = q.committed() ? 1u : 0u;
+}

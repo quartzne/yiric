@@ -1,0 +1,29 @@
+resource counts: buffer<uint>;
+resource out_u: buffer<uint>;
+
+@kernel
+@numthreads(8, 1, 1)
+fn loop_bound(@dispatch_id dtid: uint3) {
+    let lit = 0u;
+    for (let i = 0u; i < 4u; i += 1u) {
+        lit += 1u;
+    }
+
+    let n = counts[dtid.x] % 3u + 1u;
+    let named = 0u;
+    for (let j = 0u; j < n; j += 1u) {
+        named += 1u;
+    }
+
+    let memb = 0u;
+    for (let k = 0u; k < dtid.y + 2u; k += 1u) {
+        memb += 1u;
+    }
+
+    let lhs = 0u;
+    for (let m = 0u; m + 1u < 5u; m += 1u) {
+        lhs += 1u;
+    }
+
+    out_u[dtid.x] = lit + named * 10u + memb * 100u + lhs * 1000u;
+}

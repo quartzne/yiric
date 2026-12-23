@@ -1,0 +1,46 @@
+resource src: buffer<uint>;
+resource outp: buffer<uint>;
+
+fn outer_switch(w: uint, v: uint) -> uint {
+    let x = 0u;
+    switch w {
+        case 0u:
+            switch v {
+                case 0u:
+                    return 4u;
+                case 1u:
+                    break;
+            }
+            return 6u;
+        default:
+            if src[3] > 3u { return 2u; }
+            x = 3u;
+            break;
+    }
+    return x + w;
+}
+
+fn outer_if(w: uint, v: uint) -> uint {
+    let x = 0u;
+    if w > 1u {
+        if src[5] > 3u { return 1u; }
+        x = 5u;
+    } else {
+        switch v {
+            case 0u:
+                return 7u;
+            case 1u:
+                break;
+        }
+        return 8u;
+    }
+    return x + w;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn switch_return_outer(@dispatch_id dtid: uint3) {
+    let i = dtid.x;
+    let m = src[i];
+    outp[i] = outer_switch(m, i % 3u) + outer_if(m, i % 3u) * 100u;
+}

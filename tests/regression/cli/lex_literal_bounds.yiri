@@ -1,0 +1,9 @@
+resource out_i: buffer<int>;
+resource out_f: buffer<float>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_i[d.x] = 9223372036854775807 + 00000000000000000000001;
+    out_f[d.x] = 1.0e308 + 4.9e-324 + 1e-310 + 0.0e999 + 1e0000000000000000000001 + 0.00001e-318 + 1.7976931348623157e308;
+}

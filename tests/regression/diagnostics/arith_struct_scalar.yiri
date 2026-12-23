@@ -1,0 +1,14 @@
+resource out_buf: buffer<float4>;
+
+struct Surface {
+    albedo: float3,
+    roughness: float,
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id dtid: uint3) {
+    let s = Surface(float3(1.0, 1.0, 1.0), 0.5);
+    let scaled = s * 2.0;
+    out_buf[dtid.x] = float4(0.0, 0.0, 0.0, 1.0);
+}

@@ -1,0 +1,6 @@
+import nestleaflib;
+
+fn mid_value(x: uint) -> uint {
+    let y = leaf_value(x);
+    return y + mid_missing_n4;
+}

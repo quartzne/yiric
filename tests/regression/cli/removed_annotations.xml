@@ -1,0 +1,72 @@
+<yiri version="0.2">
+  <fn name="foreign_entry">
+    <annotation name="extern" />
+    <param name="i" inout="false">
+      <type name="uint" />
+    </param>
+    <body>
+    </body>
+  </fn>
+  <fn name="via_callback">
+    <param name="i" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <return>
+        <index>
+          <ident name="sampled" />
+          <ident name="i" />
+        </index>
+      </return>
+    </body>
+  </fn>
+  <resource name="camera">
+    <type name="constant">
+      <type name="Cfg" />
+    </type>
+  </resource>
+  <resource name="sampled">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <resource name="out_f">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <struct name="Cfg">
+    <field name="params">
+      <type name="float4" />
+    </field>
+  </struct>
+  <fn name="go">
+    <annotation name="hlsl_include">
+      <arg kind="str" value="foreign.h" />
+    </annotation>
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <exprstmt>
+        <call callee="foreign_entry">
+          <arg>
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </arg>
+        </call>
+      </exprstmt>
+    </body>
+  </fn>
+</yiri>

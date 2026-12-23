@@ -1,0 +1,25 @@
+struct Item {
+    pos: float3,
+    id: uint,
+}
+
+const BACK = -STEP;
+const STEP = 2;
+
+resource src: buffer<float>;
+resource items: buffer<Item>;
+resource counts: buffer<uint>;
+
+fn halve(inout x: float) {
+    x *= 0.5;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    src[d.x] = src[-1];
+    src[BACK] += 1.0;
+    items[-STEP].id = 7u;
+    atomic_add(counts[-1], 1u);
+    halve(src[0xFFFFFFFF]);
+}

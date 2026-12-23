@@ -1,0 +1,90 @@
+<yiri version="1.0">
+  <const name="N">
+    <lit kind="uint" value="256" />
+  </const>
+  <struct name="Pass">
+    <field name="index">
+      <type name="uint" />
+    </field>
+    <field name="value">
+      <type name="float" />
+    </field>
+  </struct>
+  <resource name="out_buf">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <resource name="params">
+    <type name="push">
+      <type name="Pass" />
+    </type>
+  </resource>
+  <fn name="per_dispatch">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="d" />
+        </member>
+      </let>
+      <if>
+        <cond>
+          <binary op="ge">
+            <ident name="i" />
+            <ident name="N" />
+          </binary>
+        </cond>
+        <then>
+          <return />
+        </then>
+      </if>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out_buf" />
+            <binary op="add">
+              <binary op="mul">
+                <member name="index">
+                  <ident name="params" />
+                </member>
+                <ident name="N" />
+              </binary>
+              <ident name="i" />
+            </binary>
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="mul">
+              <member name="value">
+                <ident name="params" />
+              </member>
+              <call callee="float">
+                <arg>
+                  <ident name="i" />
+                </arg>
+              </call>
+            </binary>
+            <call callee="float">
+              <arg>
+                <member name="index">
+                  <ident name="params" />
+                </member>
+              </arg>
+            </call>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

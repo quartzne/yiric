@@ -1,0 +1,81 @@
+<yiri version="1.0">
+  <struct name="Wide">
+    <field name="a">
+      <type name="Wide" />
+    </field>
+    <field name="b">
+      <type name="Wide" />
+    </field>
+    <field name="c">
+      <type name="Wide" />
+    </field>
+    <field name="d">
+      <type name="Wide" />
+    </field>
+    <field name="e">
+      <type name="Wide" />
+    </field>
+    <field name="f">
+      <type name="Wide" />
+    </field>
+    <field name="g">
+      <type name="Wide" />
+    </field>
+    <field name="h">
+      <type name="Wide" />
+    </field>
+    <field name="i">
+      <type name="Wide" />
+    </field>
+    <field name="j">
+      <type name="Wide" />
+    </field>
+    <field name="k">
+      <type name="Wide" />
+    </field>
+    <field name="l">
+      <type name="Wide" />
+    </field>
+  </struct>
+  <resource name="wide">
+    <type name="buffer">
+      <type name="Wide" />
+    </type>
+  </resource>
+  <resource name="out_buf">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out_buf" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <method name="len">
+            <recv>
+              <ident name="wide" />
+            </recv>
+          </method>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

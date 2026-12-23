@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "shade",
+      "schedule": "megakernel",
+      "numthreads": [8, 1, 1],
+      "stages": [
+        { "entry": "shade", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "out_f", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 1, "name": "calls", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "wave_active_sum",
+      "schedule": "megakernel",
+      "numthreads": [8, 1, 1],
+      "stages": [
+        { "entry": "wave_active_sum", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "out_f", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+resource vol: rwtexture3d<float4, r8_unorm>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn tex3d_format_mismatch(@dispatch_id id: uint3) {
+    vol[id] = float4(1.0, 0.0, 0.0, 1.0);
+}

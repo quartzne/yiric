@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "view_primary",
+      "schedule": "megakernel",
+      "numthreads": [8, 8, 1],
+      "stages": [
+        { "entry": "view_primary", "dispatch": "extent", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "camera", "kind": "constant", "stride": 80, "generated": false },
+        { "slot": 2, "name": "radiance", "kind": "rwtexture2d", "generated": false },
+        { "slot": 3, "name": "material_ids", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

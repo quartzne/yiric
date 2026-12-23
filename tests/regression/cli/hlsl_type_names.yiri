@@ -1,0 +1,25 @@
+struct Twice { x: uint, y: float2, x: float3 }
+
+resource vertices: buffer<uint>;
+resource pairs: buffer<Twice>;
+
+fn float3x3(x: float) -> float { return x * 2.0; }
+fn log10(float2: float) -> float { return float2 + 10.0; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let dx = float3x3(float(vertices[d.x]));
+    let log10 = log10(dx);
+    pairs[d.x].x = uint(log10);
+    later();
+    InstanceIndex();
+}
+
+@kernel
+@numthreads(4, 1, 1)
+fn later() { vertices[0] = 1u; }
+
+@kernel
+@numthreads(4, 1, 1)
+fn InstanceIndex() { vertices[1] = 2u; }

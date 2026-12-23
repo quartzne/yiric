@@ -1,0 +1,21 @@
+resource scene: accel;
+resource outp: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits", sort: "none")
+fn k(@dispatch_id d: uint3) {
+    let hits = 0u;
+    for (let b = 0; b < 4; b++) {
+        let i = 0;
+        do {
+            let q = ray_query();
+            q.trace(scene, flags: 0u, mask: 0xFFu, ray_make(float3(0.0, 0.0, 0.0), 0.0, float3(0.0, 1.0, 0.0), 10.0));
+            while q.proceed() { }
+            if !q.committed() { break; }
+            hits += 1u;
+            i += 1;
+        } while i < 2;
+    }
+    outp[d.x] = hits;
+}

@@ -1,0 +1,8 @@
+resource albedo: texture2d<float4>;
+resource out_c: buffer<float4>;
+
+@kernel
+@numthreads(8, 8, 1)
+fn k(@dispatch_id d: uint3) {
+    out_c[d.x] = albedo.load(no_such_name);
+}

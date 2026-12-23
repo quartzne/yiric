@@ -1,0 +1,22 @@
+resource outi: buffer<int>;
+
+const A = pick(B, B, B, B, B);
+const B = pick(A, A, A, A, A);
+
+fn pick(a: int, b: int, c: int, d: int, e: int) -> int {
+    return a + b + c + d + e;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    if d.x > 5u {
+        let A = 1;
+        outi[1] = A;
+    }
+    let n = 0;
+    while n < A {
+        n += 1;
+    }
+    outi[0] = n;
+}

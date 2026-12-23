@@ -1,0 +1,187 @@
+<yiri version="1.0">
+  <resource name="outp">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <const name="QUALITY">
+    <lit kind="int" value="2" />
+  </const>
+  <const name="PATH">
+    <type name="uint" />
+    <lit kind="int" value="1" />
+  </const>
+  <fn name="switch_const">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="dtid" />
+        </member>
+      </let>
+      <let name="spp">
+        <lit kind="uint" value="0" />
+      </let>
+      <switch>
+        <selector>
+          <ident name="QUALITY" />
+        </selector>
+        <case>
+          <label>
+            <lit kind="int" value="0" />
+          </label>
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="spp" />
+              </target>
+              <value>
+                <lit kind="uint" value="1" />
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+        <case>
+          <label>
+            <lit kind="int" value="1" />
+          </label>
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="spp" />
+              </target>
+              <value>
+                <lit kind="uint" value="4" />
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+        <case>
+          <label>
+            <lit kind="int" value="2" />
+          </label>
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="spp" />
+              </target>
+              <value>
+                <lit kind="uint" value="16" />
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+        <case>
+          <default />
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="spp" />
+              </target>
+              <value>
+                <lit kind="uint" value="64" />
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+      </switch>
+      <switch>
+        <selector>
+          <ident name="PATH" />
+        </selector>
+        <case>
+          <label>
+            <lit kind="uint" value="0" />
+          </label>
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="spp" />
+              </target>
+              <value>
+                <lit kind="uint" value="0" />
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+      </switch>
+      <let name="extra">
+        <lit kind="uint" value="0" />
+      </let>
+      <switch>
+        <selector>
+          <lit kind="int" value="1" />
+        </selector>
+        <case>
+          <label>
+            <lit kind="int" value="1" />
+          </label>
+          <body>
+            <if>
+              <cond>
+                <binary op="gt">
+                  <ident name="i" />
+                  <lit kind="uint" value="32" />
+                </binary>
+              </cond>
+              <then>
+                <break />
+              </then>
+            </if>
+            <assign op="assign">
+              <target>
+                <ident name="extra" />
+              </target>
+              <value>
+                <lit kind="uint" value="7" />
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+        <case>
+          <default />
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="extra" />
+              </target>
+              <value>
+                <lit kind="uint" value="9" />
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+      </switch>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <ident name="spp" />
+            <ident name="extra" />
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

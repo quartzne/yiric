@@ -1,0 +1,18 @@
+const LIMIT: uint = 4;
+
+resource src: buffer<uint>;
+resource outp: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let x = src[d.x];
+    let r = 0u;
+    let LIMIT = x;
+    switch x {
+        case LIMIT:
+            r = 1u;
+            break;
+    }
+    outp[d.x] = r;
+}

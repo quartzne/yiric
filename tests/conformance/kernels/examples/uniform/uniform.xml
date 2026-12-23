@@ -1,0 +1,47 @@
+<yiri version="1.0">
+  <resource name="out_buf">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="mark">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="tile">
+        <annotation name="uniform" />
+        <lit kind="uint" value="64" />
+      </let>
+      <let name="idx">
+        <member name="x">
+          <ident name="dtid" />
+        </member>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out_buf" />
+            <ident name="idx" />
+          </index>
+        </target>
+        <value>
+          <binary op="mul">
+            <binary op="div">
+              <ident name="idx" />
+              <ident name="tile" />
+            </binary>
+            <ident name="tile" />
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

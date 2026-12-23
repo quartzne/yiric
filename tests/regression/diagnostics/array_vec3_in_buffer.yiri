@@ -1,0 +1,11 @@
+struct Trail {
+    dirs: float3[2],
+    t: float,
+}
+resource trails: buffer<Trail>;
+resource result: buffer<float>;
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    result[d.x] = trails[d.x].t;
+}

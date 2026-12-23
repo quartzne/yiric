@@ -1,0 +1,16 @@
+resource b: buffer<uint>;
+
+fn wait(x: uint) -> uint {
+    if x > 90u {
+        while true { b[9] = x; }
+    }
+    return 1u;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let r = 0u;
+    for (let c = d.y; c < 60u; c += wait(c)) { r += c; }
+    b[d.x] = r;
+}

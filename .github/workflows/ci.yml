@@ -1,0 +1,208 @@
+name: ci
+
+on:
+  push:
+    branches: [stable, dev]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  VULKAN_VERSION: 1.4.341.1
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.cxx }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [g++, clang++]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Vulkan SDK
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/vulkan.tar.xz" "https://sdk.lunarg.com/sdk/download/$VULKAN_VERSION/linux/vulkansdk-linux-x86_64-$VULKAN_VERSION.tar.xz"
+          mkdir "$RUNNER_TEMP/vulkan"
+          tar -xJf "$RUNNER_TEMP/vulkan.tar.xz" -C "$RUNNER_TEMP/vulkan" --strip-components=1
+          echo "VULKAN_SDK=$RUNNER_TEMP/vulkan/x86_64" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/vulkan/x86_64/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/vulkan/x86_64/lib" >> "$GITHUB_ENV"
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DYIRI_BUILD_RUNTIME=ON -DYIRI_BUILD_BENCH=ON -DYIRI_BUILD_JIT=ON
+      - name: Build
+        run: cmake --build build --parallel 4
+      - name: Test
+        run: ctest --test-dir build -LE runtime -j 4 --output-on-failure
+      - name: Install and use
+        run: |
+          cmake --install build --prefix "$RUNNER_TEMP/inst"
+          cmake -S samples/host-plan -B build-consume -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/inst"
+          cmake --build build-consume
+          ./build-consume/yiri_host_plan samples/host-plan/fixture.yiri.json 64
+
+  linux-sanitizers:
+    name: Linux ASan, UBSan, LSan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DYIRI_ASAN=ON -DYIRI_UBSAN=ON -DYIRI_BUILD_RUNTIME=OFF -DYIRI_BUILD_BENCH=OFF
+      - name: Build
+        run: cmake --build build-asan --parallel 4
+      - name: Test
+        run: ctest --test-dir build-asan -j 4 --output-on-failure
+        env:
+          ASAN_OPTIONS: halt_on_error=1:abort_on_error=1:detect_leaks=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+
+  windows:
+    name: Windows MSVC
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Vulkan SDK
+        shell: pwsh
+        run: |
+          $f = "$env:RUNNER_TEMP\vulkan.exe"
+          Invoke-WebRequest "https://sdk.lunarg.com/sdk/download/$env:VULKAN_VERSION/windows/vulkansdk-windows-X64-$env:VULKAN_VERSION.exe" -OutFile $f
+          $p = Start-Process $f -ArgumentList '--root', "$env:RUNNER_TEMP\vulkan", '--accept-licenses', '--default-answer', '--confirm-command', 'install', 'copy_only=1' -Wait -PassThru
+          if ($p.ExitCode) { throw "the SDK installer ended with $($p.ExitCode)" }
+          "VULKAN_SDK=$env:RUNNER_TEMP\vulkan" >> $env:GITHUB_ENV
+          "$env:RUNNER_TEMP\vulkan\Bin" >> $env:GITHUB_PATH
+      - name: Configure
+        run: cmake -S . -B build -DYIRI_BUILD_RUNTIME=ON -DYIRI_BUILD_BENCH=ON -DYIRI_BUILD_JIT=ON
+      - name: Build
+        run: cmake --build build --config Release --parallel 4
+      - name: Test
+        run: ctest --test-dir build -C Release -LE runtime -j 4 --output-on-failure
+      - name: Install and use
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'; $PSNativeCommandUseErrorActionPreference = $true
+          cmake --install build --config Release --prefix "$env:RUNNER_TEMP\inst"
+          cmake -S samples/host-plan -B build-consume "-DCMAKE_PREFIX_PATH=$env:RUNNER_TEMP\inst"
+          cmake --build build-consume --config Release
+          .\build-consume\Release\yiri_host_plan.exe samples/host-plan/fixture.yiri.json 64
+
+  macos:
+    name: macOS Clang
+    runs-on: macos-14
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DYIRI_BUILD_RUNTIME=OFF -DYIRI_BUILD_BENCH=OFF
+      - name: Build
+        run: cmake --build build --parallel 3
+      - name: Test
+        run: ctest --test-dir build -LE runtime -j 3 --output-on-failure
+
+  source-archive:
+    name: Source archive
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package
+        run: |
+          V=$(cat VERSION)
+          git archive --format=tar.gz --prefix="yiri-$V-Source/" -o "yiri-$V-Source.tar.gz" HEAD
+      - name: Build and test the unpacked archive
+        run: |
+          mkdir "$RUNNER_TEMP/src"
+          tar -xzf yiri-*-Source.tar.gz -C "$RUNNER_TEMP/src" --strip-components=1
+          test ! -e "$RUNNER_TEMP/src/.git"
+          cmake -S "$RUNNER_TEMP/src" -B "$RUNNER_TEMP/src/build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/src/build" --parallel 4
+          ctest --test-dir "$RUNNER_TEMP/src/build" -LE runtime -j 4 --output-on-failure
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-source
+          path: yiri-*-Source.tar.gz
+
+  package:
+    name: Package ${{ matrix.name }}
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/dev' || github.event_name == 'workflow_dispatch'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-x64, os: windows-2022, generator: ZIP }
+          - { name: linux-x64, os: ubuntu-22.04, generator: TGZ }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vulkan SDK (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $f = "$env:RUNNER_TEMP\vulkan.exe"
+          Invoke-WebRequest "https://sdk.lunarg.com/sdk/download/$env:VULKAN_VERSION/windows/vulkansdk-windows-X64-$env:VULKAN_VERSION.exe" -OutFile $f
+          $p = Start-Process $f -ArgumentList '--root', "$env:RUNNER_TEMP\vulkan", '--accept-licenses', '--default-answer', '--confirm-command', 'install', 'copy_only=1' -Wait -PassThru
+          if ($p.ExitCode) { throw "the SDK installer ended with $($p.ExitCode)" }
+          "VULKAN_SDK=$env:RUNNER_TEMP\vulkan" >> $env:GITHUB_ENV
+          "$env:RUNNER_TEMP\vulkan\Bin" >> $env:GITHUB_PATH
+      - name: Vulkan SDK (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/vulkan.tar.xz" "https://sdk.lunarg.com/sdk/download/$VULKAN_VERSION/linux/vulkansdk-linux-x86_64-$VULKAN_VERSION.tar.xz"
+          mkdir "$RUNNER_TEMP/vulkan"
+          tar -xJf "$RUNNER_TEMP/vulkan.tar.xz" -C "$RUNNER_TEMP/vulkan" --strip-components=1
+          echo "VULKAN_SDK=$RUNNER_TEMP/vulkan/x86_64" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/vulkan/x86_64/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/vulkan/x86_64/lib" >> "$GITHUB_ENV"
+      - name: Build
+        shell: bash
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DYIRI_BUILD_RUNTIME=ON
+          cmake --build build --config Release --parallel 4
+          cd build
+          cpack -C Release -G ${{ matrix.generator }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.name }}
+          path: |
+            build/yiri-*.zip
+            build/yiri-*.tar.gz
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, linux-sanitizers, windows, source-archive, package]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: out
+          merge-multiple: true
+      - name: Check the version and publish a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+          awk '/^## /{n++} n==1' CHANGELOG.md | sed -E "1d; s#\]\((docs|examples|tools)/#](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/\1/#g" > notes.md
+          test -s notes.md
+          cd out
+          sha256sum * > SHA256SUMS
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" * --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" --draft --title "yiri $(cat ../VERSION)" --notes-file ../notes.md *
+          fi

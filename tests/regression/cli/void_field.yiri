@@ -1,0 +1,15 @@
+resource outf: buffer<float>;
+resource marks: buffer<Mark>;
+
+struct Mark { at: float, gap: void }
+struct Trail { head: Mark, length: float }
+struct Idle { gap: void }
+
+fn reach(t: Trail) -> float { return t.length; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let t: Trail;
+    outf[d.x] = reach(t) + marks[d.x].at;
+}

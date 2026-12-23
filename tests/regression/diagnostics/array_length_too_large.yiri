@@ -1,0 +1,7 @@
+resource result: buffer<float>;
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let a: float[2147483648];
+    result[d.x] = 0.0;
+}

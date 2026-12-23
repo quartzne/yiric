@@ -1,0 +1,48 @@
+<yiri version="1.0">
+  <resource name="out_buf">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="reduce">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="dtid" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="lane">
+        <call callee="wave_lane">
+        </call>
+      </let>
+      <let name="total">
+        <call callee="wave_active_sum">
+          <arg>
+            <lit kind="uint" value="1" />
+          </arg>
+        </call>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out_buf" />
+            <member name="x">
+              <ident name="dtid" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <ident name="lane" />
+            <ident name="total" />
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

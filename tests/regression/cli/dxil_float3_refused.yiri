@@ -1,0 +1,5 @@
+resource vels: buffer<float3>;
+resource out_f: buffer<float>;
+@kernel
+@numthreads(64,1,1)
+fn advance(@dispatch_id d: uint3) { out_f[d.x] = vels[d.x].y; }

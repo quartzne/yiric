@@ -1,0 +1,9 @@
+import yiri_n4_absent_module;
+
+resource out_buf: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_buf[d.x] = 1u;
+}

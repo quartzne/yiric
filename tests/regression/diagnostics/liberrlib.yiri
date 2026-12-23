@@ -1,0 +1,5 @@
+const LIB_ERR_BIAS = 3u;
+
+fn lib_err_value(x: uint) -> uint {
+    return x + LIB_ERR_BIAS + lib_missing_n4;
+}

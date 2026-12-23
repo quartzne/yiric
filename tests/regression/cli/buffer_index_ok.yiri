@@ -1,0 +1,13 @@
+const BACK = -1;
+const LAST: uint = -1;
+
+resource src: buffer<float>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let sum = src[0] + src[- BACK] + src[int(d.x) - 1];
+    if src.len() > LAST - 1u { sum += src[LAST]; }
+    let BACK = 1;
+    src[BACK] = sum;
+}

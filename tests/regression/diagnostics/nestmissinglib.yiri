@@ -1,0 +1,5 @@
+import yiri_n4_absent_leaf;
+
+fn lib_nest_value(x: uint) -> uint {
+    return x + 1u;
+}

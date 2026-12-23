@@ -1,0 +1,127 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+const BASE = 2;
+const LIMIT = BASE * 2 + 1;
+const HIGH = true;
+const DEPTH = HIGH ? 1 << 2 : min(BASE, 9);
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "none")
+fn up_to(@dispatch_id id: uint3) {
+    let pos = origins[id.x].xyz;
+    let light = float3(0.0);
+    for (let i = 0; i < 7; i += 1) { light += float3(0.01); }
+    for (let b = 0; b <= 3; b += 1) {
+        let q = ray_query();
+        q.trace(scene, 0u, 255u, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if q.committed() { pos.y += q.committed_hit().t; } else { light += float3(0.5); break; }
+    }
+    radiance[id.x] = float4(light, 1.0);
+}
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "none")
+fn down(@dispatch_id id: uint3) {
+    let pos = origins[id.x].xyz;
+    let light = float3(0.0);
+    for (let i = 0; i < 7; i += 1) { light += float3(0.01); }
+    for (let b = 6; b > 0; b -= 1) {
+        let q = ray_query();
+        q.trace(scene, 0u, 255u, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if q.committed() { pos.y += q.committed_hit().t; } else { light += float3(0.5); break; }
+    }
+    radiance[id.x] = float4(light, 1.0);
+}
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "none")
+fn unequal(@dispatch_id id: uint3) {
+    let pos = origins[id.x].xyz;
+    let light = float3(0.0);
+    for (let i = 0; i < 7; i += 1) { light += float3(0.01); }
+    for (let b = 2u; b != uint(BASE + 9); b += 3u) {
+        let q = ray_query();
+        q.trace(scene, 0u, 255u, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if q.committed() { pos.y += q.committed_hit().t; } else { light += float3(0.5); break; }
+    }
+    radiance[id.x] = float4(light, 1.0);
+}
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "none")
+fn named(@dispatch_id id: uint3) {
+    let pos = origins[id.x].xyz;
+    let light = float3(0.0);
+    for (let i = 0; i < 7; i += 1) { light += float3(0.01); }
+    for (let b = 0; b < LIMIT; b++) {
+        let q = ray_query();
+        q.trace(scene, 0u, 255u, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if q.committed() { pos.y += q.committed_hit().t; } else { light += float3(0.5); break; }
+    }
+    radiance[id.x] = float4(light, 1.0);
+}
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "none")
+fn doubled(@dispatch_id id: uint3) {
+    let pos = origins[id.x].xyz;
+    let light = float3(0.0);
+    for (let i = 0; i < 7; i += 1) { light += float3(0.01); }
+    for (let b = 1; b <= 128; b *= 2) {
+        let q = ray_query();
+        q.trace(scene, 0u, 255u, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if q.committed() { pos.y += q.committed_hit().t; } else { light += float3(0.5); break; }
+    }
+    radiance[id.x] = float4(light, 1.0);
+}
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "none")
+fn swapped(@dispatch_id id: uint3) {
+    let pos = origins[id.x].xyz;
+    let light = float3(0.0);
+    for (let i = 0; i < 7; i += 1) { light += float3(0.01); }
+    for (let b = 0; 9 > b; b += 1) {
+        let q = ray_query();
+        q.trace(scene, 0u, 255u, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if q.committed() { pos.y += q.committed_hit().t; } else { light += float3(0.5); break; }
+    }
+    radiance[id.x] = float4(light, 1.0);
+}
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "none")
+fn once(@dispatch_id id: uint3) {
+    let pos = origins[id.x].xyz;
+    let light = float3(0.0);
+    for (let i = 0; i < 7; i += 1) { light += float3(0.01); }
+    for (let b = 0; b < 1; b += 1) {
+        let q = ray_query();
+        q.trace(scene, 0u, 255u, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if q.committed() { pos.y += q.committed_hit().t; } else { light += float3(0.5); break; }
+    }
+    radiance[id.x] = float4(light, 1.0);
+}
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "none")
+fn chosen(@dispatch_id id: uint3) {
+    let pos = origins[id.x].xyz;
+    let light = float3(0.0);
+    for (let i = 0; i < 7; i += 1) { light += float3(0.01); }
+    for (let b = 0; b < DEPTH && HIGH; b += 1) {
+        let q = ray_query();
+        q.trace(scene, 0u, 255u, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if q.committed() { pos.y += q.committed_hit().t; } else { light += float3(0.5); break; }
+    }
+    radiance[id.x] = float4(light, 1.0);
+}

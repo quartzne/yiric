@@ -1,0 +1,8 @@
+resource out_buf: buffer<uint>;
+const WG = 128;
+
+@kernel
+@numthreads(WG, 1, 1)
+fn ann_ident(@dispatch_id dtid: uint3) {
+    out_buf[dtid.x] = 1u;
+}

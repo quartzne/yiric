@@ -1,0 +1,14 @@
+/build*
+/inst*
+/tmp
+/_CPack_Packages/
+/*.zip
+/*.tar.gz
+/selfhost/stage1.cpp
+/selfhost/stage2.cpp
+/tools/vscode-yiri/out/
+/.vscode/settings.json
+/.claude/worktrees/
+__pycache__/
+*.dxil
+*.spv

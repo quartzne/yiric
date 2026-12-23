@@ -1,0 +1,14 @@
+resource direct: buffer<float>;
+resource via_helper: buffer<float>;
+resource never_used: buffer<float>;
+resource out_f: buffer<float>;
+
+fn helper(i: uint) -> float {
+    return via_helper[i];
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn go(@dispatch_id d: uint3) {
+    out_f[d.x] = direct[d.x] + helper(d.x);
+}

@@ -1,0 +1,46 @@
+resource vol: texture3d<float4, rgba16_float>;
+resource mask: rwtexture3d<float, r32_float>;
+resource samp: sampler;
+resource flat: texture2d<float4, rgba16_float>;
+resource flat_rw: rwtexture2d<float, r32_float>;
+resource probes: buffer<float4>;
+resource texels: buffer<float4>;
+resource corners: buffer<float4>;
+resource masks: buffer<float>;
+resource filtered: buffer<float4>;
+resource dims: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn tex3d_read(@dispatch_id id: uint3) {
+    let i = id.x;
+    let n = vol.size();
+    if i == 0u {
+        let m = mask.size();
+        let f = flat.size();
+        let g = flat_rw.size();
+        dims[0u] = n.x;
+        dims[1u] = n.y;
+        dims[2u] = n.z;
+        dims[3u] = m.x;
+        dims[4u] = m.y;
+        dims[5u] = m.z;
+        dims[6u] = f.x;
+        dims[7u] = f.y;
+        dims[8u] = g.x;
+        dims[9u] = g.y;
+        dims[10u] = probes.len();
+        dims[11u] = texels.len();
+        dims[12u] = masks.len();
+        dims[13u] = dims.len();
+    }
+    if i < n.x * n.y * n.z {
+        let p = uint3(i % n.x, (i / n.x) % n.y, i / (n.x * n.y));
+        texels[i] = vol.load(int3(p));
+        corners[i] = vol.load(min(p + uint3(1u, 1u, 1u), n - uint3(1u, 1u, 1u)));
+        masks[i] = mask[p];
+    }
+    if i < probes.len() {
+        filtered[i] = vol.sample(samp, probes[i].xyz);
+    }
+}

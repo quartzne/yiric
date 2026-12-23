@@ -1,0 +1,14 @@
+resource outi: buffer<int>;
+
+const TAIL = h(1);
+
+fn h(x: int) -> int {
+    return x + 2;
+    outi[1] = TAIL;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outi[d.x] = TAIL;
+}

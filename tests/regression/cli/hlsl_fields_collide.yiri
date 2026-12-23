@@ -1,0 +1,45 @@
+struct S {
+    sample: float,
+    sample_yiri: float,
+    sample_yiri_: float,
+    out: float,
+    abs: float,
+    all: float,
+    any: float,
+    select: float,
+    asfloat: float,
+    asint: float,
+    asuint: float,
+    ceil: float,
+    clamp: float,
+    cos: float,
+    cross: float,
+    dot: float,
+    exp: float,
+    exp2: float,
+    floor: float,
+    frac: float,
+    isinf: float,
+    isnan: float,
+    length: float,
+    lerp: float,
+    log: float,
+    log2: float,
+    mad: float,
+    max: float,
+    min: float,
+    mul: float,
+    normalize: float,
+    pow: float,
+}
+
+resource sbuf: buffer<S>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn hf(@dispatch_id d: uint3) {
+    sbuf[d.x].sample = 1.0;
+    sbuf[d.x].sample_yiri = 2.0;
+    sbuf[d.x].sample_yiri_ = 3.0;
+    sbuf[d.x].out = sbuf[d.x].pow;
+}

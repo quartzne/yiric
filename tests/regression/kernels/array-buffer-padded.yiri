@@ -1,0 +1,44 @@
+struct Probe {
+    id: uint,
+    v: float3,
+    m: float,
+}
+
+struct Inner {
+    w: float4[2],
+    k: uint,
+}
+
+struct Slab {
+    tag: uint,
+    probes: Probe[3],
+    tail: float3,
+    pairs: uint2[2],
+    inner: Inner,
+}
+
+resource slabs: buffer<Slab>;
+resource result: buffer<float>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn padded_arrays(@dispatch_id d: uint3) {
+    let i = d.x;
+    let k = i % 3u;
+    slabs[i].probes[k].id = i;
+    slabs[i].probes[k].v = slabs[i].tail;
+    slabs[i].probes[2].m = 2.0;
+    slabs[i].pairs[i % 2u].y = k;
+    slabs[i].inner.w[1][k] = 1.0;
+    slabs[i].inner.k = 7u;
+    let p: Probe = slabs[i].probes[1];
+    let all = slabs[i].probes;
+    let fresh: Probe[3];
+    for (let t = 0u; t < 3u; t++) {
+        fresh[t].id = i + t;
+        fresh[t].m = float(t);
+    }
+    slabs[i].probes = fresh;
+    slabs[i].probes = all;
+    result[i] = p.v.x + all[k].m + float(slabs[i].tag) + float(slabs[i].inner.k);
+}

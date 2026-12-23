@@ -1,0 +1,49 @@
+module lower;
+
+import util;
+import parser;
+import sema;
+import tir;
+import tir_verify;
+import tir_build;
+import tir_wave;
+import reach;
+import low_diag;
+
+fn low_kernels(inout u: Unit, inout m: TMod, force_mega: bool, wcfg: TWCfg, inout man: string, inout ws: vec<LowDiag>) -> vec<LowDiag> {
+    number_exprs(u);
+    let tt: TypeTable = type_unit(u);
+    let errs: vec<LowDiag> = tir_from_unit(u, tt, m);
+    if errs.len() > 0 { return errs; }
+    errs = low_verify(m, u, "");
+    if errs.len() > 0 { return errs; }
+    errs = twave_lower_cfg(m, u, force_mega, wcfg, man, ws);
+    if errs.len() == 0 && twave_has_wave(u, force_mega) { errs = low_verify(m, u, " after the @wavefront kernels were cut into stages"); }
+    return errs;
+}
+
+fn low_drop_dangling(inout x: LowCtx, inout u: Unit, lenient: vec<string>, dangling: vec<string>) {
+    if dangling.len() == 0 { return; }
+    let v: Unit = drop_dangling(u, lenient, dangling);
+    low_drop_items(x.sm, u, v);
+    u = v;
+}
+
+fn low_verify(inout m: TMod, inout u: Unit, when: string) -> vec<LowDiag> {
+    let out: vec<LowDiag> = vec_new();
+    let at: vec<int> = vec_new();
+    let errs: vec<string> = tir_verify_src(m, at);
+    let i: int = 0;
+    while i < errs.len() {
+        low_put(out, low_fn_item(u, errs[i]), at[i], "", "error", "internal compiler error: the generated code does not verify" + when + " (" + errs[i] + "); please report it with this file");
+        i = i + 1;
+    }
+    return out;
+}
+
+fn low_fn_item(inout u: Unit, text: string) -> int {
+    if !starts_with(text, "fn ") { return 0 - 1; }
+    let e: int = 3;
+    while e < text.len() && is_alnum(text.byte(e)) { e = e + 1; }
+    return sema_item_index(u, IT_FN, text.slice(3, e));
+}

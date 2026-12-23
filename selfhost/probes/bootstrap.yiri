@@ -1,0 +1,159 @@
+module bootstrap;
+
+fn is_space(c: int) -> bool {
+    return c == 32 || c == 9 || c == 10 || c == 13;
+}
+
+fn is_digit(c: int) -> bool {
+    return c >= 48 && c <= 57;
+}
+
+fn skip_ws(src: string, i: int) -> int {
+    while i < src.len() && is_space(src.byte(i)) {
+        i = i + 1;
+    }
+    return i;
+}
+
+fn tokenize(src: string) -> vec<string> {
+    let toks: vec<string> = vec_new();
+    let i = 0;
+    while i < src.len() {
+        i = skip_ws(src, i);
+        if i >= src.len() {
+            break;
+        }
+        let start = i;
+        let c = src.byte(i);
+        if is_digit(c) || (c == 45 && i + 1 < src.len() && is_digit(src.byte(i + 1))) {
+            if c == 45 {
+                i = i + 1;
+            }
+            while i < src.len() && is_digit(src.byte(i)) {
+                i = i + 1;
+            }
+        } else {
+            i = i + 1;
+        }
+        toks.push(src.slice(start, i));
+    }
+    return toks;
+}
+
+fn eval_toks(toks: vec<string>) -> int {
+    if toks.len() == 0 {
+        return 0;
+    }
+    let acc = parse_int(toks[0]);
+    let i = 1;
+    while i + 1 < toks.len() {
+        let op = toks[i];
+        let n = parse_int(toks[i + 1]);
+        if op == "+" {
+            acc = acc + n;
+        } else {
+            acc = acc - n;
+        }
+        i = i + 2;
+    }
+    return acc;
+}
+
+fn geom_steps() -> int {
+    let n = 0;
+    for (let k = 1; k < 64; k *= 2) {
+        n = n + 1;
+        if n > 40 {
+            break;
+        }
+    }
+    return n;
+}
+
+fn halve_steps() -> int {
+    let n = 0;
+    for (let k = 64; k > 0; k /= 2) {
+        n = n + 1;
+        if n > 40 {
+            break;
+        }
+    }
+    return n;
+}
+
+fn quarter() -> float {
+    return 1.0 / 4.0;
+}
+
+fn three_halves() -> float {
+    return 3.0 / 2.0;
+}
+
+fn rt_helpers() -> string {
+    let b = "";
+    bytes_push_u32(b, 119734787);
+    bytes_push_u32(b, -1);
+    let o = "";
+    str_push(o, int_to_str(b.len()));
+    str_push(o, " ");
+    str_push(o, int_to_str(bytes_u32_at(b, 0)));
+    str_push(o, " ");
+    str_push(o, int_to_str(bytes_u32_at(b, 1)));
+    str_push(o, " ");
+    str_push(o, int_to_str(f32_bits(0.1)));
+    str_push(o, " ");
+    str_push(o, float_to_str(f32_round(0.1)));
+    str_push(o, " ");
+    str_push(o, float_to_str(f32_from_bits(1065353216)));
+    str_push(o, " ");
+    str_push(o, int_to_str(i32_wrap(2147483648)));
+    str_push(o, " ");
+    str_push(o, int_to_str(u32_wrap(-1)));
+    return o;
+}
+
+const HALF_UP = 1.0 + 0.5;
+
+fn const_and_scope() -> string {
+    let hu = HALF_UP;
+    let y = 1.5;
+    if hu > 0.0 {
+        let y = "inner";
+        if y == "x" {
+            print("?");
+        }
+    }
+    let z = y + 0.25;
+    return float_to_str(hu) + " " + float_to_str(z);
+}
+
+fn main() -> int {
+    let argv = args();
+    if argv.len() < 2 {
+        eprint("bootstrap: need an input file\n");
+        return 1;
+    }
+    let src = read_file(argv[1]);
+    let toks = tokenize(src);
+    let i = 0;
+    while i < toks.len() {
+        print(toks[i]);
+        print("\n");
+        i = i + 1;
+    }
+    print(int_to_str(eval_toks(toks)));
+    print("\n");
+    print(int_to_str(geom_steps()));
+    print("\n");
+    print(int_to_str(halve_steps()));
+    print("\n");
+    print(float_to_str(quarter()));
+    print("\n");
+    print(float_to_str(three_halves()));
+    print("\n");
+    print(rt_helpers());
+    print("\n");
+    print(const_and_scope());
+    print("\n");
+    return 0;
+}

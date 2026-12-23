@@ -1,0 +1,11 @@
+// 닫히지 않은 `/*` 뒤는 끝까지 주석이다. 이 파일은 줄 바꿈 없이 끝난다(마지막 줄에 줄 바꿈을 넣지 않는다) — 예전에는
+// 마지막 글자가 코드로 다시 읽혀 "expected a declaration" 이 하나 더 났다. 괄호와 `;` 로 끝나도 같다: 선언은 이미 닫혔다.
+resource out_buf: buffer<uint>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_buf[d.x] = 1u;
+}
+
+/* never closed: { a; }

@@ -1,0 +1,29 @@
+tmp-vec 8
+tmp-map [A]
+copy 1 1 2 2
+clear 1 0
+byval 2 1 no
+inout-map 1 0
+field 1 2
+field-miss 1 2
+miss-str [] 1
+miss-idx 0 1 yes
+miss-float 0.5 1
+miss-struct 0 0 1
+miss-field-float 0.5 1
+param 0.5
+ret 0.5
+const 0.5 1
+lconst 0.5
+assign 0.5
+addassign 1.25
+ctor 0.5 0.5
+field-assign 1.5
+map-set 1.5
+let-str z
+let-vec 1
+let-map 3
+let-struct 0.5
+let-nested 1 [t]
+order 11
+order-index 0 7

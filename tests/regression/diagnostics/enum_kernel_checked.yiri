@@ -1,0 +1,8 @@
+enum Mode { A, B }
+resource out_f: buffer<float>;
+@kernel
+@numthreads(64,1,1)
+fn k(@dispatch_id d: uint3) {
+    let x: int = "not an int";
+    out_f[d.x] = 1.0;
+}

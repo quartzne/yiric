@@ -1,0 +1,21 @@
+struct Tree {
+    value: float,
+    left: Branch,
+}
+
+struct Branch {
+    twins: Tree[2],
+    leaf: Leaf,
+}
+
+struct Leaf {
+    value: float,
+}
+
+resource trees: buffer<Tree>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    trees[d.x].value = 1.0;
+}

@@ -1,0 +1,29 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource visibility: buffer<uint>;
+
+const RAY_TMIN = 0.001;
+const RAY_TMAX = 1000.0;
+
+fn shadow_ray(origin: float3, dir: float3) -> ray {
+    return ray_make(origin, RAY_TMIN, dir, RAY_TMAX);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn trace_visibility(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let o = origins[idx];
+    let r = shadow_ray(o.xyz, float3(0.0, 1.0, 0.0));
+
+    let q = ray_query();
+    q.trace(scene, flags: 0u, mask: 0xFFu, r);
+    while q.proceed() {
+        if q.candidate_is_nonopaque_triangle() {
+            q.commit_candidate();
+        }
+    }
+
+    let lit = q.committed() ? 0u : 1u;
+    visibility[idx] = lit;
+}

@@ -1,0 +1,73 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+resource material_ids: buffer<uint>;
+resource shading_cost: buffer<uint>;
+
+const TMIN = 0.001;
+const TMAX = 1000.0;
+const MAX_BOUNCE = 4;
+const FIRST_PASS = 24u;
+
+struct PathState {
+    throughput: float3,
+    accum: float3,
+}
+
+fn sky(dir: float3) -> float3 {
+    let t = saturate(dir.y * 0.5 + 0.5);
+    return lerp(float3(1.0, 1.0, 1.0), float3(0.5, 0.7, 1.0), t);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits", sort: "material")
+fn path_trace(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let pass = shading_cost[0];
+    if pass != FIRST_PASS && idx % 3u == 0u {
+        return;
+    }
+    let o = origins[idx];
+    let state = PathState(float3(1.0, 1.0, 1.0), float3(0.0, 0.0, 0.0));
+    let pos = o.xyz;
+    let dir = normalize(float3(0.0, 1.0, 0.0));
+    let wait = 0u;
+
+    for (let bounce = 0; bounce < MAX_BOUNCE; bounce += 1) {
+        if wait > 0u {
+            if wait == 7u && idx % 7u == 1u {
+                radiance[idx] = float4(-2.0, float(bounce), 0.0, float(pass));
+                return;
+            }
+            wait -= 1u;
+            state.accum += float3(0.01, 0.02, 0.03);
+            continue;
+        }
+        let r = ray_make(pos, TMIN, dir, TMAX);
+        let q = ray_query();
+        q.trace(scene, flags: 0u, mask: 0xFFu, r);
+        while q.proceed() {
+            if q.candidate_is_nonopaque_triangle() {
+                q.commit_candidate();
+            }
+        }
+
+        if !q.committed() {
+            state.accum += state.throughput * sky(dir);
+            break;
+        } else {
+            let h = q.committed_hit();
+            @sort_key let mat = material_ids[h.primitive];
+            if mat == 5u {
+                radiance[idx] = float4(-1.0, float(bounce), float(mat), float(pass));
+                return;
+            }
+            state.throughput = state.throughput * (0.5 + 0.05 * float(mat));
+            pos = pos + dir * h.t;
+            wait = 8u;
+        }
+    }
+
+    radiance[idx] = float4(state.accum.x, state.accum.y, state.accum.z, float(shading_cost[0]));
+}

@@ -1,0 +1,9 @@
+resource out_buf: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn reduce(@dispatch_id dtid: uint3) {
+    let lane = wave_lane();
+    let total = wave_active_sum(1u);
+    out_buf[dtid.x] = lane + total;
+}

@@ -1,0 +1,22 @@
+resource outi: buffer<int>;
+
+const V = float2(1.0, 2.0);
+const J = g(int(V.qq) + int(float2(3.0, 4.0).qq));
+
+fn g(x: int) -> int {
+    return x + J;
+}
+
+const P = Q + Q + Q + h(1);
+const Q = P + P + P;
+
+fn h(x: int) -> int {
+    return x + P;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outi[0] = P;
+    outi[1] = J;
+}

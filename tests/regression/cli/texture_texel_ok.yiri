@@ -1,0 +1,18 @@
+resource depth: texture2d<float, r16_float>;
+resource shade: rwtexture2d<float, r16_float>;
+resource solid: texture2d<uint, r8_uint>;
+resource dirty: rwtexture2d<uint>;
+resource offset: texture2d<int2>;
+resource normal: rwtexture2d<float3>;
+resource fog: rwtexture3d<float, r16_float>;
+
+@kernel
+@numthreads(8, 8, 1)
+fn k(@dispatch_id d: uint3) {
+    if solid.load(d.xy) != 0u {
+        shade[d.xy] = depth.load(d.xy);
+        dirty[d.xy] = 1u;
+        normal[d.xy] += float3(float2(offset.load(d.xy)), 1.0);
+        fog[d] = 0.5;
+    }
+}

@@ -1,0 +1,40 @@
+resource outi: buffer<int>;
+resource src: buffer<int>;
+
+const K = J * 2;
+const J = twice(3);
+fn twice(J: int) -> int { return J + K; }
+
+const AREA = SIDE * edge(1);
+const SIDE = 3;
+fn edge(x: int) -> int {
+    let AREA = 10;
+    return x + AREA;
+}
+
+const C1 = C2; const C2 = C3; const C3 = C4; const C4 = C5; const C5 = C6; const C6 = C7;
+const C7 = C8; const C8 = C9; const C9 = C10; const C10 = C11; const C11 = C12; const C12 = C13;
+const C13 = C14; const C14 = C15; const C15 = C16; const C16 = C17; const C17 = C18; const C18 = 1;
+const VIA = C2 + only_here;
+
+const B1 = B2; const B2 = B3; const B3 = B4; const B4 = B5; const B5 = B6; const B6 = B7;
+const B7 = B8; const B8 = B9; const B9 = B10; const B10 = B11; const B11 = B12; const B12 = B13;
+const B13 = B14; const B14 = B15; const B15 = B16; const B16 = B17; const B17 = src[0] > 1 && src[1] > 1;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outi[0] = twice(4);
+    let SIDE = 100;
+    outi[1] = AREA;
+    let C10 = 7;
+    outi[2] = C1;
+    let only_here = 5;
+    outi[3] = VIA;
+    let B5 = false;
+    let n = 0;
+    while B1 && n < 3 {
+        n += 1;
+    }
+    outi[4] = n;
+}

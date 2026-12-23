@@ -1,0 +1,265 @@
+module tir_hlsl_lay;
+
+import util;
+import types;
+import tir;
+import tir_spv_ty;
+
+fn thy_round(x: int, a: int) -> int {
+    if a <= 1 { return x; }
+    return (x + a - 1) / a * a;
+}
+
+fn thy_leaf_name(inout m: TMod, t: int) -> string {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_BOOL { return "bool"; }
+    if k == TTY_INT {
+        if tir_ty_width(m, t) != 32 { return ""; }
+        if tir_ty_signed(m, t) { return "int"; }
+        return "uint";
+    }
+    if k == TTY_FLOAT {
+        if tir_ty_width(m, t) == 32 { return "float"; }
+        return "";
+    }
+    if k == TTY_VEC {
+        let e: string = thy_leaf_name(m, tir_ty_elem(m, t));
+        if e != "float" && e != "int" && e != "uint" { return ""; }
+        return e + int_to_str(tir_ty_len(m, t));
+    }
+    if k == TTY_MAT {
+        let col: int = tir_ty_elem(m, t);
+        if thy_leaf_name(m, tir_ty_elem(m, col)) != "float" { return ""; }
+        if tir_ty_len(m, col) != tir_ty_len(m, t) { return ""; }
+        return "float" + int_to_str(tir_ty_len(m, t)) + "x" + int_to_str(tir_ty_len(m, t));
+    }
+    if k == TTY_STRUCT && m.tys[t].a == TBS_HIT { return "hit"; }
+    return "";
+}
+
+fn thy_size(inout m: TMod, t: int) -> int;
+fn thy_align(inout m: TMod, t: int) -> int;
+
+fn thy_stride(inout m: TMod, t: int) -> int {
+    return thy_round(thy_size(m, t), thy_align(m, t));
+}
+
+fn thy_size(inout m: TMod, t: int) -> int {
+    let n: string = thy_leaf_name(m, t);
+    if n != "" && pack_size(n) > 0 { return pack_size(n); }
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_STRUCT {
+        let off: int = 0;
+        let i: int = 0;
+        while i < tir_ty_nfields(m, t) {
+            let ft: int = tir_ty_field(m, t, i);
+            off = thy_round(off, thy_align(m, ft)) + thy_size(m, ft);
+            i = i + 1;
+        }
+        return thy_round(off, thy_align(m, t));
+    }
+    if k == TTY_ARRAY { return thy_stride(m, tir_ty_elem(m, t)) * tir_ty_len(m, t); }
+    return tsp_size(m, t, TSL_STD430);
+}
+
+fn thy_align(inout m: TMod, t: int) -> int {
+    let n: string = thy_leaf_name(m, t);
+    if n != "" && pack_size(n) > 0 { return pack_align(n); }
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_STRUCT {
+        let a: int = 1;
+        let i: int = 0;
+        while i < tir_ty_nfields(m, t) {
+            let fa: int = thy_align(m, tir_ty_field(m, t, i));
+            if fa > a { a = fa; }
+            i = i + 1;
+        }
+        return a;
+    }
+    if k == TTY_ARRAY { return thy_align(m, tir_ty_elem(m, t)); }
+    return tsp_align(m, t, TSL_STD430);
+}
+
+fn thy_offset(inout m: TMod, t: int, idx: int) -> int {
+    let off: int = 0;
+    let i: int = 0;
+    while i <= idx {
+        let ft: int = tir_ty_field(m, t, i);
+        off = thy_round(off, thy_align(m, ft));
+        if i < idx { off = off + thy_size(m, ft); }
+        i = i + 1;
+    }
+    return off;
+}
+
+fn thy_scalar_bytes(inout m: TMod, t: int) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_BOOL { return 4; }
+    if k == TTY_INT || k == TTY_FLOAT { return tir_ty_width(m, t) / 8; }
+    return 4;
+}
+
+fn thy_dxc_align(inout m: TMod, t: int) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_VEC { return thy_scalar_bytes(m, tir_ty_elem(m, t)); }
+    if k == TTY_MAT { return thy_scalar_bytes(m, tir_ty_elem(m, tir_ty_elem(m, t))); }
+    if k == TTY_ARRAY { return thy_dxc_align(m, tir_ty_elem(m, t)); }
+    if k == TTY_STRUCT {
+        let a: int = 1;
+        let i: int = 0;
+        while i < tir_ty_nfields(m, t) {
+            let fa: int = thy_dxc_align(m, tir_ty_field(m, t, i));
+            if fa > a { a = fa; }
+            i = i + 1;
+        }
+        return a;
+    }
+    return thy_scalar_bytes(m, t);
+}
+
+fn thy_dxc_size(inout m: TMod, t: int, inout marks: vec<bool>) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_VEC { return thy_scalar_bytes(m, tir_ty_elem(m, t)) * tir_ty_len(m, t); }
+    if k == TTY_MAT {
+        let col: int = tir_ty_elem(m, t);
+        return thy_scalar_bytes(m, tir_ty_elem(m, col)) * tir_ty_len(m, col) * tir_ty_len(m, t);
+    }
+    if k == TTY_ARRAY { return thy_dxc_size(m, tir_ty_elem(m, t), marks) * tir_ty_len(m, t); }
+    if k == TTY_STRUCT {
+        if thy_padded(m, t, marks) { return thy_size(m, t); }
+        let off: int = 0;
+        let i: int = 0;
+        while i < tir_ty_nfields(m, t) {
+            let ft: int = tir_ty_field(m, t, i);
+            off = thy_round(off, thy_dxc_align(m, ft)) + thy_dxc_size(m, ft, marks);
+            i = i + 1;
+        }
+        return thy_round(off, thy_dxc_align(m, t));
+    }
+    return thy_scalar_bytes(m, t);
+}
+
+fn thy_mark(inout m: TMod, t: int, inout marks: vec<bool>) {
+    if t < 0 || t >= m.tys.len() { return; }
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_ARRAY || k == TTY_RTARRAY {
+        thy_mark(m, tir_ty_elem(m, t), marks);
+        return;
+    }
+    if k != TTY_STRUCT { return; }
+    if marks[t] { return; }
+    marks[t] = true;
+    let i: int = 0;
+    while i < tir_ty_nfields(m, t) {
+        thy_mark(m, tir_ty_field(m, t, i), marks);
+        i = i + 1;
+    }
+}
+
+fn thy_storage(inout m: TMod) -> vec<bool> {
+    let marks: vec<bool> = vec_new();
+    let i: int = 0;
+    while i < m.tys.len() {
+        marks.push(false);
+        i = i + 1;
+    }
+    i = 0;
+    while i < m.tys.len() {
+        if tir_ty_kind(m, i) == TTY_BUFFER { thy_mark(m, tir_ty_elem(m, i), marks); }
+        i = i + 1;
+    }
+    return marks;
+}
+
+fn thy_padded(inout m: TMod, t: int, inout marks: vec<bool>) -> bool {
+    if t < 0 || t >= marks.len() { return false; }
+    if !marks[t] { return false; }
+    return m.tys[t].a != TBS_RAY;
+}
+
+fn thy_pad_plan(inout m: TMod, t: int, inout marks: vec<bool>) -> vec<int> {
+    let n: int = tir_ty_nfields(m, t);
+    let plan: vec<int> = vec_new();
+    let i: int = 0;
+    if !thy_padded(m, t, marks) {
+        while i <= n {
+            plan.push(0);
+            plan.push(0);
+            i = i + 1;
+        }
+        return plan;
+    }
+    let cur: int = 0;
+    while i < n {
+        let ft: int = tir_ty_field(m, t, i);
+        cur = thy_round(cur, thy_dxc_align(m, ft));
+        let want: int = thy_offset(m, t, i);
+        if want < cur {
+            tir_bug("struct `" + m.tys[t].name + "` field " + int_to_str(i) + ": DXC places it at " + int_to_str(cur) + ", past its std430 offset " + int_to_str(want));
+        }
+        plan.push(want - cur);
+        plan.push(cur);
+        cur = want + thy_dxc_size(m, ft, marks);
+        i = i + 1;
+    }
+    let size: int = thy_size(m, t);
+    if size < cur {
+        tir_bug("struct `" + m.tys[t].name + "`: DXC size " + int_to_str(cur) + " exceeds the std430 size " + int_to_str(size));
+    }
+    plan.push(size - cur);
+    plan.push(cur);
+    return plan;
+}
+
+fn thy_struct_fields(inout m: TMod, t: int, decls: vec<string>) -> string {
+    let marks: vec<bool> = thy_storage(m);
+    let plan: vec<int> = thy_pad_plan(m, t, marks);
+    let o: string = "";
+    let next: int = 0;
+    let i: int = 0;
+    while i < decls.len() {
+        if plan[2 * i] > 0 { str_push(o, thy_pad_lines(m, t, plan[2 * i + 1], plan[2 * i], next)); }
+        str_push(o, decls[i]);
+        i = i + 1;
+    }
+    let n: int = decls.len();
+    if plan[2 * n] > 0 { str_push(o, thy_pad_lines(m, t, plan[2 * n + 1], plan[2 * n], next)); }
+    return o;
+}
+
+fn thy_pad_lines(inout m: TMod, t: int, at: int, bytes: int, inout next: int) -> string {
+    let o: string = "";
+    let pos: int = at;
+    let left: int = bytes;
+    while left > 0 {
+        let nm: string = "yiri_pad" + int_to_str(next);
+        while thy_field_named(m, t, nm) { nm = nm + "_"; }
+        next = next + 1;
+        if pos % 4 != 0 || left < 4 {
+            str_push(o, "    float16_t " + nm + ";\n");
+            pos = pos + 2;
+            left = left - 2;
+        } else {
+            str_push(o, "    uint " + nm + ";\n");
+            pos = pos + 4;
+            left = left - 4;
+        }
+    }
+    return o;
+}
+
+fn thy_zero_init(inout m: TMod, t: int) -> bool {
+    if t < 0 || t >= m.tys.len() { return false; }
+    if tir_ty_kind(m, t) != TTY_STRUCT { return false; }
+    let marks: vec<bool> = thy_storage(m);
+    return thy_padded(m, t, marks);
+}
+
+fn thy_field_named(inout m: TMod, t: int, name: string) -> bool {
+    let i: int = 0;
+    while i < tir_ty_nfields(m, t) {
+        if tir_ty_field_name(m, t, i) == name { return true; }
+        i = i + 1;
+    }
+    return false;
+}

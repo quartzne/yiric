@@ -13,10 +13,6 @@ English | [한국어](README.ko.md) | [日本語](README.ja.md)
 > **This is an experimental project.** It has not been used in a shipping product yet, and the only GPU it has been tested on is an AMD Radeon
 > RX 9070 XT. Test it on your own hardware before you rely on it.
 
-> [!NOTE]
-> Only the documents are here so far. The source code and the examples will follow with version 1.0. Until then, the build instructions cannot be
-> followed, and some links do not lead anywhere yet.
-
 The syntax is C-like, and the compiler is called `yiric`. In a kernel, you write only what a single ray does. With an annotation, you choose whether the
 kernel runs as one shader or is split into several stages. The compiler does the splitting. Compiling produces SPIR-V for Vulkan or DXIL for D3D12,
 together with a JSON manifest that tells the engine what to bind and in what order to dispatch. yiri is for graphics programmers who trace rays with ray

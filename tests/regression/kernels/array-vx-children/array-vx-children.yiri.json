@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "vx_mip",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "vx_mip", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "fine", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 1, "name": "coarse", "kind": "buffer", "stride": 16, "generated": false }
+      ]
+    }
+  ]
+}

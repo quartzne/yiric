@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "v06_operators",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "v06_operators", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "ibuf", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 1, "name": "fbuf", "kind": "buffer", "stride": 16, "generated": false }
+      ]
+    }
+  ]
+}

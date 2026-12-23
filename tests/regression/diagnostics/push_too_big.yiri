@@ -1,0 +1,20 @@
+struct Big {
+    a: float4,
+    b: float4,
+    c: float4,
+    d: float4,
+    e: float4,
+    f: float4,
+    g: float4,
+    h: float4,
+    i: float4,
+}
+
+resource params: push<Big>;
+resource out_buf: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_buf[d.x] = params.a + params.i;
+}

@@ -1,0 +1,9 @@
+resource out_buf: buffer<float>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn let_bare(@dispatch_id dtid: uint3) {
+    let x;
+    x = 1.5;
+    out_buf[dtid.x] = x;
+}

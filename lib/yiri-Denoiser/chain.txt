@@ -1,0 +1,9 @@
+dn_temporal
+dn_variance
+dn_atrous_b     1  1
+dn_atrous_a     2  0
+dn_atrous_b     4  0
+dn_atrous_a     8  0
+dn_atrous_b    16  0
+dn_resolve
+dn_stabilize

@@ -1,0 +1,11 @@
+struct sample {
+    linear: float,
+}
+
+resource sbuf: buffer<sample>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn hk(@dispatch_id d: uint3) {
+    sbuf[d.x].linear = 1.0;
+}

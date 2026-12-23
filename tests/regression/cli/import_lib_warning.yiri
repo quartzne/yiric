@@ -1,0 +1,10 @@
+import libwarnlib;
+
+resource vals: buffer<float>;
+resource out_buf: buffer<float>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_buf[d.x] = lib_warn_read(d.x);
+}

@@ -1,0 +1,9 @@
+const LOWER_LIB_GAIN: float = float2(1.0, 2.0);
+
+fn lower_lib_same(a: float3, b: float3) -> bool {
+    return a == b;
+}
+
+fn lower_lib_gain(x: float) -> float {
+    return x * LOWER_LIB_GAIN;
+}

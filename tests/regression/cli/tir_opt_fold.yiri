@@ -1,0 +1,30 @@
+resource fout: buffer<float>;
+resource iout: buffer<int>;
+resource uout: buffer<uint>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn fold(@dispatch_id d: uint3) {
+    fout[0] = 16777216.0 + 1.0;
+    if 0.1 + 0.2 == 0.3 {
+        iout[0] = 1;
+    } else {
+        iout[0] = 2;
+    }
+    iout[1] = 2147483647 + 1;
+    uout[0] = 0u - 1u;
+    iout[2] = 1 << 33;
+    iout[3] = 65536 * 65536;
+    iout[4] = -7 / 2;
+    iout[5] = -7 % 2;
+    iout[6] = int(-2.75);
+    iout[7] = clamp(17, 0, 10);
+    iout[8] = -8 >> 1;
+    uout[1] = 2147483648u >> 31u;
+    fout[1] = 0.1 * 3.0;
+    fout[2] = 1.0 / 3.0;
+    fout[3] = sqrt(2.0);
+    fout[4] = floor(-2.5);
+    fout[5] = normalize(float3(0.0, 1.0, 0.0)).y;
+    fout[6] = 0.0 * -1.0;
+}

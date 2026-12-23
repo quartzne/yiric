@@ -1,0 +1,73 @@
+<yiri version="0.2">
+  <resource name="outp">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="r">
+        <lit kind="uint" value="0" />
+      </let>
+      <switch>
+        <selector>
+          <member name="x">
+            <ident name="d" />
+          </member>
+        </selector>
+        <case>
+          <label>
+            <lit kind="uint" value="0" />
+          </label>
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="r" />
+              </target>
+              <value>
+                <lit kind="uint" value="1" />
+              </value>
+            </assign>
+          </body>
+        </case>
+        <case>
+          <default />
+          <body>
+            <assign op="assign">
+              <target>
+                <ident name="r" />
+              </target>
+              <value>
+                <lit kind="uint" value="2" />
+              </value>
+            </assign>
+            <break />
+          </body>
+        </case>
+      </switch>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="outp" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <ident name="r" />
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

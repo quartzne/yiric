@@ -1,0 +1,13 @@
+struct View {
+    exposure: float,
+    world: float4x4,
+}
+
+resource params: push<View>;
+resource out_buf: buffer<float>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    out_buf[d.x] = params.exposure;
+}

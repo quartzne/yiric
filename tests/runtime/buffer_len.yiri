@@ -1,0 +1,30 @@
+struct Params {
+    a: uint,
+    b: uint,
+    c: uint,
+    d: uint,
+}
+
+resource none: buffer<uint>;
+resource none4: buffer<float4>;
+resource one_half: buffer<half>;
+resource three_halves: buffer<half>;
+resource three: buffer<uint>;
+resource params: constant<Params>;
+resource lens: buffer<uint>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn buffer_len(@dispatch_id id: uint3) {
+    if id.x != 0u { return; }
+    lens[0u] = none.len();
+    lens[1u] = none4.len();
+    lens[2u] = one_half.len();
+    lens[3u] = three_halves.len();
+    lens[4u] = three.len();
+    lens[5u] = params.a;
+    lens[6u] = params.b;
+    lens[7u] = params.c;
+    lens[8u] = params.d;
+    lens[9u] = uint(float(three_halves[2u]) * 2.0);
+}

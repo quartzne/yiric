@@ -1,0 +1,47 @@
+// gate: --opt 0
+struct vertices { position: float3, weight: float }
+struct Twice { x: uint, y: float2, x: float3 }
+
+resource indices: buffer<uint>;
+resource points: buffer<vertices>;
+resource pairs: buffer<Twice>;
+resource outp: buffer<float4>;
+
+fn float3x3(x: float) -> float { return x * 2.0; }
+fn Texture1D(x: uint) -> uint { return indices[x % 4u]; }
+fn typeid(x: uint) -> uint { return x + 1u; }
+fn log10(x: float) -> float { return x + 10.0; }
+fn clip(x: float) -> float { return x < 0.0 ? 0.0 : x; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn hlsl_names(@dispatch_id dtid: uint3) {
+    let i = typeid(Texture1D(dtid.x));
+    let v = points[i];
+    v.weight = clip(log10(float3x3(v.weight)));
+    points[i] = v;
+    pairs[i].x += 1u;
+    let t = pairs[i + 1u];
+    outp[i] = float4(v.position * float(t.x), t.y.x);
+    mark();
+    Buffer();
+}
+
+@kernel
+@numthreads(4, 1, 1)
+fn mark() {
+    outp[0] = float4(1.0, 2.0, 3.0, 4.0);
+}
+
+@kernel
+@numthreads(4, 1, 1)
+fn Buffer() {
+    indices[3] = 1u;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn dot(@dispatch_id dtid: uint3) {
+    let v = outp[dtid.x + 1u];
+    outp[dtid.x + 1u] = float4(dot(v, v), 0.0, 0.0, 1.0);
+}

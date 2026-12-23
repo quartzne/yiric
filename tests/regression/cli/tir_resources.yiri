@@ -1,0 +1,30 @@
+struct Cam {
+    scale: float4,
+    tint: float3,
+}
+
+resource cam: constant<Cam>;
+resource src: texture2d<float4>;
+resource ids: texture2d<uint, r16_uint>;
+resource samp: sampler;
+resource dst: rwtexture2d<float4>;
+resource mask: rwtexture2d<float, r8_unorm>;
+resource hist: buffer<uint>;
+
+@kernel
+@numthreads(8, 8, 1)
+fn shade(@dispatch_id d: uint3, @group_index gi: uint) {
+    let px = uint2(d.x, d.y);
+    let uv = float2(float(d.x), float(d.y)) * cam.scale.xy;
+    let c = src.sample(samp, uv);
+    let id = ids.load(int2(px));
+    dst[px] = c * cam.scale.z;
+    dst[px].xyz += cam.tint;
+    mask[px] *= 0.5;
+    let lane = wave_lane();
+    let total = wave_active_sum(id + lane);
+    let old = atomic_add(hist[id % 16u], total);
+    if old > 1000u {
+        atomic_min(hist[0], gi);
+    }
+}

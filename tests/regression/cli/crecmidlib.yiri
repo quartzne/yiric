@@ -1,0 +1,9 @@
+import crecleaflib;
+
+fn descend(n: int) -> int {
+    return n + HALFWAY;
+}
+
+fn elsewhere(i: uint) -> int {
+    return not_declared_here[i];
+}

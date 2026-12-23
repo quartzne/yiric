@@ -1,0 +1,17 @@
+resource out_buf: buffer<uint>;
+
+struct Counter {
+    n: uint,
+}
+
+fn bump(inout x: uint) {
+    x = x + 1u;
+}
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    let c = Counter(0u);
+    bump(c.n);
+    out_buf[d.x] = c.n;
+}

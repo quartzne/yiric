@@ -1,0 +1,43 @@
+resource tex0: rwtexture2d<float, r8_unorm>;
+resource tex1: rwtexture2d<uint, r8_uint>;
+resource tex2: rwtexture2d<float2, rg8_unorm>;
+resource tex3: rwtexture2d<float4, rgba8_unorm>;
+resource tex4: rwtexture2d<float4, rgba8_snorm>;
+resource tex5: rwtexture2d<float, r16_float>;
+resource tex6: rwtexture2d<float, r16_unorm>;
+resource tex7: rwtexture2d<uint, r16_uint>;
+resource tex8: rwtexture2d<float2, rg16_float>;
+resource tex9: rwtexture2d<float4, rgba16_float>;
+resource tex10: rwtexture2d<float4, rgba16_unorm>;
+resource tex11: rwtexture2d<float4, rgba16_snorm>;
+resource tex12: rwtexture2d<float, r32_float>;
+resource tex13: rwtexture2d<uint, r32_uint>;
+resource tex14: rwtexture2d<float2, rg32_float>;
+resource tex15: rwtexture2d<float4, rgba32_float>;
+resource tex16: rwtexture2d<float4, rgb10a2_unorm>;
+
+@kernel
+@numthreads(16, 1, 1)
+fn formats(@dispatch_id tid: uint3) {
+    let i = tid.x;
+    if i >= 256u { return; }
+    let p = uint2(i % 16u, i / 16u);
+    let v = float4(float(i) / 256.0, float(255u - i) / 256.0, float(i % 31u) / 32.0, float(i % 7u) / 8.0);
+    tex0[p] = v.x;
+    tex1[p] = i;
+    tex2[p] = v.xy;
+    tex3[p] = v;
+    tex4[p] = v;
+    tex5[p] = v.x;
+    tex6[p] = v.x;
+    tex7[p] = i * 251u;
+    tex8[p] = v.xy;
+    tex9[p] = v;
+    tex10[p] = v;
+    tex11[p] = v;
+    tex12[p] = v.x;
+    tex13[p] = i * 65537u;
+    tex14[p] = v.xy;
+    tex15[p] = v;
+    tex16[p] = v;
+}

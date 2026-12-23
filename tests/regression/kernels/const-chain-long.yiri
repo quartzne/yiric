@@ -1,0 +1,63 @@
+resource outi: buffer<int>;
+resource src: buffer<int>;
+
+const C0 = C1 + 1; const C1 = C2 + 1; const C2 = C3 + 1; const C3 = C4 + 1; const C4 = C5 + 1; const C5 = C6 + 1;
+const C6 = C7 + 1; const C7 = C8 + 1; const C8 = C9 + 1; const C9 = C10 + 1; const C10 = C11 + 1;
+const C11 = C12 + 1; const C12 = C13 + 1; const C13 = C14 + 1; const C14 = C15 + 1; const C15 = C16 + 1;
+const C16 = C17 + 1; const C17 = C18 + 1; const C18 = C19 + 1; const C19 = C20 + 1; const C20 = C21 + 1;
+const C21 = C22 + 1; const C22 = C23 + 1; const C23 = 1;
+const W0 = 1; const W1 = W0 - W0 + W0; const W2 = W1 - W1 + W1; const W3 = W2 - W2 + W2; const W4 = W3 - W3 + W3;
+const W5 = W4 - W4 + W4; const W6 = W5 - W5 + W5; const W7 = W6 - W6 + W6; const W8 = W7 - W7 + W7;
+const W9 = W8 - W8 + W8; const W10 = W9 - W9 + W9; const W11 = W10 - W10 + W10; const W12 = W11 - W11 + W11;
+const W13 = W12 - W12 + W12; const W14 = W13 - W13 + W13; const W15 = W14 - W14 + W14; const W16 = W15 - W15 + W15;
+const W17 = W16 - W16 + W16; const W18 = W17 - W17 + W17; const W19 = W18 - W18 + W18; const W20 = W19 - W19 + W19;
+const W21 = W20 - W20 + W20; const W22 = W21 - W21 + W21; const W23 = W22 - W22 + W22; const W24 = W23 - W23 + W23;
+const W25 = W24 - W24 + W24; const W26 = W25 - W25 + W25; const W27 = W26 - W26 + W26; const W28 = W27 - W27 + W27;
+const W29 = W28 - W28 + W28; const W30 = W29 - W29 + W29; const W31 = W30 - W30 + W30; const W32 = W31 - W31 + W31;
+const W33 = W32 - W32 + W32; const W34 = W33 - W33 + W33; const W35 = W34 - W34 + W34; const W36 = W35 - W35 + W35;
+const W37 = W36 - W36 + W36; const W38 = W37 - W37 + W37; const W39 = W38 - W38 + W38; const W40 = W39 - W39 + W39;
+const R0 = src[0]; const R1 = R0 + 1; const R2 = R1 + 1; const R3 = R2 + 1; const R4 = R3 + 1; const R5 = R4 + 1; const R6 = R5 + 1;
+const R7 = R6 + 1; const R8 = R7 + 1; const R9 = R8 + 1; const R10 = R9 + 1; const R11 = R10 + 1;
+const R12 = R11 + 1; const R13 = R12 + 1; const R14 = R13 + 1; const R15 = R14 + 1; const R16 = R15 + 1;
+const R17 = R16 + 1; const R18 = R17 + 1; const R19 = R18 + 1; const R20 = R19 + 1;
+const F0 = 1; const F1 = two(F0); const F2 = two(F1); const F3 = two(F2); const F4 = two(F3); const F5 = two(F4);
+const F6 = two(F5); const F7 = two(F6); const F8 = two(F7); const F9 = two(F8); const F10 = two(F9);
+const F11 = two(F10); const F12 = two(F11); const F13 = two(F12); const F14 = two(F13); const F15 = two(F14);
+const F16 = two(F15); const F17 = two(F16); const F18 = two(F17); const F19 = two(F18); const F20 = two(F19);
+const S0 = src[0] > 1 && src[1] > 1; const S1 = S0; const S2 = S1; const S3 = S2; const S4 = S3; const S5 = S4; const S6 = S5; const S7 = S6;
+const S8 = S7; const S9 = S8; const S10 = S9; const S11 = S10; const S12 = S11; const S13 = S12; const S14 = S13;
+const S15 = S14; const S16 = S15; const S17 = S16; const S18 = S17; const S19 = S18; const S20 = S19;
+const L0 = 7; const L1 = L0; const L2 = L1; const L3 = L2; const L4 = L3; const L5 = L4; const L6 = L5; const L7 = L6;
+const L8 = L7; const L9 = L8; const L10 = L9; const L11 = L10; const L12 = L11; const L13 = L12; const L14 = L13;
+const L15 = L14; const L16 = L15; const L17 = L16; const L18 = L17; const L19 = L18; const L20 = L19;
+const L21 = L20; const L22 = L21; const L23 = L22; const L24 = L23; const L25 = L24; const L26 = L25;
+const L27 = L26; const L28 = L27; const L29 = L28; const L30 = L29; const L31 = L30; const L32 = L31;
+const L33 = L32; const L34 = L33; const L35 = L34; const L36 = L35; const L37 = L36; const L38 = L37;
+const L39 = L38; const L40 = L39;
+const Z0 = Z1 + 1; const Z1 = Z2 + 1; const Z2 = Z3 + 1; const Z3 = Z4 + 1; const Z4 = Z5 + 1; const Z5 = Z6 + 1;
+const Z6 = Z7 + 1; const Z7 = Z8 + 1; const Z8 = Z9 + 1; const Z9 = Z10 + 1; const Z10 = Z11 + 1;
+const Z11 = Z12 + 1; const Z12 = Z13 + 1; const Z13 = Z14 + 1; const Z14 = Z15 + 1; const Z15 = Z16 + 1;
+const Z16 = Z17 + 1; const Z17 = Z18 + 1; const Z18 = Z19 + 1; const Z19 = Z0;
+const IDLE = OTHER; const OTHER = IDLE;
+
+fn two(x: int) -> int { return x + 2; }
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    outi[0] = C0;
+    outi[1] = W40;
+    outi[2] = R20;
+    src[0] = 5;
+    outi[3] = R20;
+    outi[4] = F20;
+    let n = 0;
+    while S20 && n < 3 { n += 1; }
+    outi[5] = n;
+    switch d.x {
+        case L40: outi[6] = C5; break;
+        default: outi[6] = C1 + C2; break;
+    }
+    let Z19 = 100;
+    outi[7] = Z0;
+}

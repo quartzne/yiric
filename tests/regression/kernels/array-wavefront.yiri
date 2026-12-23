@@ -1,0 +1,46 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+resource material_ids: buffer<uint>;
+
+const TMIN = 0.001;
+const TMAX = 1000.0;
+const MAX_BOUNCE = 4;
+const BOUNCE_WEIGHT = float[4](1.0, 0.5, 0.25, 0.125);
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits", sort: "none")
+fn array_trace(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let o = origins[idx];
+    let hist: float[4];
+    let mats = uint[4](0u, 0u, 0u, 0u);
+    let pos = o.xyz;
+    let dir = normalize(float3(0.0, 1.0, 0.0));
+
+    for (let bounce = 0; bounce < MAX_BOUNCE; bounce += 1) {
+        let r = ray_make(pos, TMIN, dir, TMAX);
+        let q = ray_query();
+        q.trace(scene, flags: 0u, mask: 0xFFu, r);
+        while q.proceed() {
+            if q.candidate_is_nonopaque_triangle() {
+                q.commit_candidate();
+            }
+        }
+
+        if !q.committed() {
+            hist[bounce] = BOUNCE_WEIGHT[bounce];
+            break;
+        } else {
+            let h = q.committed_hit();
+            mats[bounce] = material_ids[h.primitive];
+            hist[bounce] = h.t * BOUNCE_WEIGHT[bounce];
+            pos = pos + dir * h.t;
+            dir = normalize(dir + float3(0.01, 0.02, 0.03));
+        }
+    }
+
+    let s = hist[0] + hist[1] + hist[2] + hist[3];
+    radiance[idx] = float4(s, float(mats[0] + mats[3]), hist[MAX_BOUNCE - 1], 1.0);
+}

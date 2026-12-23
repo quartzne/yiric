@@ -1,0 +1,40 @@
+struct CameraParams {
+    eye: float4,
+    forward: float4,
+}
+
+struct Frame {
+    sample_index: uint,
+    flags: uint,
+    moving: bool,
+    jitter: float2,
+    tint: float3,
+    seed: int,
+    bias: int2,
+    count: uint3,
+    weights: float4,
+}
+
+const FLAG_SPEC = 4194304u;
+
+resource camera: constant<CameraParams>;
+resource out_buf: buffer<float4>;
+resource frame: push<Frame>;
+
+@kernel
+@numthreads(8, 8, 1)
+fn layout(@dispatch_id d: uint3) {
+    let idx = d.y * 64u + d.x;
+    let j = frame.sample_index;
+    let spec = (frame.flags & FLAG_SPEC) != 0u;
+    let w = frame.weights;
+    let c = frame.tint * w.x + float3(frame.jitter.x, frame.jitter.y, 0.0);
+    let s = float(frame.seed + frame.bias.x - frame.bias.y);
+    let n = frame.count.x + frame.count.y * frame.count.z;
+    let v = camera.eye.xyz + camera.forward.xyz * float(j);
+    if frame.moving || spec {
+        out_buf[idx] = float4(c + v, s + float(n));
+    } else {
+        out_buf[idx] = float4(v, w.w);
+    }
+}

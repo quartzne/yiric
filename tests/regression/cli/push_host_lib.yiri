@@ -1,0 +1,9 @@
+struct PL {
+    x: float,
+}
+
+resource lib_params: push<PL>;
+
+fn lib_two() -> int {
+    return 2;
+}

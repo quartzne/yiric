@@ -1,0 +1,287 @@
+<yiri version="1.0">
+  <struct name="Bin">
+    <field name="lo">
+      <type name="float" />
+    </field>
+    <field name="hi">
+      <type name="float" />
+    </field>
+  </struct>
+  <struct name="Hist">
+    <field name="hist">
+      <type name="float[4]" />
+    </field>
+    <field name="pairs">
+      <type name="float2[2]" />
+    </field>
+    <field name="bins">
+      <type name="Bin[2]" />
+    </field>
+    <field name="taps">
+      <type name="float4[2]" />
+    </field>
+    <field name="flags">
+      <type name="bool[3]" />
+    </field>
+    <field name="n">
+      <type name="uint" />
+    </field>
+  </struct>
+  <resource name="hists">
+    <type name="buffer">
+      <type name="Hist" />
+    </type>
+  </resource>
+  <resource name="result">
+    <type name="buffer">
+      <type name="float" />
+    </type>
+  </resource>
+  <fn name="buffer_arrays">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="d" />
+        </member>
+      </let>
+      <let name="k">
+        <binary op="mod">
+          <ident name="i" />
+          <lit kind="uint" value="4" />
+        </binary>
+      </let>
+      <assign op="add">
+        <target>
+          <index>
+            <member name="hist">
+              <index>
+                <ident name="hists" />
+                <ident name="i" />
+              </index>
+            </member>
+            <ident name="k" />
+          </index>
+        </target>
+        <value>
+          <lit kind="float" value="1.0" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <member name="y">
+            <index>
+              <member name="pairs">
+                <index>
+                  <ident name="hists" />
+                  <ident name="i" />
+                </index>
+              </member>
+              <binary op="mod">
+                <ident name="i" />
+                <lit kind="uint" value="2" />
+              </binary>
+            </index>
+          </member>
+        </target>
+        <value>
+          <lit kind="float" value="0.5" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <member name="hi">
+            <index>
+              <member name="bins">
+                <index>
+                  <ident name="hists" />
+                  <ident name="i" />
+                </index>
+              </member>
+              <lit kind="int" value="1" />
+            </index>
+          </member>
+        </target>
+        <value>
+          <member name="lo">
+            <index>
+              <member name="bins">
+                <index>
+                  <ident name="hists" />
+                  <ident name="i" />
+                </index>
+              </member>
+              <lit kind="int" value="0" />
+            </index>
+          </member>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <index>
+              <member name="taps">
+                <index>
+                  <ident name="hists" />
+                  <ident name="i" />
+                </index>
+              </member>
+              <binary op="mod">
+                <ident name="i" />
+                <lit kind="uint" value="2" />
+              </binary>
+            </index>
+            <ident name="k" />
+          </index>
+        </target>
+        <value>
+          <lit kind="float" value="2.0" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <member name="flags">
+              <index>
+                <ident name="hists" />
+                <ident name="i" />
+              </index>
+            </member>
+            <binary op="mod">
+              <ident name="i" />
+              <lit kind="uint" value="3" />
+            </binary>
+          </index>
+        </target>
+        <value>
+          <lit kind="bool" value="true" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <member name="n">
+            <index>
+              <ident name="hists" />
+              <ident name="i" />
+            </index>
+          </member>
+        </target>
+        <value>
+          <lit kind="uint" value="4" />
+        </value>
+      </assign>
+      <let name="h">
+        <type name="Hist" />
+        <index>
+          <ident name="hists" />
+          <ident name="i" />
+        </index>
+      </let>
+      <let name="whole">
+        <member name="hist">
+          <index>
+            <ident name="hists" />
+            <ident name="i" />
+          </index>
+        </member>
+      </let>
+      <let name="on">
+        <lit kind="float" value="0.0" />
+      </let>
+      <if>
+        <cond>
+          <index>
+            <member name="flags">
+              <ident name="h" />
+            </member>
+            <lit kind="int" value="2" />
+          </index>
+        </cond>
+        <then>
+          <assign op="assign">
+            <target>
+              <ident name="on" />
+            </target>
+            <value>
+              <lit kind="float" value="1.0" />
+            </value>
+          </assign>
+        </then>
+      </if>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="result" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="add">
+              <binary op="add">
+                <binary op="add">
+                  <binary op="add">
+                    <binary op="add">
+                      <index>
+                        <member name="hist">
+                          <ident name="h" />
+                        </member>
+                        <ident name="k" />
+                      </index>
+                      <index>
+                        <ident name="whole" />
+                        <lit kind="int" value="3" />
+                      </index>
+                    </binary>
+                    <member name="x">
+                      <index>
+                        <member name="pairs">
+                          <ident name="h" />
+                        </member>
+                        <lit kind="int" value="1" />
+                      </index>
+                    </member>
+                  </binary>
+                  <member name="hi">
+                    <index>
+                      <member name="bins">
+                        <ident name="h" />
+                      </member>
+                      <lit kind="int" value="1" />
+                    </index>
+                  </member>
+                </binary>
+                <index>
+                  <index>
+                    <member name="taps">
+                      <ident name="h" />
+                    </member>
+                    <lit kind="int" value="0" />
+                  </index>
+                  <ident name="k" />
+                </index>
+              </binary>
+              <ident name="on" />
+            </binary>
+            <call callee="float">
+              <arg>
+                <member name="n">
+                  <ident name="h" />
+                </member>
+              </arg>
+            </call>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

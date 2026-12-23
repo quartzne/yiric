@@ -1,0 +1,3 @@
+fn lex_warn_value() -> uint {
+    return 0xu;
+}

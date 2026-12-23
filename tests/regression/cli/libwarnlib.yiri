@@ -1,0 +1,4 @@
+fn lib_warn_read(i: uint) -> float {
+    @uniform let v = vals[i];
+    return v;
+}

@@ -1,0 +1,37 @@
+resource ibuf: buffer<uint>;
+resource fbuf: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn v06_operators(@dispatch_id d: uint3) {
+    let i = d.x;
+    let n = ibuf[i];
+
+    let a = n;
+    a %= 7u;
+    a &= 0xFFu;
+    a |= 1u;
+    a ^= 2u;
+    a <<= 3u;
+    a >>= 1u;
+
+    let c = n;
+    c++;
+    --c;
+    ibuf[i]++;
+
+    let sum = 0u;
+    for (let j = 0u; j < 4u; j++) {
+        sum += j;
+    }
+
+    let f: float = 1;
+    f += 1;
+
+    let v = fbuf[i];
+    v.x += 1;
+    v.y++;
+
+    ibuf[i] = a + c + sum;
+    fbuf[i] = float4(f, v.x, v.y, float(n));
+}

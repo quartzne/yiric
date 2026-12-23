@@ -1,0 +1,491 @@
+module tir_spv_ty;
+
+import util;
+import tir;
+import spv_ops;
+import spv;
+
+const TSL_LOGICAL = 0;
+const TSL_STD430 = 1;
+const TSL_STD140 = 2;
+
+struct TSpv {
+    sm: SpvMod,
+    ty_l: vec<int>,
+    ty_s: vec<int>,
+    ty_u: vec<int>,
+    cb_blk: vec<int>,
+    buf_blk: vec<int>,
+    hb: vec<int>,
+    val: vec<int>,
+    ptee: vec<int>,
+    lbl: vec<int>,
+    fid: vec<int>,
+    lane: int,
+    cap_f16: bool,
+    cap_f16_sb: bool,
+    cap_f16_ub: bool,
+    cap_rq: bool,
+    cap_gnu: bool,
+    cap_gnu_arith: bool,
+    cap_ext_fmt: bool,
+    cap_read_nf: bool,
+    cap_write_nf: bool,
+    cap_gnu_ballot: bool,
+    cap_img_query: bool,
+}
+
+fn tsp_state() -> TSpv {
+    let e: vec<int> = vec_new();
+    return TSpv(spv_module(), e, e, e, e, e, e, e, e, e, e, 0, false, false, false, false, false, false, false, false, false, false, false);
+}
+
+fn tsp_grow(inout v: vec<int>, n: int) {
+    while v.len() < n {
+        v.push(0);
+    }
+}
+
+fn tsp_sync(inout st: TSpv, inout m: TMod) {
+    let nt: int = m.tys.len();
+    if st.ty_l.len() < nt {
+        tsp_grow(st.ty_l, nt);
+        tsp_grow(st.ty_s, nt);
+        tsp_grow(st.ty_u, nt);
+        tsp_grow(st.cb_blk, nt);
+        tsp_grow(st.buf_blk, nt);
+        tsp_grow(st.hb, nt);
+    }
+    let ni: int = m.insts.len();
+    if st.val.len() < ni {
+        tsp_grow(st.val, ni);
+        tsp_grow(st.ptee, ni);
+    }
+    let nb: int = m.blks.len();
+    if st.lbl.len() < nb { tsp_grow(st.lbl, nb); }
+    let nf: int = m.fns.len();
+    if st.fid.len() < nf { tsp_grow(st.fid, nf); }
+}
+
+fn tsp_roundup(x: int, a: int) -> int {
+    if a <= 1 { return x; }
+    return (x + a - 1) / a * a;
+}
+
+fn tsp_scalar_bytes(inout m: TMod, t: int) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_BOOL { return 4; }
+    if k == TTY_INT || k == TTY_FLOAT { return tir_ty_width(m, t) / 8; }
+    return 0;
+}
+
+fn tsp_align(inout m: TMod, t: int, lay: int) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_BOOL || k == TTY_INT || k == TTY_FLOAT { return tsp_scalar_bytes(m, t); }
+    if k == TTY_VEC {
+        let e: int = tsp_scalar_bytes(m, tir_ty_elem(m, t));
+        if tir_ty_len(m, t) == 2 { return 2 * e; }
+        return 4 * e;
+    }
+    if k == TTY_MAT || k == TTY_ARRAY || k == TTY_RTARRAY {
+        let a: int = tsp_align(m, tir_ty_elem(m, t), lay);
+        if lay == TSL_STD140 { a = tsp_roundup(a, 16); }
+        return a;
+    }
+    if k == TTY_STRUCT {
+        let a: int = 1;
+        let n: int = tir_ty_nfields(m, t);
+        let i: int = 0;
+        while i < n {
+            let fa: int = tsp_align(m, tir_ty_field(m, t, i), lay);
+            if fa > a { a = fa; }
+            i = i + 1;
+        }
+        if lay == TSL_STD140 { a = tsp_roundup(a, 16); }
+        return a;
+    }
+    return 1;
+}
+
+fn tsp_stride(inout m: TMod, elem: int, lay: int) -> int {
+    let s: int = tsp_roundup(tsp_size(m, elem, lay), tsp_align(m, elem, lay));
+    if lay == TSL_STD140 { s = tsp_roundup(s, 16); }
+    return s;
+}
+
+fn tsp_size(inout m: TMod, t: int, lay: int) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_BOOL || k == TTY_INT || k == TTY_FLOAT { return tsp_scalar_bytes(m, t); }
+    if k == TTY_VEC { return tsp_scalar_bytes(m, tir_ty_elem(m, t)) * tir_ty_len(m, t); }
+    if k == TTY_MAT || k == TTY_ARRAY { return tsp_stride(m, tir_ty_elem(m, t), lay) * tir_ty_len(m, t); }
+    if k == TTY_STRUCT {
+        let off: int = 0;
+        let n: int = tir_ty_nfields(m, t);
+        let i: int = 0;
+        while i < n {
+            let ft: int = tir_ty_field(m, t, i);
+            off = tsp_roundup(off, tsp_align(m, ft, lay)) + tsp_size(m, ft, lay);
+            i = i + 1;
+        }
+        return tsp_roundup(off, tsp_align(m, t, lay));
+    }
+    return 0;
+}
+
+fn tsp_offset(inout m: TMod, t: int, idx: int, lay: int) -> int {
+    let off: int = 0;
+    let i: int = 0;
+    while i <= idx {
+        let ft: int = tir_ty_field(m, t, i);
+        off = tsp_roundup(off, tsp_align(m, ft, lay));
+        if i < idx { off = off + tsp_size(m, ft, lay); }
+        i = i + 1;
+    }
+    return off;
+}
+
+fn tsp_has_bool(inout st: TSpv, inout m: TMod, t: int) -> bool {
+    tsp_sync(st, m);
+    if t < 0 { return false; }
+    if st.hb[t] != 0 { return st.hb[t] == 2; }
+    let k: int = tir_ty_kind(m, t);
+    let r: bool = false;
+    if k == TTY_BOOL { r = true; }
+    if k == TTY_VEC { r = tir_ty_kind(m, tir_ty_elem(m, t)) == TTY_BOOL; }
+    if k == TTY_ARRAY || k == TTY_RTARRAY { r = tsp_has_bool(st, m, tir_ty_elem(m, t)); }
+    if k == TTY_STRUCT {
+        let n: int = tir_ty_nfields(m, t);
+        let i: int = 0;
+        while i < n && !r {
+            if tsp_has_bool(st, m, tir_ty_field(m, t, i)) { r = true; }
+            i = i + 1;
+        }
+    }
+    if r { st.hb[t] = 2; } else { st.hb[t] = 1; }
+    return r;
+}
+
+fn tsp_spv_fmt(fmt: int) -> int {
+    if fmt == TFMT_R8_UNORM { return SpvImageFormatR8; }
+    if fmt == TFMT_R8_UINT { return SpvImageFormatR8ui; }
+    if fmt == TFMT_RG8_UNORM { return SpvImageFormatRg8; }
+    if fmt == TFMT_RGBA8_UNORM { return SpvImageFormatRgba8; }
+    if fmt == TFMT_RGBA8_SNORM { return SpvImageFormatRgba8Snorm; }
+    if fmt == TFMT_R16_FLOAT { return SpvImageFormatR16f; }
+    if fmt == TFMT_R16_UNORM { return SpvImageFormatR16; }
+    if fmt == TFMT_R16_UINT { return SpvImageFormatR16ui; }
+    if fmt == TFMT_RG16_FLOAT { return SpvImageFormatRg16f; }
+    if fmt == TFMT_RGBA16_FLOAT { return SpvImageFormatRgba16f; }
+    if fmt == TFMT_RGBA16_UNORM { return SpvImageFormatRgba16; }
+    if fmt == TFMT_RGBA16_SNORM { return SpvImageFormatRgba16Snorm; }
+    if fmt == TFMT_R32_FLOAT { return SpvImageFormatR32f; }
+    if fmt == TFMT_R32_UINT { return SpvImageFormatR32ui; }
+    if fmt == TFMT_RG32_FLOAT { return SpvImageFormatRg32f; }
+    if fmt == TFMT_RGBA32_FLOAT { return SpvImageFormatRgba32f; }
+    if fmt == TFMT_RGB10A2_UNORM { return SpvImageFormatRgb10A2; }
+    return SpvImageFormatUnknown;
+}
+
+fn tsp_fmt_ext(sf: int) -> bool {
+    if sf == SpvImageFormatUnknown { return false; }
+    if sf == SpvImageFormatRgba32f || sf == SpvImageFormatRgba16f || sf == SpvImageFormatR32f { return false; }
+    if sf == SpvImageFormatRgba8 || sf == SpvImageFormatRgba8Snorm { return false; }
+    if sf == SpvImageFormatRgba32i || sf == SpvImageFormatRgba16i || sf == SpvImageFormatRgba8i || sf == SpvImageFormatR32i { return false; }
+    if sf == SpvImageFormatRgba32ui || sf == SpvImageFormatRgba16ui || sf == SpvImageFormatRgba8ui || sf == SpvImageFormatR32ui { return false; }
+    return true;
+}
+
+fn tsp_ty(inout st: TSpv, inout m: TMod, t: int) -> int {
+    if t < 0 || t >= m.tys.len() {
+        tir_bug("no such type " + int_to_str(t));
+        return 0;
+    }
+    tsp_sync(st, m);
+    if st.ty_l[t] != 0 { return st.ty_l[t]; }
+    let k: int = m.tys[t].kind;
+    let a: int = m.tys[t].a;
+    let b: int = m.tys[t].b;
+    let r: int = 0;
+    if k == TTY_VOID { r = spv_ty_void(st.sm); }
+    if k == TTY_BOOL { r = spv_ty_bool(st.sm); }
+    if k == TTY_INT { r = spv_ty_int(st.sm, a, b); }
+    if k == TTY_FLOAT {
+        r = spv_ty_float(st.sm, a);
+        if a == 16 { st.cap_f16 = true; }
+    }
+    if k == TTY_VEC {
+        let e: int = tsp_ty(st, m, a);
+        r = spv_ty_vec(st.sm, e, b);
+    }
+    if k == TTY_MAT {
+        let col: int = tsp_ty(st, m, a);
+        r = spv_ty_mat(st.sm, col, b);
+    }
+    if k == TTY_ARRAY {
+        let e: int = tsp_ty(st, m, a);
+        let n: int = spv_const_u32(st.sm, b);
+        r = spv_ty_array(st.sm, e, n);
+    }
+    if k == TTY_RTARRAY {
+        let e: int = tsp_ty(st, m, a);
+        r = spv_ty_runtime_array(st.sm, e);
+    }
+    if k == TTY_STRUCT { r = tsp_struct(st, m, t, TSL_LOGICAL, false); }
+    if k == TTY_PTR {
+        let pe: int = tsp_ptee_ty(st, m, a, b);
+        r = spv_ty_ptr(st.sm, b, pe);
+    }
+    if k == TTY_BUFFER { r = tsp_buf_blk(st, m, a); }
+    if k == TTY_CONSTANT { r = tsp_cb_blk(st, m, a); }
+    if k == TTY_PUSH { r = tsp_pc_blk(st, m, a); }
+    if k == TTY_TEX2D || k == TTY_RWTEX2D { r = tsp_image_ty(st, m, t); }
+    if k == TTY_TEX3D || k == TTY_RWTEX3D { r = tsp_image3d_ty(st, m, t); }
+    if k == TTY_SAMPLER { r = spv_ty_sampler(st.sm); }
+    if k == TTY_ACCEL {
+        r = spv_ty_accel(st.sm);
+        st.cap_rq = true;
+    }
+    if k == TTY_RAY_QUERY {
+        r = spv_ty_ray_query(st.sm);
+        st.cap_rq = true;
+    }
+    if r == 0 {
+        tir_bug("cannot lower type " + tir_ty_str(m, t));
+        return 0;
+    }
+    st.ty_l[t] = r;
+    return r;
+}
+
+fn tsp_ty_lay(inout st: TSpv, inout m: TMod, t: int, lay: int) -> int {
+    if lay == TSL_LOGICAL { return tsp_ty(st, m, t); }
+    if t < 0 || t >= m.tys.len() {
+        tir_bug("no such type " + int_to_str(t));
+        return 0;
+    }
+    tsp_sync(st, m);
+    if lay == TSL_STD430 && st.ty_s[t] != 0 { return st.ty_s[t]; }
+    if lay == TSL_STD140 && st.ty_u[t] != 0 { return st.ty_u[t]; }
+    let k: int = m.tys[t].kind;
+    let r: int = 0;
+    if k == TTY_BOOL { r = spv_ty_i32(st.sm); }
+    if k == TTY_VEC && tir_ty_kind(m, m.tys[t].a) == TTY_BOOL {
+        let ti: int = spv_ty_i32(st.sm);
+        r = spv_ty_vec(st.sm, ti, m.tys[t].b);
+    }
+    if r == 0 && (k == TTY_INT || k == TTY_FLOAT || k == TTY_VEC || k == TTY_MAT) {
+        r = tsp_ty(st, m, t);
+        let sc: int = tir_ty_scalar(m, t);
+        if tir_ty_kind(m, sc) == TTY_FLOAT && tir_ty_width(m, sc) == 16 {
+            if lay == TSL_STD430 { st.cap_f16_sb = true; } else { st.cap_f16_ub = true; }
+        }
+    }
+    if k == TTY_ARRAY || k == TTY_RTARRAY {
+        let e: int = tsp_ty_lay(st, m, m.tys[t].a, lay);
+        if k == TTY_ARRAY {
+            let n: int = spv_const_u32(st.sm, m.tys[t].b);
+            r = spv_ty_array(st.sm, e, n);
+        } else {
+            r = spv_ty_runtime_array(st.sm, e);
+        }
+        spv_decorate_lit(st.sm, r, SpvDecorationArrayStride, tsp_stride(m, m.tys[t].a, lay));
+    }
+    if k == TTY_STRUCT { r = tsp_struct(st, m, t, lay, false); }
+    if r == 0 { r = tsp_ty(st, m, t); }
+    if lay == TSL_STD430 { st.ty_s[t] = r; } else { st.ty_u[t] = r; }
+    return r;
+}
+
+fn tsp_sc_lay(sc: int) -> int {
+    if sc == TSC_STORAGE_BUFFER { return TSL_STD430; }
+    if sc == TSC_UNIFORM { return TSL_STD140; }
+    if sc == TSC_PUSH_CONSTANT { return TSL_STD430; }
+    return TSL_LOGICAL;
+}
+
+fn tsp_ptee_ty(inout st: TSpv, inout m: TMod, pointee: int, sc: int) -> int {
+    let k: int = tir_ty_kind(m, pointee);
+    if k == TTY_PUSH { return tsp_ty(st, m, pointee); }
+    if k == TTY_BUFFER || k == TTY_CONSTANT || k == TTY_TEX2D || k == TTY_RWTEX2D || k == TTY_SAMPLER || k == TTY_ACCEL {
+        return tsp_ty(st, m, pointee);
+    }
+    if k == TTY_TEX3D || k == TTY_RWTEX3D { return tsp_ty(st, m, pointee); }
+    return tsp_ty_lay(st, m, pointee, tsp_sc_lay(sc));
+}
+
+fn tsp_mat_deco(inout st: TSpv, inout m: TMod, sty: int, idx: int, ft: int, lay: int) {
+    let x: int = ft;
+    while tir_ty_kind(m, x) == TTY_ARRAY || tir_ty_kind(m, x) == TTY_RTARRAY {
+        x = tir_ty_elem(m, x);
+    }
+    if tir_ty_kind(m, x) != TTY_MAT { return; }
+    spv_member_decorate(st.sm, sty, idx, SpvDecorationColMajor);
+    spv_member_decorate_lit(st.sm, sty, idx, SpvDecorationMatrixStride, tsp_stride(m, tir_ty_elem(m, x), lay));
+}
+
+fn tsp_struct(inout st: TSpv, inout m: TMod, t: int, lay: int, block: bool) -> int {
+    let n: int = tir_ty_nfields(m, t);
+    let mem: vec<int> = vec_new();
+    let i: int = 0;
+    while i < n {
+        let fs: int = tsp_ty_lay(st, m, tir_ty_field(m, t, i), lay);
+        mem.push(fs);
+        i = i + 1;
+    }
+    let r: int = spv_ty_struct(st.sm, mem);
+    let nm: string = m.tys[t].name;
+    if lay == TSL_STD430 { nm = nm + "_std430"; }
+    if lay == TSL_STD140 { nm = nm + "_std140"; }
+    if block { nm = m.tys[t].name + "_block"; }
+    spv_debug_name(st.sm, r, nm);
+    i = 0;
+    while i < n {
+        spv_debug_member_name(st.sm, r, i, tir_ty_field_name(m, t, i));
+        i = i + 1;
+    }
+    if block { spv_decorate(st.sm, r, SpvDecorationBlock); }
+    if lay != TSL_LOGICAL {
+        i = 0;
+        while i < n {
+            let ft: int = tir_ty_field(m, t, i);
+            spv_member_decorate_lit(st.sm, r, i, SpvDecorationOffset, tsp_offset(m, t, i, lay));
+            tsp_mat_deco(st, m, r, i, ft, lay);
+            i = i + 1;
+        }
+    }
+    return r;
+}
+
+fn tsp_buf_blk(inout st: TSpv, inout m: TMod, elem: int) -> int {
+    tsp_sync(st, m);
+    if st.buf_blk[elem] != 0 { return st.buf_blk[elem]; }
+    let e: int = tsp_ty_lay(st, m, elem, TSL_STD430);
+    let rta: int = spv_ty_runtime_array(st.sm, e);
+    spv_decorate_lit(st.sm, rta, SpvDecorationArrayStride, tsp_stride(m, elem, TSL_STD430));
+    let mem: vec<int> = vec_new();
+    mem.push(rta);
+    let r: int = spv_ty_struct(st.sm, mem);
+    spv_debug_name(st.sm, r, "buffer<" + tir_ty_str(m, elem) + ">");
+    spv_decorate(st.sm, r, SpvDecorationBlock);
+    spv_member_decorate_lit(st.sm, r, 0, SpvDecorationOffset, 0);
+    tsp_mat_deco(st, m, r, 0, elem, TSL_STD430);
+    st.buf_blk[elem] = r;
+    return r;
+}
+
+fn tsp_cb_blk(inout st: TSpv, inout m: TMod, s: int) -> int {
+    tsp_sync(st, m);
+    if st.cb_blk[s] != 0 { return st.cb_blk[s]; }
+    let r: int = tsp_struct(st, m, s, TSL_STD140, true);
+    st.cb_blk[s] = r;
+    return r;
+}
+
+fn tsp_pc_blk(inout st: TSpv, inout m: TMod, s: int) -> int {
+    return tsp_struct(st, m, s, TSL_STD430, true);
+}
+
+fn tsp_image_ty(inout st: TSpv, inout m: TMod, t: int) -> int {
+    let sc: int = tir_ty_scalar(m, m.tys[t].a);
+    let sty: int = tsp_ty(st, m, sc);
+    let sampled: int = 1;
+    if m.tys[t].kind == TTY_RWTEX2D { sampled = 2; }
+    let sf: int = tsp_spv_fmt(m.tys[t].b);
+    if tsp_fmt_ext(sf) { st.cap_ext_fmt = true; }
+    return spv_ty_image(st.sm, sty, SpvDim2D, 2, 0, 0, sampled, sf);
+}
+
+fn tsp_image3d_ty(inout st: TSpv, inout m: TMod, t: int) -> int {
+    let sc: int = tir_ty_scalar(m, m.tys[t].a);
+    let sty: int = tsp_ty(st, m, sc);
+    let sampled: int = 1;
+    if m.tys[t].kind == TTY_RWTEX3D { sampled = 2; }
+    let sf: int = tsp_spv_fmt(m.tys[t].b);
+    if tsp_fmt_ext(sf) { st.cap_ext_fmt = true; }
+    return spv_ty_image(st.sm, sty, SpvDim3D, 2, 0, 0, sampled, sf);
+}
+
+fn tsp_num(inout st: TSpv, inout m: TMod, t: int, iv: int, fv: float) -> int {
+    let sc: int = tir_ty_scalar(m, t);
+    let k: int = tir_ty_kind(m, sc);
+    let s: int = 0;
+    if k == TTY_BOOL { s = spv_const_bool(st.sm, iv != 0); }
+    if k == TTY_INT {
+        let ty: int = tsp_ty(st, m, sc);
+        if tir_ty_signed(m, sc) {
+            s = spv_const_word(st.sm, ty, iv, SPVK_INT);
+        } else {
+            s = spv_const_word(st.sm, ty, iv, SPVK_LIT);
+        }
+    }
+    if k == TTY_FLOAT {
+        let ty: int = tsp_ty(st, m, sc);
+        if tir_ty_width(m, sc) == 16 {
+            s = spv_const_word(st.sm, ty, tir_f16_bits(fv), SPVK_HALF);
+        } else {
+            s = spv_const_word(st.sm, ty, f32_bits(fv), SPVK_FLOAT);
+        }
+    }
+    if s == 0 {
+        tir_bug("no numeric constant of type " + tir_ty_str(m, t));
+        return 0;
+    }
+    let n: int = tir_ty_ncomp(m, t);
+    if n <= 1 { return s; }
+    let parts: vec<int> = vec_new();
+    let i: int = 0;
+    while i < n {
+        parts.push(s);
+        i = i + 1;
+    }
+    return spv_const_composite(st.sm, tsp_ty(st, m, t), parts);
+}
+
+fn tsp_i32n(inout st: TSpv, n: int, v: int) -> int {
+    let s: int = spv_const_i32(st.sm, v);
+    if n <= 1 { return s; }
+    let ti: int = spv_ty_i32(st.sm);
+    let tv: int = spv_ty_vec(st.sm, ti, n);
+    let parts: vec<int> = vec_new();
+    let i: int = 0;
+    while i < n {
+        parts.push(s);
+        i = i + 1;
+    }
+    return spv_const_composite(st.sm, tv, parts);
+}
+
+fn tsp_const(inout st: TSpv, inout m: TMod, v: int) -> int {
+    let op: int = m.insts[v].op;
+    let ty: int = m.insts[v].ty;
+    if op == TOP_CONST {
+        let k: int = tir_ty_kind(m, ty);
+        if k == TTY_BOOL { return spv_const_bool(st.sm, m.insts[v].lit != 0); }
+        if k == TTY_INT {
+            let ti: int = tsp_ty(st, m, ty);
+            if tir_ty_signed(m, ty) { return spv_const_word(st.sm, ti, m.insts[v].lit, SPVK_INT); }
+            return spv_const_word(st.sm, ti, m.insts[v].lit, SPVK_LIT);
+        }
+        if k == TTY_FLOAT {
+            let tf: int = tsp_ty(st, m, ty);
+            if tir_ty_width(m, ty) == 16 { return spv_const_word(st.sm, tf, tir_f16_bits(m.insts[v].flit), SPVK_HALF); }
+            return spv_const_word(st.sm, tf, f32_bits(m.insts[v].flit), SPVK_FLOAT);
+        }
+        tir_bug("constant of type " + tir_ty_str(m, ty));
+        return 0;
+    }
+    if op == TOP_CONST_COMPOSITE {
+        let parts: vec<int> = vec_new();
+        let k: int = 0;
+        while k < m.insts[v].on {
+            let pv: int = tsp_const(st, m, m.ops[m.insts[v].o0 + k]);
+            parts.push(pv);
+            k = k + 1;
+        }
+        return spv_const_composite(st.sm, tsp_ty(st, m, ty), parts);
+    }
+    if op == TOP_CONST_NULL { return spv_const_null(st.sm, tsp_ty(st, m, ty)); }
+    if op == TOP_UNDEF { return spv_undef(st.sm, tsp_ty(st, m, ty)); }
+    tir_bug(tir_op_name(op) + " is not a constant");
+    return 0;
+}

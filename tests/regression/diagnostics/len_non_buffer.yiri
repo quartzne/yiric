@@ -1,0 +1,8 @@
+resource img: texture2d<float4>;
+resource counts: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn len_non_buffer(@dispatch_id id: uint3) {
+    counts[id.x] = img.len();
+}

@@ -1,0 +1,574 @@
+module tir_opt_core;
+
+import util;
+import tir;
+import tir_verify;
+import tir_dump;
+
+struct TOpt {
+    rep: vec<int>,
+    changed: bool,
+    verify_each: bool,
+    nverify: int,
+    level: int,
+    cut: bool,
+}
+
+fn topt_state(level: int, verify_each: bool) -> TOpt {
+    let r: vec<int> = vec_new();
+    return TOpt(r, false, verify_each, 0, level, false);
+}
+
+fn topt_vpush(inout v: vec<int>, x: int) {
+    v.push(x);
+}
+
+fn topt_grow(inout o: TOpt, inout m: TMod) {
+    let n: int = m.insts.len();
+    while o.rep.len() < n {
+        o.rep.push(o.rep.len());
+    }
+}
+
+fn topt_find(inout o: TOpt, v: int) -> int {
+    if v < 0 || v >= o.rep.len() { return v; }
+    let r: int = v;
+    while r < o.rep.len() && o.rep[r] != r {
+        r = o.rep[r];
+    }
+    let x: int = v;
+    while x != r {
+        let nx: int = o.rep[x];
+        o.rep[x] = r;
+        x = nx;
+    }
+    return r;
+}
+
+fn topt_replace(inout o: TOpt, inout m: TMod, old: int, nw: int) {
+    topt_grow(o, m);
+    let r: int = topt_find(o, nw);
+    if r == old || r < 0 { return; }
+    o.rep[old] = r;
+    o.changed = true;
+}
+
+fn topt_resolve(inout o: TOpt, inout m: TMod, i: int) {
+    let n: int = m.insts[i].on;
+    let o0: int = m.insts[i].o0;
+    let step: int = 1;
+    if m.insts[i].op == TOP_PHI { step = 2; }
+    let k: int = 0;
+    while k < n {
+        let v: int = m.ops[o0 + k];
+        let r: int = topt_find(o, v);
+        if r != v { m.ops[o0 + k] = r; }
+        k = k + step;
+    }
+}
+
+fn topt_sweep(inout o: TOpt, inout m: TMod, f: int) {
+    let b: int = m.fns[f].bfirst;
+    while b >= 0 {
+        let x: int = m.blks[b].first;
+        while x >= 0 {
+            topt_resolve(o, m, x);
+            x = m.insts[x].next;
+        }
+        b = m.blks[b].next;
+    }
+}
+
+fn topt_term(inout m: TMod, b: int) -> int {
+    let last: int = m.blks[b].last;
+    if last < 0 { return 0 - 1; }
+    if !tir_is_term(m.insts[last].op) { return 0 - 1; }
+    return last;
+}
+
+fn topt_unlink(inout m: TMod, i: int) {
+    let b: int = m.insts[i].blk;
+    if b < 0 { return; }
+    let p: int = m.insts[i].prev;
+    let n: int = m.insts[i].next;
+    if p >= 0 {
+        m.insts[p].next = n;
+    } else {
+        m.blks[b].first = n;
+    }
+    if n >= 0 {
+        m.insts[n].prev = p;
+    } else {
+        m.blks[b].last = p;
+    }
+    m.insts[i].prev = 0 - 1;
+    m.insts[i].next = 0 - 1;
+    m.insts[i].blk = 0 - 1;
+}
+
+fn topt_kill(inout m: TMod, i: int) {
+    topt_unlink(m, i);
+    m.insts[i].op = TOP_DEAD;
+    m.insts[i].func = 0 - 1;
+    m.insts[i].blk = 0 - 1;
+    m.insts[i].on = 0;
+    m.insts[i].name = "";
+    m.insts[i].flags = 0;
+}
+
+fn topt_inst(inout m: TMod, op: int, ty: int, f: int, src: int) -> int {
+    let id: int = tir_inst_new(m, op, ty, f, 0 - 1);
+    m.insts[id].src = src;
+    return id;
+}
+
+fn topt_set_ops(inout m: TMod, i: int, vs: vec<int>) {
+    m.insts[i].o0 = m.ops.len();
+    m.insts[i].on = 0;
+    let k: int = 0;
+    while k < vs.len() {
+        m.ops.push(vs[k]);
+        k = k + 1;
+    }
+    m.insts[i].on = vs.len();
+}
+
+fn topt_before(inout m: TMod, x: int, id: int) {
+    let b: int = m.insts[x].blk;
+    tir_link_after(m, b, m.insts[x].prev, id);
+}
+
+fn topt_after_phis(inout m: TMod, b: int, id: int) {
+    let after: int = 0 - 1;
+    let cur: int = m.blks[b].first;
+    while cur >= 0 && m.insts[cur].op == TOP_PHI {
+        after = cur;
+        cur = m.insts[cur].next;
+    }
+    tir_link_after(m, b, after, id);
+}
+
+fn topt_emit_br(inout m: TMod, b: int, target: int, src: int) -> int {
+    let tv: int = tir_ty_void(m);
+    let id: int = topt_inst(m, TOP_BR, tv, m.blks[b].func, src);
+    m.insts[id].a = target;
+    tir_link_last(m, b, id);
+    return id;
+}
+
+fn topt_emit_unreachable(inout m: TMod, b: int) -> int {
+    let tv: int = tir_ty_void(m);
+    let id: int = topt_inst(m, TOP_UNREACHABLE, tv, m.blks[b].func, 0 - 1);
+    tir_link_last(m, b, id);
+    return id;
+}
+
+fn topt_emit(inout m: TMod, b: int, op: int, ty: int, vs: vec<int>, src: int) -> int {
+    let id: int = topt_inst(m, op, ty, m.blks[b].func, src);
+    tir_push_ops(m, id, vs);
+    tir_link_last(m, b, id);
+    return id;
+}
+
+fn topt_emit_before(inout m: TMod, x: int, op: int, ty: int, vs: vec<int>) -> int {
+    let id: int = topt_inst(m, op, ty, m.insts[x].func, m.insts[x].src);
+    tir_push_ops(m, id, vs);
+    topt_before(m, x, id);
+    return id;
+}
+
+fn topt_extract_before(inout m: TMod, x: int, v: int, idx: int) -> int {
+    let vt: int = tir_val_ty(m, v);
+    let mt: int = tir_ty_member(m, vt, idx);
+    let id: int = topt_emit_before(m, x, TOP_EXTRACT, mt, tir_v1(v));
+    m.insts[id].a = idx;
+    return id;
+}
+
+fn topt_insert_before(inout m: TMod, x: int, v: int, idx: int, part: int) -> int {
+    let vt: int = tir_val_ty(m, v);
+    let id: int = topt_emit_before(m, x, TOP_INSERT, vt, tir_v2(v, part));
+    m.insts[id].a = idx;
+    return id;
+}
+
+fn topt_add_var(inout m: TMod, f: int, ty: int, name: string, src: int) -> int {
+    let entry: int = m.fns[f].bfirst;
+    let pt: int = tir_ty_ptr(m, ty, TSC_FUNCTION);
+    let id: int = topt_inst(m, TOP_VAR, pt, f, src);
+    m.insts[id].a = TSC_FUNCTION;
+    m.insts[id].name = name;
+    let after: int = 0 - 1;
+    let cur: int = m.blks[entry].first;
+    while cur >= 0 && m.insts[cur].op == TOP_VAR {
+        after = cur;
+        cur = m.insts[cur].next;
+    }
+    tir_link_after(m, entry, after, id);
+    m.fns[f].lastvar = id;
+    return id;
+}
+
+fn topt_block_new(inout m: TMod, f: int) -> int {
+    return tir_block_in(m, f);
+}
+
+fn topt_block_delete(inout m: TMod, b: int) {
+    let f: int = m.blks[b].func;
+    if f < 0 { return; }
+    let x: int = m.blks[b].first;
+    while x >= 0 {
+        let nx: int = m.insts[x].next;
+        m.insts[x].prev = 0 - 1;
+        m.insts[x].next = 0 - 1;
+        m.insts[x].op = TOP_DEAD;
+        m.insts[x].func = 0 - 1;
+        m.insts[x].blk = 0 - 1;
+        m.insts[x].on = 0;
+        m.insts[x].name = "";
+        m.insts[x].flags = 0;
+        x = nx;
+    }
+    m.blks[b].first = 0 - 1;
+    m.blks[b].last = 0 - 1;
+    let p: int = m.blks[b].prev;
+    let n: int = m.blks[b].next;
+    if p >= 0 {
+        m.blks[p].next = n;
+    } else {
+        m.fns[f].bfirst = n;
+    }
+    if n >= 0 {
+        m.blks[n].prev = p;
+    } else {
+        m.fns[f].blast = p;
+    }
+    m.fns[f].nblk = m.fns[f].nblk - 1;
+    m.blks[b].func = 0 - 1;
+    m.blks[b].prev = 0 - 1;
+    m.blks[b].next = 0 - 1;
+    m.blks[b].hdr = THDR_NONE;
+    m.blks[b].merge = 0 - 1;
+    m.blks[b].cont = 0 - 1;
+}
+
+fn topt_block_clear(inout m: TMod, b: int) {
+    let x: int = m.blks[b].first;
+    while x >= 0 {
+        let nx: int = m.insts[x].next;
+        topt_kill(m, x);
+        x = nx;
+    }
+}
+
+fn topt_move_tail(inout m: TMod, x: int, nb: int) {
+    let b: int = m.insts[x].blk;
+    let p: int = m.insts[x].prev;
+    let last: int = m.blks[b].last;
+    if p >= 0 {
+        m.insts[p].next = 0 - 1;
+    } else {
+        m.blks[b].first = 0 - 1;
+    }
+    m.blks[b].last = p;
+    let nl: int = m.blks[nb].last;
+    m.insts[x].prev = nl;
+    if nl >= 0 {
+        m.insts[nl].next = x;
+    } else {
+        m.blks[nb].first = x;
+    }
+    m.blks[nb].last = last;
+    let y: int = x;
+    let nf: int = m.blks[nb].func;
+    while y >= 0 {
+        m.insts[y].blk = nb;
+        m.insts[y].func = nf;
+        y = m.insts[y].next;
+    }
+}
+
+fn topt_succs(inout m: TMod, b: int) -> vec<int> {
+    let ss: vec<int> = tir_succs(m, b);
+    let out: vec<int> = vec_new();
+    let i: int = 0;
+    while i < ss.len() {
+        let dup: bool = false;
+        let j: int = 0;
+        while j < out.len() {
+            if out[j] == ss[i] { dup = true; }
+            j = j + 1;
+        }
+        if !dup { out.push(ss[i]); }
+        i = i + 1;
+    }
+    return out;
+}
+
+fn topt_phi_drop(inout m: TMod, s: int, p: int) {
+    let x: int = m.blks[s].first;
+    while x >= 0 && m.insts[x].op == TOP_PHI {
+        let n: int = tir_phi_count(m, x);
+        let keep: vec<int> = vec_new();
+        let hit: bool = false;
+        let k: int = 0;
+        while k < n {
+            if tir_phi_from(m, x, k) == p {
+                hit = true;
+            } else {
+                keep.push(tir_phi_val(m, x, k));
+                keep.push(tir_phi_from(m, x, k));
+            }
+            k = k + 1;
+        }
+        if hit { topt_set_ops(m, x, keep); }
+        x = m.insts[x].next;
+    }
+}
+
+fn topt_phi_retarget(inout m: TMod, s: int, old: int, nw: int) {
+    let x: int = m.blks[s].first;
+    while x >= 0 && m.insts[x].op == TOP_PHI {
+        let n: int = tir_phi_count(m, x);
+        let k: int = 0;
+        while k < n {
+            if tir_phi_from(m, x, k) == old { m.ops[m.insts[x].o0 + 2 * k + 1] = nw; }
+            k = k + 1;
+        }
+        x = m.insts[x].next;
+    }
+}
+
+fn topt_retarget_succs(inout m: TMod, b: int, old: int) {
+    let ss: vec<int> = topt_succs(m, b);
+    let i: int = 0;
+    while i < ss.len() {
+        topt_phi_retarget(m, ss[i], old, b);
+        i = i + 1;
+    }
+}
+
+fn topt_struct_targets(inout m: TMod, f: int) -> vec<int> {
+    let tgt: vec<int> = tir_ints(m.blks.len(), 0);
+    let b: int = m.fns[f].bfirst;
+    while b >= 0 {
+        if m.blks[b].hdr != THDR_NONE {
+            let mg: int = m.blks[b].merge;
+            if mg >= 0 && mg < tgt.len() { tgt[mg] = 1; }
+            if m.blks[b].hdr == THDR_LOOP {
+                let ct: int = m.blks[b].cont;
+                if ct >= 0 && ct < tgt.len() { tgt[ct] = 2; }
+            }
+        }
+        b = m.blks[b].next;
+    }
+    return tgt;
+}
+
+fn topt_dead_cont_fn(inout m: TMod, f: int) {
+    let c: TCfg = tir_cfg(m, f);
+    let k: int = 0;
+    while k < c.nb {
+        let h: int = c.bl[k];
+        let ct: int = 0 - 1;
+        if m.blks[h].hdr == THDR_LOOP && tir_cfg_reachable(c, k) { ct = m.blks[h].cont; }
+        let cl: int = tir_cfg_local(m, c, ct);
+        k = k + 1;
+        if cl < 0 || tir_cfg_reachable(c, cl) { continue; }
+        let t: int = topt_term(m, ct);
+        let ss: vec<int> = topt_succs(m, ct);
+        if t < 0 || (ss.len() == 1 && ss[0] == h) { continue; }
+        let back: bool = false;
+        let j: int = 0;
+        while j < ss.len() {
+            if ss[j] == h { back = true; } else { topt_phi_drop(m, ss[j], ct); }
+            j = j + 1;
+        }
+        m.blks[ct].hdr = THDR_NONE;
+        m.blks[ct].merge = 0 - 1;
+        m.blks[ct].cont = 0 - 1;
+        if m.blks[ct].first == t {
+            topt_kill(m, t);
+            topt_emit_br(m, ct, h, 0 - 1);
+        } else {
+            m.insts[t].op = TOP_BR;
+            m.insts[t].a = h;
+            m.insts[t].b = 0;
+            m.insts[t].c = 0;
+            m.insts[t].on = 0;
+            m.insts[t].src = 0 - 1;
+        }
+        let x: int = m.blks[h].first;
+        while !back && x >= 0 && m.insts[x].op == TOP_PHI {
+            tir_phi_add(m, x, x, ct);
+            x = m.insts[x].next;
+        }
+    }
+}
+
+struct TDom {
+    k0: vec<int>,
+    kn: vec<int>,
+    kids: vec<int>,
+}
+
+fn topt_dom(inout c: TCfg) -> TDom {
+    let kn: vec<int> = tir_ints(c.nb, 0);
+    let k: int = 1;
+    while k < c.nb {
+        if c.idom[k] >= 0 && c.idom[k] != k { kn[c.idom[k]] = kn[c.idom[k]] + 1; }
+        k = k + 1;
+    }
+    let k0: vec<int> = vec_new();
+    let fill: vec<int> = vec_new();
+    let acc: int = 0;
+    k = 0;
+    while k < c.nb {
+        k0.push(acc);
+        fill.push(acc);
+        acc = acc + kn[k];
+        k = k + 1;
+    }
+    let kids: vec<int> = tir_ints(acc, 0);
+    let r: int = 0;
+    while r < c.rpo.len() {
+        let x: int = c.rpo[r];
+        if x != 0 && c.idom[x] >= 0 {
+            let p: int = c.idom[x];
+            kids[fill[p]] = x;
+            fill[p] = fill[p] + 1;
+        }
+        r = r + 1;
+    }
+    return TDom(k0, kn, kids);
+}
+
+fn topt_contains(inout m: TMod, inout c: TCfg, s: int, p: int) -> bool {
+    if s == p { return false; }
+    if !tir_cfg_dominates(c, s, p) { return false; }
+    let ms: int = tir_cfg_local(m, c, m.blks[c.bl[s]].merge);
+    if ms >= 0 && tir_cfg_reachable(c, ms) && tir_cfg_dominates(c, ms, p) { return false; }
+    let lh: int = c.idom[s];
+    while lh >= 0 {
+        let lb: int = c.bl[lh];
+        if m.blks[lb].hdr == THDR_LOOP {
+            let lm: int = tir_cfg_local(m, c, m.blks[lb].merge);
+            let inside: bool = lm < 0 || !tir_cfg_reachable(c, lm) || !tir_cfg_dominates(c, lm, s);
+            if inside && lm >= 0 && tir_cfg_reachable(c, lm) && tir_cfg_dominates(c, lm, p) { return false; }
+        }
+        if lh == 0 { break; }
+        lh = c.idom[lh];
+    }
+    return true;
+}
+
+fn topt_top_in(inout m: TMod, inout c: TCfg, s: int, p: int) -> bool {
+    let k: int = 0;
+    while k < c.nb {
+        let kb: int = c.bl[k];
+        if k != s && k != p && tir_cfg_reachable(c, k) && m.blks[kb].hdr != THDR_NONE {
+            if tir_cfg_dominates(c, s, k) && topt_contains(m, c, k, p) { return false; }
+        }
+        k = k + 1;
+    }
+    return true;
+}
+
+fn topt_is_cval(inout m: TMod, v: int) -> bool {
+    if v < 0 || v >= m.insts.len() { return false; }
+    let op: int = m.insts[v].op;
+    let t: int = m.insts[v].ty;
+    if op == TOP_CONST { return true; }
+    if op == TOP_CONST_NULL { return tir_ty_ncomp(m, t) >= 1; }
+    if op == TOP_CONST_COMPOSITE {
+        if tir_ty_kind(m, t) != TTY_VEC { return false; }
+        let k: int = 0;
+        while k < m.insts[v].on {
+            let p: int = tir_opnd(m, v, k);
+            if m.insts[p].op != TOP_CONST && m.insts[p].op != TOP_CONST_NULL { return false; }
+            k = k + 1;
+        }
+        return m.insts[v].on == tir_ty_len(m, t);
+    }
+    return false;
+}
+
+fn topt_zero(inout m: TMod, sty: int) -> int {
+    let k: int = tir_ty_kind(m, sty);
+    if k == TTY_BOOL { return tir_const_bool(m, false); }
+    if k == TTY_INT { return tir_const_int(m, sty, 0); }
+    if k == TTY_FLOAT { return tir_const_float(m, sty, 0.0); }
+    return tir_const_null(m, sty);
+}
+
+fn topt_comp(inout m: TMod, v: int, k: int) -> int {
+    let op: int = m.insts[v].op;
+    let t: int = m.insts[v].ty;
+    if op == TOP_CONST { return v; }
+    let sc: int = tir_ty_scalar(m, t);
+    if op == TOP_CONST_NULL { return topt_zero(m, sc); }
+    let p: int = tir_opnd(m, v, k);
+    if m.insts[p].op == TOP_CONST_NULL { return topt_zero(m, sc); }
+    return p;
+}
+
+fn topt_mk(inout m: TMod, ty: int, parts: vec<int>) -> int {
+    if tir_ty_kind(m, ty) != TTY_VEC { return parts[0]; }
+    return tir_const_composite(m, ty, parts);
+}
+
+fn topt_const_idx(inout m: TMod, v: int) -> int {
+    if v < 0 || v >= m.insts.len() { return 0 - 1; }
+    if m.insts[v].op == TOP_CONST_NULL && tir_ty_kind(m, m.insts[v].ty) == TTY_INT { return 0; }
+    if m.insts[v].op != TOP_CONST { return 0 - 1; }
+    if tir_ty_kind(m, m.insts[v].ty) != TTY_INT { return 0 - 1; }
+    if m.insts[v].lit < 0 { return 0 - 1; }
+    return m.insts[v].lit;
+}
+
+fn topt_is_int_splat(inout m: TMod, v: int, n: int) -> bool {
+    if !topt_is_cval(m, v) { return false; }
+    let t: int = m.insts[v].ty;
+    if !tir_ty_is_int(m, t) { return false; }
+    let cnt: int = tir_ty_ncomp(m, t);
+    let k: int = 0;
+    while k < cnt {
+        let c: int = topt_comp(m, v, k);
+        if m.insts[c].lit != n { return false; }
+        k = k + 1;
+    }
+    return true;
+}
+
+fn topt_is_bool_splat(inout m: TMod, v: int, b: bool) -> bool {
+    if !topt_is_cval(m, v) { return false; }
+    let t: int = m.insts[v].ty;
+    if !tir_ty_is_bool(m, t) { return false; }
+    let want: int = 0;
+    if b { want = 1; }
+    let cnt: int = tir_ty_ncomp(m, t);
+    let k: int = 0;
+    while k < cnt {
+        let c: int = topt_comp(m, v, k);
+        if m.insts[c].lit != want { return false; }
+        k = k + 1;
+    }
+    return true;
+}
+
+fn topt_check(inout o: TOpt, inout m: TMod, pass: string) {
+    if !o.verify_each { return; }
+    o.nverify = o.nverify + 1;
+    let errs: vec<string> = tir_verify(m);
+    if errs.len() == 0 { return; }
+    let i: int = 0;
+    while i < errs.len() && i < 40 {
+        eprint("tir_opt: after `" + pass + "`: " + errs[i] + "\n");
+        i = i + 1;
+    }
+    if env_get("YIRI_TIR_VERIFY_DUMP") == "1" {
+        let text: string = tir_dump(m);
+        eprint(text);
+    }
+    tir_bug("the IR does not verify after pass `" + pass + "` (" + int_to_str(errs.len()) + " error(s))");
+}

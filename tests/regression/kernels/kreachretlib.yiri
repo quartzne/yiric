@@ -1,0 +1,22 @@
+fn lib_scale(x: float) -> float {
+    return x * 2.0 + 1.0;
+}
+
+fn lib_shade(i: uint, w: float2) -> float3 {
+    let n0 = lib_nrm[i].xyz;
+    let n1 = lib_nrm[i + 1u].xyz;
+    let b0 = 1.0 - w.x - w.y;
+    let n = n0 * b0 + n1 * w.x;
+    if dot(n, n) < 1e-8 {
+        return float3(0.0, 1.0, 0.0);
+    }
+    return normalize(n);
+}
+
+fn lib_shade_direct(i: uint, k: float) -> float3 {
+    return normalize(lib_nrm[i].xyz * k + float3(0.0, 0.0, k));
+}
+
+fn lib_shade_twice(i: uint) -> float3 {
+    return lib_shade(i, float2(0.25, 0.25)) + lib_shade_direct(i, 2.0);
+}

@@ -1,0 +1,41 @@
+resource fine: buffer<float4>;
+resource coarse: buffer<float4>;
+
+fn child_index(x: uint, y: uint, z: uint) -> uint {
+    return x * 4u + y * 2u + z;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn vx_mip(@dispatch_id d: uint3) {
+    let base = d.x * 8u;
+    let c: float4[8];
+    for (let x = 0u; x < 2u; x++) {
+        for (let y = 0u; y < 2u; y++) {
+            for (let z = 0u; z < 2u; z++) {
+                let k = child_index(x, y, z);
+                c[k] = fine[base + k];
+            }
+        }
+    }
+    let sum = float4(0.0, 0.0, 0.0, 0.0);
+    let occupied = 0.0;
+    for (let k = 0; k < 8; k++) {
+        sum += c[k];
+        if c[k].w > 0.0 {
+            occupied += 1.0;
+        }
+    }
+    let c000 = fine[base];
+    let c001 = fine[base + 1u];
+    let c010 = fine[base + 2u];
+    let c011 = fine[base + 3u];
+    let c100 = fine[base + 4u];
+    let c101 = fine[base + 5u];
+    let c110 = fine[base + 6u];
+    let c111 = fine[base + 7u];
+    let unrolled = c000 + c001 + c010 + c011 + c100 + c101 + c110 + c111;
+    let mean = sum * 0.125;
+    let corner = c[child_index(d.x % 2u, 1u, 0u)];
+    coarse[d.x] = float4(mean.xyz, occupied * 0.125) + (sum - unrolled) + corner * 0.0;
+}

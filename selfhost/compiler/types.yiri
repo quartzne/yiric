@@ -1,0 +1,204 @@
+module types;
+
+import util;
+import parser;
+
+fn type_str(t: TypeN) -> string {
+    if t.args.len() == 0 { return t.name; }
+    let o: string = t.name + "<" + type_str(t.args[0]);
+    let i = 1;
+    while i < t.args.len() {
+        o = o + ", " + type_str(t.args[i]);
+        i = i + 1;
+    }
+    return o + ">";
+}
+
+fn texture_element(t: string, begin: int) -> string {
+    let i = begin;
+    while i < t.len() - 1 {
+        if t.byte(i) == 44 { return t.slice(begin, i); }
+        i = i + 1;
+    }
+    return t.slice(begin, t.len() - 1);
+}
+fn format_of_res(t: string) -> string {
+    if !starts_with(t, "texture2d<") && !starts_with(t, "rwtexture2d<") { return ""; }
+    let i = 0;
+    while i < t.len() - 1 {
+        if t.byte(i) == 44 {
+            i = i + 1;
+            while i < t.len() - 1 && is_space(t.byte(i)) { i = i + 1; }
+            return t.slice(i, t.len() - 1);
+        }
+        i = i + 1;
+    }
+    return "";
+}
+fn format_element(f: string) -> string {
+    if f == "r8_unorm" { return "float"; }
+    if f == "r8_uint" { return "uint"; }
+    if f == "rg8_unorm" { return "float2"; }
+    if f == "rgba8_unorm" { return "float4"; }
+    if f == "rgba8_snorm" { return "float4"; }
+    if f == "r16_float" { return "float"; }
+    if f == "r16_unorm" { return "float"; }
+    if f == "r16_uint" { return "uint"; }
+    if f == "rg16_float" { return "float2"; }
+    if f == "rgba16_float" { return "float4"; }
+    if f == "rgba16_unorm" { return "float4"; }
+    if f == "rgba16_snorm" { return "float4"; }
+    if f == "r32_float" { return "float"; }
+    if f == "r32_uint" { return "uint"; }
+    if f == "rg32_float" { return "float2"; }
+    if f == "rgba32_float" { return "float4"; }
+    if f == "rgb10a2_unorm" { return "float4"; }
+    return "";
+}
+
+fn is_tex3d_res(t: string) -> bool {
+    return starts_with(t, "texture3d<") || starts_with(t, "rwtexture3d<");
+}
+fn is_rwtex3d_res(t: string) -> bool {
+    return starts_with(t, "rwtexture3d<");
+}
+fn tex3d_args_begin(t: string) -> int {
+    if starts_with(t, "rwtexture3d<") { return 12; }
+    return 10;
+}
+fn elem_of_tex3d(t: string) -> string {
+    return texture_element(t, tex3d_args_begin(t));
+}
+fn format_of_tex3d(t: string) -> string {
+    let i = tex3d_args_begin(t);
+    while i < t.len() - 1 {
+        if t.byte(i) == 44 {
+            i = i + 1;
+            while i < t.len() - 1 && is_space(t.byte(i)) { i = i + 1; }
+            return t.slice(i, t.len() - 1);
+        }
+        i = i + 1;
+    }
+    return "";
+}
+
+fn is_vec_ty(t: string) -> bool {
+    return t == "float2" || t == "float3" || t == "float4" || t == "int2" || t == "int3" || t == "int4" || t == "uint2" || t == "uint3" || t == "uint4";
+}
+
+fn is_builtin_ctor(name: string) -> bool {
+    if name == "float2" || name == "float3" || name == "float4" { return true; }
+    if name == "int2" || name == "int3" || name == "int4" { return true; }
+    if name == "uint2" || name == "uint3" || name == "uint4" { return true; }
+    if name == "float" || name == "uint" || name == "int" || name == "bool" { return true; }
+    return false;
+}
+
+fn elem_of_res(t: string) -> string {
+    if starts_with(t, "buffer<") { return t.slice(7, t.len() - 1); }
+    if starts_with(t, "texture2d<") { return texture_element(t, 10); }
+    if starts_with(t, "rwtexture2d<") { return texture_element(t, 12); }
+    return t;
+}
+
+fn lit_ty(inout e: Expr) -> string {
+    if e.kind == EX_ARRAY { return e.name; }
+    if e.litk == LIT_UINT { return "uint"; }
+    if e.litk == LIT_FLOAT { return "float"; }
+    if e.litk == LIT_BOOL { return "bool"; }
+    if e.litk == LIT_STR { return "string"; }
+    return "int";
+}
+
+fn is_cmp(op: int) -> bool {
+    return op == BOP_EQ || op == BOP_NE || op == BOP_LT || op == BOP_LE || op == BOP_GT || op == BOP_GE || op == BOP_AND || op == BOP_OR;
+}
+
+fn broadcast_ty(a: string, b: string) -> string {
+    if a == b { return a; }
+    if is_vec_ty(a) { return a; }
+    if is_vec_ty(b) { return b; }
+    if a == "float" || b == "float" { return "float"; }
+    return a;
+}
+
+fn pack_size(t: string) -> int {
+    if is_arr_ty(t) { return arr_pack_size(t); }
+    if t == "float" || t == "uint" || t == "int" || t == "bool" { return 4; }
+    if t == "float2" || t == "uint2" || t == "int2" { return 8; }
+    if t == "float3" || t == "uint3" || t == "int3" { return 12; }
+    if t == "float4" || t == "uint4" || t == "int4" { return 16; }
+    if t == "float3x3" { return 48; }
+    if t == "float4x4" { return 64; }
+    if t == "hit" { return 24; }
+    return 0;
+}
+
+fn pack_align(t: string) -> int {
+    if is_arr_ty(t) { return pack_align(arr_elem(t)); }
+    if t == "float2" || t == "uint2" || t == "int2" { return 8; }
+    if t == "float3" || t == "uint3" || t == "int3" { return 16; }
+    if t == "float4" || t == "uint4" || t == "int4" { return 16; }
+    if t == "float3x3" || t == "float4x4" { return 16; }
+    if t == "hit" { return 8; }
+    return 4;
+}
+
+fn scalar_elem_stride(t: string) -> int {
+    let sz = pack_size(t);
+    if sz == 0 { return 0; }
+    let a = pack_align(t);
+    return (sz + a - 1) / a * a;
+}
+
+fn is_arr_ty(t: string) -> bool {
+    if t.len() < 4 { return false; }
+    if t.byte(t.len() - 1) != 93 { return false; }
+    let i = t.len() - 2;
+    while i > 0 {
+        if t.byte(i) == 91 { return true; }
+        if !is_digit(t.byte(i)) { return false; }
+        i = i - 1;
+    }
+    return false;
+}
+
+fn arr_open(t: string) -> int {
+    if !is_arr_ty(t) { return 0 - 1; }
+    let i = t.len() - 2;
+    while i > 0 {
+        if t.byte(i) == 91 { return i; }
+        i = i - 1;
+    }
+    return 0 - 1;
+}
+
+fn arr_elem(t: string) -> string {
+    let o = arr_open(t);
+    if o < 0 { return t; }
+    return t.slice(0, o);
+}
+
+fn arr_len(t: string) -> int {
+    let o = arr_open(t);
+    if o < 0 { return 0; }
+    return parse_int(t.slice(o + 1, t.len() - 1));
+}
+
+fn arr_pack_size(t: string) -> int {
+    let e = arr_elem(t);
+    let sz = pack_size(e);
+    if sz == 0 { return 0; }
+    let a = pack_align(e);
+    return (sz + a - 1) / a * a * arr_len(t);
+}
+
+fn arr_buffer_elem_ok(e: string) -> bool {
+    if e == "bool" || e == "int" || e == "uint" || e == "float" || e == "half" { return true; }
+    if e == "float2" || e == "int2" || e == "uint2" { return true; }
+    if e == "float4" || e == "int4" || e == "uint4" { return true; }
+    if e == "float3" || e == "int3" || e == "uint3" { return false; }
+    if e == "ray" || e == "hit" || e == "ray_query" { return false; }
+    if starts_with(e, "float") && e.len() == 8 && e.byte(6) == 120 { return false; }
+    return !is_arr_ty(e);
+}

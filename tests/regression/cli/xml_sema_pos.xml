@@ -1,0 +1,22 @@
+<yiri version="1.0">
+  <resource name="out_i"><type name="buffer"><type name="int" /></type></resource>
+  <fn name="k">
+    <annotation name="kernel" />
+    <annotation name="numthreads"><arg kind="int" value="1" /><arg kind="int" value="1" /><arg kind="int" value="1" /></annotation>
+    <param name="d" inout="false"><annotation name="dispatch_id" /><type name="uint3" /></param>
+    <body>
+      <let name="i"><lit kind="int" value="0" /></let>
+      <let name="f"><type name="float" /><lit kind="float" value="1.5" /></let>
+      <assign op="assign">
+        <target><ident name="i" /></target>
+        <value>
+          <binary op="add">
+            <ident name="i" />
+            <ident name="missing" />
+          </binary>
+        </value>
+      </assign>
+      <assign op="assign"><target><index><ident name="out_i" /><lit kind="uint" value="0" /></index></target><value><ident name="i" /></value></assign>
+    </body>
+  </fn>
+</yiri>

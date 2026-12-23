@@ -1,0 +1,43 @@
+resource tex0: texture2d<float, r8_unorm>;
+resource tex1: texture2d<uint, r8_uint>;
+resource tex2: texture2d<float2, rg8_unorm>;
+resource tex3: texture2d<float4, rgba8_unorm>;
+resource tex4: texture2d<float4, rgba8_snorm>;
+resource tex5: texture2d<float, r16_float>;
+resource tex6: texture2d<float, r16_unorm>;
+resource tex7: texture2d<uint, r16_uint>;
+resource tex8: texture2d<float2, rg16_float>;
+resource tex9: texture2d<float4, rgba16_float>;
+resource tex10: texture2d<float4, rgba16_unorm>;
+resource tex11: texture2d<float4, rgba16_snorm>;
+resource tex12: texture2d<float, r32_float>;
+resource tex13: texture2d<uint, r32_uint>;
+resource tex14: texture2d<float2, rg32_float>;
+resource tex15: texture2d<float4, rgba32_float>;
+resource tex16: texture2d<float4, rgb10a2_unorm>;
+resource output: buffer<float4>;
+
+@kernel
+@numthreads(16, 1, 1)
+fn formats(@dispatch_id tid: uint3) {
+    let i = tid.x;
+    if i >= 256u { return; }
+    let p = uint2(i % 16u, i / 16u);
+    output[0u + i] = float4(tex0.load(p), 0.0, 0.0, 0.0);
+    output[256u + i] = float4(tex1.load(p), 0.0, 0.0, 0.0);
+    output[512u + i] = float4(tex2.load(p), 0.0, 0.0);
+    output[768u + i] = float4(tex3.load(p));
+    output[1024u + i] = float4(tex4.load(p));
+    output[1280u + i] = float4(tex5.load(p), 0.0, 0.0, 0.0);
+    output[1536u + i] = float4(tex6.load(p), 0.0, 0.0, 0.0);
+    output[1792u + i] = float4(tex7.load(p), 0.0, 0.0, 0.0);
+    output[2048u + i] = float4(tex8.load(p), 0.0, 0.0);
+    output[2304u + i] = float4(tex9.load(p));
+    output[2560u + i] = float4(tex10.load(p));
+    output[2816u + i] = float4(tex11.load(p));
+    output[3072u + i] = float4(tex12.load(p), 0.0, 0.0, 0.0);
+    output[3328u + i] = float4(tex13.load(p), 0.0, 0.0, 0.0);
+    output[3584u + i] = float4(tex14.load(p), 0.0, 0.0);
+    output[3840u + i] = float4(tex15.load(p));
+    output[4096u + i] = float4(tex16.load(p));
+}

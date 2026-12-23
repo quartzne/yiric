@@ -1,0 +1,7 @@
+resource vol: rwtexture3d<float, r32_float>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn tex3d_index_coord(@dispatch_id id: uint3) {
+    vol[id.xy] = 1.0;
+}

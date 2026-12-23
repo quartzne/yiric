@@ -1,0 +1,36 @@
+struct Bin {
+    lo: float,
+    hi: float,
+}
+
+struct Hist {
+    hist: float[4],
+    pairs: float2[2],
+    bins: Bin[2],
+    taps: float4[2],
+    flags: bool[3],
+    n: uint,
+}
+
+resource hists: buffer<Hist>;
+resource result: buffer<float>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn buffer_arrays(@dispatch_id d: uint3) {
+    let i = d.x;
+    let k = i % 4u;
+    hists[i].hist[k] += 1.0;
+    hists[i].pairs[i % 2u].y = 0.5;
+    hists[i].bins[1].hi = hists[i].bins[0].lo;
+    hists[i].taps[i % 2u][k] = 2.0;
+    hists[i].flags[i % 3u] = true;
+    hists[i].n = 4u;
+    let h: Hist = hists[i];
+    let whole = hists[i].hist;
+    let on = 0.0;
+    if h.flags[2] {
+        on = 1.0;
+    }
+    result[i] = h.hist[k] + whole[3] + h.pairs[1].x + h.bins[1].hi + h.taps[0][k] + on + float(h.n);
+}

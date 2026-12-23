@@ -1,0 +1,11 @@
+const W = float[2](1.0, 2.0);
+fn bump(inout x: float) {
+    x += 1.0;
+}
+resource result: buffer<float>;
+@kernel
+@numthreads(64, 1, 1)
+fn k(@dispatch_id d: uint3) {
+    bump(W[d.x % 2u]);
+    result[d.x] = W[0];
+}
