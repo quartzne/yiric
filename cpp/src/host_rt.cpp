@@ -16,6 +16,7 @@
 #endif
 
 #include <algorithm>
+#include <cerrno>
 #include <cstdio>
 #include <filesystem>
 #include <system_error>
@@ -126,7 +127,45 @@ void undo_text_mode(Str& s) {
   s.resize(w);
 }
 
-bool start_child(const Str& exe, const Vec<Str>& args, Child& c, Str* out, Str* err) {
+struct Job {
+  HANDLE h = CreateJobObjectW(nullptr, nullptr);
+  bool on = h && limit(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE);
+  bool limit(DWORD flags) {
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION li{};
+    li.BasicLimitInformation.LimitFlags = flags;
+    return SetInformationJobObject(h, JobObjectExtendedLimitInformation, &li, sizeof li) != 0;
+  }
+  Job() = default;
+  Job(const Job&) = delete;
+  Job& operator=(const Job&) = delete;
+  ~Job() {
+    if (on) limit(0);
+    if (h) CloseHandle(h);
+  }
+};
+
+BOOL create_in_job(const wchar_t* app, wchar_t* cmd, const STARTUPINFOW& si, Job& job, PROCESS_INFORMATION* pi) {
+  if (job.on) {
+    alignas(16) char room[256];
+    SIZE_T n = sizeof room;
+    STARTUPINFOEXW ex{};
+    ex.StartupInfo = si;
+    ex.StartupInfo.cb = sizeof ex;
+    ex.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(room);
+    if (InitializeProcThreadAttributeList(ex.lpAttributeList, 1, 0, &n)) {
+      constexpr DWORD_PTR kJobList = 0x0002000D;
+      const BOOL ok = UpdateProcThreadAttribute(ex.lpAttributeList, 0, kJobList, &job.h, sizeof job.h, nullptr, nullptr) &&
+                      CreateProcessW(app, cmd, nullptr, nullptr, TRUE, EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr,
+                                     &ex.StartupInfo, pi);
+      DeleteProcThreadAttributeList(ex.lpAttributeList);
+      if (ok) return TRUE;
+    }
+  }
+  STARTUPINFOW plain = si;
+  return CreateProcessW(app, cmd, nullptr, nullptr, TRUE, 0, nullptr, nullptr, &plain, pi);
+}
+
+bool start_child(const Str& exe, const Vec<Str>& args, Child& c, Str* out, Str* err, Job& job) {
   std::wstring wexe = widen(exe);
   std::wstring cmd = quote_win(wexe);
   for (const auto& a : args) {
@@ -149,8 +188,7 @@ bool start_child(const Str& exe, const Vec<Str>& args, Child& c, Str* out, Str* 
   si.hStdError = wr[1];
   PROCESS_INFORMATION pi{};
   const bool has_path = exe.find('/') != Str::npos || exe.find('\\') != Str::npos;
-  const BOOL ok = CreateProcessW(has_path ? wexe.c_str() : nullptr, buf.data(), nullptr, nullptr, TRUE, 0, nullptr,
-                                 nullptr, &si, &pi);
+  const BOOL ok = create_in_job(has_path ? wexe.c_str() : nullptr, buf.data(), si, job, &pi);
   for (HANDLE h : wr) CloseHandle(h);
   if (!ok) {
     for (HANDLE h : rd) CloseHandle(h);
@@ -163,7 +201,9 @@ bool start_child(const Str& exe, const Vec<Str>& args, Child& c, Str* out, Str* 
   return true;
 }
 #else
-bool start_child(const Str& exe, const Vec<Str>& args, Child& c, Str*, Str*) {
+struct Job {};
+
+bool start_child(const Str& exe, const Vec<Str>& args, Child& c, Str*, Str*, Job&) {
   std::vector<char*> argv;
   argv.push_back(const_cast<char*>(exe.c_str()));
   for (const auto& a : args) argv.push_back(const_cast<char*>(a.c_str()));
@@ -204,6 +244,7 @@ bool start_child(const Str& exe, const Vec<Str>& args, Child& c, Str*, Str*) {
 Vec<Str> run_all(const Str& exe, const Vec<Vec<Str>>& argvs) {
   Vec<Str> out(argvs.size() * 3);
   const size_t jobs = std::min<size_t>(std::max(1u, std::thread::hardware_concurrency()), 60);
+  Job job;
   std::vector<Child> live;
   size_t next = 0;
   while (next < argvs.size() || !live.empty()) {
@@ -211,7 +252,12 @@ Vec<Str> run_all(const Str& exe, const Vec<Vec<Str>>& argvs) {
       Child c;
       c.job = next++;
       out[c.job * 3] = "1";
-      if (start_child(exe, argvs[c.job], c, &out[c.job * 3 + 1], &out[c.job * 3 + 2])) live.push_back(std::move(c));
+      if (start_child(exe, argvs[c.job], c, &out[c.job * 3 + 1], &out[c.job * 3 + 2], job)) {
+        live.push_back(std::move(c));
+      } else if (!live.empty()) {
+        --next;
+        break;
+      }
     }
     if (live.empty()) continue;
 #ifdef _WIN32

@@ -126,9 +126,9 @@ A name starts with an ASCII letter or `_`, followed by ASCII letters, digits and
 - A name that consists of `t` followed by digits (`t0`, `t12`) cannot be used for a variable, a function, a struct or a texture (error). The compiler
   gives such names to temporary values. You can use them as field names in a struct.
 - Do not use names that start with `yiri_`. The buffers that the compiler creates have names like `yiri_<kernel>_state`. In a `@wavefront` kernel, a
-  clash with a name that the compiler creates is an error: a resource cannot have the name of a [generated buffer](#stages-the-compiler-generates),
-  and another kernel cannot have the name of a stage (`<kernel>_init` …). Do not name a struct `YiriRayState_<kernel>`, `YiriQueueHeader` or
-  `YiriWorkItem_<kernel>`.
+  clash with a name that the compiler creates is usually an error: a resource cannot have the name of a [generated
+  buffer](#stages-the-compiler-generates), and another kernel cannot have the name of a stage (`<kernel>_init` …). Do not name a struct
+  `YiriRayState_<kernel>`, `YiriQueueHeader` or `YiriWorkItem_<kernel>`.
 - The names of types and built-in functions (`buffer`, `ray`, `hit`, `min` …) are not keywords, so you can use them as variable names.
 - If you declare a **function** with the name of a built-in function, your function is called instead of the built-in one. This includes declarations
   and calls in imported files. A call whose number of arguments fits only the built-in function goes to the built-in function. The same is true for a
@@ -1024,6 +1024,15 @@ The bits of `flags` have the same values in Vulkan and DXR. Combine them with `|
 | `0x10` `0x20` | Skip back-facing triangles / front-facing triangles |
 | `0x40` `0x80` | Skip opaque geometry / non-opaque geometry |
 
+**Flags that the compiler adds.** The compiler can see what a `proceed()` loop does with the candidates, and it can tell the driver so in advance. If
+the loop does nothing but accept every non-opaque triangle, it adds `0x1`. If the loop accepts none, it adds `0x80`. In both cases it also skips
+geometry that consists of boxes (AABBs), which a yiri kernel cannot hit anyway. If the kernel then reads only `committed()` and not the hit, it adds
+`0x4`. So you do not have to write these flags yourself. A loop that counts the candidates, leaves with `break` or has another effect keeps the flags
+that you have written, and with `--opt 0` the compiler adds none.
+
+The result stays the same, with one exception. If two triangles lie at exactly the same distance, neither Vulkan nor DXR says which of them is the
+hit, and the added flags can change it.
+
 ## Textures
 
 ```yiri
@@ -1331,7 +1340,7 @@ With `sort: "none"` there are three stages.
 
 | Entry point | Dispatch | When | What it does |
 |---|---|---|---|
-| `k_init` | `rays` | Once at the start | The statements before the bounce loop |
+| `k_init` | `rays` | Once at the start | Prepares the rays. Runs the statements before the bounce loop, unless the first `k_bounce` does |
 | `k_bounce` | `rays` | Every bounce | The body of the bounce loop |
 | `k_resolve` | `rays` | Once at the end | The statements after the bounce loop |
 
@@ -1339,7 +1348,7 @@ With `sort: "material"` there are nine, and the seven in the middle run in this 
 
 | Entry point | Dispatch | When | What it does |
 |---|---|---|---|
-| `k_init` | `rays` | Once at the start | The statements before the bounce loop |
+| `k_init` | `rays` | Once at the start | Prepares the rays. Runs the statements before the bounce loop, unless the first `k_generate` does |
 | `k_queue_reset` | `single` | Every bounce | Empties the queue |
 | `k_generate` | `rays` | Every bounce | The body from its start to the sort key. Rays that miss finish the body here, and hits go into the queue |
 | `k_prepare_dispatch` | `single` | Every bounce | Writes the arguments of the indirect dispatches from the number of hits |
@@ -1349,29 +1358,42 @@ With `sort: "material"` there are nine, and the seven in the middle run in this 
 | `k_shade` | `queue` | Every bounce | The rest of the body, after the sort key |
 | `k_resolve` | `rays` | Once at the end | The statements after the bounce loop |
 
+If the statements before the bounce loop only read and compute, the first bounce usually runs them, and `k_init` only marks the rays as new. This
+saves writing the ray state to memory and reading it back.
+
+Not every stage has work in every bounce. In most kernels, `k_generate` also counts the hits in each bucket, and `k_prepare_dispatch` computes where
+each bucket starts and empties the queue for the next bounce. Then `k_queue_reset` is needed only in the first bounce, and `k_sort_count` and
+`k_sort_offsets` are not needed at all. The manifest says so in the field [`rounds`](host-contract.md#stages), and the host leaves these stages out.
+In a kernel with a very large ray state, all seven stages have work in every bounce.
+
 The compiler also declares the buffers that the stages use, and the host [allocates them](host-contract.md#generated-buffers). These generated buffers
 get the slot numbers after your own resources, and they are marked `"generated": true` in the manifest. The numbers of your resources do not change.
 
 | Buffer | Present with | Contents |
 |---|---|---|
-| `yiri_k_state` | Both | The state of each ray |
+| `yiri_k_state` `yiri_k_state1` `yiri_k_state2` … `yiri_k_alive` | Both | The state of each ray, divided among several buffers |
 | `yiri_k_header` | `sort: "material"` | The number of hits, and the count and the start position of each bucket |
 | `yiri_k_items` `yiri_k_sorted` | `sort: "material"` | The hit queue and the sorted queue |
 | `yiri_k_dispatch` | `sort: "material"` | The arguments of the indirect dispatches |
+| `yiri_k_runs` | `sort: "material"` with a very large ray state | The counters of the sort |
+
+How many buffers there are for the ray state, and what each one contains, is not promised. The manifest lists the buffers of each kernel. If a
+resource of yours is called `yiri_k_alive`, `yiri_k_runs`, or `yiri_k_state` with a number, the generated buffer gets another name. The other names in
+the table cause an error.
 
 [host-contract.md](host-contract.md) explains how the host allocates the buffers and dispatches the stages.
 
 ### Keeping the ray state small
 
-The ray state (`yiri_k_state`) contains only the values that have to pass from one stage to another. These are variables that are set before the loop
-and read inside or after it, variables that carry a value from one bounce to the next, and, with `sort: "material"`, variables that are set before the
-sort key and read after it. Each field of a struct is considered on its own. You can see the size in the manifest, as the `stride` of `yiri_k_state`.
-This memory is read and written in every bounce, so the smaller it is, the better.
+The ray state contains only the values that have to pass from one stage to another. These are variables that are set before the loop and read inside
+or after it, variables that carry a value from one bounce to the next, and, with `sort: "material"`, variables that are set before the sort key and
+read after it. Each field of a struct is considered on its own. You can see the size in the manifest: add up the `stride` of all buffers with
+`domain: "rays"`. This memory is read and written in every bounce, so the smaller it is, the better.
 
-- Constants, and values that a few integer operations compute from `@dispatch_id`, like `let idx = id.x;`, are not stored. Each stage computes them
-  again. Results of floating-point operations, values read from buffers, and system values other than `@dispatch_id` are stored.
-- Do not copy fields of `constant<T>` and `push<T>` into a variable before the loop. Read them where you use them. A copy is stored in the state of
-  every ray.
+- Some values are not stored, because each stage can get them again: constants, values that a few integer operations compute from `@dispatch_id`, like
+  `let idx = id.x;`, fields of `constant<T>` and `push<T>`, the `len()` of a buffer and the `size()` of a texture. This holds for a variable that is
+  set only once, before the loop.
+- Results of floating-point operations, values read from buffers, and system values other than `@dispatch_id` are stored.
 - The state cannot hold `half`. The same is true for a `ray` that is a field of a struct, and for arrays of 3-component vectors, matrices, `ray` or
   `hit`. All of these are code-generation errors. A `ray` in a variable of its own can be stored.
 
@@ -1485,11 +1507,14 @@ These are the differences from kernels:
 | `args() -> vec<string>` `env_get(name) -> string` | The command-line arguments (number 0 is the name of the program), an environment variable (an empty string if it does not exist) |
 | `read_file(path) -> string` `write_file(path, data)` `try_write_file(path, data) -> bool` `file_exists(path) -> bool` `remove_file(path)` `make_dirs(path) -> bool` | Files and directories. If `read_file` or `write_file` fails, the program ends. `try_write_file` does not end it but returns false |
 | `run_cmd(cmd) -> int` `run_argv(exe, args) -> int` | Runs another program and returns its exit code |
+| `run_all(exe, argvs) -> vec<string>` | Runs a program once for each argument list in `argvs`, a `vec<vec<string>>`, several at a time. The result has three strings for each list, in the order of the lists: the exit code, the standard output and the standard error |
 | `int_to_str(v) -> string` `float_to_str(v) -> string` `parse_int(s) -> int` `parse_float(s) -> float` | Conversion between numbers and strings |
 | `str_len(s) -> int` `str_byte(s, i) -> int` `str_slice(s, a, b) -> string` `str_eq(a, b) -> bool` `str_from_byte(c) -> string` `str_push(inout s, x)` | Strings. `str_push` appends `x` to `s` |
 | `bytes_push_u32(inout b, w)` `bytes_u32_at(b, i) -> int` | Appends a 32-bit integer to a `string` that is used as a sequence of bytes, and reads one from it |
 | `f32_round(x) -> float` `f32_bits(x) -> int` `f32_from_bits(b) -> float` `i32_wrap(x) -> int` `u32_wrap(x) -> int` | Emulates the 32-bit arithmetic of the GPU |
 | `vec_new()` `map_new()` | An empty `vec` and an empty `map` |
+| `vec_grow(inout v, n, x)` | Appends `x` to the `vec` `v` until it has `n` elements |
+| `val_take(inout x)` | Returns the value of `x` and leaves `x` empty (a number becomes 0). Use it to move a large value without copying it |
 
 ## Limits
 

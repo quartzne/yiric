@@ -56,7 +56,7 @@ yiric kernel.yiri --target dxil -o out/k    # out/k.yiri.json, out/k.<entry>.dxi
 
 | カーネルが使うもの | `OpCapability` | 必要なもの |
 |---|---|---|
-| ray query | `RayQueryKHR` | `VK_KHR_ray_query`の`rayQuery`、`VK_KHR_acceleration_structure`の`accelerationStructure` |
+| ray query | `RayQueryKHR`。多くのカーネルでは`RayTraversalPrimitiveCullingKHR`も付きますが、これも`rayQuery`機能に含まれます | `VK_KHR_ray_query`の`rayQuery`、`VK_KHR_acceleration_structure`の`accelerationStructure` |
 | `@wavefront(sort: "material")` | `GroupNonUniform`、`GroupNonUniformBallot`。`--wave-queue parity`でコンパイルすると付きません | コンピュートシェーダーでのサブグループ演算(basic、ballot) |
 | `wave_lane`、`wave_active_sum` | `GroupNonUniform`、`GroupNonUniformArithmetic` | サブグループ演算(basic、arithmetic) |
 | `half` | `Float16`。バッファに置くと、`StorageBuffer16BitAccess`か`UniformAndStorageBuffer16BitAccess`も | `shaderFloat16`と、同じ名前の16ビットストレージ機能 |
@@ -101,6 +101,7 @@ DXILは`cs_6_5`プロファイルです。ray queryを使うならレイトレ�
 | `entry` | 文字列 | シェーダーファイル名の中央の部分。SPIR-Vのエントリポイントの名前でもあります |
 | `dispatch` | `"rays"`、`"extent"`、`"queue"`、`"single"` | グループ数の決め方。[グループ数](#グループ数)で説明します |
 | `per_bounce` | ブール値 | `true`なら、バウンスごとにディスパッチします |
+| `rounds` | 0以上の整数。省略可能で、`per_bounce`のステージにのみあります | このステージに処理があるのは、最初から数えてこの数のバウンスだけです。それより後のバウンスでは、省いてかまいません。0なら、処理はまったくありません。フィールドがなければ、すべてのバウンスで処理があります。[順序](#順序)で説明します |
 
 ### `bindings[]`
 
@@ -122,6 +123,7 @@ DXILは`cs_6_5`プロファイルです。ray queryを使うならレイトレ�
 - megakernelのステージは1つです。`sort: "none"`は`fused: true`で、ステージが3つです。`sort: "material"`はステージが9つで、`domain: "indirect"`のバインディングがあります。
 - 1つのカーネルの中で、`slot`は重複しません。番号が空いているのは正常です。
 - `generated: true`のバインディングには、1以上の`stride`と、`domain`があります。
+- `rounds`があれば、0以上の整数です。
 - `kind: "push"`は多くても1つで、`stride`は4～128の範囲の4の倍数です。
 - `schedule`、`sort`、`dispatch`、`kind`、`domain`、`format`の未知の値は、エラーとして扱います。
 
@@ -220,18 +222,19 @@ HLSLがマニフェストと違う位置に置くリソースをカーネルが�
 
 | `domain` | 要素数 | 内容 |
 |---|---|---|
-| `rays` | レイ数 | ステージの間で渡すレイの状態 |
-| `queue` | `capacity`、なければレイ数 | ヒットのワークアイテムと、それをソートした結果 |
-| `single` | 1 | キューの長さとソートバケット |
+| `rays` | レイ数 | ステージの間で渡すレイの状態。たいてい、複数のバッファに分かれています |
+| `queue` | `capacity`、なければレイ数。[フレームをパートに分けて実行する](#フレームをパートに分けて実行する)なら、1つのパートのレイ数で十分です | ヒットのワークアイテムと、それをソートした結果 |
+| `single` | 1 | キューの長さと、ソートのカウンター |
 | `indirect` | 3 | 間接ディスパッチのグループ数`x`、`y`、`z` |
 
-- メモリはGPU専用でかまいません。ホストが読み書きする必要はなく、内容はコンパイラが決めます。
+- これらのバッファの名前、数、`stride`は、カーネルによってもバージョンによっても違います。コンパイラは、レイの状態を、一緒に使う値ごとのバッファに分けるので、`domain: "rays"`のバッファは複数になることがあります。いくつあるかを知る必要はありません。`bindings`を順に調べ、生成バッファをそれぞれ割り当てて、その`slot`にバインドします。
+- メモリはGPU専用でかまいません。ホストが読み書きする必要はなく、内容はコンパイラが決めます。ただし、例外が1つあります。バッファ`yiri_<カーネル>_header`の最初の`uint`は、`prepare_dispatch`が終わった後は、現在のバウンスのキューに入っているワークアイテムの数です。これを読み取ると、バウンスごとのヒットの数が分かります。
 - `domain`が`indirect`のバッファには、Vulkanでは`VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT`も必要です。
-- `capacity`がレイ数より小さければ、ディスパッチしないでください。シェーダーは、キューがあふれるかどうかを検査しません。`domain`が`queue`のバッファがないカーネルでは、`capacity`は何の効果もなく、`yiri::plan_kernel`も参照しません。
+- `capacity`がレイ数より小さければ、ディスパッチしないでください。フレームをパートに分けて実行するなら、1つのパートのレイ数と比べます。シェーダーは、キューがあふれるかどうかを検査しません。`domain`が`queue`のバッファがないカーネルでは、`capacity`は何の効果もなく、`yiri::plan_kernel`も参照しません。
 
 ### バインドする範囲
 
-ディスクリプタの範囲(Vulkanの`range`、D3D12の`NumElements`)は、`要素数 × stride`に正確に合わせます。大きなバッファの一部を切り出して使う場合や、余裕を持って確保したバッファをバインドする場合も同じです。カーネルの`buf.len()`は、バインドされたバイト数を`stride`で割った値で、wavefrontのステージは、状態バッファの長さからレイ数を求めます。状態バッファの範囲がレイ数より大きいと、最後のグループの余分なスレッドまでレイとして実行されます。小さいと、後ろのほうのレイが、エラーも出ずに抜け落ちます。
+ディスクリプタの範囲(Vulkanの`range`、D3D12の`NumElements`)は、`要素数 × stride`に正確に合わせます。大きなバッファの一部を切り出して使う場合や、余裕を持って確保したバッファをバインドする場合も同じです。カーネルの`buf.len()`は、バインドされたバイト数を`stride`で割った値で、wavefrontのステージは、レイの状態のバッファの長さからレイ数を求めます。`rays`のバッファの範囲がレイ数より大きいと、最後のグループの余分なスレッドまでレイとして実行されます。小さいと、後ろのほうのレイが、エラーも出ずに抜け落ちます。
 
 ライトのないシーンのライト一覧のように、要素のないバッファの`len()`は、0になる必要があります。しかし、長さが0の範囲は、どちらのAPIでもバインドできません。D3D12では、リソースなしで作ったUAV(ヌルUAV)をバインドします。Vulkanでは、`VK_EXT_robustness2`の`nullDescriptor`を有効にして、`VK_NULL_HANDLE`をバインドします。この機能が使えない場合は、要素数を定数として別に渡します。
 
@@ -239,7 +242,7 @@ Vulkanでは、ドライバーがバインドされた範囲を4バイト単位�
 
 ### 生成バッファの寿命
 
-生成バッファの内容が使われるのは、最初のステージから最後のステージまでの間だけです。最初のステージがすべてのレイの状態を新しく書き込み、キューはバウンスごとに空にするので、0で埋めておく必要はなく、前のフレームの内容が読み取られることもありません。最後のステージが終われば、同じメモリをほかの用途に使えます。
+生成バッファの内容が使われるのは、最初のステージから最後のステージまでの間だけです。前のフレームの内容は結果に影響しないので、0で埋めておく必要はありません。最後のステージが終われば、同じメモリをほかの用途に使えます。
 
 同じ生成バッファを使う2つのフレームが、GPU上で重なってはいけません。1つのキューに順に記録し、間にバリアを入れるなら、バッファは1組で十分です。別々のキューで重ねて実行するなら、キューごとに1組ずつ用意します。
 
@@ -282,9 +285,11 @@ bounces回繰り返す:
 最後のステージ                          # per_bounce: false
 ```
 
+**処理のないステージ**: ステージに`rounds`があれば、0から数えた番号が`rounds`以上のバウンスでは、そのステージを、直後のバリアと一緒に省いてかまいません。これは、時間を節約するためだけのものです。ホストがこのフィールドを知らずにすべてのステージを実行しても、その場合はシェーダーが何も変えないので、結果は同じです。`yiri::plan_kernel`と、2つのリファレンスランタイムは、これらのステージを省きます。`sort: "material"`のカーネルのほとんどでは、`queue_reset`が`rounds: 1`、`sort_count`と`sort_offsets`が`rounds: 0`なので、1回のバウンスのディスパッチは、7回ではなく4回になります。レイの状態が非常に大きいカーネルは、7つすべてを使い、`rounds`がありません。
+
 megakernelは、1つのステージを1回ディスパッチして終わりです。
 
-ステージは、バウンスループの条件を改めて検査しません。繰り返す回数はホストが決め、カーネルに書かれた回数が`bounces`です。これより少なく実行すると、その分だけ経路が早く打ち切られ、megakernelと結果が変わります。すべてのレイが早く終わったかどうかを調べる必要はありません。終わったレイのスレッドはすぐに戻り、キューが空なら、間接ディスパッチのグループ数が0になります。
+ステージは、バウンスループの条件を改めて検査しません。繰り返す回数はホストが決め、カーネルに書かれた回数が`bounces`です。ループの前のコードが最初のバウンスに含まれていることがあるので、少なくとも1回は実行してください。`bounces`より少なく実行すると、その分だけ経路が早く打ち切られ、megakernelと結果が変わります。すべてのレイが早く終わったかどうかを調べる必要はありません。終わったレイのスレッドはすぐに戻り、キューが空なら、間接ディスパッチのグループ数が0になります。
 
 ### グループ数
 
@@ -297,7 +302,7 @@ megakernelは、1つのステージを1回ディスパッチして終わりで�
 
 `extent`は、`numthreads`のyまたはzが1より大きいmegakernelにのみ現れます。wavefrontのディスパッチは1次元で、`numthreads`のyとzは1です。ほかのmegakernelは`rays`です。
 
-レイ数が`numthreads[0]`の倍数でなければ、最後のグループに余分なスレッドが生じます。wavefrontのステージは、状態バッファの長さを使ってこれを除外します。megakernelでは、カーネルが自分で除外する必要があります。カーネルが`if i >= dst.len() { return; }`のように除外しないなら、レイ数を倍数に合わせるか、切り上げたサイズでバッファを確保します。`extent`の幅と高さも同じです。
+レイ数が`numthreads[0]`の倍数でなければ、最後のグループに余分なスレッドが生じます。wavefrontのステージは、レイの状態のバッファの長さを使ってこれを除外します。megakernelでは、カーネルが自分で除外する必要があります。カーネルが`if i >= dst.len() { return; }`のように除外しないなら、レイ数を倍数に合わせるか、切り上げたサイズでバッファを確保します。`extent`の幅と高さも同じです。
 
 1回のディスパッチのグループ数には上限があります。D3D12では次元ごとに65,535、Vulkanではデバイスの`maxComputeWorkGroupCount`で、少なくとも65,535です。`@numthreads(64, 1, 1)`なら、1回に4,194,240本のレイまでです。3840×2160(8,294,400本のレイ)を1回で実行するには、カーネルの`@numthreads`を`(128, 1, 1)`以上にします。
 
@@ -308,6 +313,35 @@ megakernelは、1つのステージを1回ディスパッチして終わりで�
 - Vulkanでは、オフセット0で`vkCmdDispatchIndirect`を呼び出します。
 - D3D12では、引数が`D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH`1つで、`ByteStride`が12のコマンドシグネチャを作り、最大個数1とオフセット0で`ExecuteIndirect`を呼び出します。
 
+### フレームをパートに分けて実行する
+
+レイの状態とキューがGPUのラストレベルキャッシュより大きいと、どのステージも、それらをメモリから読み取り直すことになります。その場合は、wavefrontのフレームをパートに分けて実行すると、速くなることがあります。レイをいくつかのパートに分け、パートごとに、最初のステージから最後のステージまでの順序全体を1回ずつ実行し、パートの間には、ステージの間と同じバリアを入れます。同じフレームの中で、あるレイが書き込んだものを別のレイが読み取るのでなければ、結果は同じです。シェーダーもマニフェストも変わりません。
+
+パートを増やすとディスパッチも増えるので、キャッシュに収まるフレームは遅くなります。レイが262,144本の`path_trace`を2つのパートに分けると、かかる時間が25%長くなりました(AMD Radeon RX 9070 XT)。両方を測定してください。
+
+**計画**: `HostRequest::part_rays`に、1つのパートのレイ数を設定します。この値は、スレッドグループ単位に切り上げられます。すると、計画の`sequence`に、すべてのパートが順に入ります。`rays`のディスパッチでは、`base_x`が最初のグループ、`groups_x`がそのパートのグループ数です。ほかのディスパッチは変わりません。カーネルに`capacity`がなければ、`domain: "queue"`のバッファは、1つのパートの分のサイズで済みます。ディスパッチは、すべてのパートを合わせて1,048,576個までです。既定値の0では、フレームを分けずに実行します。
+
+`yiri::part_rays_for_cache(kernel, ray_count, cache_bytes)`は、パートのサイズを提案します。フレームを分けずに実行するほうがよい場合は、0を返します。megakernelの場合、フレームがキャッシュの2倍より小さい場合、キャッシュに65,536本のレイが入らない場合です。キャッシュのサイズは、VulkanからもD3D12からも分かりません。RX 9070 XTでは64 MBです。
+
+**Vulkan**: `rays`のステージのパイプラインを`VK_PIPELINE_CREATE_DISPATCH_BASE_BIT`で作り、これらのステージを`vkCmdDispatchBase(cmd, base_x, 0, 0, groups_x, 1, 1)`で記録します。デバイスのグループ数の上限は`base_x + groups_x`に適用されるので、パートに分けても、1つのフレームで使えるレイ数は増えません。`HostResources::part_rays`を設定すると、リファレンスランタイムがこれをすべて行います。
+
+**D3D12**: ディスパッチは、常にグループ0から始まります。代わりに、最初のレイの番号を、プッシュ定数としてカーネルに渡します。この方法は、Vulkanでも使えます。
+
+```yiri
+// ...
+struct Part {
+    first: uint,
+}
+
+resource part: push<Part>;
+// ...
+    let idx = id.x + part.first;
+    if idx >= origins.len() { return; }
+// ...
+```
+
+カーネルは、1つのパートのレイ数で`build`します。次に、`frame_sequence(set, push)`の結果を、パートごとに`first`を変えて1回ずつつなげ、全体を1つの列として記録します。`return`は、ほかのパートより短くなることのある、最後のパートのためのものです。この方法では、生成バッファのサイズは、どれも1つのパートの分で済みます。
+
 ## バリア
 
 マニフェストには、ステージがどのバッファを読み書きするかは書かれていません。すべてのステージがすべてのバッファを読み書きするとみなして、バリアを入れます。
@@ -317,7 +351,7 @@ megakernelは、1つのステージを1回ディスパッチして終わりで�
 次のバウンスに移るところも含めて、連続する2つのディスパッチの間に、必ず1つ入れます。
 
 - Vulkan: メモリバリア1つ。前側はパイプラインステージ`COMPUTE_SHADER`の`SHADER_WRITE`、後側はパイプラインステージ`COMPUTE_SHADER`と`DRAW_INDIRECT`の`SHADER_READ`、`SHADER_WRITE`、`INDIRECT_COMMAND_READ`です。`DRAW_INDIRECT`を入れ忘れると、間接ディスパッチが古いグループ数を読み取ります。
-- D3D12: リソースを指定しないUAVバリア1つ。さらに、`ExecuteIndirect`の直前に、間接引数バッファを`UNORDERED_ACCESS`から`INDIRECT_ARGUMENT`に遷移させ、直後に戻します。
+- D3D12: リソースを指定しないUAVバリア1つ。さらに、`ExecuteIndirect`の直前に、間接引数バッファを`UNORDERED_ACCESS`から`INDIRECT_ARGUMENT`に遷移させ、直後に戻します。同じ場所に入れるバリアは、1回の`ResourceBarrier`の呼び出しにまとめて渡すと、かかる時間が短くなります。
 
 ### フレームの前と後
 
@@ -340,7 +374,7 @@ megakernelは、1つのステージを1回ディスパッチして終わりで�
 - Vulkan: パイプラインレイアウトに、オフセット0、サイズ`stride`、`VK_SHADER_STAGE_COMPUTE_BIT`のプッシュ定数の範囲を1つ置き、`vkCmdPushConstants`で値を設定します。
 - D3D12: ルートシグネチャに`32BIT_CONSTANTS`のルートパラメーターを1つ(`ShaderRegister`は`slot`、`Num32BitValues`は`stride / 4`)置き、`SetComputeRoot32BitConstants`で値を設定します。
 
-wavefrontカーネルでは、1つのフレームのすべてのステージに同じバイト列を設定します。カーネルで定数を読み取る場所が、複数のステージに分かれるからです。D3D12で別のルートシグネチャに切り替えると、前に設定したルート引数は使えなくなるので、定数も設定し直します。
+wavefrontカーネルでは、1つのフレームのすべてのステージに同じバイト列を設定します。カーネルで定数を読み取る場所が、複数のステージに分かれるからです。[フレームのパート](#フレームをパートに分けて実行する)ごとに違う定数を渡すなら、1つのパートのすべてのステージに同じバイト列を設定します。同じように、`constant`バッファの内容も、最初のステージから最後のステージまでの間に変えてはいけません。D3D12で別のルートシグネチャに切り替えると、前に設定したルート引数は使えなくなるので、定数も設定し直します。
 
 ## リソースだけを変えて再びディスパッチする
 
@@ -452,6 +486,7 @@ int main(int argc, char** argv) {
 | `ray_count` | レイ数。`rays`と`queue`のステージがあるときに使います |
 | `width`、`height` | 画面サイズ。`extent`のステージがあるときに使います |
 | `bounces` | 繰り返すバウンス数。0なら、マニフェストの`bounces`を使います。ディスパッチが全部で1,048,576個を超えると、計画は失敗します |
+| `part_rays` | wavefrontの[フレームをパートに分けて実行する](#フレームをパートに分けて実行する)ときの、1つのパートのレイ数。0なら、分けずに実行します。megakernelでは無視します |
 
 `HostPlan`が結果です。
 
@@ -460,11 +495,11 @@ int main(int argc, char** argv) {
 | `kernel`、`schedule`、`numthreads` | マニフェストの値 |
 | `required` | エンジンが用意するリソースの名前。`generated: false`のバインディングすべてで、`push`も含みます |
 | `buffers` | すべてのバインディング。生成バッファでは、`count`と`bytes`に値が入ります。`push`では、`count`が1で、`bytes`がブロックのサイズです。ほかのバインディングでは、どちらも0です |
-| `sequence` | ディスパッチする順に並んだステージ。`indirect`が`true`なら間接ディスパッチで、そうでなければ`groups_x`、`groups_y`、`groups_z`を使います |
+| `sequence` | ディスパッチする順に並んだステージ。`indirect`が`true`なら間接ディスパッチで、そうでなければ`groups_x`、`groups_y`、`groups_z`を使います。`base_x`は最初のグループの番号です。0以外になるのは、フレームをパートに分けて実行するときだけです |
 
-失敗すると`false`を返し、`err`に理由を書きます。失敗するのは、`from_json`が調べる規則に反するとき、キューのあるカーネルの`capacity`がレイ数より小さいとき、`extent`ステージがあるのに幅または高さが0のとき、生成バッファのサイズが64ビットを超えるとき、グループ数が32ビットを超えるとき、ディスパッチが1,048,576個を超えるときです。デバイスのグループ数の上限は調べないので、エンジンが確認します。
+失敗すると`false`を返し、`err`に理由を書きます。失敗するのは、`from_json`が調べる規則に反するとき、キューのあるカーネルの`capacity`がレイ数(パートに分けて実行するなら、1つのパートのレイ数)より小さいとき、`extent`ステージがあるのに幅または高さが0のとき、生成バッファのサイズが64ビットを超えるとき、グループ数が32ビットを超えるとき、ディスパッチが1,048,576個を超えるときです。デバイスのグループ数の上限は調べないので、エンジンが確認します。
 
-同じヘッダーの`yiri::find_push(kernel)`は`push`のバインディングを探して返し、`yiri::image_kind_dims(kind)`はイメージの次元(2、3、イメージでなければ0)を、`yiri::image_kind_storage(kind)`はストレージイメージかどうかを返します。コンパイルせずに計画だけを見るには、`yiri plan out/k.yiri.json --rays 2073600`を使います。
+同じヘッダーの`yiri::part_rays_for_cache`はパートのサイズを提案し、`yiri::find_push(kernel)`は`push`のバインディングを探して返し、`yiri::image_kind_dims(kind)`はイメージの次元(2、3、イメージでなければ0)を、`yiri::image_kind_storage(kind)`はストレージイメージかどうかを返します。コンパイルせずに計画だけを見るには、`yiri plan out/k.yiri.json --rays 2073600`を使います。
 
 ## 例: ソートするwavefrontの1フレーム
 
@@ -490,11 +525,11 @@ yiric examples/wavefront-sort.yiri -o out/wf
       "sort_buckets": 8,
       "stages": [
         { "entry": "path_trace_init", "dispatch": "rays", "per_bounce": false },
-        { "entry": "path_trace_queue_reset", "dispatch": "single", "per_bounce": true },
+        { "entry": "path_trace_queue_reset", "dispatch": "single", "per_bounce": true, "rounds": 1 },
         { "entry": "path_trace_generate", "dispatch": "rays", "per_bounce": true },
         { "entry": "path_trace_prepare_dispatch", "dispatch": "single", "per_bounce": true },
-        { "entry": "path_trace_sort_count", "dispatch": "queue", "per_bounce": true },
-        { "entry": "path_trace_sort_offsets", "dispatch": "single", "per_bounce": true },
+        { "entry": "path_trace_sort_count", "dispatch": "queue", "per_bounce": true, "rounds": 0 },
+        { "entry": "path_trace_sort_offsets", "dispatch": "single", "per_bounce": true, "rounds": 0 },
         { "entry": "path_trace_sort_scatter", "dispatch": "queue", "per_bounce": true },
         { "entry": "path_trace_shade", "dispatch": "queue", "per_bounce": true },
         { "entry": "path_trace_resolve", "dispatch": "rays", "per_bounce": false }
@@ -507,42 +542,44 @@ yiric examples/wavefront-sort.yiri -o out/wf
         { "slot": 4, "name": "yiri_path_trace_header", "kind": "buffer", "generated": true, "stride": 72, "domain": "single" },
         { "slot": 5, "name": "yiri_path_trace_items", "kind": "buffer", "generated": true, "stride": 12, "domain": "queue" },
         { "slot": 6, "name": "yiri_path_trace_sorted", "kind": "buffer", "generated": true, "stride": 12, "domain": "queue" },
-        { "slot": 7, "name": "yiri_path_trace_state", "kind": "buffer", "generated": true, "stride": 64, "domain": "rays" },
-        { "slot": 8, "name": "yiri_path_trace_dispatch", "kind": "buffer", "generated": true, "stride": 4, "domain": "indirect" }
+        { "slot": 7, "name": "yiri_path_trace_state", "kind": "buffer", "generated": true, "stride": 36, "domain": "rays" },
+        { "slot": 8, "name": "yiri_path_trace_dispatch", "kind": "buffer", "generated": true, "stride": 4, "domain": "indirect" },
+        { "slot": 9, "name": "yiri_path_trace_state1", "kind": "buffer", "generated": true, "stride": 12, "domain": "rays" },
+        { "slot": 10, "name": "yiri_path_trace_alive", "kind": "buffer", "generated": true, "stride": 4, "domain": "rays" }
       ]
     }
   ]
 }
 ```
 
-レイは2,073,600本です。`capacity`がないので、キューの要素数も同じです。上のプログラムが表示する割り当ては、次のとおりです。
+レイは2,073,600本です。`capacity`がないので、キューの要素数も同じです。レイの状態は、スロット7、9、10の3つのバッファに分かれています。上のプログラムが表示する割り当ては、次のとおりです。
 
 ```text
 allocate slot 4 yiri_path_trace_header: 1 * 72 = 72 bytes
 allocate slot 5 yiri_path_trace_items: 2073600 * 12 = 24883200 bytes
 allocate slot 6 yiri_path_trace_sorted: 2073600 * 12 = 24883200 bytes
-allocate slot 7 yiri_path_trace_state: 2073600 * 64 = 132710400 bytes
+allocate slot 7 yiri_path_trace_state: 2073600 * 36 = 74649600 bytes
 allocate slot 8 yiri_path_trace_dispatch: 3 * 4 = 12 bytes
+allocate slot 9 yiri_path_trace_state1: 2073600 * 12 = 24883200 bytes
+allocate slot 10 yiri_path_trace_alive: 2073600 * 4 = 8294400 bytes
 ```
 
 エンジンが用意するのは、TLASの`scene`、レイごとに16バイトの`origins`と`radiance`(それぞれ33,177,600バイト)、三角形ごとに4バイトの`material_ids`です。
 
-ディスパッチは30回です。`init`が1回、7つのステージが4回のバウンスで28回、`resolve`が1回です。最初のバウンスまでは次のとおりです。その後、`queue_reset`から`shade`までがさらに3回繰り返され、`path_trace_resolve 32400 1 1`で終わります。32,400は2,073,600 / 64です。
+ディスパッチは19回です。`init`と`queue_reset`が1回ずつ、4つのステージが4回のバウンスで16回、`resolve`が1回です。`sort_count`と`sort_offsets`は`rounds: 0`なので、現れません。最初のバウンスまでは次のとおりです。その後、`generate`から`shade`までがさらに3回繰り返され、`path_trace_resolve 32400 1 1`で終わります。32,400は2,073,600 / 64です。
 
 ```text
 dispatch path_trace_init 32400 1 1
 dispatch path_trace_queue_reset 1 1 1
 dispatch path_trace_generate 32400 1 1
 dispatch path_trace_prepare_dispatch 1 1 1
-dispatch path_trace_sort_count indirect
-dispatch path_trace_sort_offsets 1 1 1
 dispatch path_trace_sort_scatter indirect
 dispatch path_trace_shade indirect
 ```
 
 ### Vulkanで記録する
 
-`layout`はスロット0～8を含むパイプラインレイアウト、`set`はそこにリソースをバインドしたディスクリプタセット、`pipelines`はエントリポイントの名前をキーにしたパイプライン、`indirect_args`はスロット8のバッファです。
+`layout`はスロット0～10を含むパイプラインレイアウト、`set`はそこにリソースをバインドしたディスクリプタセット、`pipelines`はエントリポイントの名前をキーにしたパイプライン、`indirect_args`はスロット8のバッファです。
 
 ```cpp
 #include <vulkan/vulkan.h>
@@ -579,7 +616,7 @@ void record(VkCommandBuffer cmd, const yiri::HostPlan& plan, VkPipelineLayout la
 
 ### D3D12で記録する
 
-`root`は、`t0`と`u1`～`u8`を1つのディスクリプタテーブルに入れたルートシグネチャです。`table`のあるディスクリプタヒープは、エンジンが先にバインドしておきます。`indirect_args`は`UNORDERED_ACCESS`状態で渡され、同じ状態で返ります。
+`root`は、`t0`と`u1`～`u10`を1つのディスクリプタテーブルに入れたルートシグネチャです。`table`のあるディスクリプタヒープは、エンジンが先にバインドしておきます。`indirect_args`は`UNORDERED_ACCESS`状態で渡され、同じ状態で返ります。
 
 ```cpp
 #include <d3d12.h>
@@ -670,7 +707,7 @@ void record_frame(const yiri::vk::Gpu& gpu, const yiri::vk::StagedKernel& kernel
 | サブミットとGPU時間の測定 | `run_sequence`、`run_sequence_timed` | `Queue::run_sequence_gpu`、`Queue::run_sequence_timed` |
 | リソースだけを変えたセットの追加 | `StagedKernel::add_binding_set` | `StagedKernel::add_binding_set` |
 
-`HostResources`には、カーネルの`resource`の名前でリソースを入れます。`named`は`buffer`と`constant`に、`images`はテクスチャに、`samplers`はサンプラーにバインドされます。`ray_count`と`extent`もここに書きます。足りない名前があると、`build`は、その名前と入れる場所を示して失敗します。
+`HostResources`には、カーネルの`resource`の名前でリソースを入れます。`named`は`buffer`と`constant`に、`images`はテクスチャに、`samplers`はサンプラーにバインドされます。`ray_count`と`extent`もここに書きます。Vulkanでは`part_rays`も書けます。足りない名前があると、`build`は、その名前と入れる場所を示して失敗します。
 
 `accel`には`tlas`がバインドされます。Vulkanでは`VkAccelerationStructureKHR`、D3D12ではTLASのGPUアドレスです。指定し忘れても、エラーもメッセージも出ず、レイが何にもヒットしない空のシーンになります。Vulkanで空のままにするには、`nullDescriptor`が有効になっている必要があります。無効なら、ランタイムが作ったデバイスでは`build`が失敗しますが、エンジンが渡したデバイスでは検査しません。
 
@@ -694,6 +731,7 @@ void record_frame(const yiri::vk::Gpu& gpu, const yiri::vk::StagedKernel& kernel
 - `push`を使うカーネルには、`frame_sequence(set, push)`でバイト列を渡します。バイト列のない`frame_sequence()`はエラーです。
 - `add_binding_set`が返した番号を`frame_sequence(set, push)`に渡すと、そのセットをバインドします。指定しなかった名前は、セット0から引き継ぎます。TLASと、コンパイラが作ったバッファは、すべてのセットが共用します。
 - `record_sequence`は、ステップの間のバリアだけを入れます。フレームの前と後のバリアは、エンジンが入れます。
+- Vulkanで、パートに分けたフレームのステップを自分で記録するなら、`Pipeline::record_from`に`Step::base_x`を渡します。`run_sequence`と`record_sequence`は、これを自分で行います。
 - 受け取ったデバイスは破棄しません。破棄するのは、ランタイムが作ったものだけです。
 - `ExternalDevice`の`buffer_device_address`、`buffer_marker`、`device_fault`、`storage_image_extended_formats`、`null_descriptor`には、エンジンがデバイスを作るときに実際に有効にしたかどうかを書きます。Vulkanには、これを調べる方法がありません。書いていないものは、無効とみなします。たとえば、`storage_image_extended_formats`を書かなければ、`r8_unorm`のようにその機能が必要なフォーマットのストレージテクスチャを使うカーネルを、`build`が拒否します。
 - D3D12の`record_sequence`は、ステップごとに`SetDescriptorHeaps`で自分のヒープをバインドします。エンジンがフレーム全体で1つのヒープを使っているなら、終わった後にもう一度バインドする必要があります。

@@ -23,7 +23,7 @@ cd yiri-cli-v1-linux-x64
 At the end, `yiri install` prints the line `. "$HOME/.yiri/env"`. Add that line to your shell's startup file (`~/.bashrc` or `~/.zshrc`) and open a new
 terminal.
 
-**From source.** On macOS, or if you want to build yiri yourself, you need a C++20 compiler and CMake 3.20 or later.
+**From source.** On macOS (not tested with this version), or if you want to build yiri yourself, you need a C++20 compiler and CMake 3.20 or later.
 
 ```bash
 git clone https://github.com/quartzne/yiric
@@ -240,16 +240,19 @@ yiric: wrote out/path.path_trace_resolve.spv
 $ yiri plan out/path.yiri.json --rays 1048576
 kernel path_trace schedule wavefront
 required scene origins material_ids albedo radiance
-generated yiri_path_trace_state slot 5 bytes 67108864
+generated yiri_path_trace_state slot 5 bytes 37748736
+generated yiri_path_trace_state1 slot 6 bytes 12582912
+generated yiri_path_trace_alive slot 7 bytes 4194304
 sequence path_trace_init path_trace_bounce path_trace_bounce path_trace_bounce path_trace_bounce path_trace_resolve
 ```
 
 The compiler has split the kernel into three stages. `init` is the part before the loop, `bounce` is one iteration of the loop, and `resolve` is the
 part after it. `bounces` in the manifest is 4, so `bounce` is dispatched four times.
 
-Values that a later stage uses, such as `pos`, `dir`, `throughput` and `light`, are stored in a buffer and passed on. That buffer is
-`yiri_path_trace_state`. In the manifest it is marked `"generated": true`. The host only has to create it with the given size and bind it to slot 5.
-It doesn't need to know what is inside.
+Values that a later stage uses, such as `pos`, `dir`, `throughput` and `light`, are stored in memory and passed on. The compiler has made three
+buffers for them. Values that the stages use together are in the same buffer. In the manifest these buffers are marked `"generated": true`. The host
+only has to create each one with the given size and bind it to its slot, here 5, 6 and 7. It doesn't need to know what is inside, and it shouldn't
+rely on the names or the number of these buffers: they can be different for another kernel or in another version.
 
 The number of bounces is written to the manifest, so the compiler has to be able to count the iterations of the bounce loop. Write the loop as
 `for (let i = 0; i < N; i += 1)`, where `N` is a number or a module-level `const`. A value that is only known at run time is an error. To end the loop
@@ -272,15 +275,18 @@ fn path_trace(@dispatch_id dtid: uint3) {
 }
 ```
 
-If you compile again, you get nine stages. `yiri list out/path.yiri.json` shows their names. This is what happens in every bounce:
+If you compile again, you get nine stages. `yiri list out/path.yiri.json` shows their names. `init` runs once at the start, together with
+`queue_reset`, which empties the queue. `resolve` runs once at the end. This is what happens in every bounce in between:
 
-1. `queue_reset` empties the queue.
-2. `generate` traces the rays and puts the hits into the queue.
-3. `prepare_dispatch` sets the group count of the later stages from the number of items in the queue.
-4. `sort_count`, `sort_offsets` and `sort_scatter` sort the queue by the value of `@sort_key`.
-5. `shade` does the shading in sorted order. As a result, threads that are bundled together mostly process the same material.
+1. `generate` traces the rays, puts the hits into the queue and counts them by the value of `@sort_key`.
+2. `prepare_dispatch` sets the group count of the next two stages from the number of items in the queue.
+3. `sort_scatter` sorts the queue by the value of `@sort_key`.
+4. `shade` does the shading in sorted order. As a result, threads that are bundled together mostly process the same material.
 
-In the `sequence` line of `yiri plan`, the stages marked `(indirect)` are indirect dispatches. They run with the group count that step 3 has set. The
+The other two stages, `sort_count` and `sort_offsets`, have nothing to do in this kernel. In the manifest they have `"rounds": 0`, so `yiri plan`
+leaves them out. They do a part of the sorting in kernels that store a lot for each ray.
+
+In the `sequence` line of `yiri plan`, the stages marked `(indirect)` are indirect dispatches. They run with the group count that step 2 has set. The
 queue, the sorted queue and the buffer for the indirect arguments also appear in `generated` lines, with their sizes.
 
 The sort uses the key modulo the number of buckets. The default is 8 buckets. If you have more materials, set the number to match, as in

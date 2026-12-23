@@ -69,7 +69,8 @@ With `YIRI_GPU_TRACE=1`, the trail follows the message. If a `sort: "none"` kern
 
 There are two lines for each stage, in dispatch order. `ok` means that everything up to and including this stage has finished. The first stage whose
 `ok` is `MISSING` is therefore the one that hung. `->` only means that the GPU has started to read the commands of the stage. The next `->` can be
-`passed` even though the stage before it has not finished. If several stages have the same name, count them in order to see which bounce it is.
+`passed` even though the stage before it has not finished. If several stages have the same name, count them in order to see which bounce it is. In a
+frame that [runs in parts](host-contract.md#running-a-frame-in-parts), the whole list repeats for each part.
 
 If `host-coherent memory, not device-coherent` is added to the last line, some lines at the end can say `MISSING` although the GPU did get that far.
 In this case the trail was written to ordinary memory. This happens if the device does not support `VK_AMD_device_coherent_memory`, or if the engine
@@ -155,7 +156,7 @@ runtime does not touch a device that the engine created, so the engine has to tu
 |---|---|
 | It hangs in the first `queue` stage | The barrier between `prepare_dispatch` and the indirect dispatch is missing, so the dispatch used a stale group count. Check that the destination of the barrier includes the `DRAW_INDIRECT` pipeline stage |
 | It hangs or the image is corrupted, but only when several frames overlap | Two frames use the same generated buffers |
-| It hangs after the resolution was changed | The state buffer, an output buffer or a descriptor range still has the size from before the change |
+| It hangs after the resolution was changed | A generated buffer, an output buffer or a descriptor range still has the size from before the change |
 | It hangs after the scene was changed | The TLAS was freed, or it was read before its build had finished |
 | It fails only with a high ray count | The group count in one dimension exceeds the device's limit, or the work sent at once takes longer than the Windows time limit |
 | It hangs only in some scenes | A loop in the kernel does not end |
@@ -192,6 +193,7 @@ in 'path_trace_init': refusing to dispatch 129600 groups on x; this device allow
 | A group count above the limit | `run_sequence`, `run_sequence_timed`, `Pipeline::dispatch_timed` | `Queue::run_sequence`, `run_sequence_gpu`, `run_sequence_timed` |
 | A step without a pipeline | `run_sequence`, `run_sequence_timed` | `Queue::run_sequence`, `run_sequence_gpu`, `run_sequence_timed` |
 | A step that refers to a binding set that does not exist | `run_sequence`, `run_sequence_timed` | |
+| A step that starts at a group other than 0, with a pipeline that was not created for that | `run_sequence`, `run_sequence_timed` | |
 | A dispatch with a group count of 0 | `run_sequence_timed`, `Pipeline::dispatch_timed` | |
 | A step whose push constants have a different number of bytes than the pipeline | `run_sequence_timed` | |
 | Reading or copying outside a buffer | `Gpu::read_back_bytes`, `read_back_staged_bytes`, `read_buffer_float4` | `read_buffer`, `copy_buffer` |

@@ -18,7 +18,7 @@ cd yiri-cli-v1-linux-x64
 
 インストールの最後に、`yiri install`が`. "$HOME/.yiri/env"`の1行を表示します。この行をシェルの起動ファイル(`~/.bashrc`または`~/.zshrc`)に追加し、新しいターミナルを開いてください。
 
-**ソースからビルドする場合**: macOSで使うときや、yiriを自分でビルドするときは、C++20のコンパイラとCMake 3.20以降が必要です。
+**ソースからビルドする場合**: macOS(このバージョンはテストしていません)で使うときや、yiriを自分でビルドするときは、C++20のコンパイラとCMake 3.20以降が必要です。
 
 ```bash
 git clone https://github.com/quartzne/yiric
@@ -223,13 +223,15 @@ yiric: wrote out/path.path_trace_resolve.spv
 $ yiri plan out/path.yiri.json --rays 1048576
 kernel path_trace schedule wavefront
 required scene origins material_ids albedo radiance
-generated yiri_path_trace_state slot 5 bytes 67108864
+generated yiri_path_trace_state slot 5 bytes 37748736
+generated yiri_path_trace_state1 slot 6 bytes 12582912
+generated yiri_path_trace_alive slot 7 bytes 4194304
 sequence path_trace_init path_trace_bounce path_trace_bounce path_trace_bounce path_trace_bounce path_trace_resolve
 ```
 
 コンパイラが、カーネルを3つのステージに分割しました。`init`はループの前、`bounce`はループの1周、`resolve`はループの後です。マニフェストの`bounces`が4なので、`bounce`を4回ディスパッチします。
 
-`pos`、`dir`、`throughput`、`light`のように次のステージで使われる値は、バッファに保存して受け渡します。このバッファが`yiri_path_trace_state`です。マニフェストには`"generated": true`と書かれています。ホストは、書かれているサイズでバッファを作り、5番のスロットにバインドするだけです。中に何が入っているかを知る必要はありません。
+`pos`、`dir`、`throughput`、`light`のように後のステージで使われる値は、メモリに保存して受け渡します。コンパイラは、そのためのバッファを3つ作りました。ステージが一緒に使う値は、同じバッファに入っています。マニフェストでは、これらのバッファに`"generated": true`と書かれています。ホストは、書かれているサイズでそれぞれを作り、そのスロット(ここでは5、6、7番)にバインドするだけです。中に何が入っているかを知る必要はありません。また、これらのバッファの名前や数に依存しないでください。別のカーネルや別のバージョンでは、違うことがあります。
 
 回数はマニフェストに書き込まれるので、バウンスループは、回数を数えられる形でなければなりません。`for (let i = 0; i < N; i += 1)`のように書き、`N`は数値かモジュールレベルの`const`にします。実行時に決まる値だと、エラーになります。もっと早く終えるには、本体で`break`を使います。
 
@@ -250,15 +252,16 @@ fn path_trace(@dispatch_id dtid: uint3) {
 }
 ```
 
-コンパイルし直すと、ステージが9つになります。名前は`yiri list out/path.yiri.json`で分かります。バウンスごとに行うことは、次のとおりです。
+コンパイルし直すと、ステージが9つになります。名前は`yiri list out/path.yiri.json`で分かります。最初に、`init`と、キューを空にする`queue_reset`が1回ずつ実行され、最後に`resolve`が1回実行されます。その間のバウンスごとに行うことは、次のとおりです。
 
-1. `queue_reset`がキューを空にします。
-2. `generate`がレイを飛ばし、ヒットをキューに入れます。
-3. `prepare_dispatch`が、キューに入った数から、後のステージのグループ数を決めます。
-4. `sort_count`、`sort_offsets`、`sort_scatter`が、キューを`@sort_key`の値でソートします。
-5. `shade`が、ソートした順にシェーディングします。そのため、まとめられたスレッドは、たいてい同じマテリアルを処理します。
+1. `generate`がレイを飛ばし、ヒットをキューに入れ、`@sort_key`の値ごとに数えます。
+2. `prepare_dispatch`が、キューに入った数から、次の2つのステージのグループ数を決めます。
+3. `sort_scatter`が、キューを`@sort_key`の値でソートします。
+4. `shade`が、ソートした順にシェーディングします。そのため、まとめられたスレッドは、たいてい同じマテリアルを処理します。
 
-`yiri plan`の`sequence`で`(indirect)`が付いているステージは、上の手順3で決めたグループ数で実行される間接ディスパッチです。キュー、ソートの結果、間接引数のバッファも、すべて`generated`の行にサイズとともに表示されます。
+残りの2つのステージ`sort_count`と`sort_offsets`は、このカーネルではすることがありません。マニフェストに`"rounds": 0`と書かれているので、`yiri plan`はこれらを省きます。レイごとに保存する値が多いカーネルでは、この2つがソートの一部を行います。
+
+`yiri plan`の`sequence`で`(indirect)`が付いているステージは、上の手順2で決めたグループ数で実行される間接ディスパッチです。キュー、ソートの結果、間接引数のバッファも、すべて`generated`の行にサイズとともに表示されます。
 
 ソートには、キーをバケット数で割った剰余を使います。バケットは、既定では8個です。マテリアルがもっと多ければ、`@wavefront(sort: "material", sort_buckets: 64)`のように、バケット数をマテリアル数に合わせます。1024個まで、`--target dxil`では255個まで使えます。
 

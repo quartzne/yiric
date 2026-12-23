@@ -942,13 +942,52 @@ int vulkan_stats(const std::string& adapter, const std::vector<std::string>& fil
 
 }
 
+namespace {
+
+constexpr const char* USAGE =
+    "usage: yiri_shader_lab stats [--isa DIR] [--adapter NAME] FILE.spv[@32|@64] | LIST.lst ...\n"
+    "       yiri_shader_lab run [--dx12] [--validate] [--budget MS] [--adapter NAME] SCRIPT ...\n";
+
+constexpr const char* HELP = R"(
+stats creates the pipelines and prints what the driver reports about them. Nothing is dispatched.
+run creates the resources of a script, runs the versions of a shader in turn in one submission, and compares
+their outputs bit for bit. Neither needs a manifest: the bindings are read from the module.
+
+A script has one command on each line. Text after # is ignored. Paths are relative to the folder of the script.
+With --dx12 the shaders are DXIL, and there are no images.
+
+  accel    NAME grid CELLS SPACING | room N | twin N | mesh VERTICES INDICES [nonopaque]
+  buffer   NAME BYTES FILL ...          a storage buffer
+  uniform  NAME BYTES FILL ...          a constant buffer
+  fill     NAME FILL ...                new contents for a buffer
+  image    NAME WIDTH HEIGHT FORMAT FILL ...
+  sampler  NAME
+  set      NAME SLOT=RESOURCE ...       the resources of a shader; SLOT=push is the push constants
+  push     HEX ...                      push constants of the commands that follow, as 32-bit words
+  dispatch PATH[:ENTRY] SET GX GY GZ    runs a shader once
+  copy     TO FROM                      copies a buffer
+  dump     NAME FILE                    writes a buffer to a file
+  time     LABEL SET GX GY GZ [restore=A,B] [skip=C] NAME=PATH[@32|@64] ...
+           measures the versions in turn; the first one is the reference. restore names the buffers to put back
+           before each dispatch, skip the buffers not to compare, @32 and @64 ask for a subgroup size (Vulkan)
+  check    the same arguments as time, but runs each version once and only compares the outputs
+
+  FILL     zero | iota | mod N | hash N | floats A B ... | uints A B ... | rand LOW HIGH | frand4 LOW HIGH W
+           | rays EXTENT | dirs | file PATH | verts, normals or indices SCENE N [SPACING]
+
+A line of the result has the median, the smallest time, the ratio to the reference with its range, and whether the
+outputs are equal. The exit code is 1 if an output differs.
+)";
+
+}
+
 int main(int argc, char** argv) {
   using namespace yiri::lab;
   try {
     const std::vector<std::string> a(argv + 1, argv + argc);
     std::vector<std::string> files;
     std::string cmd, isa, adapter;
-    bool validate = false, dx12 = false;
+    bool validate = false, dx12 = false, help = false;
     Options opt;
     for (std::size_t i = 0; i < a.size(); ++i) {
       if (a[i] == "--isa" && i + 1 < a.size()) isa = a[++i];
@@ -956,6 +995,7 @@ int main(int argc, char** argv) {
       else if (a[i] == "--budget" && i + 1 < a.size()) opt.budget_ms = std::stod(a[++i]);
       else if (a[i] == "--validate") validate = true;
       else if (a[i] == "--dx12") dx12 = true;
+      else if (a[i] == "--help" || a[i] == "-h") help = true;
       else if (cmd.empty()) cmd = a[i];
       else if (std::filesystem::path(a[i]).extension() == ".lst") {
         std::ifstream in(a[i]);
@@ -965,10 +1005,12 @@ int main(int argc, char** argv) {
         }
       } else files.push_back(a[i]);
     }
+    if (help) {
+      std::printf("%s%s", USAGE, HELP);
+      return 0;
+    }
     if ((cmd != "stats" && cmd != "run") || files.empty()) {
-      std::fprintf(stderr,
-                   "usage: yiri_shader_lab stats [--isa DIR] [--adapter NAME] FILE.spv[@32|@64] | LIST.lst ...\n"
-                   "       yiri_shader_lab run [--dx12] [--validate] [--budget MS] [--adapter NAME] SCRIPT ...\n");
+      std::fprintf(stderr, "%syiri_shader_lab --help explains the scripts\n", USAGE);
       return 2;
     }
     if (cmd == "stats") return vulkan_stats(adapter, files, isa);

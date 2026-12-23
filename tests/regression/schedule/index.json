@@ -901,9 +901,9 @@
     "tir_contains": [
       "struct YiriQueueRuns_path_trace_ { slot: \\[u32[;] 512\\] }",
       "fn path_trace_queue_reset\\(\\) -> void kernel\\(32, 1, 1\\)",
-      "fn path_trace_sort_offsets\\(\\) -> void kernel\\(32, 1, 1\\)[^}]*select u32 %[0-9]+, u32 16384, %[0-9]+\n    %[0-9]+ = mul u32 %",
-      "fn path_trace_sort_count\\(\\) -> void kernel\\(64, 1, 1\\)[^}]*select u32 %[0-9]+, u32 16384, %[0-9]+\n    %[0-9]+ = div u32 %",
-      "fn path_trace_sort_scatter\\(\\) -> void kernel\\(64, 1, 1\\)[^}]*select u32 %[0-9]+, u32 16384, %[0-9]+\n    %[0-9]+ = div u32 %"
+      "fn path_trace_sort_offsets\\(\\) -> void kernel\\(32, 1, 1\\)[^}]*select u32 %[0-9]+, u32 65536, %[0-9]+\n    %[0-9]+ = mul u32 %",
+      "fn path_trace_sort_count\\(\\) -> void kernel\\(64, 1, 1\\)[^}]*select u32 %[0-9]+, u32 65536, %[0-9]+\n    %[0-9]+ = div u32 %",
+      "fn path_trace_sort_scatter\\(\\) -> void kernel\\(64, 1, 1\\)[^}]*select u32 %[0-9]+, u32 65536, %[0-9]+\n    %[0-9]+ = div u32 %"
     ],
     "tir_absent": [
       "i32 2, %[0-9]+\n",

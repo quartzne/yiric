@@ -510,7 +510,7 @@ bool plan_kernel(const KernelManifest& k, const HostRequest& req, HostPlan& out,
 }
 
 uint64_t part_rays_for_cache(const KernelManifest& k, uint64_t ray_count, uint64_t cache_bytes) {
-  if (k.schedule != "wavefront") return 0;
+  if (k.schedule != "wavefront" || k.numthreads[0] == 0) return 0;
   uint64_t per_ray = 0;
   for (const auto& b : k.bindings) {
     if (b.kind != "buffer") continue;

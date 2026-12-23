@@ -458,5 +458,9 @@
   {
     "name": "wave-flatten",
     "code": 0
+  },
+  {
+    "name": "wave-hit-renamed",
+    "code": 0
   }
 ]

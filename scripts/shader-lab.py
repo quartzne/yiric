@@ -6,11 +6,11 @@ OUT receives the program, the shaders, the scripts and run.cmd. Copy the folder 
 card). It writes results-<computer>.txt next to itself. The other computer needs nothing but its graphics driver, and no window opens.
 
 Compared are `old` (the passes switched off with YIRI_OPT_SKIP), `new` (the default) and `hand` (the HLSL written by hand in bench/kernels/control).
-The outputs are compared bit for bit. The head of cpp/bench/shader_lab.cpp explains the scripts and how to read the results.
+The outputs are compared bit for bit. `yiri_shader_lab --help` explains the scripts and how to read the results.
   1-rays      ray flags (tir_opt_ray.yiri): the kernels of the benchmark, shadow rays, nearest hits and ambient light
   2-ties      a scene in which every triangle exists twice: which of two triangles at the same distance stays? A difference here is an answer, not an error
   3-filters   flattened loops over neighbours (tir_opt_flat.yiri): number of taps x work for each tap; `all` is ordinary data, `none` rejects every tap
-  4-chain     the GI tracer, ReSTIR and the denoiser in the Cornell box (1280x720)
+  4-chain     the GI tracer, ReSTIR and the denoiser in the Cornell box (1280x720); left out if the kernels of the tracer are not in the source tree
   5-lists     loops that read the numbers of their neighbours from a buffer (particles, meshes); the last word says how full the lists are
 A line that says "words differ" can mean that the driver has fused multiplications and additions differently, which the default allows. The lines whose names
 end in -nc are compiled with --fp-contract off and have to be equal.
@@ -158,6 +158,7 @@ class Bundle:
         self.out = Path(args.out).resolve()
         self.yiric, self.dxc = str(Path(args.yiric).resolve()), args.dxc
         self.count = 0
+        self.parts = []
         (self.out / 'shaders').mkdir(parents=True, exist_ok=True)
         (self.out / 'data').mkdir(exist_ok=True)
         shutil.copy(args.lab, self.out / 'yiri_shader_lab.exe')
@@ -189,6 +190,7 @@ class Bundle:
             self.run([self.dxc, str(src), '-T', 'cs_6_5', '-E', entry, '-HV', '2021', *flags, '-Fo', str(self.out / 'shaders' / ('%s-hand.%s.%s' % (name, entry, ext)))])
 
     def script(self, name, lines):
+        self.parts.append(name)
         for api, ext in (('vk', 'spv'), ('dx12', 'dxil')):
             o = []
             for line in lines:
@@ -383,7 +385,7 @@ cd /d "%~dp0"
 set OUT=results-%COMPUTERNAME%.txt
 set LAB="%~dp0yiri_shader_lab.exe"
 echo yiri shader lab > "%OUT%"
-for %%S in (1-rays 2-ties 3-filters 4-chain 5-lists) do (
+for %%S in (@PARTS@) do (
   for %%A in (vk dx12) do (
     echo %%S %%A
     echo ==== %%S-%%A >> "%OUT%"
@@ -405,10 +407,13 @@ def main():
     b = Bundle(ap.parse_args())
     rays(b)
     filters(b)
-    chain(b)
+    if (ROOT / 'spike' / 'godot-view' / 'gi.yiri').is_file():
+        chain(b)
+    else:
+        print('4-chain is left out: the kernels of the GI tracer are not part of this source tree')
     lists(b)
     (b.out / 'shaders.lst').write_text(''.join('shaders/%s\n' % p.name for p in sorted((b.out / 'shaders').glob('*.spv'))), encoding='utf-8', newline='\n')
-    (b.out / 'run.cmd').write_text(RUN, encoding='ascii', newline='\r\n')
+    (b.out / 'run.cmd').write_text(RUN.replace('@PARTS@', ' '.join(b.parts)), encoding='ascii', newline='\r\n')
     print('%d shaders in %s' % (b.count, b.out))
 
 

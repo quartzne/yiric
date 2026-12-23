@@ -70,6 +70,7 @@ ctest --test-dir build -C Release -LE runtime --output-on-failure -j 8
 |---|---|---|
 | `YIRI_BUILD_RUNTIME` | ON | reference runtimes and their tests |
 | `YIRI_BUILD_BENCH` | ON | `yiri_bench` |
+| `YIRI_BUILD_SHADER_LAB` | ON on Windows, else OFF | `yiri_shader_lab`: driver statistics of compiled shaders, two versions timed in turn. Needs `YIRI_BUILD_BENCH` and the Vulkan SDK |
 | `YIRI_BUILD_VIEW` | ON | viewers and D3D12 test programs (Windows) |
 | `YIRI_BUILD_JIT` | OFF | `yiri_jit`, which runs the compiler's source without building it |
 | `YIRI_ASAN`, `YIRI_UBSAN` | OFF | sanitizers. CI uses both on Linux |
@@ -80,12 +81,14 @@ Run the narrow set while you work and **all tests without a GPU at the end**.
 
 | you changed | narrow set |
 |---|---|
-| any file in `selfhost/compiler/` | before you build: `yiric selfhost/compiler/main.yiri --check` with a `yiric` you have. It checks the types of the whole compiler in about a second; `reg.cli.check_compiler_itself` runs it too |
+| any file in `selfhost/compiler/` | before you build: `yiric selfhost/compiler/main.yiri --check` with a `yiric` you have. It checks the types of the whole compiler in less than a second; `reg.cli.check_compiler_itself` runs it too |
 | lexer, parser, checker, messages | `ctest … -L "diagnostics\|cli"` |
 | TIR builder, passes, a back end | `ctest … -L "corpus\|spirv\|dxil"`, then a GPU |
-| the wavefront slicer | `ctest … -L "corpus\|schedule"` and `-R wave_state_selfcheck`, then a GPU |
+| the wavefront slicer, `tir_wave_*.yiri` | `ctest … -L "corpus\|schedule"` and `-R wave_state_selfcheck`, then a GPU |
 | host C++ output, the seed, the host runtime | building `yiric` is the first test; then `-R "bootstrap_fixed_point\|host_"` and, with `-DYIRI_BUILD_JIT=ON`, `-L jit` |
 | the manifest, `cpp/manifest/`, the schema | `-R "manifest_\|host_plan_sample"`, `-L "corpus\|schedule"` |
+| `hlsl_new.yiri`, or how dxc is run | `-R dxc_side_by_side` needs no dxc. Then `-L dxil` |
+| `cpp/src/host_rt.cpp`, `cpp/src/pool_alloc.cpp` | `-R "host_\|pool_alloc"` |
 | `cpp/runtime/` | `-R runtime_host` needs no GPU. Then `-L runtime` on a GPU |
 | `cpp/cli/` | `-R "^yiri\."` |
 | how `yiric` or `yiri` is linked | `-R program_imports`: they must not need a C++ runtime that has to be installed. A new program for users belongs into `yiri_static_runtime(…)` at the end of `cpp/CMakeLists.txt` |
@@ -111,8 +114,8 @@ under both schedules, megakernel and wavefront, and compares those in the same w
 - Run one GPU program at a time, with a time limit, and end what you started. Timings are only comparable if nothing else uses the GPU.
 - The viewers `yiri_view` and `yiri_dx12_view` open a window. They are for people. `yiri_bench --view` opens none: it downloads a scene, traces it on
   the GPU and writes a picture to `build/bench/`.
-- The hosted CI (Linux with GCC and Clang, Windows with MSVC, macOS with Clang) has no GPU: a green run says nothing about these tests. If you could
-  not run them, say so plainly.
+- The hosted CI (Linux with GCC and Clang, Windows with MSVC; macOS with Clang only when somebody starts `.github/workflows/macos.yml` by hand) has no GPU:
+  a green run says nothing about these tests. If you could not run them, say so plainly.
 - For a kernel that hangs: [docs/en/gpu-tracking.md](docs/en/gpu-tracking.md).
 
 ### Adding a test
@@ -175,8 +178,8 @@ Everything in this list keeps working in every later version. The details are in
 | installed headers | sources that use them still compile |
 | CMake package `yiri` | the targets `yiri::manifest`, `yiri::runtime_vk`, `yiri::runtime_dx12` |
 
-Not promised: the generated code, the wording of messages, `YIRI_TIR_VERIFY_*`, `YIRI_WAVE_SORT_*`, benchmark, viewers, scripts, `lib/`, headers that
-are not installed.
+Not promised: the generated code and its speed, the names, number, slots and layout of the generated buffers, the number of dispatches in a round, the
+wording of messages, `YIRI_TIR_VERIFY_*`, `YIRI_WAVE_SORT_*`, `YIRI_OPT_SKIP`, benchmark, viewers, scripts, `lib/`, headers that are not installed.
 
 **Adding is allowed. These are breaks**, also when they look like improvements:
 

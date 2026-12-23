@@ -25,9 +25,14 @@ The library package for Windows contains Release and Debug libraries for Visual 
 
 ### The compiler `yiric`
 
-- Writes SPIR-V 1.6 without external tools. For DXIL it generates HLSL and compiles it with `dxc`. You can also get only the HLSL.
+- Writes SPIR-V 1.6 without external tools. For DXIL it generates HLSL and compiles it with `dxc`, several entry points at the same time. You can also
+  get only the HLSL.
 - Splits `@wavefront` kernels into three stages (`sort: "none"`) or nine (`sort: "material"`). With `--schedule megakernel` it compiles the same
   source to a single shader.
+- Optimizes the kernels. It adds ray flags where the traversal loop and the values that are read allow it, and turns small loops that read
+  neighbouring elements into one block without branches.
+- In wavefront kernels, it stores only what later stages need and divides it among several buffers, so that a stage touches little memory. In most
+  kernels that sort, a bounce takes four dispatches.
 - In both SPIR-V and DXIL, the memory layout of buffer elements matches the `stride` in the manifest. `--target hlsl` and `--target dxil` refuse
   resources for which this is not possible, and other kernels that D3D12 does not accept, with the position in the source.
 - Reports errors in the source as `file:line:col`, including those in imported files. With `--diag-json`, it also reports them as JSON.
@@ -40,13 +45,15 @@ The library package for Windows contains Release and Debug libraries for Visual 
 
 ### Manifest and host libraries
 
-- `yiri::manifest`: reads and validates the manifest. `yiri::plan_kernel` computes the allocation sizes and the list of dispatches. The library calls
-  no GPU API.
+- `yiri::manifest`: reads and validates the manifest. `yiri::plan_kernel` computes the allocation sizes and the list of dispatches. It leaves out
+  stages that have no work in a bounce, which the field `rounds` of the manifest says. The library calls no GPU API.
 - `yiri::runtime_vk`, `yiri::runtime_dx12`: the reference runtimes for Vulkan and D3D12. They create their own device or use the engine's, and record
   into the engine's command buffer. They support constants set per dispatch, binding sets in which only the resources differ, 3D textures and GPU
   times per stage.
 - Both runtimes refuse out-of-range copies and dispatches before they are submitted. They also refuse a shader that uses a feature the device does not
   have, and name the feature.
+- A wavefront frame can run in parts, so that the ray state of a part fits into the cache of the GPU. `yiri::plan_kernel` plans the parts, and the
+  Vulkan runtime runs them.
 - On devices with `VK_AMD_buffer_marker`, the Vulkan runtime reports the stage in which the GPU hung if you set `YIRI_GPU_TRACE=1`.
 - The CMake package `yiri` and the JSON schema of the manifest are installed.
 
@@ -75,13 +82,13 @@ The library package for Windows contains Release and Debug libraries for Visual 
 - `yiri_bench`: a comparison with hand-written HLSL, and a comparison of the times and outputs of the two schedules. With `--view` it downloads the
   Sponza scene, renders it and writes a BMP.
 - The tests compare the SPIR-V, the manifest and the XML that the compiler writes with stored results, byte for byte, and check the diagnostics and
-  the command line. If the tools are present, every kernel in the repository is validated with `spirv-val` and `dxc`. CI runs on Ubuntu (GCC, Clang),
-  Windows (MSVC) and macOS (Clang).
+  the command line. If the tools are present, every kernel in the repository is validated with `spirv-val` and `dxc`. CI runs on Ubuntu (GCC, Clang)
+  and on Windows (MSVC).
 
 ### Known limitations
 
 - Measurements and GPU tests were done on a single AMD Radeon RX 9070 XT. NVIDIA and Intel GPUs and the Vulkan runtime on Linux have not been checked.
-  On macOS, the runtimes are not built.
+  This version has not been tested on macOS, and the runtimes are not built there.
 - In a wavefront kernel, the number of iterations of the bounce loop must be known when the kernel is compiled. The compiler counts `for` loops whose
   start, condition and step are determined by constants. If it cannot count the iterations, it warns or refuses to compile.
 - To run wavefront kernels in Godot 4.8, you have to start Godot with `--generate-spirv-debug-info`.

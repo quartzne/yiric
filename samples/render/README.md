@@ -48,8 +48,8 @@ The library package does not contain `yiric`, so install the command line too.
 | `--furnace` | Renders the shapes in a world that is white everywhere, as a check. The picture should be evenly gray, except where paths in the glass reach the bounce limit, and the two numbers in the line `light` should add up to 1 |
 | `-o FILE` | Name of the PNG file. The default is `render.png` |
 
-The picture of the pool was made with `--samples 65536`, which took about two minutes on an AMD Radeon RX 9070 XT. The noise halves each time you take
-four times as many samples:
+The picture of the pool was made with `--samples 65536`. That takes about a minute and a half on an AMD Radeon RX 9070 XT. The noise halves each time
+you take four times as many samples:
 
 ![The same part of the picture with 1, 16, 256 and 4096 samples per pixel](../../docs/assets/render-samples.png)
 
@@ -61,12 +61,12 @@ The first picture shows the ice of Europa, seen from just above the ground. The 
 ./build/yiri_render --scene europa --samples 65536 -o europa.png
 ```
 
-That took about three minutes on an AMD Radeon RX 9070 XT. The median GPU times per sample there:
+That takes about two and a half minutes on an AMD Radeon RX 9070 XT. The median GPU times per sample there:
 
 | Size | megakernel (ms) | wavefront (ms) |
 |---|---:|---:|
-| 1280×720 | 2.36 | 9.03 |
-| 1920×1080 | 5.08 | 22.15 |
+| 1280×720 | 2.15 | 5.01 |
+| 1920×1080 | 4.60 | 9.17 |
 
 - **Ice.** Every block is a closed shape. A ray enters it through a rough surface that is partly covered with frost, changes its direction again and
   again inside, and leaves it somewhere else. On the way the ice absorbs red light most, green less and blue hardly at all, with the values that were
@@ -93,11 +93,11 @@ sample on an AMD Radeon RX 9070 XT with driver 32.0.32031.5009:
 
 | Size | megakernel (ms) | wavefront (ms) |
 |---|---:|---:|
-| 1280×720 | 1.47 | 5.21 |
-| 1920×1080 | 3.17 | 12.66 |
+| 1280×720 | 1.32 | 3.84 |
+| 1920×1080 | 2.85 | 8.32 |
 
-The megakernel is 3.5 to 4 times as fast here. Shading a hit is cheap in this scene, while the wavefront schedule has to store the state of every ray
-and runs seven dispatches in each of the 24 bounces. Wavefront pays off when shading is much more expensive.
+The megakernel is about three times as fast here. Shading a hit is cheap in this scene, while the wavefront schedule has to store the state of every
+ray and runs four dispatches in each of the 24 bounces. Wavefront pays off when shading is much more expensive.
 
 Both kernels are compiled with `--fp-contract off`. That makes the two pictures equal bit for bit. Without it, the last digits differ, and so do the
 paths. On this card, the option did not make the megakernel slower.

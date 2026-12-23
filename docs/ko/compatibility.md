@@ -25,7 +25,7 @@ yiri를 새 버전으로 바꿀 때 무엇이 그대로이고 무엇이 달라�
 타입이 더해진 뒤에도 `half2`가 그 구조체입니다. 지금 오류인 소스를 나중에 받아들이는 것은 호환을 깨는 것이 아닙니다. 컴파일러가 언어 명세와 다르게 동작하던 것을 명세대로 고치는 것은 버그 수정으로 봅니다. 그 때문에 결과가 달라지는 커널이 있으면
 [CHANGELOG](../../CHANGELOG.ko.md)에 적습니다.
 
-약속하는 것은 소스의 뜻이지 출력의 바이트가 아닙니다. 생성된 SPIR-V, DXIL, HLSL과 생성 버퍼의 `stride`는 버전마다 다를 수 있으므로, 셰이더와
+약속하는 것은 소스의 뜻이지 출력의 바이트가 아닙니다. 생성된 SPIR-V, DXIL, HLSL은 버전마다 다를 수 있고, 생성 버퍼도 마찬가지입니다. 셰이더와
 매니페스트는 항상 같은 컴파일에서 나온 것을 함께 쓰세요.
 
 **명령줄.** `yiric`과 `yiri`의 옵션과 명령, 종료 코드, 출력 파일의 이름 규칙, 진단의 위치 형식(`<file>:<line>:<col>`), `--diag-json`의 필드를 없애거나
@@ -51,7 +51,10 @@ yiri를 새 버전으로 바꿀 때 무엇이 그대로이고 무엇이 달라�
 - 진단의 문구. 프로그램에서 읽을 때는 `--diag-json`의 위치와 `severity`를 기준으로 삼으세요.
 - 새 경고. 이후의 어느 버전에서든 경고가 추가될 수 있으므로, `--deny-warnings`를 쓰는 빌드는 `yiric`을 새 버전으로 바꿀 때 멈출 수 있습니다.
 - `--emit-spvasm`, `--emit-hlsl`, `--emit-tir`, `--emit-tir-wave`, `--dump-types`가 출력하는 텍스트.
-- 컴파일러 개발용 환경 변수: `YIRI_TIR_VERIFY_*`, `YIRI_WAVE_SORT_*`.
+- 생성 버퍼의 이름, 개수, 슬롯, `stride`, 내용과 한 바운스의 디스패치 수. 커널마다 매니페스트에 적혀 있습니다. 버퍼
+  `yiri_<kernel>_header`의 맨 앞에 있는 항목 수만 예외이며, [호스트 계약](host-contract.md#컴파일러가-만든-버퍼)에서 설명합니다.
+- 커널이 실행되는 속도와, `yiri::part_rays_for_cache`가 제안하는 구간의 크기.
+- 컴파일러 개발용 환경 변수: `YIRI_TIR_VERIFY_*`, `YIRI_WAVE_SORT_*`, `YIRI_OPT_SKIP`.
 - GPU가 멈춘 곳을 찾는 환경 변수: `YIRI_GPU_TRACE`, `YIRI_GPU_TIMEOUT_MS`.
 - 벤치마크 `yiri_bench`의 내용과 기준값, 뷰어(`yiri_view`, `yiri_dx12_view`), 이 프로그램들이 읽는 환경 변수(`YIRI_BENCH_*`, `YIRI_VIEW_*`),
   `scripts/`.
@@ -68,6 +71,7 @@ yiri를 새 버전으로 바꿀 때 무엇이 그대로이고 무엇이 달라�
 - 생성 버퍼의 크기를 `domain`과 `stride`로 계산하는 방법
 - 큐 헤더의 `stride`와 `sort_buckets`의 관계. `stride`는 `8 + sort_buckets * 8` 이상입니다
 - `capacity`가 있을 때와 없을 때 호스트가 할 일
+- `rounds`의 뜻. 호스트는 그 횟수를 채운 뒤의 바운스에서 스테이지를 빼도 되고, 모든 바운스에서 실행해도 결과가 같습니다
 
 무시해도 되는 선택 필드는 schema 1에서도 더할 수 있습니다. 그래서 매니페스트를 직접 읽는 호스트는 모르는 필드를 무시하게 만드세요. `yiri::manifest`와
 [`schema/yiri-manifest-v1.schema.json`](../../schema/yiri-manifest-v1.schema.json)도 모르는 필드는 값이 무엇이든 받고, 아는 필드의 값은 엄격하게

@@ -406,13 +406,15 @@ arguments; one is an error.
   vertices 1 and 2; vertex 0 has `1.0 - h.bary.x - h.bary.y`). There is no normal, material or geometry index: fetch them from your own buffers.
 - `flags` are the bits D3D12 and Vulkan share: `1u` treat all as opaque, `2u` treat all as non-opaque, `4u` stop at the first hit (shadow rays), `16u`
   cull back faces, `32u` cull front faces, `64u` skip opaque, `128u` skip non-opaque geometry. Combine with `|`.
+- Write the loop in the plain form above and leave `flags` at `0u`. The compiler sees that it accepts every triangle and adds `1u`, and `4u` if you
+  read only `q.committed()`. A counter, a `break` or a write in the loop prevents this.
 - A candidate has no accessor: inside the loop you cannot read its distance, triangle or barycentrics, so alpha testing cannot be written.
 - The fields of a `ray` are `origin`, `tmin`, `dir`, `tmax`. They can be assigned.
 
 ## 9. The wavefront schedule
 
 Without `@wavefront` the whole kernel is one shader, a **megakernel**. With it, the compiler cuts the bounce loop into stages and keeps the state of a
-ray in a buffer between them. The source stays the same; `--schedule megakernel` ignores the annotation. The wavefront schedule pays off when shading
+ray in buffers between them. The source stays the same; `--schedule megakernel` ignores the annotation. The wavefront schedule pays off when shading
 is expensive and neighbouring rays need different code or data; with cheap shading the megakernel is faster. Compile both and measure. Section 14 has
 a complete kernel.
 
@@ -460,11 +462,13 @@ All three mean the same in the megakernel.
 
 - **A `ray_query` does not survive a stage cut.** Reading `q` after the `@sort_key` line, after the bounce loop or in a later round is an error, and
   so is reading a query from before the loop inside it. The megakernel accepts all of them. Use `h`, or copy what you need into a variable first.
-- Everything that is still needed after a cut is stored in memory for every ray. Keep it small: read constants where they are used, do not carry
-  arrays. The state cannot hold a `half`, a struct with a `ray` field, or an array of 3-component vectors, matrices, `ray` or `hit`.
+- Everything that is still needed after a cut is stored in memory for every ray. Keep it small: do not carry arrays. Fields of `constant` and `push`,
+  `len()` and `size()` cost nothing: every stage reads them again. The state cannot hold a `half`, a struct with a `ray` field, or an array of
+  3-component vectors, matrices, `ray` or `hit`.
 - The stages skip threads beyond the ray count. The megakernel does not, so keep the check if you compile both.
 - No other kernel may have the name of a stage (`<kernel>_init` …), not even in other letter case, and no resource the name of a generated buffer
   (`yiri_<kernel>_state` …).
+- The generated buffers and `rounds` in the manifest are the business of the host. Their names and number are not promised: do not build on them.
 - Check the manifest: `"schedule": "wavefront"` and the expected `"bounces"`. The plan of the host holds at most 1,048,576 dispatches in all rounds
   together.
 

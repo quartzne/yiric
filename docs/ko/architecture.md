@@ -42,7 +42,7 @@ SPIR-V를 만들 때는 외부 도구를 쓰지 않습니다. 두 타깃은 4단
 |---|---|
 | `selfhost/compiler/` | 컴파일러 `yiric`. yiri로 쓰여 있습니다 |
 | `selfhost/probes/` | [호스트 프로파일](language.md#호스트-프로파일)을 테스트하는 작은 프로그램 |
-| `cpp/src/` | 컴파일러를 처음 컴파일하는 [시드 컴파일러](#부트스트랩)와, 컴파일러가 실행될 때 쓰는 `host_rt.cpp` |
+| `cpp/src/` | 컴파일러를 처음 컴파일하는 [시드 컴파일러](#부트스트랩)와, 컴파일러가 실행될 때 쓰는 `host_rt.cpp`와 `pool_alloc.cpp` |
 | `cpp/vm/` | 호스트 프로파일 프로그램을 바로 실행하는 `yiri_jit` |
 | `cpp/cli/` | 명령줄 프로그램 `yiri` |
 | `cpp/manifest/` | 매니페스트를 읽고 디스패치를 계획하는 라이브러리 `yiri::manifest` |
@@ -164,6 +164,9 @@ TIR을 만든 뒤, 스테이지로 나눈 뒤, 최적화한 뒤에 이 검사를
    - 같은 계산을 하나로 합칩니다.
    - 한 블록 안에서 이미 읽거나 쓴 메모리를 다시 읽지 않습니다.
    - 결과가 쓰이지 않는 명령을 지웁니다.
+5. 필터처럼 버퍼의 이웃한 원소를 읽는 작은 루프의 본문을 분기 없는 블록 하나로 바꿉니다(`flatten`). 그런 다음 4를 한 번 더 합니다.
+6. 언어 명세의 [ray query](language.md#ray-query)에서 설명한 대로 ray query에 플래그를 더합니다(`ray-flags`). 플래그 때문에 결과가 바뀔 수 있는 단 한
+   가지 경우도 거기에 있습니다.
 
 위의 커널은 `--opt 1`에서 이렇게 됩니다. 전역은 그대로라서 뺐습니다.
 
@@ -190,7 +193,13 @@ fn twice() -> void kernel(64, 1, 1) {
 ```
 
 GPU에서 계산한 값과 달라질 수 있는 변형은 하지 않습니다. `x * 1.0`을 `x`로 바꾸지 않고, 실수 나눗셈이나 `sin` 같은 함수를 미리 계산하지 않습니다.
-버퍼에 쓰는 명령을 지우지 않고, 명령을 다른 분기나 루프 밖으로 옮기지 않으며, 루프를 펼치지 않습니다.
+버퍼에 쓰는 명령을 지우지 않고, 명령을 루프 밖으로 옮기지 않으며, 루프를 펼치지 않습니다.
+
+5단계만 명령을 다른 분기로 옮깁니다. 픽셀의 이웃을 하나씩 읽는 루프는 흔히 그중 일부를 `continue`로 건너뜁니다. 그러면 분기마다 GPU는 그 앞에서 읽은
+메모리를 기다려야 합니다. 5단계를 거치면 모든 이웃에 대해 본문 전체가 실행되고, 소스에서 건너뛰었을 결과는 버려집니다. 그래서 GPU가 여러 반복의 원소를
+한꺼번에 가져올 수 있습니다. 소스가 읽기를 건너뛰었을 곳에서는 이미 읽은 원소를 다시 읽으므로 버퍼 밖을 읽는 일은 없습니다. 컴파일러는 반복 횟수가
+작은 상수이고, 다른 스레드가 볼 수 있는 효과가 본문에 없을 때만 이렇게 합니다. 루프는 대개 빨라지지만, 이웃을 거의 다 건너뛰는 루프는 느려질 수
+있습니다. `YIRI_OPT_SKIP=flatten`으로 [이 단계를 끄고](cli.md#환경-변수) 비교해 볼 수 있습니다.
 
 `--fp-contract off`이면 최적화한 뒤 실수의 덧셈, 뺄셈, 곱셈에 표시를 남깁니다. 이 표시가 SPIR-V에서는 `NoContraction`, HLSL에서는 `precise`가 됩니다.
 HLSL에서는 나눗셈과, `dxc`가 여러 연산으로 푸는 내장 함수(`dot`, `normalize`, `lerp` 등)에도 `precise`를 붙입니다.
@@ -204,6 +213,8 @@ HLSL에서는 나눗셈과, `dxc`가 여러 연산으로 푸는 내장 함수(`d
 | `tir_opt_mem.yiri` | mem2reg, 메모리를 다시 읽지 않기 |
 | `tir_opt_fold.yiri` | 상수 계산과 단순화 |
 | `tir_opt_cfg.yiri` | 블록 정리, 같은 계산 합치기, 쓰이지 않는 명령 지우기 |
+| `tir_opt_flat.yiri` | 이웃한 원소를 읽는 루프(5단계) |
+| `tir_opt_ray.yiri` | 광선 플래그(6단계) |
 | `tir_opt_core.yiri` | 패스들이 함께 쓰는 자료와 도우미 |
 
 ### SPIR-V 쓰기
@@ -239,7 +250,8 @@ HLSL의 구조체 배치는 std430과 다릅니다. `tir_hlsl_lay.yiri`는 필�
 거부합니다.
 
 `hlsl_new.yiri`가 파일을 씁니다. `--target hlsl`이면 엔트리를 모두 한 파일에 씁니다. `--target dxil`이면 엔트리마다 HLSL을 임시로 쓰고
-`dxc -T cs_6_5 -E <entry> -HV 2021`로 컴파일한 뒤 지웁니다. 커널이 `half`를 쓰면 `-enable-16bit-types`를 더합니다.
+`dxc -T cs_6_5 -E <entry> -HV 2021`로 컴파일한 뒤 지웁니다. 커널이 `half`를 쓰면 `-enable-16bit-types`를 더합니다. `dxc`는 여러 엔트리에 대해 동시에
+실행하고, 메시지는 모아 두었다가 엔트리 순서대로 출력합니다.
 
 HLSL의 엔트리 이름은 커널의 이름입니다. `linear`처럼 `dxc`가 엔트리로 받지 않는 이름이면 `--target dxil`은 임시 HLSL과 `-E`에서만 다른 이름을 쓰고,
 `--target hlsl`은 오류로 거부합니다.
@@ -265,8 +277,9 @@ HLSL의 엔트리 이름은 커널의 이름입니다. `linear`처럼 `dxc`가 �
 
 ## wavefront 커널을 나누는 방법
 
-megakernel 하나를 여러 스테이지로 바꾸는 일은 TIR에서 합니다. `tir_wave_cut.yiri`가 자를 위치와 스테이지 사이에 넘길 값을 정하고, `tir_wave.yiri`가
-스테이지를 만듭니다. 최적화하기 전이라 지역 변수가 모두 `var`로 남아 있으므로, 한 스테이지에서 다음 스테이지로 넘어가는 값은 반드시 `var`를 거칩니다.
+megakernel 하나를 여러 스테이지로 바꾸는 일은 TIR에서 합니다. `tir_wave_cut.yiri`가 자를 위치와 스테이지 사이에 넘길 값을 정하고,
+`tir_wave_plan.yiri`가 값마다 어느 버퍼에 저장하고 스테이지의 어디에서 읽고 쓸지 정하며, `tir_wave.yiri`가 스테이지를 만듭니다. 최적화하기 전이라 지역
+변수가 모두 `var`로 남아 있으므로, 한 스테이지에서 다음 스테이지로 넘어가는 값은 반드시 `var`를 거칩니다.
 
 어떤 스테이지가 어떤 순서로 실행되는지는 언어 명세의 [컴파일러가 만드는 스테이지](language.md#컴파일러가-만드는-스테이지)에 있습니다. 여기서는 그것이
 커널에서 어떻게 나오는지 설명합니다. 예로 드는 커널은 `examples/wavefront-sort.yiri`이고, 나눈 결과는 다음 명령으로 볼 수 있습니다.
@@ -283,12 +296,12 @@ yiric examples/wavefront-sort.yiri --emit-tir-wave --opt 1
 
 | 커널의 부분 | 스테이지 |
 |---|---|
-| 바운스 루프 앞 | `init` |
+| 바운스 루프 앞 | `init`, 또는 첫 바운스의 `generate`([광선 상태](#광선-상태)에서 설명합니다) |
 | 바운스 루프 본문의 처음부터 정렬 키까지, 그리고 미스 쪽 | `generate` |
 | 정렬 키 다음부터 본문의 끝까지 | `shade` |
 | 바운스 루프 뒤 | `resolve` |
 
-`sort: "none"`이면 본문을 자르지 않고 `bounce` 하나로 둡니다.
+`sort: "none"`이면 본문을 자르지 않고 `bounce` 하나로 둡니다. 이 스테이지가 `generate`를 대신합니다.
 
 스테이지는 원래 커널에서 그 부분의 블록을 복제한 함수입니다. 앞에는 광선 번호를 구하고 광선 상태를 읽는 코드가 붙습니다. 그 부분을 벗어나는 분기는
 상태를 쓰고 끝나는 코드로 바뀝니다.
@@ -300,29 +313,38 @@ yiric examples/wavefront-sort.yiri --emit-tir-wave --opt 1
 | `return` | 광선이 끝났다고 표시합니다. 이 광선은 `resolve`도 실행하지 않습니다 |
 | 정렬 키 다음 | 상태를 쓰고, 히트를 큐에 넣습니다 |
 
-표시는 상태의 `yiri_alive` 필드에 남습니다. 1은 살아 있는 광선, 0은 `break`로 경로가 끝난 광선, 2는 `return`으로 끝난 광선입니다. `generate`와
-`bounce`는 이 필드를 먼저 읽고, 살아 있지 않은 광선이면 나머지 상태를 읽지 않고 끝납니다.
+표시는 상태의 `yiri_alive` 필드에 남습니다. 1은 살아 있는 광선, 0은 `break`로 경로가 끝난 광선, 2는 `return`으로 끝난 광선, 3은 새 광선입니다.
+`generate`와 `bounce`는 이 필드를 먼저 읽고, 끝난 광선이면 나머지 상태를 읽지 않고 끝납니다.
 
 ray query는 셰이더 한 번의 실행 안에만 있으므로 스테이지 사이에 넘길 수 없습니다. 한 스테이지에서 추적한 ray query를 다른 스테이지에서 읽는 커널은
 `tir_wave_rq.yiri`가 찾아 오류로 알립니다. 추적하지 않은 채 읽는 경로가 일부뿐이면 경고합니다.
 
 ### 광선 상태
 
-자르는 위치마다 그 뒤에서 다시 읽힐 수 있는 변수를 찾아 광선 상태의 필드로 만듭니다. 구조체 변수는 필드마다 따로 봅니다. 예로 든 커널의 상태는 다음과
-같고 64바이트입니다.
+자르는 위치마다 그 뒤에서 다시 읽힐 수 있는 변수를 찾아 광선 상태의 필드로 만듭니다. 구조체 변수는 필드마다 따로 보고, 벡터는 성분으로 나눕니다.
+
+광선 상태는 여러 버퍼에 나눠 두어, 스테이지가 필요한 메모리만 건드리게 합니다. 스테이지들이 같은 곳에서 읽고 쓰는 필드는 한 버퍼에 모읍니다.
+`yiri_alive`는 버퍼를 따로 씁니다. 끝난 광선에서는 스테이지가 이 필드만 읽기 때문입니다. 예로 든 커널의 상태는 다음과 같고, 버퍼 3개에 52바이트입니다.
 
 ```text
-struct YiriRayState_path_trace { state_throughput: f32x3, yiri_alive: u32, state_accum: f32x3, pos: f32x3, dir: f32x3 }
+struct YiriRayState_path_trace { state_throughput_x: f32, state_throughput_y: f32, state_throughput_z: f32, pos_x: f32, pos_y: f32, pos_z: f32, dir_x: f32, dir_y: f32, dir_z: f32 }
+struct YiriRayState1_path_trace { state_accum_x: f32, state_accum_y: f32, state_accum_z: f32 }
+struct YiriRayAlive_path_trace { yiri_alive: u32 }
 ```
 
-- 변수 `idx`는 없습니다. 루프 앞에서 한 번만 정하고, `@dispatch_id`에서 명령 8개 이하로 다시 구할 수 있는 값은 스테이지마다 다시 계산합니다. 실수
-  연산이 들어 있는 값은 다시 계산하지 않고 상태에 담습니다. 따로 컴파일한 셰이더에서는 드라이버가 곱셈과 덧셈을 다르게 합칠 수 있어, megakernel과
-  마지막 비트가 달라질 수 있기 때문입니다.
+- `state_accum`은 버퍼를 따로 씁니다. 미스한 광선만 여기에 값을 더하고, `resolve`가 읽습니다. 다른 필드는 바운스마다 함께 읽고 씁니다.
+- 변수 `idx`는 없습니다. 루프 앞에서 한 번만 정하고, `@dispatch_id`에서 명령 8개 이하로 다시 구할 수 있는 값은 스테이지마다 다시 계산합니다. 프레임
+  동안 바뀔 수 없는 값, 곧 `constant`나 `push` 리소스의 필드, 버퍼의 길이, 텍스처의 크기도 마찬가지입니다. 실수 연산이 들어 있는 값은 다시 계산하지
+  않고 상태에 담습니다. 따로 컴파일한 셰이더에서는 드라이버가 곱셈과 덧셈을 다르게 합칠 수 있어, megakernel과 마지막 비트가 달라질 수 있기 때문입니다.
 - 루프 변수 `bounce`도 없습니다. 본문과 루프 뒤에서 읽지 않기 때문입니다.
-- 필드의 순서는 소스와 다릅니다. std430 배치에서 빈 공간이 적게 생기는 순서로 놓습니다. 여기서는 `yiri_alive`가 `float3` 뒤의 4바이트를 채웁니다.
 
-스테이지는 필요한 필드만 읽고, 바뀔 수 있는 필드만 씁니다. 상태를 통째로 쓰는 스테이지는 `init`뿐입니다. 다음은 소스 위치를 뺀 `resolve`이며, 상태에서
-읽는 것은 `state_accum` 하나입니다.
+스테이지는 필드마다 처음 필요한 곳에서 읽고, 값을 바꾼 경로에서만 씁니다. 예로 든 커널에서 무언가에 맞은 광선은 `state_accum`을 읽지 않습니다.
+
+**첫 바운스.** 바운스 루프 앞의 코드가 읽고 계산하기만 하면 `init`은 그 코드를 실행하지 않고 `yiri_alive`에 3만 씁니다. `generate`(또는 `bounce`)가
+3을 보면 그 코드를 직접 실행하고, 상태를 쓰고, 이어서 루프의 본문을 실행합니다. 그러면 상태 전체를 메모리에 한 번 썼다가 다시 읽는 일이 줄어듭니다. 그
+코드가 버퍼나 이미지에 쓰거나, 광선을 쏘거나, 웨이브 함수를 쓰거나, `generate`나 `bounce`가 쓰는 버퍼나 이미지를 읽으면 `init`이 그대로 실행합니다.
+
+다음은 소스 위치를 뺀 `resolve`이며, 상태에서 읽는 것은 `state_accum` 하나입니다.
 
 ```text
 fn path_trace_resolve() -> void kernel(64, 1, 1) {
@@ -336,20 +358,21 @@ fn path_trace_resolve() -> void kernel(64, 1, 1) {
 ^1:
     ret
 ^2:
-    %4 = res_elem ptr<storage_buffer, YiriRayState_path_trace> @yiri_path_trace_state, %1
-    %5 = access ptr<storage_buffer, f32x3> %4, i32 2
-    %6 = load f32x3 %5
-    %7 = extract f32 %6, 0
-    %8 = extract f32 %6, 1
-    %9 = extract f32 %6, 2
-    %10 = construct f32x4 %7, %8, %9, f32 1.0
-    %11 = res_elem ptr<storage_buffer, f32x4> @radiance, %1
-    store %11, %10
+    %4 = res_elem ptr<storage_buffer, YiriRayState1_path_trace> @yiri_path_trace_state1, %1
+    %5 = access ptr<storage_buffer, f32> %4, i32 1
+    %6 = load f32 %5
+    %7 = access ptr<storage_buffer, f32> %4, i32 0
+    %8 = load f32 %7
+    %9 = access ptr<storage_buffer, f32> %4, i32 2
+    %10 = load f32 %9
+    %11 = construct f32x4 %8, %6, %10, f32 1.0
+    %12 = res_elem ptr<storage_buffer, f32x4> @radiance, %1
+    store %12, %11
     ret
 }
 ```
 
-앞의 비교는 광선 수를 넘는 스레드를 거르는 것입니다. 광선 수는 바인딩한 상태 버퍼의 크기에서 구합니다.
+앞의 비교는 광선 수를 넘는 스레드를 거르는 것입니다. 광선 수는 버퍼 `yiri_path_trace_state`의 크기에서 구합니다.
 
 ### 큐와 정렬
 
@@ -360,12 +383,20 @@ fn path_trace_resolve() -> void kernel(64, 1, 1) {
 struct YiriWorkItem_path_trace { ray_index: u32, sort_key: u32, hit_t: f32 }
 ```
 
-정렬은 계수 정렬입니다. `sort_count`가 버킷마다 항목을 세고, `sort_offsets`가 버킷이 시작하는 위치를 구하고, `sort_scatter`가 항목을 버킷 순서로
-옮깁니다. 버킷은 `sort_key % sort_buckets`입니다. 버킷 안의 순서는 정해져 있지 않지만, 항목마다 광선 번호가 있으므로 결과는 같습니다.
+정렬은 계수 정렬입니다. 버킷마다 항목을 세고, 버킷이 시작하는 위치를 구하고, 항목을 버킷 순서로 옮깁니다. 버킷은 `sort_key % sort_buckets`입니다. 버킷
+안의 순서는 정해져 있지 않지만, 항목마다 광선 번호가 있으므로 결과는 같습니다.
+
+대부분의 커널에서는 `generate`가 항목을 큐에 넣으면서 세고, `prepare_dispatch`가 버킷이 시작하는 위치를 구한 뒤 다음 바운스를 위해 카운터를 0으로
+되돌립니다. 그러면 따로 디스패치할 것은 `sort_scatter`만 남습니다. `sort_count`와 `sort_offsets`는 빈 셰이더이고, `queue_reset`은 첫 바운스에만 할
+일이 있습니다. 매니페스트에는 이것이 `rounds`로 나오므로, 한 바운스의 디스패치는 7번이 아니라 4번입니다.
+
+광선 상태가 크면 정렬한 순서에도 비용이 따릅니다. `shade`가 키마다 모든 광선의 상태를 한 번씩 훑으면서, 그때마다 메모리에서 다시 가져오기 때문입니다.
+그래서 상태가 240바이트 이상이면 큐를 이웃한 항목의 구간으로 최대 64개까지 나누고, 구간마다 따로 정렬합니다. 그러면 한 구간에 속한 광선의 상태가
+캐시에 남아 있습니다. 이 정렬의 카운터는 버퍼 `yiri_<kernel>_runs`에 있고, 스테이지 7개가 모두 바운스마다 할 일이 있습니다.
 
 큐에서 쓸 위치는 원자 덧셈으로 받습니다. 같은 웨이브(Vulkan의 서브그룹)의 레인들은 각각 더하지 않고, 레인의 수를 한 번에 더한 뒤 위치를 나눠 갖습니다.
-정렬에서는 키가 같은 레인들이 이렇게 합니다. 합칠 레인이 하나뿐인 키를 만나면 남은 레인은 각각 더합니다. `--wave-queue parity`는 처음부터 각각 더하고
-웨이브 연산을 쓰지 않습니다.
+정렬에서는 키가 같은 레인들이 이렇게 합니다. 메모리를 건드리지 않는 루프로 묶음을 찾은 다음, 원자 명령 하나로 모든 묶음의 크기를 더합니다.
+`--wave-queue parity`에서는 레인마다 각각 더하고 웨이브 연산을 쓰지 않습니다.
 
 두 스케줄은 광선마다 같은 연산을 같은 순서로 하므로 결과가 같습니다. 예외는 언어 명세의 [두 스케줄의 차이](language.md#두-스케줄의-차이)에 있습니다.
 
@@ -435,6 +466,7 @@ selfhost/compiler/main.yiri  --(yiric_stage1)--> stage2.cpp  --(C++ compiler)-->
 |---|---|
 | `yiri` | `yiric`을 설치하고 실행합니다. 매니페스트를 검사하고 보여 줍니다. 이 컴퓨터에서 컴파일과 실행이 되는지 알려 줍니다 |
 | `yiri_bench` | yiri가 만든 셰이더를 손으로 쓴 HLSL과 비교하고, 같은 커널을 두 스케줄로 실행해 시간과 결과를 비교합니다 |
+| `yiri_shader_lab` | 컴파일된 셰이더를 매니페스트 없이 측정합니다. 드라이버가 셰이더를 어떻게 컴파일했는지, 번갈아 실행한 두 버전의 시간과 출력이 어떤지 보여 줍니다. CMake에 `-DYIRI_BUILD_SHADER_LAB=ON`을 주지 않으면 Windows에서만 빌드됩니다 |
 | `yiri_dx12_smoke` | 커널 하나를 D3D12에서 실행해 봅니다. Windows에서만 빌드됩니다 |
 | `yiri_dx12_wave_smoke` | 같은 커널의 두 스케줄을 D3D12에서 실행해 시간과 결과를 비교합니다. Windows에서만 빌드됩니다 |
 | `yiri_view`, `yiri_dx12_view` | 장면을 창에 그립니다. Windows에서만 빌드됩니다 |
@@ -475,15 +507,16 @@ ctest --test-dir build -C Release -R reg.kernel.loop-bound    # 이름으로 고
 - `wave_state_selfcheck`는 나눈 스테이지를 읽고, 앞에서 쓰지 않은 상태 필드를 읽는 스테이지가 있는지 찾습니다. 컴파일러의 분석을 쓰지 않고, 따로 만든
   Python 프로그램 `scripts/tir-wave-selfcheck.py`로 검사합니다.
 - `bootstrap_fixed_point`는 `stage1.cpp`와 `stage2.cpp`를 비교합니다.
+- `dxc_side_by_side`는 `dxc` 자리에 작은 테스트 프로그램을 넣고, 메시지의 순서와 오류가 난 뒤에 남는 파일을 확인합니다.
 - `reg.cli.check_compiler_itself`는 컴파일러의 소스를 `yiric --check`로 검사합니다. 시드는 타입을 검사하지 않기 때문입니다.
 - `program_imports`는 `yiric`과 `yiri`가 따로 설치해야 하는 C++ 런타임에 의존하지 않는지 확인합니다.
 
 `tests/gate-count.txt`에는 등록되어야 할 테스트의 수가 있습니다. 그보다 적게 등록되면 CMake의 구성 단계가 실패합니다. 통과율만 보면 사라진 테스트를 알
 수 없기 때문입니다. `spirv-val`, `dxc`, Python, Node.js, Vulkan SDK가 없으면 그것이 필요한 테스트는 등록되지 않고, 구성할 때 그 이름이 표시됩니다.
 
-CI(`.github/workflows/ci.yml`)는 Ubuntu의 GCC와 Clang, Windows의 MSVC, macOS의 Clang으로 빌드하고 테스트하며, Linux에서 AddressSanitizer와
-UndefinedBehaviorSanitizer를 켠 빌드도 테스트합니다. Ubuntu의 GCC와 Clang, Windows의 MSVC 작업은 Vulkan SDK를 설치하므로, Vulkan 런타임을 빌드하고
-`spirv`와 `dxil` 테스트도 실행합니다. 이 컴퓨터들에는 GPU가 없어서 `runtime` 테스트는 GPU가 있는 컴퓨터에서 따로 실행해야 합니다. GPU 테스트와
+CI(`.github/workflows/ci.yml`)는 Ubuntu의 GCC와 Clang, Windows의 MSVC로 빌드하고 테스트하며, Linux에서 AddressSanitizer와 UndefinedBehaviorSanitizer를
+켠 빌드도 테스트합니다. GCC, Clang, MSVC 작업은 Vulkan SDK를 설치하므로, Vulkan 런타임을 빌드하고 `spirv`와 `dxil` 테스트도 실행합니다. macOS의
+Clang으로 빌드하는 작업(같은 폴더의 `macos.yml`)은 직접 시작할 때만 실행됩니다. 이 컴퓨터들에는 GPU가 없어서 `runtime` 테스트는 GPU가 있는 컴퓨터에서 따로 실행해야 합니다. GPU 테스트와
 벤치마크는 AMD Radeon RX 9070 XT에서만 실행해 보았습니다.
 
 ## 고칠 곳 찾기
@@ -493,10 +526,11 @@ UndefinedBehaviorSanitizer를 켠 빌드도 테스트합니다. Ubuntu의 GCC와
 | 문법 | `lexer.yiri`, `parser.yiri`, `xml.yiri`, `tools/vscode-yiri/syntaxes/` |
 | 이름과 타입의 규칙, 진단 | `sema.yiri`, `types.yiri`, `const_rec.yiri`(재귀) |
 | 내장 함수 | `sema.yiri`(타입), `tir_build_expr.yiri`, `tir_verify.yiri`, `tir_opt_fold.yiri`(상수 계산), `tir_spv.yiri`, `tir_hlsl.yiri` |
-| 최적화 | `tir_opt.yiri`와 `tir_opt_*.yiri` |
+| 최적화, 광선 플래그 | `tir_opt.yiri`와 `tir_opt_*.yiri` |
 | SPIR-V 출력 | `tir_spv.yiri`, `tir_spv_ty.yiri`, `tir_spv_cont.yiri`, `spv.yiri` |
 | HLSL과 DXIL 출력 | `tir_hlsl.yiri`, `tir_hlsl_lay.yiri`, `hlsl_new.yiri` |
-| 스테이지로 나누는 규칙, 광선 상태 | `tir_wave_cut.yiri`, `tir_wave_rq.yiri`(ray query) |
+| 스테이지로 나누는 규칙, 저장할 값 | `tir_wave_cut.yiri`, `tir_wave_rq.yiri`(ray query) |
+| 광선 상태를 나눠 담을 버퍼, 상태를 읽고 쓰는 위치 | `tir_wave_plan.yiri` |
 | 스테이지의 코드, 큐와 정렬 | `tir_wave.yiri` |
 | 매니페스트의 필드 | `tir_wave_man.yiri`, `schema/`, `cpp/include/yiri/manifest.hpp`, `cpp/manifest/` |
 | 버퍼의 크기와 디스패치 계획 | `cpp/manifest/manifest.cpp` |

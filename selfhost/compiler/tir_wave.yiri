@@ -25,7 +25,7 @@ const TWQ_WAVE = 1;
 
 const TWQ_RUNS = 64;
 const TWQ_RUN_SLOTS = 512;
-const TWQ_RUN_ITEMS = 1024;
+const TWQ_RUN_ITEMS = 4096;
 const TWQ_RUN_STATE = 240;
 
 struct TWCfg {

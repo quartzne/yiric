@@ -1180,11 +1180,13 @@ fn tw_is_hit_store(inout m: TMod, inout sl: TWSlice, x: int) -> bool {
     if !tw_is_var(m, sl, p) { return false; }
     if m.insts[v].op != TOP_CONSTRUCT { return false; }
     let ht: int = m.insts[v].ty;
-    if tir_ty_kind(m, ht) != TTY_STRUCT || m.tys[ht].a != TBS_HIT { return false; }
+    if tir_ty_kind(m, ht) != TTY_STRUCT || ht != tir_ty_struct_find(m, "hit") { return false; }
+    let what: vec<int> = tir_v4(TRQ_T, TRQ_PRIM, TRQ_INST, TRQ_BARY);
+    if m.insts[v].on != what.len() { return false; }
     let k: int = 0;
-    while k < m.insts[v].on {
+    while k < what.len() {
         let g: int = tir_opnd(m, v, k);
-        if m.insts[g].op != TOP_RQ_GET || m.insts[g].b != 1 { return false; }
+        if m.insts[g].op != TOP_RQ_GET || m.insts[g].b != 1 || m.insts[g].a != what[k] { return false; }
         k = k + 1;
     }
     return true;

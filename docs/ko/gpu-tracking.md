@@ -66,7 +66,8 @@ the device was lost during 'run_sequence'
 
 스테이지마다 두 줄이고 디스패치한 순서대로 나옵니다. `ok`는 그 스테이지까지 모두 끝났다는 뜻입니다. 그래서 `ok`가 `MISSING`인 첫 스테이지가 멈춘
 곳입니다. `->`는 GPU가 그 스테이지의 명령을 읽기 시작했다는 뜻일 뿐이라, 앞의 스테이지가 끝나지 않았는데 다음 `->`가 `passed`일 수도 있습니다. 이름이
-같은 스테이지가 여럿이면 순서로 몇 번째 바운스인지 셉니다.
+같은 스테이지가 여럿이면 순서로 몇 번째 바운스인지 셉니다. 프레임을 [구간으로 나눠 실행](host-contract.md#프레임을-구간으로-나눠-실행하기)하면
+구간마다 이 목록 전체가 반복됩니다.
 
 마지막 줄에 `host-coherent memory, not device-coherent`가 붙으면 끝의 몇 줄은 실제로 지나갔는데도 `MISSING`일 수 있습니다. 보통 메모리에 자취를 남긴
 경우입니다. 장치가 `VK_AMD_device_coherent_memory`를 지원하지 않거나, 엔진이 만든 장치를 쓸 때 그렇습니다.
@@ -147,7 +148,7 @@ yiri_dx12_smoke: D3D12 debug layer: 0 messages (0 corruption, 0 error, 0 warning
 |---|---|
 | 첫 `queue` 스테이지에서 멈춥니다 | `prepare_dispatch`와 간접 디스패치 사이의 배리어가 없어서 갱신되기 전의 그룹 수로 디스패치했습니다. 배리어의 뒤쪽에 `DRAW_INDIRECT` 단계가 있는지 확인하세요 |
 | 여러 프레임이 겹칠 때만 멈추거나 그림이 깨집니다 | 두 프레임이 같은 생성 버퍼를 함께 씁니다 |
-| 해상도를 바꾼 뒤 멈춥니다 | 상태 버퍼나 출력 버퍼, 또는 디스크립터의 범위가 바꾸기 전의 크기입니다 |
+| 해상도를 바꾼 뒤 멈춥니다 | 생성 버퍼나 출력 버퍼, 또는 디스크립터의 범위가 바꾸기 전의 크기입니다 |
 | 장면을 바꾼 뒤 멈춥니다 | TLAS를 해제했거나, 빌드가 끝나기 전에 읽었습니다 |
 | 광선 수가 많을 때만 실패합니다 | 한 차원의 그룹 수가 장치의 한도를 넘었거나, 한 번에 보낸 일이 Windows의 제한 시간보다 깁니다 |
 | 일부 장면에서만 멈춥니다 | 커널의 루프가 끝나지 않습니다 |
@@ -184,6 +185,7 @@ in 'path_trace_init': refusing to dispatch 129600 groups on x; this device allow
 | 한도를 넘는 그룹 수 | `run_sequence`, `run_sequence_timed`, `Pipeline::dispatch_timed` | `Queue::run_sequence`, `run_sequence_gpu`, `run_sequence_timed` |
 | 파이프라인이 없는 스텝 | `run_sequence`, `run_sequence_timed` | `Queue::run_sequence`, `run_sequence_gpu`, `run_sequence_timed` |
 | 없는 바인딩 세트를 가리키는 스텝 | `run_sequence`, `run_sequence_timed` | |
+| 0이 아닌 그룹에서 시작하는데 파이프라인을 그 용도로 만들지 않은 스텝 | `run_sequence`, `run_sequence_timed` | |
 | 그룹 수가 0인 디스패치 | `run_sequence_timed`, `Pipeline::dispatch_timed` | |
 | push 상수의 바이트 수가 파이프라인과 다른 스텝 | `run_sequence_timed` | |
 | 버퍼 밖을 읽거나 복사하기 | `Gpu::read_back_bytes`, `read_back_staged_bytes`, `read_buffer_float4` | `read_buffer`, `copy_buffer` |

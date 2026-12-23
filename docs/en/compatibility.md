@@ -29,8 +29,8 @@ is still that struct after a type `half2` has been added. If a later version acc
 compatibility. If the compiler behaves differently from the language reference, making it follow the reference counts as a bug fix. If this changes
 the result of a kernel, the [CHANGELOG](../../CHANGELOG.md) says so.
 
-The promise covers the meaning of the source, not the bytes of the output. The generated SPIR-V, DXIL and HLSL and the `stride` of generated buffers
-can differ from version to version, so always use shaders and a manifest that come from the same compilation.
+The promise covers the meaning of the source, not the bytes of the output. The generated SPIR-V, DXIL and HLSL can differ from version to version, and
+so can the generated buffers. Always use shaders and a manifest that come from the same compilation.
 
 **Command line.** The options and commands of `yiric` and `yiri`, the exit codes, the rules for the names of output files, the position format of
 diagnostics (`<file>:<line>:<col>`) and the fields of `--diag-json` are not removed and do not change their meaning. The same is true of these
@@ -58,7 +58,11 @@ The following can change in any version, without a warning:
 - The wording of diagnostics. In a program that reads them, rely on the position and the `severity` of `--diag-json`.
 - New warnings. Any later version may add some, so a build that uses `--deny-warnings` can stop when you update `yiric`.
 - The text that `--emit-spvasm`, `--emit-hlsl`, `--emit-tir`, `--emit-tir-wave` and `--dump-types` print.
-- Environment variables for developing the compiler: `YIRI_TIR_VERIFY_*`, `YIRI_WAVE_SORT_*`.
+- The names, the number, the slots, the `stride` and the contents of the generated buffers, and the number of dispatches in a bounce. The manifest
+  lists them for each kernel. The only exception is the item count at the start of the buffer `yiri_<kernel>_header`, which the [Host
+  contract](host-contract.md#generated-buffers) describes.
+- How fast a kernel runs, and the size of a part that `yiri::part_rays_for_cache` suggests.
+- Environment variables for developing the compiler: `YIRI_TIR_VERIFY_*`, `YIRI_WAVE_SORT_*`, `YIRI_OPT_SKIP`.
 - Environment variables for finding where the GPU hangs: `YIRI_GPU_TRACE`, `YIRI_GPU_TIMEOUT_MS`.
 - The contents and the thresholds of the benchmark `yiri_bench`, the viewers (`yiri_view`, `yiri_dx12_view`), the environment variables that these
   programs read (`YIRI_BENCH_*`, `YIRI_VIEW_*`), and `scripts/`.
@@ -75,6 +79,7 @@ If it should ever be unavoidable, `schema` goes up to 2.
 - How the size of a generated buffer is calculated from `domain` and `stride`
 - The relation between the `stride` of the queue header and `sort_buckets`. The `stride` is at least `8 + sort_buckets * 8`
 - What a host has to do with and without `capacity`
+- What `rounds` means: after that many bounces, a host may leave out the stage, and one that runs it in every bounce gets the same result
 
 Optional fields that can be ignored may be added within schema 1. If your host reads the manifest itself, have it ignore fields that it does not know.
 `yiri::manifest` and [`schema/yiri-manifest-v1.schema.json`](../../schema/yiri-manifest-v1.schema.json) also accept unknown fields with any value, and

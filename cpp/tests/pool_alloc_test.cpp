@@ -3,6 +3,7 @@
 #include <iostream>
 #include <memory>
 #include <new>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -121,6 +122,19 @@ int main() {
     check(sink == 'x' && committed() < before + 30 * 1024 * 1024, "400 threads that read a line each leave less than 30 MB");
   }
 #endif
+  {
+    bool ok = true;
+    for (int i = 1; i < 60; i++) {
+      const std::string line(static_cast<size_t>(i) * 90, 'g');
+      std::istringstream in(line + "\nrest");
+      std::string got;
+      std::getline(in, got);
+      std::ostringstream out;
+      out << got << i;
+      ok = ok && got == line && out.str() == line + std::to_string(i);
+    }
+    check(ok, "strings that the standard library made");
+  }
   {
     struct alignas(64) Wide {
       char c[64];

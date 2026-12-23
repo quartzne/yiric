@@ -1,4 +1,4 @@
-#if defined(__SANITIZE_ADDRESS__)
+#if defined(__SANITIZE_ADDRESS__) || defined(__MINGW32__) || defined(__APPLE__)
 #define YIRI_POOL_OFF 1
 #elif defined(__has_feature)
 #if __has_feature(address_sanitizer)

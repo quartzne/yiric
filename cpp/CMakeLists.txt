@@ -6,6 +6,7 @@ target_include_directories(yiri_manifest PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>
 )
+target_compile_features(yiri_manifest PUBLIC cxx_std_20)
 add_library(yiri::manifest ALIAS yiri_manifest)
 set_target_properties(yiri_manifest PROPERTIES EXPORT_NAME manifest)
 

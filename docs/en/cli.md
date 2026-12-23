@@ -59,10 +59,10 @@ These options change the generated code. Normally you keep the defaults. Change 
 | `--opt 0\|1` | Compiler optimizations. The default is 1. With 0, the generated code is not optimized |
 | `--fp-contract on\|off` | Whether a multiplication and an addition may be fused into one FMA. The default is `on`. With `off`, the floating-point additions, subtractions and multiplications are marked `NoContraction` in SPIR-V and declared `precise` in HLSL. Use it to compare the results of the two schedules bit for bit |
 | `--wave-queue wave\|parity` | The queue and the sort of `sort: "material"` kernels. `wave` (default) combines the atomic operations of each wave (subgroup in Vulkan) and puts only the values that shading reads into the queue. `parity` does one atomic operation per hit and puts in all values of the hit. With `parity`, the compiler adds no wave operations to the shaders |
-| `--wave-state live\|parity` | The ray state that is stored between wavefront stages. `live` (default) stores only the values that are used across stages, in a compact form, and reads and writes each field separately. `parity` does not reduce the state in this way |
+| `--wave-state live\|parity` | The ray state that is stored between wavefront stages. `live` (default) stores only the values that are used across stages, divides them among several buffers, and lets each stage read and write only the fields that it needs. `parity` keeps the whole state in one buffer and does not reduce it in this way |
 
-If you change `--wave-queue` or `--wave-state`, the `stride` of the generated buffers in the manifest can change. Always use shaders and a manifest
-that come from the same compilation.
+If you change `--wave-queue` or `--wave-state`, the generated buffers in the manifest can change, their number as well as their `stride`, and so can
+the field `rounds`. Always use shaders and a manifest that come from the same compilation.
 
 These options are for work on the compiler itself. With `--dump-types`, `--emit-tir` or `--emit-tir-wave`, no shaders and no manifest are written.
 
@@ -89,6 +89,9 @@ It is an error to give `--target` or `--schedule` twice. For the other options, 
 
 `--target dxil` looks for `dxc` in the environment variable `YIRI_DXC`, in `PATH` and in `Bin` (or `bin`) below `VULKAN_SDK`, in that order.
 `yiri doctor` shows which one is found and whether it can compile. The Vulkan SDK for Windows includes `dxc`.
+
+`yiric` runs `dxc` for several entry points at the same time. It prints the messages of `dxc` in the order of the entry points, as if it had run them
+one after the other. If `dxc` fails for one entry point, no `.dxil` file is left for any of them, not even one from an earlier run.
 
 `--target hlsl` and `--target dxil` refuse kernels that cannot be used on D3D12. The message gives the position and the name. Declarations that the
 kernel does not use and functions that it does not call do not matter. The following is refused:
@@ -420,12 +423,15 @@ This command prints what an engine has to prepare to run the kernel, and in what
 $ yiri plan out/path.yiri.json --rays 1048576
 kernel path_trace schedule wavefront
 required scene origins material_ids albedo radiance
-generated yiri_path_trace_state slot 5 bytes 67108864
+generated yiri_path_trace_state slot 5 bytes 37748736
+generated yiri_path_trace_state1 slot 6 bytes 12582912
+generated yiri_path_trace_alive slot 7 bytes 4194304
 sequence path_trace_init path_trace_bounce path_trace_bounce path_trace_bounce path_trace_bounce path_trace_resolve
 ```
 
-`required` lists the names of the resources that the engine fills in. `generated` is a buffer that the host has to create, with its size. `sequence`
-is the dispatch order. Indirect dispatches are marked `(indirect)`.
+`required` lists the names of the resources that the engine fills in. `generated` is a buffer that the host has to create, with its size. There can be
+several with ray state, as here. `sequence` is the dispatch order. Indirect dispatches are marked `(indirect)`. Stages that have no work in a bounce
+are left out, as the field [`rounds`](host-contract.md#stages) of the manifest says.
 
 | Option | Meaning |
 |---|---|
@@ -491,8 +497,9 @@ The remaining variables are for developing the compiler. Their meaning can chang
 |---|---|---|
 | `YIRI_TIR_VERIFY_EACH` | `1` | The same as `--tir-verify-each` |
 | `YIRI_TIR_VERIFY_DUMP` | `1` | Also prints the TIR when that verification fails |
-| `YIRI_WAVE_SORT_ROUNDS` | `0` to `64` | The maximum number of rounds in which the sort of `--wave-queue wave` combines atomic operations. The default is 64 |
-| `YIRI_WAVE_SORT_ADAPT` | `0`, `1` | With `1`, the sort stops combining after a round that covered only one thread. The default is 1 |
+| `YIRI_OPT_SKIP` | `flatten`, `ray-flags`, `flatten,ray-flags` | Switches off the named [optimization passes](architecture.md#optimization), so that you can measure what they bring |
+| `YIRI_WAVE_SORT_ROUNDS` | `0` to `64` | With `0`, the sort of `--wave-queue wave` uses one atomic operation per item. Any other value groups the threads of a wave that have the same key, which is the default |
+| `YIRI_WAVE_SORT_RUNS` | `0` to `64` | Into how many runs of neighbouring items the sort divides the queue. `0` and `1` do not divide it. Without the variable, a kernel with a ray state of 240 bytes or more uses up to 64, all others do not divide |
 
 ## Non-ASCII paths on Windows
 

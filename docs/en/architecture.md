@@ -44,7 +44,7 @@ on the target.
 |---|---|
 | `selfhost/compiler/` | The compiler `yiric`, written in yiri |
 | `selfhost/probes/` | Small programs that test the [host profile](language.md#host-profile) |
-| `cpp/src/` | The [seed compiler](#bootstrap), which compiles the compiler for the first time, and `host_rt.cpp`, which the compiler uses when it runs |
+| `cpp/src/` | The [seed compiler](#bootstrap), which compiles the compiler for the first time, and `host_rt.cpp` and `pool_alloc.cpp`, which the compiler uses when it runs |
 | `cpp/vm/` | `yiri_jit`, which runs host-profile programs directly |
 | `cpp/cli/` | The command-line program `yiri` |
 | `cpp/manifest/` | The library `yiri::manifest`, which reads a manifest and plans the dispatches |
@@ -174,6 +174,10 @@ errors. With `--target hlsl` or `--target dxil`, `--check` goes on until just be
    - Merge equal computations into one.
    - Within a block, do not read memory again that has already been read or written.
    - Remove instructions whose result is not used.
+5. Turn the body of a small loop that reads neighbouring elements of a buffer, as a filter does, into one block without branches (`flatten`). Then do
+   step 4 once more.
+6. Add flags to the ray queries, as the language reference describes in [Ray queries](language.md#ray-queries) (`ray-flags`). The reference also names
+   the one case in which a flag can change the result.
 
 With `--opt 1`, the kernel above becomes the following. The globals are unchanged and are left out here.
 
@@ -201,7 +205,14 @@ fn twice() -> void kernel(64, 1, 1) {
 
 The compiler makes no transformation that could give a value different from the one the GPU computes. It does not turn `x * 1.0` into `x`, and it does
 not compute floating-point divisions or functions such as `sin` in advance. It does not remove instructions that write to a buffer, it does not move
-instructions to another branch or out of a loop, and it does not unroll loops.
+instructions out of a loop, and it does not unroll loops.
+
+Only step 5 moves instructions from one branch to another. A loop over the neighbours of a pixel often skips some of them with `continue`. Each branch
+then makes the GPU wait for the memory that was read before it. After step 5 the whole body runs for every neighbour, and the results that the source
+would have skipped are thrown away. The GPU can therefore fetch the elements of several iterations at once. Where the source would have skipped a
+read, the loop reads an element again that it has already read, so it never reads outside the buffer. The compiler does this only if the number of
+iterations is a small constant and the body has no effect that another thread could see. The loop usually gets faster. It can get slower if nearly all
+neighbours are skipped. `YIRI_OPT_SKIP=flatten` [switches the step off](cli.md#environment-variables), so that you can compare.
 
 With `--fp-contract off`, floating-point additions, subtractions and multiplications are marked after optimization. The mark becomes `NoContraction`
 in SPIR-V and `precise` in HLSL. In HLSL, divisions and the built-in functions that `dxc` expands into several operations (`dot`, `normalize`, `lerp`
@@ -217,6 +228,8 @@ find out which pass is at fault.
 | `tir_opt_mem.yiri` | mem2reg, not reading memory again |
 | `tir_opt_fold.yiri` | Constant folding, simplification |
 | `tir_opt_cfg.yiri` | Cleaning up blocks, merging equal computations, removing unused instructions |
+| `tir_opt_flat.yiri` | Loops that read neighbouring elements (step 5) |
+| `tir_opt_ray.yiri` | Ray flags (step 6) |
 | `tir_opt_core.yiri` | Data and helpers that the passes share |
 
 ### Writing SPIR-V
@@ -257,7 +270,7 @@ the size of the thread group or because they never end, are refused here too.
 
 `hlsl_new.yiri` writes the files. With `--target hlsl`, it writes all entry points into one file. With `--target dxil`, it writes a temporary HLSL
 file for each entry point, compiles it with `dxc -T cs_6_5 -E <entry> -HV 2021` and deletes it. If the kernel uses `half`, it adds
-`-enable-16bit-types`.
+`-enable-16bit-types`. `dxc` runs for several entry points at the same time. Its messages are collected and printed in the order of the entry points.
 
 The name of the entry point in HLSL is the name of the kernel. If `dxc` does not accept this name for an entry point, as with `linear`,
 `--target dxil` uses another name in the temporary HLSL and for `-E` only, and `--target hlsl` refuses the kernel with an error.
@@ -284,8 +297,9 @@ shaders that it lists are there, and shaders that an earlier compilation has lef
 ## How a wavefront kernel is split
 
 The compiler turns one megakernel into several stages at the level of TIR. `tir_wave_cut.yiri` decides where to cut and which values to carry between
-the stages, and `tir_wave.yiri` builds the stages. This happens before optimization, when every local variable is still a `var`, so every value that
-passes from one stage to the next goes through a `var`.
+the stages, `tir_wave_plan.yiri` decides in which buffer each value is stored and where a stage reads and writes it, and `tir_wave.yiri` builds the
+stages. This happens before optimization, when every local variable is still a `var`, so every value that passes from one stage to the next goes
+through a `var`.
 
 The language reference lists the stages and the order in which they run, in
 [Stages the compiler generates](language.md#stages-the-compiler-generates). This section explains how they come out of a kernel. The example is
@@ -304,12 +318,12 @@ number must therefore be known at compile time. Which loops can be counted is de
 
 | Part of the kernel | Stage |
 |---|---|
-| Before the bounce loop | `init` |
+| Before the bounce loop | `init`, or `generate` in the first bounce (see [Ray state](#ray-state)) |
 | The body of the bounce loop from its start to the sort key, and the miss branch | `generate` |
 | The rest of the body, after the sort key | `shade` |
 | After the bounce loop | `resolve` |
 
-With `sort: "none"`, the body is not cut and becomes the single stage `bounce`.
+With `sort: "none"`, the body is not cut and becomes the single stage `bounce`, which takes the place of `generate`.
 
 A stage is a function with a copy of the blocks of its part of the original kernel. In front of them is code that computes the ray index and reads the
 ray state. Branches that leave the part are replaced by code that writes the state and ends.
@@ -321,8 +335,9 @@ ray state. Branches that leave the part are replaced by code that writes the sta
 | `return` | Marks the ray as finished. For this ray, not even `resolve` runs |
 | After the sort key | Writes the state and puts the hit into the queue |
 
-The mark is kept in the field `yiri_alive` of the state. 1 means that the ray is alive, 0 that its path has ended with `break`, and 2 that the ray has
-ended with `return`. `generate` and `bounce` read this field first, and if the ray is not alive, they end without reading the rest of the state.
+The mark is kept in the field `yiri_alive` of the state. 1 means that the ray is alive, 0 that its path has ended with `break`, 2 that the ray has
+ended with `return`, and 3 that the ray is new. `generate` and `bounce` read this field first, and if the ray has ended, they stop without reading the
+rest of the state.
 
 A ray query exists only within one execution of a shader, so it cannot be carried from stage to stage. `tir_wave_rq.yiri` finds kernels in which one
 stage traces a ray query and another one reads it, and reports an error. If only some of the paths read it without tracing it, there is a warning.
@@ -330,22 +345,36 @@ stage traces a ray query and another one reads it, and reports an error. If only
 ### Ray state
 
 For each cut, the compiler finds the variables that can be read again after it, and makes them fields of the ray state. Each field of a struct
-variable is considered on its own. This is the state of the example kernel. It takes 64 bytes.
+variable is considered on its own. Vectors are split into their components.
+
+The ray state is divided among several buffers, so that a stage touches only the memory that it needs. Fields that the stages read and write at the
+same places share a buffer. `yiri_alive` has a buffer of its own, because it is all that a stage reads of a ray that has ended. This is the state of
+the example kernel. It takes 52 bytes in three buffers.
 
 ```text
-struct YiriRayState_path_trace { state_throughput: f32x3, yiri_alive: u32, state_accum: f32x3, pos: f32x3, dir: f32x3 }
+struct YiriRayState_path_trace { state_throughput_x: f32, state_throughput_y: f32, state_throughput_z: f32, pos_x: f32, pos_y: f32, pos_z: f32, dir_x: f32, dir_y: f32, dir_z: f32 }
+struct YiriRayState1_path_trace { state_accum_x: f32, state_accum_y: f32, state_accum_z: f32 }
+struct YiriRayAlive_path_trace { yiri_alive: u32 }
 ```
 
+- `state_accum` is in a buffer of its own. Only the rays that miss add something to it, and `resolve` reads it. The other fields are read and written
+  together in every bounce.
 - The variable `idx` is not there. A value that is set only once, before the loop, and that can be computed again from `@dispatch_id` with at most
-  eight instructions, is computed again in every stage. A value that contains floating-point operations is not computed again but stored in the state.
-  The driver may fuse multiplications and additions differently in shaders that are compiled separately, and the last bit could then differ from the
-  megakernel.
+  eight instructions, is computed again in every stage. The same holds for what cannot change during a frame: a field of a `constant` or `push`
+  resource, the length of a buffer and the size of a texture. A value that contains floating-point operations is not computed again but stored in the
+  state. The driver may fuse multiplications and additions differently in shaders that are compiled separately, and the last bit could then differ
+  from the megakernel.
 - The loop variable `bounce` is not there either, because neither the body nor the code after the loop reads it.
-- The order of the fields is not the one in the source. The fields are arranged so that the std430 layout has few holes. Here, `yiri_alive` fills the
-  4 bytes after a `float3`.
 
-A stage reads only the fields that it needs, and writes only the fields that can change. Only `init` writes the whole state. This is `resolve`,
-without the source positions. All it reads from the state is `state_accum`.
+A stage loads a field where it first needs it, and stores it only on the paths that have changed it. In the example, a ray that hits something never
+loads `state_accum`.
+
+**The first bounce.** If the code before the bounce loop only reads and computes, `init` does not run it. It writes 3 to `yiri_alive` and nothing else.
+When `generate` (or `bounce`) finds a 3, it runs that code itself, writes the state and goes on with the body of the loop. This saves one trip of the
+whole state to memory and back. `init` runs the code as before if it writes to a buffer or an image, traces a ray, uses wave functions, or reads a
+buffer or an image that `generate` or `bounce` writes.
+
+This is `resolve`, without the source positions. All it reads from the state is `state_accum`.
 
 ```text
 fn path_trace_resolve() -> void kernel(64, 1, 1) {
@@ -359,20 +388,21 @@ fn path_trace_resolve() -> void kernel(64, 1, 1) {
 ^1:
     ret
 ^2:
-    %4 = res_elem ptr<storage_buffer, YiriRayState_path_trace> @yiri_path_trace_state, %1
-    %5 = access ptr<storage_buffer, f32x3> %4, i32 2
-    %6 = load f32x3 %5
-    %7 = extract f32 %6, 0
-    %8 = extract f32 %6, 1
-    %9 = extract f32 %6, 2
-    %10 = construct f32x4 %7, %8, %9, f32 1.0
-    %11 = res_elem ptr<storage_buffer, f32x4> @radiance, %1
-    store %11, %10
+    %4 = res_elem ptr<storage_buffer, YiriRayState1_path_trace> @yiri_path_trace_state1, %1
+    %5 = access ptr<storage_buffer, f32> %4, i32 1
+    %6 = load f32 %5
+    %7 = access ptr<storage_buffer, f32> %4, i32 0
+    %8 = load f32 %7
+    %9 = access ptr<storage_buffer, f32> %4, i32 2
+    %10 = load f32 %9
+    %11 = construct f32x4 %8, %6, %10, f32 1.0
+    %12 = res_elem ptr<storage_buffer, f32x4> @radiance, %1
+    store %12, %11
     ret
 }
 ```
 
-The comparison at the start filters out the threads beyond the ray count. The ray count comes from the size of the bound state buffer.
+The comparison at the start filters out the threads beyond the ray count. The ray count comes from the size of the buffer `yiri_path_trace_state`.
 
 ### Queue and sorting
 
@@ -383,14 +413,22 @@ The comparison at the start filters out the threads beyond the ray count. The ra
 struct YiriWorkItem_path_trace { ray_index: u32, sort_key: u32, hit_t: f32 }
 ```
 
-The sort is a counting sort. `sort_count` counts the items in each bucket, `sort_offsets` computes where each bucket starts, and `sort_scatter` moves
-the items into bucket order. The bucket is `sort_key % sort_buckets`. The order within a bucket is not fixed, but every item has its ray index, so the
-result is the same.
+The sort is a counting sort: count the items in each bucket, compute where each bucket starts, move the items into bucket order. The bucket is
+`sort_key % sort_buckets`. The order within a bucket is not fixed, but every item has its ray index, so the result is the same.
+
+In most kernels, `generate` counts an item when it puts it into the queue, and `prepare_dispatch` computes where the buckets start and sets the
+counters back to 0 for the next bounce. Only `sort_scatter` is then left as a dispatch of its own. `sort_count` and `sort_offsets` are empty shaders,
+and `queue_reset` has work only in the first bounce. The manifest says this with `rounds`, so a bounce takes four dispatches instead of seven.
+
+If the ray state is large, the order after the sort has a price: `shade` goes through the state of all rays once for each key, and fetches it from
+memory again each time. So if the state takes 240 bytes or more, the queue is divided into up to 64 runs of neighbouring items, and each run is sorted
+by itself. The state of the rays of one run then stays in the cache. The counters of these sorts are in the buffer `yiri_<kernel>_runs`, and all seven
+stages have work in every bounce.
 
 A place in the queue is taken with an atomic addition. The lanes of a wave (subgroup in Vulkan) do not each do their own addition. Instead, the number
-of lanes is added once, and the lanes divide the places among themselves. In the sort, the lanes with the same key do this together. As soon as there
-is a key that only one lane has, the remaining lanes each do their own addition. With `--wave-queue parity`, every lane does its own addition from the
-start, and no wave operations are used.
+of lanes is added once, and the lanes divide the places among themselves. In the sort, the lanes with the same key do this together: a loop finds the
+groups without touching memory, and then one atomic instruction adds the sizes of all groups. With `--wave-queue parity`, every lane does its own
+addition, and no wave operations are used.
 
 Both schedules do the same operations in the same order for each ray, so their results are the same. The exceptions are listed in the language
 reference, in [Differences between the two schedules](language.md#differences-between-the-two-schedules).
@@ -462,6 +500,7 @@ A shader that uses a feature the device does not have is never passed to the dri
 |---|---|
 | `yiri` | Installs `yiric` and runs it. Validates and shows manifests. Tells you whether compiling and running work on your machine |
 | `yiri_bench` | Compares the shaders that yiri generates with hand-written HLSL, and runs the same kernel under both schedules to compare times and results |
+| `yiri_shader_lab` | Measures compiled shaders without a manifest: what the driver makes of them, and the times and outputs of two versions that run in turn. Built only on Windows, unless you pass `-DYIRI_BUILD_SHADER_LAB=ON` to CMake |
 | `yiri_dx12_smoke` | Runs one kernel on D3D12 to try it out. Built only on Windows |
 | `yiri_dx12_wave_smoke` | Runs both schedules of the same kernel on D3D12 and compares times and results. Built only on Windows |
 | `yiri_view`, `yiri_dx12_view` | Draw a scene in a window. Built only on Windows |
@@ -503,6 +542,7 @@ Some tests do not compare with golden files but check a rule directly.
 - `wave_state_selfcheck` reads the stages of split kernels and looks for a stage that reads a state field that has not been written before. This is
   done by `scripts/tir-wave-selfcheck.py`, a separate Python program that does not use the analysis of the compiler.
 - `bootstrap_fixed_point` compares `stage1.cpp` with `stage2.cpp`.
+- `dxc_side_by_side` puts a small test program in the place of `dxc` and checks the order of the messages and the files that are left after an error.
 - `reg.cli.check_compiler_itself` checks the sources of the compiler with `yiric --check`, because the seed does not check types.
 - `program_imports` checks that `yiric` and `yiri` do not depend on a C++ runtime that has to be installed separately.
 
@@ -510,9 +550,9 @@ Some tests do not compare with golden files but check a rule directly.
 alone does not show that tests have disappeared. If `spirv-val`, `dxc`, Python, Node.js or the Vulkan SDK is missing, the tests that need it are not
 registered, and their names are printed when you configure.
 
-CI (`.github/workflows/ci.yml`) builds and tests with GCC and Clang on Ubuntu, with MSVC on Windows and with Clang on macOS. On Linux, it also
-tests a build with AddressSanitizer and UndefinedBehaviorSanitizer. The jobs with GCC, Clang on Ubuntu and MSVC install the Vulkan SDK, so they build
-the Vulkan runtime and run the `spirv` and `dxil` tests. None of these machines has a GPU: the `runtime` tests have to be run separately on one that
+CI (`.github/workflows/ci.yml`) builds and tests with GCC and Clang on Ubuntu and with MSVC on Windows. On Linux, it also tests a build with
+AddressSanitizer and UndefinedBehaviorSanitizer. The jobs with GCC, Clang and MSVC install the Vulkan SDK, so they build the Vulkan runtime and run the
+`spirv` and `dxil` tests. A build with Clang on macOS (`macos.yml` in the same folder) runs only when somebody starts it by hand. None of these machines has a GPU: the `runtime` tests have to be run separately on one that
 does. The GPU tests and the benchmark have only been run on an AMD Radeon RX 9070 XT.
 
 ## Where to make a change
@@ -522,10 +562,11 @@ does. The GPU tests and the benchmark have only been run on an AMD Radeon RX 907
 | Syntax | `lexer.yiri`, `parser.yiri`, `xml.yiri`, `tools/vscode-yiri/syntaxes/` |
 | Rules for names and types, diagnostics | `sema.yiri`, `types.yiri`, `const_rec.yiri` (recursion) |
 | Built-in functions | `sema.yiri` (types), `tir_build_expr.yiri`, `tir_verify.yiri`, `tir_opt_fold.yiri` (constant folding), `tir_spv.yiri`, `tir_hlsl.yiri` |
-| Optimization | `tir_opt.yiri` and `tir_opt_*.yiri` |
+| Optimization, ray flags | `tir_opt.yiri` and `tir_opt_*.yiri` |
 | SPIR-V output | `tir_spv.yiri`, `tir_spv_ty.yiri`, `tir_spv_cont.yiri`, `spv.yiri` |
 | HLSL and DXIL output | `tir_hlsl.yiri`, `tir_hlsl_lay.yiri`, `hlsl_new.yiri` |
-| Rules for splitting into stages, ray state | `tir_wave_cut.yiri`, `tir_wave_rq.yiri` (ray query) |
+| Rules for splitting into stages, which values are stored | `tir_wave_cut.yiri`, `tir_wave_rq.yiri` (ray query) |
+| Into which buffers the ray state is divided, where it is read and written | `tir_wave_plan.yiri` |
 | Code of the stages, queue and sorting | `tir_wave.yiri` |
 | Fields of the manifest | `tir_wave_man.yiri`, `schema/`, `cpp/include/yiri/manifest.hpp`, `cpp/manifest/` |
 | Buffer sizes and dispatch plan | `cpp/manifest/manifest.cpp` |

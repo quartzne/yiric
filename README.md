@@ -90,16 +90,26 @@ switch between them and measure, without rewriting the kernel.
 
 ## Measurements
 
-Kernels written in yiri ran within 3% of the speed of hand-written HLSL for the same computation. Which schedule was faster depended on the cost of
-shading: the megakernel for kernels with cheap shading, wavefront with sorting for kernels with expensive shading.
+Kernels written in yiri ran 1.5% to 6% faster than hand-written HLSL for the same computation, because the compiler adds ray flags that the HLSL does
+not use. Which schedule was faster depended on the cost of shading: the megakernel for kernels with cheap shading, wavefront with sorting for kernels
+with expensive shading.
 
-Everything was measured on a single AMD Radeon RX 9070 XT with 1,048,576 rays. Each time is the minimum of 200 measurements with GPU timestamps, taken
-after a warm-up that raises the GPU clock.
+Everything was measured on a single AMD Radeon RX 9070 XT with driver 32.0.32031.5009. Unless another size is given, there are 1,048,576 rays. Each
+time is the minimum of 200 measurements with GPU timestamps (80 on D3D12), taken after a warm-up that raises the GPU clock.
 
 **Comparison with hand-written HLSL.** Three kernels (`visibility`, `reflect_gi`, `path_trace_wavefront`) were compiled as megakernels. On Vulkan,
-they ran alternately with [HLSL](bench/kernels/control) that was written by hand for the same computation and compiled with `dxc`. Over three runs,
-the HLSL time divided by the yiri time was 99.4% to 102.8%, and the outputs were identical bit for bit. One execution takes less than 0.1 ms, so
-differences of this size are measurement noise.
+they ran alternately with [HLSL](bench/kernels/control) that was written by hand for the same computation and compiled with `dxc`. The outputs were
+identical bit for bit. This is the HLSL time divided by the yiri time, over three runs:
+
+| Kernel | HLSL time / yiri time |
+|---|---:|
+| `visibility` | 101.5% to 101.8% |
+| `reflect_gi` | 104.6% to 104.8% |
+| `path_trace_wavefront` | 105.7% to 106.0% |
+
+The ray flags alone make this difference. The hand-written HLSL uses none. The compiler sees that these kernels accept every triangle as a hit, and
+tells the driver so with flags. If you write the same flags into the HLSL by hand, the difference disappears on Vulkan, and on D3D12 the hand-written
+path tracer is up to 10% faster than the one written in yiri.
 
 **Comparison of the schedules.** `path_trace_heavy` is a path tracer in which the cost of shading differs from material to material. For material ID
 `m` (0 to 7), the shading loop runs `m × cost + 8` times. There are two bounces, the scene has 16,384 triangles, and half of the rays hit something on
@@ -107,26 +117,31 @@ the first bounce. The same source was compiled as a megakernel and as wavefront 
 
 | Cost | megakernel (ms) | wavefront (ms) | Speed ratio, Vulkan | Speed ratio, D3D12 |
 |---:|---:|---:|---:|---:|
-| 24 | 0.2540 | 0.6587 | 0.39x | 0.42x |
-| 60 | 0.5954 | 0.7020 | 0.85x | 0.81x |
-| 120 | 1.1594 | 0.8170 | 1.42x | 1.34x |
-| 240 | 2.2780 | 1.0873 | 2.10x | 2.00x |
-| 480 | 4.4409 | 1.6526 | 2.69x | 2.62x |
-| 960 | 8.8241 | 2.8205 | 3.13x | 3.11x |
+| 24 | 0.2558 | 0.3955 | 0.65x | 0.70x |
+| 60 | 0.5997 | 0.4436 | 1.35x | 1.38x |
+| 120 | 1.1656 | 0.5688 | 2.05x | 2.07x |
+| 240 | 2.2541 | 0.8425 | 2.68x | 2.78x |
+| 480 | 4.4280 | 1.4191 | 3.12x | 3.26x |
+| 960 | 8.8135 | 2.6151 | 3.37x | 3.56x |
 
-The speed ratio is the megakernel time divided by the wavefront time. If it is greater than 1, the wavefront schedule is faster. Both times were
-measured on Vulkan with driver 32.0.32031.5009. The D3D12 ratios were measured with an earlier driver.
+The speed ratio is the megakernel time divided by the wavefront time. If it is greater than 1, the wavefront schedule is faster. The two times were
+measured on Vulkan. Both columns of ratios were measured with the same driver. On D3D12, the ratios at costs 24 and 60 vary by about 0.1 from run to
+run, because the clock of the card changes under such a light load.
 
-- The order reverses between a cost of 60 and a cost of 120. For kernels with almost no shading, the wavefront schedule is much slower: the ratio was
-  0.15x for `path_trace` (with sorting) and 0.18x for `path_trace_nosort` (without sorting).
+- On Vulkan, the two schedules are equally fast at a cost of about 41. For kernels with almost no shading, the megakernel is much faster: the ratio
+  was 0.38x for `path_trace` (with sorting) and 0.62x for `path_trace_nosort` (without sorting). These two megakernels are so short that the card does
+  not reach its full clock with them. At the full clock, the ratios were 0.20x and 0.32x.
 - In a scene with 4,194,304 triangles, the number of materials and the number of sort buckets were each set to 8, 64 and 256. The wavefront schedule
-  was faster in all nine cases (Vulkan, 1.20x to 1.86x).
+  was faster in all nine cases (Vulkan, 1.37x to 2.23x).
+- A global illumination tracer with a large ray state took 1.00 ms as a megakernel and 4.33 ms as wavefront (1280×800, Vulkan, medians of a few
+  frames). [Running the frame in parts](docs/en/host-contract.md#running-a-frame-in-parts) of 131,072 rays brought the wavefront schedule to 2.71 ms.
+  This kernel is not in the repository.
 - For kernels that use no random numbers, the outputs of the two schedules were identical bit for bit. A kernel that picks directions with random
   numbers differed by 1.85e-11 on average, because the driver fuses multiplications and additions in different places in each shader. Compiled with
   `--fp-contract off`, this kernel gave identical outputs too.
 
-**Not measured.** There are no numbers for this compiler from NVIDIA or Intel GPUs. All the kernels above were written for benchmarking. Neither a
-frame of a renderer nor a real material graph was measured.
+**Not measured.** There are no numbers for this compiler from NVIDIA or Intel GPUs. Except for the global illumination tracer, all the kernels above
+were written for benchmarking. Neither a frame of a renderer nor a real material graph was measured.
 
 You can repeat the Vulkan measurements with the commands below. You need the Vulkan SDK and `dxc` ([Build and install](#build-and-install)), and a GPU
 that supports Vulkan 1.3 and `VK_KHR_ray_query`. The D3D12 numbers were measured with `yiri_dx12_wave_smoke`.
@@ -218,13 +233,13 @@ For each kernel, the manifest lists the stages to dispatch and the resources to 
 
 ```text
 { "entry": "path_trace_shade", "dispatch": "queue", "per_bounce": true }
-{ "slot": 7, "name": "yiri_path_trace_state", "kind": "buffer", "generated": true, "stride": 64, "domain": "rays" }
+{ "slot": 7, "name": "yiri_path_trace_state", "kind": "buffer", "generated": true, "stride": 36, "domain": "rays" }
 ```
 
-The first is the shading stage, which runs as an indirect dispatch in every bounce. The second says to create a buffer with 64 bytes per ray and bind
+The first is the shading stage, which runs as an indirect dispatch in every bounce. The second says to create a buffer with 36 bytes per ray and bind
 it to slot 7. Buffers that the compiler generates to split a kernel into stages are marked `"generated": true`, like this one, and the host allocates
-them. The other bindings are the `resource` declarations in the source, and the engine fills them in by name. The slot is the binding number in
-descriptor set 0 on Vulkan and the register number on D3D12.
+them. This kernel has seven of them, and you do not need to know what they contain. The other bindings are the `resource` declarations in the source,
+and the engine fills them in by name. The slot is the binding number in descriptor set 0 on Vulkan and the register number on D3D12.
 
 You can read the JSON yourself or use the C++ library `yiri::manifest`. This library calls no GPU API. It computes the allocation sizes and the list
 of dispatches, and the engine carries them out with its own RHI. In this example, `allocate`, `dispatch` and `dispatch_indirect` are functions of the
@@ -278,9 +293,9 @@ picture, and [`samples/host-plan`](samples/host-plan) is a small one that only r
 - **Versions.** Package v1, language v1, manifest schema 1, XML interchange format 1. Releases are counted: whatever a release changes, the number
   goes up by one. In every later version, source code that compiles now keeps compiling with the same meaning, and the command line, the manifest, the
   XML, the installed headers and the CMake package stay compatible. The details are in [Versions and compatibility](docs/en/compatibility.md).
-- **Operating systems.** yiri is developed on Windows. CI builds and tests it on Windows with MSVC, on Ubuntu with GCC and Clang, and on macOS with
-  Clang. The machines of CI have no GPU. On Linux, the Vulkan runtime has therefore been built, but it has never run a kernel. On macOS, it is not
-  built. The D3D12 runtime and the viewers are built only on Windows.
+- **Operating systems.** yiri is developed on Windows. CI builds and tests it on Windows with MSVC and on Ubuntu with GCC and Clang. The machines of CI
+  have no GPU. On Linux, the Vulkan runtime has therefore been built, but it has never run a kernel. This version has not been tested on macOS, and the
+  runtimes are not built there. The D3D12 runtime and the viewers are built only on Windows.
 - **GPU.** Kernels that trace rays need `VK_KHR_ray_query` on Vulkan or raytracing tier 1.1 on D3D12. The compiler writes SPIR-V 1.6, so you need
   Vulkan 1.3 or later. The AMD Radeon RX 9070 XT is the only GPU on which the output of this compiler has been measured and tested.
 - **Godot.** To run wavefront kernels in Godot 4.8, you have to start Godot with `--generate-spirv-debug-info`. With its default settings, Godot

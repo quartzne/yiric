@@ -126,7 +126,7 @@ This file adds one line to the kernel.
 ```
 
 The compiler splits the kernel into three stages: `init`, `bounce` and `resolve`. `bounce` handles the ray and the shading of one bounce, and the host
-dispatches it four times. Values that a later stage uses are passed on in a buffer that the compiler generates.
+dispatches it four times. Values that a later stage uses are passed on in buffers that the compiler generates.
 
 ### wavefront-sort.yiri
 
@@ -150,8 +150,11 @@ There are 8 sort buckets by default. The key modulo the number of buckets select
 | | megakernel-path | wavefront-fused | wavefront-sort |
 |---|---|---|---|
 | Stages | 1 | 3 | 9 |
-| Dispatches per frame | 1 | 6 | 30 |
+| Dispatches per frame | 1 | 6 | 19 |
 | Buffers that the compiler generates | None | Ray state | Ray state, two queues, queue header, indirect arguments |
+
+In wavefront-sort, a bounce takes four dispatches. The other three stages of a bounce have little or nothing to do in this kernel, and the manifest
+tells the host when to leave them out.
 
 Which one is faster depends on the cost of shading and on the scene. On the device used for the measurements (AMD RX 9070 XT), the megakernel was
 faster when shading was as cheap as in these examples, and the version with sorting was faster when the cost differed a lot between materials. The

@@ -60,7 +60,7 @@ the device was lost during 'run_sequence'
   reached 5 of 12 marks
 ```
 
-ステージごとに2行あり、ディスパッチした順に並びます。`ok`は、そのステージまでがすべて終わったことを表します。したがって、`ok`が`MISSING`になっている最初のステージが、止まった場所です。`->`は、GPUがそのステージのコマンドを読み始めたことを表すだけです。前のステージが終わっていないのに、次の`->`が`passed`になることもあります。同じ名前のステージが複数ある場合は、順番を数えて、何回目のバウンスかを調べます。
+ステージごとに2行あり、ディスパッチした順に並びます。`ok`は、そのステージまでがすべて終わったことを表します。したがって、`ok`が`MISSING`になっている最初のステージが、止まった場所です。`->`は、GPUがそのステージのコマンドを読み始めたことを表すだけです。前のステージが終わっていないのに、次の`->`が`passed`になることもあります。同じ名前のステージが複数ある場合は、順番を数えて、何回目のバウンスかを調べます。[パートに分けて実行する](host-contract.md#フレームをパートに分けて実行する)フレームでは、パートごとに一覧全体が繰り返されます。
 
 最後の行に`host-coherent memory, not device-coherent`が付いている場合は、実際には通過していても、末尾の数行が`MISSING`になっていることがあります。通常のメモリにトレイルを記録した場合の表示です。デバイスが`VK_AMD_device_coherent_memory`に対応していないときや、エンジンが作ったデバイスを使うときに、こうなります。
 
@@ -129,7 +129,7 @@ yiri_dx12_smoke: D3D12 debug layer: 0 messages (0 corruption, 0 error, 0 warning
 |---|---|
 | 最初の`queue`ステージで止まります | `prepare_dispatch`と間接ディスパッチの間にバリアがなく、古いグループ数でディスパッチしました。バリアの後側に、パイプラインステージ`DRAW_INDIRECT`があるかどうかを確認します |
 | 複数のフレームが重なるときだけ、止まったり画像が乱れたりします | 2つのフレームが、同じ生成バッファを共有しています |
-| 解像度を変えた後に止まります | 状態バッファや出力バッファ、またはディスクリプタの範囲が、変える前のサイズのままです |
+| 解像度を変えた後に止まります | 生成バッファや出力バッファ、またはディスクリプタの範囲が、変える前のサイズのままです |
 | シーンを変えた後に止まります | TLASを解放したか、ビルドが終わる前に読み取りました |
 | レイ数が多いときだけ失敗します | 1つの次元のグループ数がデバイスの上限を超えたか、一度に送った処理がWindowsの制限時間より長くかかっています |
 | 一部のシーンでのみ止まります | カーネルのループが終わりません |
@@ -163,6 +163,7 @@ in 'path_trace_init': refusing to dispatch 129600 groups on x; this device allow
 | 上限を超えるグループ数 | `run_sequence`、`run_sequence_timed`、`Pipeline::dispatch_timed` | `Queue::run_sequence`、`run_sequence_gpu`、`run_sequence_timed` |
 | パイプラインのないステップ | `run_sequence`、`run_sequence_timed` | `Queue::run_sequence`、`run_sequence_gpu`、`run_sequence_timed` |
 | 存在しないバインディングセットを指すステップ | `run_sequence`、`run_sequence_timed` | |
+| 0以外のグループから始まるステップで、パイプラインがそのために作られていないもの | `run_sequence`、`run_sequence_timed` | |
 | グループ数が0のディスパッチ | `run_sequence_timed`、`Pipeline::dispatch_timed` | |
 | プッシュ定数のバイト数がパイプラインと違うステップ | `run_sequence_timed` | |
 | バッファの範囲外の読み取りやコピー | `Gpu::read_back_bytes`、`read_back_staged_bytes`、`read_buffer_float4` | `read_buffer`、`copy_buffer` |

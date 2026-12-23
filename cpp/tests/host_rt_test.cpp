@@ -317,6 +317,59 @@ void test_run_all(const std::string& self) {
 #endif
 }
 
+#ifdef _WIN32
+int child_late(const char* path) {
+  std::ofstream(std::string(path) + ".started") << "x";
+  Sleep(1500);
+  std::ofstream(std::string(path) + ".finished") << "x";
+  return 0;
+}
+
+void test_run_all_dies_with_its_caller(const std::string& self) {
+  const fs::path mark = scratch_name("late");
+  const fs::path started = mark.string() + ".started", finished = mark.string() + ".finished";
+  std::string cmd = "\"" + self + "\" --run-late \"" + mark.string() + "\"";
+  STARTUPINFOA si{};
+  si.cb = sizeof si;
+  PROCESS_INFORMATION pi{};
+  const bool ran = CreateProcessA(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi) != 0;
+  for (int i = 0; ran && i < 500 && !fs::exists(started); i++) Sleep(10);
+  check(ran && fs::exists(started), "run_all: the child of a caller that is about to die runs");
+  if (ran) {
+    TerminateProcess(pi.hProcess, 1);
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+  }
+  Sleep(2500);
+  check(!fs::exists(finished), "run_all: a caller that is killed takes its children with it");
+  std::error_code ec;
+  fs::remove(started, ec);
+  fs::remove(finished, ec);
+}
+#endif
+
+#ifndef _WIN32
+void test_run_all_waits_for_descriptors(const std::string& self) {
+  int p[2] = {-1, -1};
+  rlimit old{};
+  if (pipe(p) != 0 || getrlimit(RLIMIT_NOFILE, &old) != 0) return check(false, "setup: the limit on file descriptors");
+  close(p[0]);
+  close(p[1]);
+  rlimit few = old;
+  few.rlim_cur = static_cast<rlim_t>(p[0] + 7);
+  const int count = 24;
+  std::vector<std::vector<std::string>> cmds;
+  for (int i = 0; i < count; i++) cmds.push_back({"--say", "few " + std::to_string(i), "3", "0"});
+  check(setrlimit(RLIMIT_NOFILE, &few) == 0, "setup: few file descriptors");
+  const std::vector<std::string> got = yiri::run_all(self, cmds);
+  setrlimit(RLIMIT_NOFILE, &old);
+  bool all = got.size() == static_cast<size_t>(3 * count);
+  for (int i = 0; all && i < count; i++) all = got[3 * i] == "0" && got[3 * i + 1] == said("out", "few " + std::to_string(i), 3);
+  check(all, "run_all: waits for a child to end when the file descriptors run out");
+}
+#endif
+
 struct Pair {
   int64_t n{};
   yiri::Str s;
@@ -356,7 +409,10 @@ int main(int argc, char** argv) {
   if (argc >= 4 && std::string(argv[1]) == "--write") return child_write(argv[2], argv[3]);
   if (argc >= 3 && std::string(argv[1]) == "--argv") return child_argv(argc, argv);
   if (argc >= 5 && std::string(argv[1]) == "--say") return child_say(argv[2], argv[3], argv[4]);
-#ifndef _WIN32
+#ifdef _WIN32
+  if (argc >= 3 && std::string(argv[1]) == "--late") return child_late(argv[2]);
+  if (argc >= 3 && std::string(argv[1]) == "--run-late") return yiri::run_all(argv[0], {{"--late", argv[2]}})[0] == "0" ? 0 : 1;
+#else
   if (argc >= 3 && std::string(argv[1]) == "--limited") return child_limited(argv[2]);
 #endif
 
@@ -367,6 +423,11 @@ int main(int argc, char** argv) {
   test_write(self);
   test_run_argv_quoting(self);
   test_run_all(self);
+#ifdef _WIN32
+  test_run_all_dies_with_its_caller(self);
+#else
+  test_run_all_waits_for_descriptors(self);
+#endif
   test_vec_grow_val_take();
   std::cout << (g_fail ? "host_rt_test: FAILED (" + std::to_string(g_fail) + ")" : "host_rt_test: all passed")
             << "\n";

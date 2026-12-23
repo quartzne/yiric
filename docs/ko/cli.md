@@ -58,10 +58,10 @@ yiric kernel.yiri --emit-spvasm -o out/k            # SPIR-V 어셈블리를 표
 | `--opt 0\|1` | 컴파일러의 최적화. 기본은 1이고, 0이면 최적화하지 않은 코드를 출력합니다 |
 | `--fp-contract on\|off` | 곱셈과 덧셈을 FMA 하나로 합쳐도 되는지 정합니다. 기본은 `on`입니다. `off`면 SPIR-V의 부동소수점 덧셈, 뺄셈, 곱셈에 `NoContraction`을 붙이고 HLSL에서는 `precise`로 선언합니다. 두 스케줄의 결과가 비트 단위로 같은지 비교할 때 씁니다 |
 | `--wave-queue wave\|parity` | `sort: "material"` 커널의 큐와 정렬. `wave`(기본)는 원자 연산을 웨이브(Vulkan의 서브그룹)마다 합치고, 셰이딩이 읽는 값만 큐에 넣습니다. `parity`는 히트마다 원자 연산을 하고 히트의 값을 모두 넣습니다. 이때는 컴파일러가 셰이더에 웨이브 연산을 넣지 않습니다 |
-| `--wave-state live\|parity` | wavefront 스테이지 사이에 저장하는 광선 상태. `live`(기본)는 스테이지를 넘어 쓰이는 값만 작게 모아 두고 필드마다 따로 읽고 씁니다. `parity`는 그렇게 줄이지 않습니다 |
+| `--wave-state live\|parity` | wavefront 스테이지 사이에 저장하는 광선 상태. `live`(기본)는 스테이지를 넘어 쓰이는 값만 저장하고, 여러 버퍼에 나눠 두어 스테이지마다 필요한 필드만 읽고 쓰게 합니다. `parity`는 상태 전체를 버퍼 하나에 두고, 그렇게 줄이지 않습니다 |
 
-`--wave-queue`와 `--wave-state`를 바꾸면 매니페스트에 있는 생성 버퍼의 `stride`가 달라질 수 있습니다. 셰이더와 매니페스트는 항상 같은 컴파일에서 나온
-것을 함께 쓰세요.
+`--wave-queue`와 `--wave-state`를 바꾸면 매니페스트에 있는 생성 버퍼가 `stride`뿐 아니라 개수까지 달라질 수 있고, `rounds` 필드도 달라질 수 있습니다.
+셰이더와 매니페스트는 항상 같은 컴파일에서 나온 것을 함께 쓰세요.
 
 컴파일러 자체를 고칠 때 쓰는 옵션입니다. `--dump-types`, `--emit-tir`, `--emit-tir-wave`를 주면 셰이더와 매니페스트를 쓰지 않습니다.
 
@@ -88,6 +88,9 @@ yiric kernel.yiri --emit-spvasm -o out/k            # SPIR-V 어셈블리를 표
 
 `--target dxil`은 `dxc`를 환경 변수 `YIRI_DXC`, `PATH`, `VULKAN_SDK` 아래의 `Bin`(또는 `bin`) 순서로 찾습니다. 무엇을 찾았는지, 그것으로
 컴파일되는지는 `yiri doctor`로 확인할 수 있습니다. Windows용 Vulkan SDK에 `dxc`가 들어 있습니다.
+
+`yiric`은 여러 엔트리의 `dxc`를 동시에 실행합니다. `dxc`의 메시지는 하나씩 실행했을 때와 똑같이 엔트리 순서대로 출력합니다. 엔트리 하나라도 `dxc`가
+실패하면 어느 엔트리의 `.dxil` 파일도 남지 않으며, 지난번에 컴파일한 것도 남지 않습니다.
 
 `--target hlsl`과 `--target dxil`은 D3D12에서 쓸 수 없는 커널을 거부하고, 그 위치와 이름을 알려 줍니다. 커널이 쓰지 않는 선언과 호출하지 않는 함수는
 보지 않습니다. 다음은 거부합니다.
@@ -395,12 +398,15 @@ Vulkan 드라이버의 버전만 보므로, 장치가 ray query를 지원하는�
 $ yiri plan out/path.yiri.json --rays 1048576
 kernel path_trace schedule wavefront
 required scene origins material_ids albedo radiance
-generated yiri_path_trace_state slot 5 bytes 67108864
+generated yiri_path_trace_state slot 5 bytes 37748736
+generated yiri_path_trace_state1 slot 6 bytes 12582912
+generated yiri_path_trace_alive slot 7 bytes 4194304
 sequence path_trace_init path_trace_bounce path_trace_bounce path_trace_bounce path_trace_bounce path_trace_resolve
 ```
 
-`required`는 엔진이 채울 이름, `generated`는 호스트가 만들어 줄 버퍼와 그 크기, `sequence`는 디스패치 순서입니다. 간접 디스패치에는 `(indirect)`가
-붙습니다.
+`required`는 엔진이 채울 이름, `generated`는 호스트가 만들어 줄 버퍼와 그 크기입니다. 여기처럼 광선 상태를 담는 버퍼가 여럿일 수 있습니다.
+`sequence`는 디스패치 순서입니다. 간접 디스패치에는 `(indirect)`가 붙습니다. 그 바운스에 할 일이 없는 스테이지는 매니페스트의
+[`rounds`](host-contract.md#stages) 필드에 따라 순서에서 빠집니다.
 
 | 옵션 | 뜻 |
 |---|---|
@@ -459,8 +465,9 @@ sequence path_trace_init path_trace_bounce path_trace_bounce path_trace_bounce p
 |---|---|---|
 | `YIRI_TIR_VERIFY_EACH` | `1` | `--tir-verify-each`와 같습니다 |
 | `YIRI_TIR_VERIFY_DUMP` | `1` | 그 검증이 멈출 때 TIR도 출력합니다 |
-| `YIRI_WAVE_SORT_ROUNDS` | `0`~`64` | `--wave-queue wave`의 정렬이 원자 연산을 합치는 라운드 수의 상한. 기본은 64입니다 |
-| `YIRI_WAVE_SORT_ADAPT` | `0`, `1` | `1`이면, 한 라운드에 합쳐진 스레드가 하나뿐일 때 그 뒤로는 합치지 않습니다. 기본은 1입니다 |
+| `YIRI_OPT_SKIP` | `flatten`, `ray-flags`, `flatten,ray-flags` | 이름을 적은 [최적화 패스](architecture.md#최적화)를 끕니다. 그 패스의 효과를 측정할 때 씁니다 |
+| `YIRI_WAVE_SORT_ROUNDS` | `0`~`64` | `0`이면 `--wave-queue wave`의 정렬이 항목마다 원자 연산을 합니다. 다른 값이면 웨이브에서 키가 같은 스레드를 묶으며, 이것이 기본입니다 |
+| `YIRI_WAVE_SORT_RUNS` | `0`~`64` | 정렬할 때 큐를 이웃한 항목의 구간 몇 개로 나누는지 정합니다. `0`과 `1`은 나누지 않습니다. 변수가 없으면 광선 상태가 240바이트 이상인 커널은 최대 64개로 나누고, 나머지 커널은 나누지 않습니다 |
 
 ## Windows의 한글 경로
 

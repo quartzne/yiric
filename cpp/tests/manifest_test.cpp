@@ -876,6 +876,9 @@ static void part_rays_fit_the_cache() {
   CHECK(yiri::part_rays_for_cache(k, 1500000, cache) == 750016);
   CHECK(yiri::part_rays_for_cache(k, 1600000, cache) == 533376);
   CHECK(yiri::part_rays_for_cache(k, 100000000, 100 * 65535) == 0);
+  k.numthreads[0] = 0;
+  CHECK(yiri::part_rays_for_cache(k, 1600000, cache) == 0);
+  k.numthreads[0] = 64;
   k.schedule = "megakernel";
   CHECK(yiri::part_rays_for_cache(k, 100000000, cache) == 0);
 }

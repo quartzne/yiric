@@ -98,19 +98,6 @@ jobs:
           cmake --build build-consume --config Release
           .\build-consume\Release\yiri_host_plan.exe samples/host-plan/fixture.yiri.json 64
 
-  macos:
-    name: macOS Clang
-    runs-on: macos-latest
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v7
-      - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DYIRI_BUILD_RUNTIME=OFF -DYIRI_BUILD_BENCH=OFF
-      - name: Build
-        run: cmake --build build --parallel 3
-      - name: Test
-        run: ctest --test-dir build -LE runtime -j 3 --output-on-failure
-
   source-archive:
     name: Source archive
     runs-on: ubuntu-24.04

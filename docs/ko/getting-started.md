@@ -21,7 +21,7 @@ cd yiri-cli-v1-linux-x64
 
 설치가 끝날 때 `yiri install`이 `. "$HOME/.yiri/env"` 한 줄을 출력합니다. 이 줄을 셸의 시작 파일(`~/.bashrc`나 `~/.zshrc`)에 넣고 새 터미널을 여세요.
 
-**소스에서 빌드하기.** macOS를 쓰거나 yiri를 직접 빌드하고 싶다면 C++20 컴파일러와 CMake 3.20 이상이 필요합니다.
+**소스에서 빌드하기.** macOS(이 버전은 테스트하지 않았습니다)를 쓰거나 yiri를 직접 빌드하고 싶다면 C++20 컴파일러와 CMake 3.20 이상이 필요합니다.
 
 ```bash
 git clone https://github.com/quartzne/yiric
@@ -233,16 +233,19 @@ yiric: wrote out/path.path_trace_resolve.spv
 $ yiri plan out/path.yiri.json --rays 1048576
 kernel path_trace schedule wavefront
 required scene origins material_ids albedo radiance
-generated yiri_path_trace_state slot 5 bytes 67108864
+generated yiri_path_trace_state slot 5 bytes 37748736
+generated yiri_path_trace_state1 slot 6 bytes 12582912
+generated yiri_path_trace_alive slot 7 bytes 4194304
 sequence path_trace_init path_trace_bounce path_trace_bounce path_trace_bounce path_trace_bounce path_trace_resolve
 ```
 
 컴파일러가 커널을 스테이지 3개로 나누었습니다. `init`은 루프의 앞, `bounce`는 루프의 한 번 반복, `resolve`는 루프의 뒤입니다. 매니페스트의 `bounces`가
 4이므로 `bounce`를 네 번 디스패치합니다.
 
-`pos`, `dir`, `throughput`, `light`처럼 다음 스테이지에서 쓰이는 값은 버퍼에 저장되어 넘어갑니다. 그 버퍼가 `yiri_path_trace_state`이고,
-매니페스트에는 `"generated": true`로 나옵니다. 호스트는 적힌 크기로 버퍼를 만들어 5번에 바인딩하기만 하면 됩니다. 안에 무엇이 들어 있는지는 몰라도
-됩니다.
+`pos`, `dir`, `throughput`, `light`처럼 뒤의 스테이지에서 쓰이는 값은 메모리에 저장되어 넘어갑니다. 컴파일러는 이 값을 담을 버퍼를 3개 만들었습니다.
+스테이지에서 함께 쓰이는 값은 같은 버퍼에 있습니다. 매니페스트에는 이런 버퍼에 `"generated": true`가 붙습니다. 호스트는 적힌 크기로 버퍼를 만들어
+각각의 슬롯에, 여기서는 5, 6, 7번에 바인딩하기만 하면 됩니다. 안에 무엇이 들어 있는지는 몰라도 됩니다. 버퍼의 이름이나 개수에 의존하지도 마세요.
+커널이나 버전에 따라 다를 수 있습니다.
 
 횟수가 매니페스트에 들어가므로 바운스 루프는 몇 번 반복되는지 셀 수 있어야 합니다. `for (let i = 0; i < N; i += 1)`처럼 쓰고, `N`은 숫자나 모듈
 `const`로 둡니다. 실행할 때 정해지는 값이면 오류입니다. 더 일찍 끝내려면 본문에서 `break`를 쓰세요.
@@ -264,15 +267,18 @@ fn path_trace(@dispatch_id dtid: uint3) {
 }
 ```
 
-다시 컴파일하면 스테이지가 9개가 됩니다. 이름은 `yiri list out/path.yiri.json`으로 볼 수 있습니다. 바운스마다 하는 일은 이렇습니다.
+다시 컴파일하면 스테이지가 9개가 됩니다. 이름은 `yiri list out/path.yiri.json`으로 볼 수 있습니다. `init`은 처음에 한 번 실행되고, 큐를 비우는
+`queue_reset`도 이때 함께 실행됩니다. `resolve`는 끝에 한 번 실행됩니다. 그 사이에 바운스마다 하는 일은 이렇습니다.
 
-1. `queue_reset`이 큐를 비웁니다.
-2. `generate`가 광선을 쏘아 맞은 것을 큐에 넣습니다.
-3. `prepare_dispatch`가 큐에 들어 있는 개수로 뒤 스테이지의 그룹 수를 정합니다.
-4. `sort_count`, `sort_offsets`, `sort_scatter`가 큐를 `@sort_key`의 값으로 정렬합니다.
-5. `shade`가 정렬된 순서로 셰이딩합니다. 그래서 함께 묶인 스레드가 대체로 같은 재질을 처리합니다.
+1. `generate`가 광선을 쏘아 맞은 것을 큐에 넣고, `@sort_key`의 값마다 개수를 셉니다.
+2. `prepare_dispatch`가 큐에 들어 있는 개수로 다음 두 스테이지의 그룹 수를 정합니다.
+3. `sort_scatter`가 큐를 `@sort_key`의 값으로 정렬합니다.
+4. `shade`가 정렬된 순서로 셰이딩합니다. 그래서 함께 묶인 스레드가 대체로 같은 재질을 처리합니다.
 
-`yiri plan`의 `sequence`에서 `(indirect)`가 붙은 스테이지는 3번이 정한 그룹 수로 실행되는 간접 디스패치입니다. 큐, 정렬 결과, 간접 인자 버퍼도 모두
+나머지 두 스테이지 `sort_count`와 `sort_offsets`는 이 커널에서 할 일이 없습니다. 매니페스트에 `"rounds": 0`으로 적혀 있어서 `yiri plan`의 순서에도
+나오지 않습니다. 광선마다 저장하는 값이 많은 커널에서는 이 두 스테이지가 정렬의 일부를 맡습니다.
+
+`yiri plan`의 `sequence`에서 `(indirect)`가 붙은 스테이지는 2번이 정한 그룹 수로 실행되는 간접 디스패치입니다. 큐, 정렬 결과, 간접 인자 버퍼도 모두
 `generated` 줄에 크기와 함께 나옵니다.
 
 정렬에는 키를 버킷 수로 나눈 나머지를 씁니다. 버킷은 기본으로 8개입니다. 재질이 더 많으면 `@wavefront(sort: "material", sort_buckets: 64)`처럼 재질 수에 맞추세요. 1024개까지, `--target dxil`에서는 255개까지

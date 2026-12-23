@@ -1,0 +1,53 @@
+struct hit { dist: float, prim: uint, inst: uint, uv: float2 }
+
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+resource material_ids: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits", sort: "material")
+fn path_trace(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let pos = origins[idx].xyz;
+    let dir = normalize(float3(0.0, 1.0, 0.0));
+    let acc = float3(0.0, 0.0, 0.0);
+    for (let bounce = 0; bounce < 3; bounce += 1) {
+        let q = ray_query();
+        q.trace(scene, 0u, 0xFFu, ray_make(pos, 0.001, dir, 1000.0));
+        while q.proceed() { }
+        if q.committed() {
+            let h = q.committed_hit();
+            @sort_key let mat = material_ids[h.prim];
+            acc += float3(float(mat), float(h.prim % 97u) + h.uv.x, h.uv.y - float(h.inst));
+            pos = pos + dir * h.dist;
+            dir = normalize(dir + float3(0.01, 0.02 * h.uv.x, 0.03));
+        } else {
+            acc += dir;
+            break;
+        }
+    }
+    radiance[idx] = float4(acc, 1.0);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits", sort: "none")
+fn path_none(@dispatch_id dtid: uint3) {
+    let idx = dtid.x;
+    let pos = origins[idx].xyz;
+    let sum = 0.0;
+    for (let bounce = 0; bounce < 2; bounce += 1) {
+        let q = ray_query();
+        q.trace(scene, 0u, 0xFFu, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if !q.committed() { break; }
+        else {
+            let h = hit(q.committed_hit().dist, q.committed_hit().inst, q.committed_hit().prim, q.committed_hit().uv);
+            sum += float(h.inst) * 3.0 + float(h.prim);
+            pos.y += h.dist + 0.01;
+        }
+    }
+    radiance[idx].w = sum;
+}

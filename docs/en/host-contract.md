@@ -69,7 +69,7 @@ the ones that the kernel uses. The `OpCapability` instructions of a module show 
 
 | What the kernel uses | `OpCapability` | What it needs |
 |---|---|---|
-| Ray queries | `RayQueryKHR` | `rayQuery` of `VK_KHR_ray_query`, `accelerationStructure` of `VK_KHR_acceleration_structure` |
+| Ray queries | `RayQueryKHR`. In many kernels also `RayTraversalPrimitiveCullingKHR`, which the feature `rayQuery` covers too | `rayQuery` of `VK_KHR_ray_query`, `accelerationStructure` of `VK_KHR_acceleration_structure` |
 | `@wavefront(sort: "material")` | `GroupNonUniform`, `GroupNonUniformBallot`. Not present if you compile with `--wave-queue parity` | Basic and ballot subgroup operations in compute shaders |
 | `wave_lane`, `wave_active_sum` | `GroupNonUniform`, `GroupNonUniformArithmetic` | Basic and arithmetic subgroup operations |
 | `half` | `Float16`. In a buffer also `StorageBuffer16BitAccess` or `UniformAndStorageBuffer16BitAccess` | `shaderFloat16` and the 16-bit storage feature with the same name |
@@ -118,6 +118,7 @@ validates with this file, it does not fail on a field that was added later.
 | `entry` | String | The middle part of the shader file name, and the name of the SPIR-V entry point |
 | `dispatch` | `"rays"`, `"extent"`, `"queue"`, `"single"` | How to determine the group count. See [Group count](#group-count) |
 | `per_bounce` | Boolean | If `true`, the stage is dispatched in every bounce |
+| `rounds` | Integer of 0 or more. Optional, only on `per_bounce` stages | The stage has work only in this many bounces, counted from the first. You may leave it out of all later ones. With 0, it never has work. Without the field, it has work in every bounce. See [Order](#order) |
 
 ### `bindings[]`
 
@@ -141,6 +142,7 @@ the same things:
   binding with `domain: "indirect"`.
 - Within a kernel, no two bindings have the same `slot`. Gaps in the numbers are normal.
 - A binding with `generated: true` has a `stride` of 1 or more and a `domain`.
+- `rounds`, if present, is an integer of 0 or more.
 - There is at most one binding with `kind: "push"`, and its `stride` is a multiple of 4 from 4 to 128.
 - An unknown value of `schedule`, `sort`, `dispatch`, `kind`, `domain` or `format` counts as an error.
 
@@ -254,22 +256,28 @@ The compiler declares the buffers with `"generated": true`, and the host allocat
 
 | `domain` | Element count | Contents |
 |---|---|---|
-| `rays` | Ray count | The ray state that is passed from stage to stage |
-| `queue` | `capacity`, or the ray count if there is none | The work items of the hits, and the same items sorted |
-| `single` | 1 | The length of the queue and the sort buckets |
+| `rays` | Ray count | The ray state that is passed from stage to stage. Usually in several buffers |
+| `queue` | `capacity`, or the ray count if there is none. If the frame [runs in parts](#running-a-frame-in-parts), the ray count of one part is enough | The work items of the hits, and the same items sorted |
+| `single` | 1 | The length of the queue and the counters of the sort |
 | `indirect` | 3 | The group count `x`, `y`, `z` of the indirect dispatches |
 
-- GPU-only memory is enough. The host never has to read or write these buffers. Their contents belong to the compiler.
+- The names, the number and the `stride` of these buffers differ from kernel to kernel and from version to version. There can be several with
+  `domain: "rays"`, because the compiler divides the ray state into buffers of values that are used together. You do not need to know how many there
+  are: go through the `bindings`, allocate each generated buffer and bind it to its `slot`.
+- GPU-only memory is enough. The host never has to read or write these buffers. Their contents belong to the compiler, with one exception: the first
+  `uint` of the buffer `yiri_<kernel>_header` is the number of items in the queue of the current bounce, from the end of `prepare_dispatch` on. You
+  can read it to see how many hits a bounce had.
 - On Vulkan, the buffer whose `domain` is `indirect` also needs `VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT`.
-- If `capacity` is smaller than the ray count, do not dispatch. The shaders do not check whether the queue overflows. In a kernel that has no buffer
-  whose `domain` is `queue`, `capacity` has no effect, and `yiri::plan_kernel` does not look at it either.
+- If `capacity` is smaller than the ray count, do not dispatch. If the frame runs in parts, what counts is the ray count of one part. The shaders do
+  not check whether the queue overflows. In a kernel that has no buffer whose `domain` is `queue`, `capacity` has no effect, and `yiri::plan_kernel`
+  does not look at it either.
 
 ### The range to bind
 
 The range of the descriptor (`range` on Vulkan, `NumElements` on D3D12) must match `element count × stride` exactly. This is also true when you use a
 part of a large buffer, or bind a buffer that is larger than needed. In the kernel, `buf.len()` is the number of bound bytes divided by `stride`, and
-wavefront stages get the ray count from the length of the state buffer. If the range of the state buffer is larger than the ray count, the extra
-threads of the last group run as rays too. If it is smaller, the last rays are missing, without an error.
+wavefront stages get the ray count from the length of a buffer with ray state. If the ranges of the `rays` buffers are larger than the ray count, the
+extra threads of the last group run as rays too. If they are smaller, the last rays are missing, without an error.
 
 A buffer without elements, such as the light list of a scene without lights, must have a `len()` of 0. However, neither API can bind a range of
 length 0. On D3D12, bind a UAV that was created without a resource (a null UAV). On Vulkan, enable `nullDescriptor` of `VK_EXT_robustness2` and bind
@@ -280,9 +288,8 @@ element is 2, not 1. If the element count of a `buffer<half>` can be odd, pass t
 
 ### Lifetime of the generated buffers
 
-The contents of the generated buffers are used only from the first stage to the last. The first stage writes the state of every ray from scratch, and
-the queue is emptied in every bounce. You therefore do not have to fill the buffers with 0, and nothing from the previous frame is read. After the
-last stage has finished, you can use the same memory for something else.
+The contents of the generated buffers are used only from the first stage to the last. Nothing from the previous frame has an effect, so you do not
+have to fill the buffers with 0. After the last stage has finished, you can use the same memory for something else.
 
 Two frames that use the same generated buffers must not overlap on the GPU. If you record them one after the other on one GPU queue, with a barrier
 between them, one set of buffers is enough. If they overlap on different GPU queues, keep one set for each queue.
@@ -328,12 +335,18 @@ repeat bounces times:
 last stage                             # per_bounce: false
 ```
 
+**Stages without work.** If a stage has `rounds`, you may leave it out of every bounce whose number, counted from 0, is `rounds` or more, together
+with the barrier after it. This only saves time. If your host does not know the field and runs every stage, the result is the same, because the shader
+then changes nothing. `yiri::plan_kernel` and both reference runtimes leave these stages out. In most kernels with `sort: "material"`, `queue_reset` has
+`rounds: 1`, and `sort_count` and `sort_offsets` have `rounds: 0`, so a bounce takes four dispatches instead of seven. Kernels with a very large ray
+state use all seven and have no `rounds`.
+
 For a megakernel, you dispatch its single stage once, and that is all.
 
 The stages do not test the condition of the bounce loop again. The host decides how many times to repeat them, and `bounces` is the number that is
-written in the kernel. If you run fewer bounces, the paths are cut off that much earlier, and the result differs from that of the megakernel. You do
-not have to check whether all rays have ended early. The threads of finished rays return at once, and if the queue is empty, the group count of the
-indirect dispatches is 0.
+written in the kernel. Run at least one bounce, because the code before the loop can be part of the first one. If you run fewer than `bounces`, the
+paths are cut off that much earlier, and the result differs from that of the megakernel. You do not have to check whether all rays have ended early.
+The threads of finished rays return at once, and if the queue is empty, the group count of the indirect dispatches is 0.
 
 ### Group count
 
@@ -347,9 +360,9 @@ indirect dispatches is 0.
 `extent` occurs only for a megakernel whose `numthreads` has a y or z greater than 1. The dispatches of a wavefront kernel are one-dimensional, and
 the y and z of its `numthreads` are 1. All other megakernels use `rays`.
 
-If the ray count is not a multiple of `numthreads[0]`, the last group has extra threads. Wavefront stages use the length of the state buffer to filter
-them out. In a megakernel, the kernel has to do this itself. If the kernel has no test like `if i >= dst.len() { return; }`, make the ray count a
-multiple, or allocate the buffers with the rounded-up size. The same applies to the width and the height for `extent`.
+If the ray count is not a multiple of `numthreads[0]`, the last group has extra threads. Wavefront stages filter them out with the length of a buffer
+with ray state. In a megakernel, the kernel has to do this itself. If the kernel has no test like `if i >= dst.len() { return; }`, make the ray count
+a multiple, or allocate the buffers with the rounded-up size. The same applies to the width and the height for `extent`.
 
 The group count of a dispatch is limited. On D3D12, the limit is 65,535 for each dimension. On Vulkan, it is the `maxComputeWorkGroupCount` of the
 device, which is at least 65,535. With `@numthreads(64, 1, 1)`, one dispatch can have up to 4,194,240 rays. To run 3840×2160 (8,294,400 rays) in one
@@ -365,6 +378,48 @@ values.
 - On D3D12, create a command signature with one `D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH` argument and a `ByteStride` of 12, and call `ExecuteIndirect`
   with a maximum count of 1 and offset 0.
 
+### Running a frame in parts
+
+If the ray state and the queue are larger than the last-level cache of the GPU, every stage has to fetch them from memory again. In that case it can
+be faster to run a wavefront frame in parts: the whole order, from the first stage to the last, once for each part of the rays, with a barrier between
+the parts as between two stages. The result is the same, unless a ray reads what another ray writes in the same frame. Neither the shaders nor the
+manifest change.
+
+Every part adds dispatches, so a frame that fits into the cache gets slower: `path_trace` with 262,144 rays took 25% longer in two parts (AMD Radeon
+RX 9070 XT). Measure both.
+
+**Planning.** Set `HostRequest::part_rays` to the number of rays in a part. It is rounded up to whole thread groups. The `sequence` of the plan then
+contains all parts one after the other. Each `rays` dispatch has its first group in `base_x` and the group count of its part in `groups_x`. The other
+dispatches do not change. The buffers with `domain: "queue"` are only as large as one part, unless the kernel has a `capacity`. All parts together may
+have at most 1,048,576 dispatches. With 0, the default, the frame runs in one piece.
+
+`yiri::part_rays_for_cache(kernel, ray_count, cache_bytes)` suggests a size. It returns 0 if the frame should run in one piece: for a megakernel, for
+a frame that is less than twice as large as the cache, and for a cache that does not hold 65,536 rays. Neither Vulkan nor D3D12 tells you the size of
+the cache. The RX 9070 XT has 64 MB.
+
+**Vulkan.** Create the pipelines of the `rays` stages with `VK_PIPELINE_CREATE_DISPATCH_BASE_BIT`, and record these stages with
+`vkCmdDispatchBase(cmd, base_x, 0, 0, groups_x, 1, 1)`. The device's limit for the group count applies to `base_x + groups_x`, so parts do not raise
+the number of rays that a frame can have. The reference runtime does all this if you set `HostResources::part_rays`.
+
+**D3D12.** A dispatch always starts at group 0. Give the kernel the number of the first ray as a push constant instead. This also works on Vulkan.
+
+```yiri
+// ...
+struct Part {
+    first: uint,
+}
+
+resource part: push<Part>;
+// ...
+    let idx = id.x + part.first;
+    if idx >= origins.len() { return; }
+// ...
+```
+
+Build the kernel for the ray count of one part. Then append `frame_sequence(set, push)` once for each part, each time with another `first`, and record
+the result as one sequence. The `return` is for the last part, which can be shorter than the others. All generated buffers are then only as large as
+one part.
+
 ## Barriers
 
 The manifest does not say which buffers a stage reads and writes. Insert the barriers as if every stage read and wrote all buffers.
@@ -377,7 +432,8 @@ Insert one barrier between every two consecutive dispatches, including the place
   `SHADER_WRITE` and `INDIRECT_COMMAND_READ` in the `COMPUTE_SHADER` and `DRAW_INDIRECT` pipeline stages. If you leave out `DRAW_INDIRECT`, the
   indirect dispatch reads a stale group count.
 - D3D12: one UAV barrier that names no resource. In addition, transition the buffer with the indirect arguments from `UNORDERED_ACCESS` to
-  `INDIRECT_ARGUMENT` directly before `ExecuteIndirect`, and back again directly after it.
+  `INDIRECT_ARGUMENT` directly before `ExecuteIndirect`, and back again directly after it. Barriers that stand at the same place cost less time if you
+  pass them to one call of `ResourceBarrier`.
 
 ### Before and after the frame
 
@@ -410,8 +466,9 @@ The `push<T>` resource of a kernel holds a few constants that you can change wit
   constants with `SetComputeRoot32BitConstants`.
 
 For a wavefront kernel, set the same bytes for all stages of a frame, because the places where the kernel reads the constants end up in several
-stages. On D3D12, if you change to another root signature, the root arguments that you have set before are no longer valid, so set the constants again
-as well.
+stages. If you give each [part of a frame](#running-a-frame-in-parts) its own constants, set the same bytes for all stages of that part. In the same
+way, the content of a `constant` buffer must not change between the first stage and the last. On D3D12, if you change to another root signature, the
+root arguments that you have set before are no longer valid, so set the constants again as well.
 
 ## Dispatching again with different resources
 
@@ -530,6 +587,7 @@ The engine fills in `HostRequest`.
 | `ray_count` | Ray count. Used for `rays` and `queue` stages |
 | `width`, `height` | Image size. Used for an `extent` stage |
 | `bounces` | Number of bounces to run. If it is 0, `bounces` of the manifest is used. If the plan has more than 1,048,576 dispatches, it fails |
+| `part_rays` | Number of rays in a part, if a wavefront frame should [run in parts](#running-a-frame-in-parts). With 0, it runs in one piece. A megakernel ignores it |
 
 `HostPlan` is the result.
 
@@ -538,16 +596,16 @@ The engine fills in `HostRequest`.
 | `kernel`, `schedule`, `numthreads` | The values from the manifest |
 | `required` | The names that the engine fills in. These are all bindings with `generated: false`, including `push` |
 | `buffers` | All bindings. For generated buffers, `count` and `bytes` are filled in. For `push`, `count` is 1 and `bytes` is the size of the block. For the other bindings, both are 0 |
-| `sequence` | The stages in dispatch order. If `indirect` is `true`, the dispatch is indirect. Otherwise, use `groups_x`, `groups_y`, `groups_z` |
+| `sequence` | The stages in dispatch order. If `indirect` is `true`, the dispatch is indirect. Otherwise, use `groups_x`, `groups_y`, `groups_z`. `base_x` is the first group. It is not 0 only if the frame runs in parts |
 
 If `plan_kernel` fails, it returns `false` and writes the reason to `err`. This happens when a rule that `from_json` checks is broken, when a kernel
-has a queue and its `capacity` is smaller than the ray count, or when there is an `extent` stage and the width or the height is 0. It also happens
-when the size of a generated buffer exceeds 64 bits, when a group count exceeds 32 bits, or when there are more than 1,048,576 dispatches. It does not
-look at the device's limit for the group count, so the engine has to check this.
+has a queue and its `capacity` is smaller than the ray count (of a part, if the frame runs in parts), or when there is an `extent` stage and the width
+or the height is 0. It also happens when the size of a generated buffer exceeds 64 bits, when a group count exceeds 32 bits, or when there are more
+than 1,048,576 dispatches. It does not look at the device's limit for the group count, so the engine has to check this.
 
-In the same header, `yiri::find_push(kernel)` finds the `push` binding, `yiri::image_kind_dims(kind)` gives the dimension of an image (2, 3, or 0 if
-it is not an image), and `yiri::image_kind_storage(kind)` tells you whether it is a storage image. To see only the plan, without building a program,
-use `yiri plan out/k.yiri.json --rays 2073600`.
+In the same header, `yiri::part_rays_for_cache` suggests the size of a part, `yiri::find_push(kernel)` finds the `push` binding,
+`yiri::image_kind_dims(kind)` gives the dimension of an image (2, 3, or 0 if it is not an image), and `yiri::image_kind_storage(kind)` tells you
+whether it is a storage image. To see only the plan, without building a program, use `yiri plan out/k.yiri.json --rays 2073600`.
 
 ## Example: one frame of a wavefront kernel with sorting
 
@@ -573,11 +631,11 @@ This is `out/wf.yiri.json`:
       "sort_buckets": 8,
       "stages": [
         { "entry": "path_trace_init", "dispatch": "rays", "per_bounce": false },
-        { "entry": "path_trace_queue_reset", "dispatch": "single", "per_bounce": true },
+        { "entry": "path_trace_queue_reset", "dispatch": "single", "per_bounce": true, "rounds": 1 },
         { "entry": "path_trace_generate", "dispatch": "rays", "per_bounce": true },
         { "entry": "path_trace_prepare_dispatch", "dispatch": "single", "per_bounce": true },
-        { "entry": "path_trace_sort_count", "dispatch": "queue", "per_bounce": true },
-        { "entry": "path_trace_sort_offsets", "dispatch": "single", "per_bounce": true },
+        { "entry": "path_trace_sort_count", "dispatch": "queue", "per_bounce": true, "rounds": 0 },
+        { "entry": "path_trace_sort_offsets", "dispatch": "single", "per_bounce": true, "rounds": 0 },
         { "entry": "path_trace_sort_scatter", "dispatch": "queue", "per_bounce": true },
         { "entry": "path_trace_shade", "dispatch": "queue", "per_bounce": true },
         { "entry": "path_trace_resolve", "dispatch": "rays", "per_bounce": false }
@@ -590,44 +648,47 @@ This is `out/wf.yiri.json`:
         { "slot": 4, "name": "yiri_path_trace_header", "kind": "buffer", "generated": true, "stride": 72, "domain": "single" },
         { "slot": 5, "name": "yiri_path_trace_items", "kind": "buffer", "generated": true, "stride": 12, "domain": "queue" },
         { "slot": 6, "name": "yiri_path_trace_sorted", "kind": "buffer", "generated": true, "stride": 12, "domain": "queue" },
-        { "slot": 7, "name": "yiri_path_trace_state", "kind": "buffer", "generated": true, "stride": 64, "domain": "rays" },
-        { "slot": 8, "name": "yiri_path_trace_dispatch", "kind": "buffer", "generated": true, "stride": 4, "domain": "indirect" }
+        { "slot": 7, "name": "yiri_path_trace_state", "kind": "buffer", "generated": true, "stride": 36, "domain": "rays" },
+        { "slot": 8, "name": "yiri_path_trace_dispatch", "kind": "buffer", "generated": true, "stride": 4, "domain": "indirect" },
+        { "slot": 9, "name": "yiri_path_trace_state1", "kind": "buffer", "generated": true, "stride": 12, "domain": "rays" },
+        { "slot": 10, "name": "yiri_path_trace_alive", "kind": "buffer", "generated": true, "stride": 4, "domain": "rays" }
       ]
     }
   ]
 }
 ```
 
-There are 2,073,600 rays. There is no `capacity`, so the element count of the queues is the same. The program above prints these allocations:
+There are 2,073,600 rays. There is no `capacity`, so the element count of the queues is the same. The ray state is in three buffers, in slots 7, 9
+and 10. The program above prints these allocations:
 
 ```text
 allocate slot 4 yiri_path_trace_header: 1 * 72 = 72 bytes
 allocate slot 5 yiri_path_trace_items: 2073600 * 12 = 24883200 bytes
 allocate slot 6 yiri_path_trace_sorted: 2073600 * 12 = 24883200 bytes
-allocate slot 7 yiri_path_trace_state: 2073600 * 64 = 132710400 bytes
+allocate slot 7 yiri_path_trace_state: 2073600 * 36 = 74649600 bytes
 allocate slot 8 yiri_path_trace_dispatch: 3 * 4 = 12 bytes
+allocate slot 9 yiri_path_trace_state1: 2073600 * 12 = 24883200 bytes
+allocate slot 10 yiri_path_trace_alive: 2073600 * 4 = 8294400 bytes
 ```
 
 The engine fills in `scene` (the TLAS), `origins` and `radiance` (16 bytes per ray, 33,177,600 bytes each), and `material_ids` (4 bytes per triangle).
 
-There are 30 dispatches: `init` once, the seven stages for each of the four bounces (28), and `resolve` once. This is the list up to the end of the
-first bounce. After that, `queue_reset` to `shade` are repeated three more times, and `path_trace_resolve 32400 1 1` ends the list. 32,400 is
-2,073,600 divided by 64.
+There are 19 dispatches: `init` and `queue_reset` once, four stages for each of the four bounces (16), and `resolve` once. `sort_count` and
+`sort_offsets` have `rounds: 0`, so they do not appear. This is the list up to the end of the first bounce. After that, `generate` to `shade` are
+repeated three more times, and `path_trace_resolve 32400 1 1` ends the list. 32,400 is 2,073,600 divided by 64.
 
 ```text
 dispatch path_trace_init 32400 1 1
 dispatch path_trace_queue_reset 1 1 1
 dispatch path_trace_generate 32400 1 1
 dispatch path_trace_prepare_dispatch 1 1 1
-dispatch path_trace_sort_count indirect
-dispatch path_trace_sort_offsets 1 1 1
 dispatch path_trace_sort_scatter indirect
 dispatch path_trace_shade indirect
 ```
 
 ### Recording with Vulkan
 
-`layout` is the pipeline layout with slots 0 to 8, `set` is the descriptor set in which the resources are bound to these slots, `pipelines` finds a
+`layout` is the pipeline layout with slots 0 to 10, `set` is the descriptor set in which the resources are bound to these slots, `pipelines` finds a
 pipeline by the name of its entry point, and `indirect_args` is the buffer in slot 8.
 
 ```cpp
@@ -665,7 +726,7 @@ void record(VkCommandBuffer cmd, const yiri::HostPlan& plan, VkPipelineLayout la
 
 ### Recording with D3D12
 
-`root` is a root signature that holds `t0` and `u1` to `u8` in one descriptor table. The engine binds the descriptor heap that contains `table`
+`root` is a root signature that holds `t0` and `u1` to `u10` in one descriptor table. The engine binds the descriptor heap that contains `table`
 beforehand. `indirect_args` is in the `UNORDERED_ACCESS` state when the function is called, and again when it returns.
 
 ```cpp
@@ -759,8 +820,8 @@ void record_frame(const yiri::vk::Gpu& gpu, const yiri::vk::StagedKernel& kernel
 | Add a set in which only the resources differ | `StagedKernel::add_binding_set` | `StagedKernel::add_binding_set` |
 
 You put the resources into `HostResources` under their `resource` names in the kernel. `named` is bound to `buffer` and `constant`, `images` to
-textures and `samplers` to samplers. `ray_count` and `extent` also go here. If a name is missing, `build` fails and tells you the name and the place
-where it belongs.
+textures and `samplers` to samplers. `ray_count` and `extent` also go here, and on Vulkan `part_rays`. If a name is missing, `build` fails and tells
+you the name and the place where it belongs.
 
 `tlas` is bound to `accel`. On Vulkan it is a `VkAccelerationStructureKHR`, on D3D12 the GPU address of the TLAS. If you forget it, there is neither
 an error nor a message: you get an empty scene in which no ray hits anything. On Vulkan, this works only if `nullDescriptor` is enabled. Without it,
@@ -794,6 +855,8 @@ To pass resources that the engine has created, fill in the following fields in t
 - `add_binding_set` returns a number. If you pass this number to `frame_sequence(set, push)`, that set is bound. Names that you leave out of the set
   are inherited from set 0. All sets share the TLAS and the generated buffers.
 - `record_sequence` inserts only the barriers between the steps. The engine inserts the ones before and after the frame.
+- If you record the steps yourself on Vulkan and the frame runs in parts, use `Pipeline::record_from` with `Step::base_x`. `run_sequence` and
+  `record_sequence` do that themselves.
 - A runtime does not destroy a device that you have passed to it. It cleans up only what it has created itself.
 - In `buffer_device_address`, `buffer_marker`, `device_fault`, `storage_image_extended_formats` and `null_descriptor` of `ExternalDevice`, state what
   the engine actually enabled when it created the device. Vulkan has no way to find this out. What you do not state counts as disabled. For example,

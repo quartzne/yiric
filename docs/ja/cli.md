@@ -58,9 +58,9 @@ yiric kernel.yiri --emit-spvasm -o out/k            # SPIR-Vアセンブリを�
 | `--opt 0\|1` | コンパイラの最適化です。既定値は1で、0にすると、最適化していないコードを出力します |
 | `--fp-contract on\|off` | 乗算と加算を1つのFMAにまとめることを許可するかどうかです。既定値は`on`です。`off`にすると、SPIR-Vでは浮動小数点の加算、減算、乗算に`NoContraction`を付け、HLSLでは`precise`で宣言します。2つのスケジュールの結果をビット単位で比べるときに使います |
 | `--wave-queue wave\|parity` | `sort: "material"`カーネルのキューとソートです。`wave`(既定)は、アトミック操作をウェーブ(Vulkanではサブグループ)ごとにまとめ、シェーディングが読み取る値だけをキューに入れます。`parity`は、ヒットごとにアトミック操作を行い、ヒットの値をすべてキューに入れます。このとき、コンパイラはシェーダーにウェーブ演算を入れません |
-| `--wave-state live\|parity` | wavefrontのステージの間で保存する、レイの状態です。`live`(既定)は、ステージをまたいで使う値だけを小さくまとめて保存し、フィールドごとに分けて読み書きします。`parity`は、このような縮小を行いません |
+| `--wave-state live\|parity` | wavefrontのステージの間で保存する、レイの状態です。`live`(既定)は、ステージをまたいで使う値だけを保存し、複数のバッファに分けて置きます。それぞれのステージは、必要なフィールドだけを読み書きします。`parity`は、状態全体を1つのバッファに置き、このような縮小を行いません |
 
-`--wave-queue`や`--wave-state`を変えると、マニフェストに書かれた生成バッファの`stride`が変わることがあります。シェーダーとマニフェストは、必ず同じコンパイルで出力されたものを組み合わせて使ってください。
+`--wave-queue`や`--wave-state`を変えると、マニフェストに書かれた生成バッファの数と`stride`、それに`rounds`フィールドが変わることがあります。シェーダーとマニフェストは、必ず同じコンパイルで出力されたものを組み合わせて使ってください。
 
 コンパイラ自体を変更するときに使うオプションです。`--dump-types`、`--emit-tir`、`--emit-tir-wave`を指定すると、シェーダーとマニフェストは書き出しません。
 
@@ -86,6 +86,8 @@ yiric kernel.yiri --emit-spvasm -o out/k            # SPIR-Vアセンブリを�
 | `cpp` | C++のソース1つ。[ホストプロファイル](#ホストプロファイル)のファイルにのみ使います | 必要ありません |
 
 `--target dxil`は、環境変数`YIRI_DXC`、`PATH`、`VULKAN_SDK`の下の`Bin`(または`bin`)の順に`dxc`を探します。どの`dxc`が見つかるか、その`dxc`でコンパイルできるかは、`yiri doctor`で確認できます。Windows用のVulkan SDKには`dxc`が入っています。
+
+`yiric`は、複数のエントリポイントについて、`dxc`を同時に実行します。`dxc`のメッセージは、1つずつ順に実行した場合と同じように、エントリポイントの順に表示します。1つのエントリポイントでも`dxc`が失敗すると、`.dxil`ファイルは、前回の実行のものも含めて、どのエントリポイントのものも残りません。
 
 `--target hlsl`と`--target dxil`は、D3D12で使えないカーネルを、位置と名前を示して拒否します。カーネルが使わない宣言と、呼び出さない関数は対象になりません。次のものを拒否します。
 
@@ -348,11 +350,13 @@ Windowsでは、実行中のプログラムのファイルを削除できませ�
 $ yiri plan out/path.yiri.json --rays 1048576
 kernel path_trace schedule wavefront
 required scene origins material_ids albedo radiance
-generated yiri_path_trace_state slot 5 bytes 67108864
+generated yiri_path_trace_state slot 5 bytes 37748736
+generated yiri_path_trace_state1 slot 6 bytes 12582912
+generated yiri_path_trace_alive slot 7 bytes 4194304
 sequence path_trace_init path_trace_bounce path_trace_bounce path_trace_bounce path_trace_bounce path_trace_resolve
 ```
 
-`required`はエンジンが用意するリソースの名前、`generated`はホストが割り当てるバッファとそのサイズ、`sequence`はディスパッチの順序です。間接ディスパッチには`(indirect)`が付きます。
+`required`はエンジンが用意するリソースの名前、`generated`はホストが割り当てるバッファとそのサイズです。この例のように、レイの状態のバッファが複数になることもあります。`sequence`はディスパッチの順序です。間接ディスパッチには`(indirect)`が付きます。バウンスの中で処理のないステージは、マニフェストの[`rounds`](host-contract.md#stages)フィールドに従って省かれます。
 
 | オプション | 意味 |
 |---|---|
@@ -404,8 +408,9 @@ sequence path_trace_init path_trace_bounce path_trace_bounce path_trace_bounce p
 |---|---|---|
 | `YIRI_TIR_VERIFY_EACH` | `1` | `--tir-verify-each`と同じです |
 | `YIRI_TIR_VERIFY_DUMP` | `1` | その検証が止まったときに、TIRも表示します |
-| `YIRI_WAVE_SORT_ROUNDS` | `0`～`64` | `--wave-queue wave`のソートがアトミック操作をまとめるラウンド数の上限。既定値は64です |
-| `YIRI_WAVE_SORT_ADAPT` | `0`、`1` | `1`のとき、1回のラウンドでまとめたスレッドが1つだけなら、それ以降はまとめません。既定値は1です |
+| `YIRI_OPT_SKIP` | `flatten`、`ray-flags`、`flatten,ray-flags` | 指定した[最適化パス](architecture.md#最適化)を無効にします。そのパスの効果を測定するときに使います |
+| `YIRI_WAVE_SORT_ROUNDS` | `0`～`64` | `0`のとき、`--wave-queue wave`のソートは、ワークアイテムごとにアトミック操作を行います。ほかの値では、ウェーブの中でキーが同じスレッドをまとめます。これが既定の動作です |
+| `YIRI_WAVE_SORT_RUNS` | `0`～`64` | ソートがキューをいくつの区間に分けるか。1つの区間は、隣り合うワークアイテムの集まりです。`0`と`1`では分けません。この変数がなければ、レイの状態が240バイト以上のカーネルでは最大64個に分け、ほかのカーネルでは分けません |
 
 ## Windowsで非ASCII文字を含むパスを使う
 
