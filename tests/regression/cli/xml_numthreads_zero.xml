@@ -1,4 +1,4 @@
-<yiri version="0.3">
+<yiri version="1">
   <resource name="o"><type name="buffer"><type name="uint" /></type></resource>
   <fn name="zero">
     <annotation name="kernel" />

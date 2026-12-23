@@ -1,4 +1,4 @@
-<yiri version="0.3">
+<yiri version="1">
   <struct name="vertices">
     <field name="position">
       <type name="float3" />

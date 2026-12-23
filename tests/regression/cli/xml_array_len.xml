@@ -1,4 +1,4 @@
-<yiri version="0.3">
+<yiri version="1">
   <resource name="b"><type name="buffer"><type name="float" /></type></resource>
   <const name="W">
     <type name="float[0]" />

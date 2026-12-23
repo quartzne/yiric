@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<yiri version="0.3" xmlns:ed="urn:editor" editor="nodes">
+<yiri version="1" xmlns:ed="urn:editor" editor="nodes">
   <ed:view zoom="2"><ed:pan x="1" y="2" /></ed:view>
   <resource name="o" ed:x="10"><type name="buffer"><type name="uint" /></type></resource>
   <struct name="Tap"><field name="at" note="a b"><type name="uint" /></field><field name="w"><type name="float[4]" /></field></struct>

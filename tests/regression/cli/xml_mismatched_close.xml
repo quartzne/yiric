@@ -1,4 +1,4 @@
-<yiri version="0.3">
+<yiri version="1">
   <resource name="out_buf">
     <type name="buffer">
       <type name="uint" />

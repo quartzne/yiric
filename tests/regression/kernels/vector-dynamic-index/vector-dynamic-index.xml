@@ -1,4 +1,4 @@
-<yiri version="0.3">
+<yiri version="1">
   <struct name="Params">
     <field name="axis_w">
       <type name="float4" />

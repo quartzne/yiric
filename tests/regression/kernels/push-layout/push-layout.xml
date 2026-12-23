@@ -1,4 +1,4 @@
-<yiri version="0.3">
+<yiri version="1">
   <struct name="CameraParams">
     <field name="eye">
       <type name="float4" />

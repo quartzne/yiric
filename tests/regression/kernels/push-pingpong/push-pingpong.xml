@@ -1,4 +1,4 @@
-<yiri version="0.3">
+<yiri version="1">
   <struct name="Step">
     <field name="mul">
       <type name="float" />

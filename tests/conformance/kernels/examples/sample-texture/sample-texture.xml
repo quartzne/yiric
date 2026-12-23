@@ -1,4 +1,4 @@
-<yiri version="0.3">
+<yiri version="1">
   <resource name="src">
     <type name="texture2d">
       <type name="float4" />

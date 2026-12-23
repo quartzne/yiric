@@ -1,4 +1,4 @@
-<yiri version="0.3">
+<yiri version="1">
   <resource name="out_i"><type name="buffer"><type name="int" /></type></resource>
   <comment text="an item that the reader does not know" />
   <fn name="k" color="red">

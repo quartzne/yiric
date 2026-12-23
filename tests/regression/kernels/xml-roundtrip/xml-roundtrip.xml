@@ -1,4 +1,4 @@
-<yiri version="0.3">
+<yiri version="1">
   <struct name="Surface">
     <field name="albedo">
       <type name="float3" />

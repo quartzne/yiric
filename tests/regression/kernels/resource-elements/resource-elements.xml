@@ -1,4 +1,4 @@
-<yiri version="0.3">
+<yiri version="1">
   <struct name="float2x2">
     <field name="a">
       <type name="float2" />

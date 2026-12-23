@@ -1,4 +1,4 @@
-<yiri version="0.3">
+<yiri version="1">
   <resource name="out_i"><type name="buffer"><type name="int" /></type></resource>
   <resource name="out_f"><type name="buffer"><type name="float" /></type></resource>
   <fn name="k">
