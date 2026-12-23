@@ -76,7 +76,7 @@ fn stem_of(p: string) -> string {
     return p.slice(start, end);
 }
 
-fn seen_has(seen: vec<string>, name: string) -> bool {
+fn seen_has(inout seen: vec<string>, name: string) -> bool {
     let j = 0;
     while j < seen.len() {
         if seen[j] == name {
@@ -91,14 +91,14 @@ fn lib_dirs() -> vec<string> {
     return dir_list_split(env_get("YIRI_LIB"), true, true);
 }
 
-fn resolve_import(name: string, dir: string) -> string {
+fn resolve_import(name: string, dir: string, inout seen: vec<string>) -> string {
     let local = join_yiri(dir, name);
-    if file_exists(local) { return local; }
+    if seen_has(seen, local) || file_exists(local) { return local; }
     let dirs = lib_dirs();
     let i = 0;
     while i < dirs.len() {
         let cand = join_yiri(dirs[i], name);
-        if file_exists(cand) { return cand; }
+        if seen_has(seen, cand) || file_exists(cand) { return cand; }
         i = i + 1;
     }
     return "";
@@ -128,7 +128,7 @@ fn import_not_found(name: string, from: string, from_src: string, at: int, up: v
 const IMPORT_NEST_MAX = 5000;
 
 fn load_one(name: string, from: string, from_src: string, at: int, up: vec<string>, inout seen: vec<string>, inout files: vec<Unit>, inout errs: int, inout sm: SrcMap) {
-    let path = resolve_import(name, parent_dir(from));
+    let path = resolve_import(name, parent_dir(from), seen);
     if path == "" {
         import_not_found(name, from, from_src, at, up);
         errs = errs + 1;
@@ -162,8 +162,8 @@ fn load_one(name: string, from: string, from_src: string, at: int, up: vec<strin
         load_one(child.imports[k], path, src, import_off(child, k), here, seen, files, errs, sm);
         k = k + 1;
     }
-    files.push(child);
     srcmap_add(sm, path, src, child.items.len(), chain);
+    files.push(val_take(child));
 }
 
 fn import_off(inout u: Unit, k: int) -> int {
@@ -190,7 +190,7 @@ fn load_imports(inout u: Unit, root: string, src: string, inout errs: int, inout
 
 fn merge_kernel_units(inout files: vec<Unit>, inout main: Unit, inout sm: SrcMap, inout errs: int) -> Unit {
     let no_notes: vec<string> = vec_new();
-    let all: Unit = Unit(main.module_name, main.imports, vec_new(), main.host, main.import_at, main.module_at);
+    let all: Unit = Unit(main.module_name, main.imports, vec_new(), main.host, main.import_at, main.module_at, vec_new(), 0);
     let i = 0;
     while i < files.len() {
         let j = 0;
@@ -207,7 +207,7 @@ fn merge_kernel_units(inout files: vec<Unit>, inout main: Unit, inout sm: SrcMap
                                    name + "`; the kernel belongs to the importing file", sm.chains[i], no_notes);
                     errs = errs + 1;
                 } else {
-                    all.items.push(files[i].items[j]);
+                    all.items.push(val_take(files[i].items[j]));
                 }
             }
             j = j + 1;
@@ -216,7 +216,7 @@ fn merge_kernel_units(inout files: vec<Unit>, inout main: Unit, inout sm: SrcMap
     }
     let k = 0;
     while k < main.items.len() {
-        all.items.push(main.items[k]);
+        all.items.push(val_take(main.items[k]));
         k = k + 1;
     }
     return all;
@@ -236,22 +236,42 @@ fn host_push_reject(path: string, src: string, inout u: Unit) -> bool {
 }
 
 fn merge_host_units(inout files: vec<Unit>, inout main: Unit) -> Unit {
-    let all: Unit = Unit(main.module_name, main.imports, vec_new(), main.host, main.import_at, main.module_at);
+    let all: Unit = Unit(main.module_name, main.imports, vec_new(), main.host, main.import_at, main.module_at, vec_new(), 0);
     let i = 0;
     while i < files.len() {
         let j = 0;
         while j < files[i].items.len() {
-            all.items.push(files[i].items[j]);
+            all.items.push(val_take(files[i].items[j]));
             j = j + 1;
         }
         i = i + 1;
     }
     let k = 0;
     while k < main.items.len() {
-        all.items.push(main.items[k]);
+        all.items.push(val_take(main.items[k]));
         k = k + 1;
     }
     return all;
+}
+
+fn split_host_units(inout all: Unit, inout files: vec<Unit>, inout main: Unit) {
+    let n: int = 0;
+    let i: int = 0;
+    while i < files.len() {
+        let j: int = 0;
+        while j < files[i].items.len() {
+            files[i].items[j] = val_take(all.items[n]);
+            n = n + 1;
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    let k: int = 0;
+    while k < main.items.len() {
+        main.items[k] = val_take(all.items[n]);
+        n = n + 1;
+        k = k + 1;
+    }
 }
 
 fn usage() {
@@ -585,7 +605,7 @@ fn main() -> int {
     let src = read_file(input);
     let no_imp: vec<string> = vec_new();
     let no_it: vec<Item> = vec_new();
-    let unit = Unit("", no_imp, no_it, false, vec_new(), 0);
+    let unit = Unit("", no_imp, no_it, false, vec_new(), 0, vec_new(), 0);
     let perr = 0;
     let pwarn = mwarn;
     if from_xml_mode {
@@ -719,7 +739,8 @@ fn main() -> int {
             eprint("yiric: " + int_to_str(nerr) + " error(s), " + int_to_str(hw) + " warning(s)\n");
             return 1;
         }
-        extras.push(unit);
+        split_host_units(hunit, extras, unit);
+        extras.push(val_take(unit));
         if host_array_item(extras, esm) {
             eprint("yiric: 1 error(s), " + int_to_str(hw) + " warning(s)\n");
             return 1;
@@ -1153,10 +1174,11 @@ fn spv_new_backend(inout x: LowCtx, inout u: Unit, ents: vec<string>, dir: strin
     let opts: SpvOpts = SpvOpts(entry_main);
     let asm_names: vec<string> = vec_new();
     let asm_texts: vec<string> = vec_new();
+    let run: SpvRun = spv_run(m);
     let bins: vec<string> = vec_new();
     let ei = 0;
     while ei < ents.len() {
-        let sm: SpvMod = spv_from_tir_entry(m, opts, ents[ei]);
+        let sm: SpvMod = spv_from_tir_run(m, opts, run, ents[ei]);
         if sm.bound > 4194303 {
             low_put(errs, hlsl_entry_item(u, ents[ei]), 0 - 1, "", "error", "the SPIR-V of `" + ents[ei] + "` needs " + int_to_str(sm.bound) + " ids, and a module has at most 4194303; split the kernel");
         }
@@ -1295,7 +1317,33 @@ fn new_backend_opt_cfg(opt_level: int, fp_set: bool, fp_off: bool, verify_each: 
             if say && ef != "" { eprint("yiric: ignoring YIRI_FP_CONTRACT=`" + ef + "` (on | off)\n"); }
         }
     }
+    let es: string = env_get("YIRI_OPT_SKIP");
+    if topt_skips(es, "") {
+        if say { eprint("yiric: opt-skip " + es + " (YIRI_OPT_SKIP)\n"); }
+    } else {
+        if say && es != "" { eprint("yiric: ignoring YIRI_OPT_SKIP=`" + es + "` (flatten | ray-flags | flatten,ray-flags)\n"); }
+    }
     return TOptCfg(lv, off, verify_each);
+}
+
+fn env_upto_64(name: string, what: string, say: bool) -> int {
+    let v: string = env_get(name);
+    if v == "" { return 0 - 1; }
+    let ok: bool = v.len() <= 2;
+    let n: int = 0;
+    let k: int = 0;
+    while k < v.len() {
+        let d: int = v.byte(k);
+        if d < 48 || d > 57 { ok = false; }
+        if ok { n = n * 10 + d - 48; }
+        k = k + 1;
+    }
+    if !ok || n > 64 {
+        if say { eprint("yiric: ignoring " + name + "=`" + v + "` (0..64)\n"); }
+        return 0 - 1;
+    }
+    if say { eprint("yiric: " + what + " " + int_to_str(n) + " (" + name + ")\n"); }
+    return n;
 }
 
 fn new_backend_wave_cfg(flag: string, sflag: string, say: bool) -> TWCfg {
@@ -1324,31 +1372,9 @@ fn new_backend_wave_cfg(flag: string, sflag: string, say: bool) -> TWCfg {
     }
     if sv == "parity" { c.state = TWST_PARITY; }
     if sv == "live" { c.state = TWST_LIVE; }
-    let er: string = env_get("YIRI_WAVE_SORT_ROUNDS");
-    if er != "" {
-        let ok: bool = er.len() <= 2;
-        let n: int = 0;
-        let k: int = 0;
-        while k < er.len() {
-            let d: int = er.byte(k);
-            if d < 48 || d > 57 { ok = false; }
-            if ok { n = n * 10 + d - 48; }
-            k = k + 1;
-        }
-        if ok && n <= 64 {
-            c.sort_rounds = n;
-            if say { eprint("yiric: wave-sort-rounds " + int_to_str(n) + " (YIRI_WAVE_SORT_ROUNDS)\n"); }
-        } else {
-            if say { eprint("yiric: ignoring YIRI_WAVE_SORT_ROUNDS=`" + er + "` (0..64)\n"); }
-        }
-    }
-    let ea: string = env_get("YIRI_WAVE_SORT_ADAPT");
-    if ea == "0" || ea == "1" {
-        c.sort_adapt = ea == "1";
-        if say { eprint("yiric: wave-sort-adapt " + ea + " (YIRI_WAVE_SORT_ADAPT)\n"); }
-    } else {
-        if say && ea != "" { eprint("yiric: ignoring YIRI_WAVE_SORT_ADAPT=`" + ea + "` (0 | 1)\n"); }
-    }
+    let n: int = env_upto_64("YIRI_WAVE_SORT_ROUNDS", "wave-sort-rounds", say);
+    if n >= 0 { c.sort_wave = n > 0; }
+    c.sort_runs = env_upto_64("YIRI_WAVE_SORT_RUNS", "wave-sort-runs", say);
     return c;
 }
 

@@ -127,6 +127,23 @@ fn const_and_scope() -> string {
     return float_to_str(hu) + " " + float_to_str(z);
 }
 
+struct Held {
+    name: string,
+    n: int,
+}
+
+fn grow_and_take() -> string {
+    let v: vec<string> = vec_new();
+    v.push("a");
+    vec_grow(v, 3, "b");
+    let s = "long enough not to fit into the string itself";
+    let t = val_take(s);
+    let hs: vec<Held> = vec_new();
+    hs.push(Held("held", 4));
+    let h = val_take(hs[0]);
+    return int_to_str(v.len()) + v[0] + v[2] + " " + int_to_str(t.len()) + " " + int_to_str(s.len()) + " " + h.name + int_to_str(h.n) + int_to_str(hs[0].name.len()) + int_to_str(hs[0].n);
+}
+
 fn main() -> int {
     let argv = args();
     if argv.len() < 2 {
@@ -154,6 +171,8 @@ fn main() -> int {
     print(rt_helpers());
     print("\n");
     print(const_and_scope());
+    print("\n");
+    print(grow_and_take());
     print("\n");
     return 0;
 }

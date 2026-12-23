@@ -1,0 +1,993 @@
+module tir_wave_plan;
+
+import util;
+import tir;
+import tir_opt_core;
+import tir_spv_ty;
+import tir_wave_cut;
+
+const TWS_INIT = 1;
+const TWS_GEN = 2;
+const TWS_SHADE = 3;
+const TWS_FUSED = 4;
+const TWS_RESOLVE = 5;
+
+const TWE_FOLLOW = 1;
+const TWE_ROUND = 2;
+const TWE_KILL = 3;
+const TWE_PUSH = 4;
+const TWE_PACK = 5;
+
+const TWP_MAX_GROUPS = 7;
+const TWP_CHUNK = 64;
+
+struct TWPStage {
+    kind: int,
+    nb0: int,
+    key: vec<int>,
+    s0: vec<int>,
+    sc: vec<int>,
+    succ: vec<int>,
+    p0: vec<int>,
+    pc: vec<int>,
+    pred: vec<int>,
+    xfrom: vec<int>,
+    xto: vec<int>,
+    xhow: vec<int>,
+    nx: vec<int>,
+    rpo: vec<int>,
+    num: vec<int>,
+    idom: vec<int>,
+    lhead: vec<int>,
+    lout: vec<int>,
+    top: vec<int>,
+    arms: vec<int>,
+    ld: vec<int>,
+    sat: vec<int>,
+    sfl: vec<int>,
+    xw: vec<bool>,
+}
+
+struct TWPlan {
+    on: bool,
+    st: vec<TWPStage>,
+    fg: vec<int>,
+    fm: vec<int>,
+    fk: vec<int>,
+    g0: vec<int>,
+    gc: vec<int>,
+    gname: vec<string>,
+    mty: vec<int>,
+    mname: vec<string>,
+    ag: int,
+}
+
+fn twp_plan_off() -> TWPlan {
+    return TWPlan(false, vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), 0 - 1);
+}
+
+fn twp_stage_new(kind: int, nb0: int) -> TWPStage {
+    return TWPStage(kind, nb0,
+                    vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(),
+                    vec_new(), vec_new(), vec_new(), vec_new(),
+                    vec_new(), vec_new(), vec_new(), vec_new(), vec_new(),
+                    vec_new(), vec_new(),
+                    vec_new(), vec_new(), vec_new(), vec_new());
+}
+
+fn twp_key_at(inout g: TWPStage, i: int, nb: int) -> int {
+    return g.key[i] / g.nb0 * nb + g.key[i] % g.nb0;
+}
+
+fn twp_edge(kind: int, inout sl: TWSlice, from: int, to: int, ctx: int, inout nctx: int) -> int {
+    nctx = ctx;
+    if to == sl.lx { return TWE_KILL; }
+    if to == sl.lh {
+        if kind == TWS_INIT || (sl.first && sl.pro[from]) { return TWE_PACK; }
+        return TWE_ROUND;
+    }
+    if to == sl.lc {
+        if sl.carried { return TWE_FOLLOW; }
+        return TWE_ROUND;
+    }
+    if kind == TWS_GEN && from == sl.cutb && to == sl.cutb2 { return TWE_PUSH; }
+    if kind == TWS_FUSED && from == sl.hc && to == sl.thit { nctx = 1; }
+    return TWE_FOLLOW;
+}
+
+fn twp_nodes(inout m: TMod, inout sl: TWSlice, inout g: TWPStage, start: int) {
+    let nb0: int = g.nb0;
+    let pos: vec<int> = tir_ints(2 * nb0, 0 - 1);
+    let stk: vec<int> = vec_new();
+    let sp: int = 1;
+    stk.push(start);
+    while sp > 0 {
+        sp = sp - 1;
+        let key: int = stk[sp];
+        if pos[key] >= 0 { continue; }
+        pos[key] = g.key.len();
+        g.key.push(key);
+        let ob: int = key % nb0;
+        let ctx: int = key / nb0;
+        let ss: vec<int> = tir_succs(m, ob);
+        let k: int = ss.len() - 1;
+        while k >= 0 {
+            let nctx: int = ctx;
+            let how: int = twp_edge(g.kind, sl, ob, ss[k], ctx, nctx);
+            if how == TWE_FOLLOW {
+                let nk: int = nctx * nb0 + ss[k];
+                if pos[nk] < 0 {
+                    if sp < stk.len() { stk[sp] = nk; } else { stk.push(nk); }
+                    sp = sp + 1;
+                }
+            }
+            k = k - 1;
+        }
+    }
+    let n: int = g.key.len();
+    g.nx = tir_ints(n, 0);
+    g.pc = tir_ints(n, 0);
+    let i: int = 0;
+    while i < n {
+        let ob2: int = g.key[i] % nb0;
+        let ctx2: int = g.key[i] / nb0;
+        g.s0.push(g.succ.len());
+        let cnt: int = 0;
+        let ss2: vec<int> = tir_succs(m, ob2);
+        let k2: int = 0;
+        while k2 < ss2.len() {
+            let nctx2: int = ctx2;
+            let how2: int = twp_edge(g.kind, sl, ob2, ss2[k2], ctx2, nctx2);
+            if how2 == TWE_FOLLOW {
+                let p: int = pos[nctx2 * nb0 + ss2[k2]];
+                g.succ.push(p);
+                g.pc[p] = g.pc[p] + 1;
+                cnt = cnt + 1;
+            } else {
+                g.xfrom.push(i);
+                g.xto.push(ss2[k2]);
+                g.xhow.push(how2);
+                g.nx[i] = g.nx[i] + 1;
+            }
+            k2 = k2 + 1;
+        }
+        g.sc.push(cnt);
+        i = i + 1;
+    }
+    let at: int = 0;
+    let fill: vec<int> = vec_new();
+    i = 0;
+    while i < n {
+        g.p0.push(at);
+        fill.push(at);
+        at = at + g.pc[i];
+        i = i + 1;
+    }
+    g.pred = tir_ints(at, 0);
+    i = 0;
+    while i < n {
+        let k3: int = 0;
+        while k3 < g.sc[i] {
+            let s: int = g.succ[g.s0[i] + k3];
+            g.pred[fill[s]] = i;
+            fill[s] = fill[s] + 1;
+            k3 = k3 + 1;
+        }
+        i = i + 1;
+    }
+}
+
+fn twp_rpo(inout g: TWPStage) {
+    let n: int = g.key.len();
+    let seen: vec<bool> = tw_bools(n);
+    let post: vec<int> = vec_new();
+    let stk: vec<int> = tir_ints(n, 0);
+    let ci: vec<int> = tir_ints(n, 0);
+    let sp: int = 1;
+    seen[0] = true;
+    while sp > 0 {
+        let b: int = stk[sp - 1];
+        let k: int = ci[sp - 1];
+        if k < g.sc[b] {
+            ci[sp - 1] = k + 1;
+            let s: int = g.succ[g.s0[b] + k];
+            if !seen[s] {
+                seen[s] = true;
+                stk[sp] = s;
+                ci[sp] = 0;
+                sp = sp + 1;
+            }
+        } else {
+            post.push(b);
+            sp = sp - 1;
+        }
+    }
+    g.num = tir_ints(n, 0);
+    let i: int = n - 1;
+    while i >= 0 {
+        g.num[post[i]] = g.rpo.len();
+        g.rpo.push(post[i]);
+        i = i - 1;
+    }
+}
+
+fn twp_ncd(inout g: TWPStage, a: int, b: int) -> int {
+    let x: int = a;
+    let y: int = b;
+    while x != y {
+        while g.num[x] > g.num[y] { x = g.idom[x]; }
+        while g.num[y] > g.num[x] { y = g.idom[y]; }
+    }
+    return x;
+}
+
+fn twp_dom(inout g: TWPStage) {
+    let n: int = g.key.len();
+    g.idom = tir_ints(n, 0 - 1);
+    g.idom[0] = 0;
+    let changed: bool = true;
+    while changed {
+        changed = false;
+        let i: int = 1;
+        while i < n {
+            let b: int = g.rpo[i];
+            let d: int = 0 - 1;
+            let k: int = 0;
+            while k < g.pc[b] {
+                let p: int = g.pred[g.p0[b] + k];
+                if g.idom[p] >= 0 {
+                    if d < 0 { d = p; } else { d = twp_ncd(g, p, d); }
+                }
+                k = k + 1;
+            }
+            if d != g.idom[b] {
+                g.idom[b] = d;
+                changed = true;
+            }
+            i = i + 1;
+        }
+    }
+    g.idom[0] = 0 - 1;
+}
+
+fn twp_dominates(inout g: TWPStage, a: int, b: int) -> bool {
+    let x: int = b;
+    while x >= 0 {
+        if x == a { return true; }
+        x = g.idom[x];
+    }
+    return false;
+}
+
+fn twp_loops(inout g: TWPStage) {
+    let n: int = g.key.len();
+    g.lhead = tir_ints(n, 0 - 1);
+    g.lout = tir_ints(n, 0 - 1);
+    let i: int = 0;
+    while i < n {
+        let h: int = g.rpo[i];
+        let inl: vec<bool> = tw_bools(n);
+        let work: vec<int> = vec_new();
+        let k: int = 0;
+        while k < g.pc[h] {
+            let p: int = g.pred[g.p0[h] + k];
+            if twp_dominates(g, h, p) && !inl[p] {
+                inl[p] = true;
+                work.push(p);
+            }
+            k = k + 1;
+        }
+        if work.len() > 0 {
+            inl[h] = true;
+            let wi: int = 0;
+            while wi < work.len() {
+                let b: int = work[wi];
+                wi = wi + 1;
+                if b == h { continue; }
+                let k2: int = 0;
+                while k2 < g.pc[b] {
+                    let q: int = g.pred[g.p0[b] + k2];
+                    if !inl[q] {
+                        inl[q] = true;
+                        work.push(q);
+                    }
+                    k2 = k2 + 1;
+                }
+            }
+            g.lout[h] = g.lhead[h];
+            let j: int = 0;
+            while j < n {
+                if inl[j] { g.lhead[j] = h; }
+                j = j + 1;
+            }
+        }
+        i = i + 1;
+    }
+}
+
+fn twp_in_loop(inout g: TWPStage, x: int, h: int) -> bool {
+    let y: int = g.lhead[x];
+    while y >= 0 {
+        if y == h { return true; }
+        y = g.lout[y];
+    }
+    return false;
+}
+
+fn twp_up(inout g: TWPStage, x: int) -> int {
+    let p: int = g.idom[x];
+    while p >= 0 && g.lhead[p] >= 0 && !twp_in_loop(g, x, g.lhead[p]) {
+        let h: int = g.lhead[p];
+        while g.lout[h] >= 0 && !twp_in_loop(g, x, g.lout[h]) { h = g.lout[h]; }
+        p = g.idom[h];
+    }
+    return p;
+}
+
+fn twp_is_arm(inout m: TMod, inout g: TWPStage, p: int, x: int) -> bool {
+    let nb0: int = g.nb0;
+    let ob: int = g.key[p] % nb0;
+    if g.sc[p] + g.nx[p] < 2 { return false; }
+    if m.blks[ob].hdr == THDR_SELECTION && g.key[x] == g.key[p] / nb0 * nb0 + m.blks[ob].merge { return false; }
+    return true;
+}
+
+fn twp_regions(inout m: TMod, inout g: TWPStage) {
+    let n: int = g.key.len();
+    let x: int = 0;
+    while x < n {
+        let cur: int = x;
+        let top: int = 0 - 1;
+        let d: int = 0;
+        let p: int = twp_up(g, cur);
+        while p >= 0 {
+            if twp_is_arm(m, g, p, cur) {
+                if top < 0 { top = cur; }
+                d = d + 1;
+            }
+            cur = p;
+            p = twp_up(g, cur);
+        }
+        if top < 0 { top = cur; }
+        g.top.push(top);
+        g.arms.push(d);
+        x = x + 1;
+    }
+}
+
+fn twp_graph(inout m: TMod, inout sl: TWSlice, kind: int, start: int) -> TWPStage {
+    let g: TWPStage = twp_stage_new(kind, m.blks.len());
+    twp_nodes(m, sl, g, start);
+    twp_rpo(g);
+    twp_dom(g);
+    twp_loops(g);
+    twp_regions(m, g);
+    return g;
+}
+
+fn twp_live_after(inout sl: TWSlice, inout g: TWPStage, e: int, u: int) -> bool {
+    if g.xhow[e] == TWE_KILL { return sl.lv_x[u]; }
+    if g.xhow[e] == TWE_PUSH { return sl.lv_p[u]; }
+    return sl.lv_h[u];
+}
+
+fn twp_place_field(inout sl: TWSlice, inout g: TWPStage, f: int) {
+    let nb0: int = g.nb0;
+    let n: int = g.key.len();
+    let nu: int = sl.uname.len();
+    let u: int = sl.fu[f];
+    let ne: int = g.xfrom.len();
+    let nf: int = sl.fu.len();
+    let use: vec<bool> = tw_bools(n);
+    let md: vec<bool> = tw_bools(n);
+    let lmod: vec<bool> = tw_bools(n);
+    let i: int = 0;
+    while i < n {
+        let at: int = sl.lbi[g.key[i] % nb0] * nu + u;
+        use[i] = sl.lb_use[at];
+        md[i] = sl.lb_mdef[at];
+        if md[i] {
+            let h: int = g.lhead[i];
+            while h >= 0 {
+                lmod[h] = true;
+                h = g.lout[h];
+            }
+        }
+        i = i + 1;
+    }
+    let mlin: vec<bool> = tw_bools(n);
+    let xlive: vec<bool> = tw_bools(n);
+    let e: int = 0;
+    while e < ne {
+        if twp_live_after(sl, g, e, u) { xlive[g.xfrom[e]] = true; }
+        e = e + 1;
+    }
+    let changed: bool = true;
+    while changed {
+        changed = false;
+        i = n - 1;
+        while i >= 0 {
+            let b: int = g.rpo[i];
+            if !md[b] && !mlin[b] {
+                let v: bool = xlive[b];
+                let k: int = 0;
+                while k < g.sc[b] && !v {
+                    v = mlin[g.succ[g.s0[b] + k]];
+                    k = k + 1;
+                }
+                if v {
+                    mlin[b] = true;
+                    changed = true;
+                }
+            }
+            i = i - 1;
+        }
+    }
+    let dirt: vec<bool> = tw_bools(n);
+    let dout: vec<bool> = tw_bools(n);
+    let needs: vec<int> = vec_new();
+    let root: bool = false;
+    let from0: bool = g.kind == TWS_SHADE && sl.lu_item[u];
+    i = 0;
+    while i < n {
+        let b2: int = g.rpo[i];
+        let hl: bool = g.lhead[b2] == b2;
+        if hl && lmod[b2] {
+            dirt[b2] = true;
+            let k2: int = 0;
+            while k2 < g.pc[b2] {
+                let p: int = g.pred[g.p0[b2] + k2];
+                if !twp_in_loop(g, p, b2) && !dout[p] { needs.push(p); }
+                k2 = k2 + 1;
+            }
+            if i == 0 && !from0 { root = true; }
+        } else {
+            if i == 0 {
+                dirt[b2] = from0;
+            } else {
+                let nd: int = 0;
+                let nc: int = 0;
+                let split: bool = false;
+                let k3: int = 0;
+                while k3 < g.pc[b2] {
+                    let p2: int = g.pred[g.p0[b2] + k3];
+                    if !(hl && twp_in_loop(g, p2, b2)) {
+                        if dout[p2] {
+                            nd = nd + 1;
+                            if g.sc[p2] + g.nx[p2] != 1 { split = true; }
+                        } else {
+                            nc = nc + 1;
+                        }
+                    }
+                    k3 = k3 + 1;
+                }
+                if nd > 0 && (nc == 0 || split) { dirt[b2] = true; }
+                if nd > 0 && nc > 0 {
+                    k3 = 0;
+                    while k3 < g.pc[b2] {
+                        let p3: int = g.pred[g.p0[b2] + k3];
+                        if !(hl && twp_in_loop(g, p3, b2)) {
+                            if split {
+                                if !dout[p3] { needs.push(p3); }
+                            } else {
+                                if dout[p3] && mlin[b2] {
+                                    g.sat.push(p3);
+                                    g.sfl.push(f);
+                                }
+                            }
+                        }
+                        k3 = k3 + 1;
+                    }
+                }
+            }
+        }
+        if use[b2] && !dirt[b2] { needs.push(b2); }
+        dout[b2] = dirt[b2] || md[b2];
+        i = i + 1;
+    }
+    e = 0;
+    while e < ne {
+        if dout[g.xfrom[e]] && twp_live_after(sl, g, e, u) { g.xw[e * nf + f] = true; }
+        e = e + 1;
+    }
+    if root {
+        g.ld[f] = 0;
+        return;
+    }
+    if needs.len() == 0 { return; }
+    let reach: vec<bool> = tw_bools(n);
+    let work: vec<int> = vec_new();
+    i = 0;
+    while i < needs.len() {
+        if !reach[needs[i]] {
+            reach[needs[i]] = true;
+            work.push(needs[i]);
+        }
+        i = i + 1;
+    }
+    let seeds: int = work.len();
+    let l: int = needs[0];
+    let wi: int = 0;
+    while wi < work.len() {
+        let b3: int = work[wi];
+        if wi < seeds || md[b3] { l = twp_ncd(g, l, b3); }
+        wi = wi + 1;
+        let k4: int = 0;
+        while k4 < g.pc[b3] {
+            let p4: int = g.pred[g.p0[b3] + k4];
+            if !reach[p4] {
+                reach[p4] = true;
+                work.push(p4);
+            }
+            k4 = k4 + 1;
+        }
+    }
+    while l >= 0 && g.lhead[l] >= 0 {
+        let h2: int = g.lhead[l];
+        while g.lout[h2] >= 0 { h2 = g.lout[h2]; }
+        l = g.idom[h2];
+    }
+    if l < 0 { l = 0; }
+    g.ld[f] = g.top[l];
+}
+
+fn twp_place(inout sl: TWSlice, inout g: TWPStage) {
+    let nf: int = sl.fu.len();
+    g.ld = tir_ints(nf, 0 - 1);
+    g.xw = tw_bools(g.xfrom.len() * nf);
+    let f: int = 0;
+    while f < nf {
+        twp_place_field(sl, g, f);
+        f = f + 1;
+    }
+}
+
+fn twp_split_n(inout m: TMod, t: int) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_VEC { return tir_ty_len(m, t); }
+    if k == TTY_MAT { return tir_ty_len(m, t) * tir_ty_len(m, tir_ty_elem(m, t)); }
+    return 1;
+}
+
+fn twp_split_ty(inout m: TMod, t: int) -> int {
+    let k: int = tir_ty_kind(m, t);
+    if k == TTY_VEC { return tir_ty_elem(m, t); }
+    if k == TTY_MAT { return tir_ty_elem(m, tir_ty_elem(m, t)); }
+    return t;
+}
+
+fn twp_bytes(inout m: TMod, t: int) -> int {
+    let e: int = twp_split_ty(m, t);
+    let s: int = tsp_stride(m, e, TSL_STD430);
+    if s <= 0 { return 4; }
+    return s * twp_split_n(m, t);
+}
+
+struct TWPSites {
+    near: bool,
+    id: vec<int>,
+    w: vec<int>,
+    gather: vec<bool>,
+    f: vec<int>,
+    s: vec<int>,
+}
+
+fn twp_site(inout t: TWPSites, id: int, w: int, gather: bool) -> int {
+    let i: int = 0;
+    while i < t.id.len() {
+        if t.id[i] == id { return i; }
+        i = i + 1;
+    }
+    t.id.push(id);
+    t.w.push(w);
+    t.gather.push(gather);
+    return i;
+}
+
+fn twp_touch(inout t: TWPSites, f: int, id: int, w: int, gather: bool) {
+    let s: int = twp_site(t, id, w, gather);
+    t.f.push(f);
+    t.s.push(s);
+}
+
+fn twp_weight(inout sl: TWSlice, kind: int, arms: int) -> int {
+    let r: int = 1;
+    if kind == TWS_GEN || kind == TWS_SHADE || kind == TWS_FUSED {
+        r = sl.bounces;
+        if r < 1 { r = 1; }
+        if r > 4 { r = 4; }
+    }
+    let w: int = r * 64;
+    let i: int = 0;
+    while i < arms && i < 5 {
+        w = w / 2;
+        i = i + 1;
+    }
+    return w;
+}
+
+fn twp_sites(inout sl: TWSlice, inout pl: TWPlan, near: bool) -> TWPSites {
+    let t: TWPSites = TWPSites(near, vec_new(), vec_new(), vec_new(), vec_new(), vec_new());
+    let nf: int = sl.fu.len();
+    let base: int = 0;
+    let si: int = 0;
+    while si < pl.st.len() {
+        let kind: int = pl.st[si].kind;
+        let gather: bool = kind == TWS_SHADE;
+        let n: int = pl.st[si].key.len();
+        let f: int = 0;
+        while f < nf {
+            let l: int = pl.st[si].ld[f];
+            if l >= 0 { twp_touch(t, f, base + 2 * l, twp_weight(sl, kind, pl.st[si].arms[l]), gather); }
+            f = f + 1;
+        }
+        let k: int = 0;
+        while k < pl.st[si].sat.len() {
+            let b: int = pl.st[si].top[pl.st[si].sat[k]];
+            twp_touch(t, pl.st[si].sfl[k], base + 2 * b + 1, twp_weight(sl, kind, pl.st[si].arms[b]), gather);
+            k = k + 1;
+        }
+        let e: int = 0;
+        while e < pl.st[si].xfrom.len() {
+            let b2: int = pl.st[si].top[pl.st[si].xfrom[e]];
+            f = 0;
+            while f < nf {
+                if pl.st[si].xw[e * nf + f] { twp_touch(t, f, base + 2 * b2 + 1, twp_weight(sl, kind, pl.st[si].arms[b2]), gather); }
+                f = f + 1;
+            }
+            e = e + 1;
+        }
+        base = base + 2 * n;
+        si = si + 1;
+    }
+    let f2: int = 0;
+    while f2 < nf {
+        twp_touch(t, f2, base, 64, false);
+        f2 = f2 + 1;
+    }
+    return t;
+}
+
+fn twp_line(b: int, gather: bool, near: bool) -> int {
+    if !gather { return b * 150 + b * b + 300; }
+    if near { return b * 150 + b * b / 2 + 1800; }
+    return b * 150 + b * b / 2 + 3600;
+}
+
+fn twp_cost(inout t: TWPSites, bytes: int, g: int, n: int) -> int {
+    return g * twp_line(bytes, true, t.near) + n * twp_line(bytes, false, t.near);
+}
+
+fn twp_weigh(inout t: TWPSites, inout has: vec<bool>, inout wg: vec<int>, inout wn: vec<int>, a: int, ns: int) {
+    wg[a] = 0;
+    wn[a] = 0;
+    let s: int = 0;
+    while s < ns {
+        if has[a * ns + s] {
+            if t.gather[s] { wg[a] = wg[a] + t.w[s]; } else { wn[a] = wn[a] + t.w[s]; }
+        }
+        s = s + 1;
+    }
+}
+
+fn twp_pairs(inout t: TWPSites, inout has: vec<bool>, inout cl: vec<int>, inout cb: vec<int>, inout wg: vec<int>, inout wn: vec<int>, inout dd: vec<int>, a: int, from: int, ns: int) {
+    let nf: int = cl.len();
+    let mine: vec<int> = vec_new();
+    let s: int = 0;
+    while s < ns {
+        if has[a * ns + s] { mine.push(s); }
+        s = s + 1;
+    }
+    let own: int = twp_cost(t, cb[a], wg[a], wn[a]);
+    let c: int = from;
+    while c < nf {
+        if cl[c] == c && c != a {
+            let g: int = wg[a] + wg[c];
+            let n: int = wn[a] + wn[c];
+            let k: int = 0;
+            while k < mine.len() {
+                s = mine[k];
+                if has[c * ns + s] {
+                    if t.gather[s] { g = g - t.w[s]; } else { n = n - t.w[s]; }
+                }
+                k = k + 1;
+            }
+            let d: int = twp_cost(t, cb[a] + cb[c], g, n) - own - twp_cost(t, cb[c], wg[c], wn[c]);
+            if a < c { dd[a * nf + c] = d; } else { dd[c * nf + a] = d; }
+        }
+        c = c + 1;
+    }
+}
+
+fn twp_cluster(inout m: TMod, inout sl: TWSlice, inout pl: TWPlan, near: bool) -> vec<int> {
+    let nf: int = sl.fu.len();
+    let t: TWPSites = twp_sites(sl, pl, near);
+    let ns: int = t.id.len();
+    let has: vec<bool> = tw_bools(nf * ns);
+    let i: int = 0;
+    while i < t.f.len() {
+        has[t.f[i] * ns + t.s[i]] = true;
+        i = i + 1;
+    }
+    let cl: vec<int> = tir_ints(nf, 0 - 1);
+    let cb: vec<int> = tir_ints(nf, 0);
+    let f: int = 0;
+    let live: int = 0;
+    while f < nf {
+        let b: int = twp_bytes(m, sl.uty[sl.fu[f]]);
+        let g: int = 0;
+        while g < f && cl[f] < 0 {
+            if cl[g] == g && cb[g] + b <= TWP_CHUNK {
+                let same: bool = true;
+                let s: int = 0;
+                while s < ns && same {
+                    same = has[f * ns + s] == has[g * ns + s];
+                    s = s + 1;
+                }
+                if same { cl[f] = g; }
+            }
+            g = g + 1;
+        }
+        if cl[f] < 0 {
+            cl[f] = f;
+            live = live + 1;
+        }
+        cb[cl[f]] = cb[cl[f]] + b;
+        f = f + 1;
+    }
+    let wg: vec<int> = tir_ints(nf, 0);
+    let wn: vec<int> = tir_ints(nf, 0);
+    let dd: vec<int> = tir_ints(nf * nf, 0);
+    f = 0;
+    while f < nf {
+        if cl[f] == f { twp_weigh(t, has, wg, wn, f, ns); }
+        f = f + 1;
+    }
+    f = 0;
+    while f < nf {
+        if cl[f] == f { twp_pairs(t, has, cl, cb, wg, wn, dd, f, f + 1, ns); }
+        f = f + 1;
+    }
+    let go: bool = live > 1;
+    while go {
+        let ba: int = 0 - 1;
+        let bb: int = 0 - 1;
+        let bd: int = 0;
+        let a: int = 0;
+        while a < nf {
+            if cl[a] == a {
+                let c: int = a + 1;
+                while c < nf {
+                    if cl[c] == c {
+                        let d: int = dd[a * nf + c];
+                        if ba < 0 || d < bd {
+                            ba = a;
+                            bb = c;
+                            bd = d;
+                        }
+                    }
+                    c = c + 1;
+                }
+            }
+            a = a + 1;
+        }
+        go = ba >= 0 && (bd < 0 || live > TWP_MAX_GROUPS);
+        if go {
+            f = 0;
+            while f < nf {
+                if cl[f] == bb { cl[f] = ba; }
+                f = f + 1;
+            }
+            cb[ba] = cb[ba] + cb[bb];
+            let s2: int = 0;
+            while s2 < ns {
+                if has[bb * ns + s2] { has[ba * ns + s2] = true; }
+                s2 = s2 + 1;
+            }
+            twp_weigh(t, has, wg, wn, ba, ns);
+            twp_pairs(t, has, cl, cb, wg, wn, dd, ba, 0, ns);
+            live = live - 1;
+            go = live > 1;
+        }
+    }
+    let id: vec<int> = tir_ints(nf, 0 - 1);
+    let nx: int = 0;
+    f = 0;
+    while f < nf {
+        if cl[f] == f {
+            id[f] = nx;
+            nx = nx + 1;
+        }
+        f = f + 1;
+    }
+    f = 0;
+    while f < nf {
+        cl[f] = id[cl[f]];
+        f = f + 1;
+    }
+    return cl;
+}
+
+fn twp_hoist(inout sl: TWSlice, inout pl: TWPlan) {
+    let nf: int = sl.fu.len();
+    let si: int = 0;
+    while si < pl.st.len() {
+        let old: vec<int> = pl.st[si].ld;
+        let f: int = 0;
+        while f < nf {
+            let l: int = old[f];
+            if l > 0 {
+                let x: int = pl.st[si].idom[l];
+                while x >= 0 {
+                    let g: int = 0;
+                    let hit: bool = false;
+                    while g < nf && !hit {
+                        hit = g != f && old[g] == x && pl.fg[g] == pl.fg[f];
+                        g = g + 1;
+                    }
+                    if hit {
+                        pl.st[si].ld[f] = x;
+                        break;
+                    }
+                    x = pl.st[si].idom[x];
+                }
+            }
+            f = f + 1;
+        }
+        si = si + 1;
+    }
+}
+
+fn twp_member(inout pl: TWPlan, g: int, t: int, name: string) {
+    pl.mty.push(t);
+    pl.mname.push(name);
+    pl.gc[g] = pl.gc[g] + 1;
+}
+
+fn twp_group_open(inout pl: TWPlan, name: string) -> int {
+    let g: int = pl.gname.len();
+    pl.gname.push(name);
+    pl.g0.push(pl.mty.len());
+    pl.gc.push(0);
+    return g;
+}
+
+fn twp_comp_name(c: int, n: int) -> string {
+    let xyzw: string = "xyzw";
+    if n <= 4 { return xyzw.slice(c, c + 1); }
+    return int_to_str(c);
+}
+
+fn twp_members(inout m: TMod, inout sl: TWSlice, inout pl: TWPlan, inout cl: vec<int>) {
+    let nf: int = sl.fu.len();
+    let ng: int = 0;
+    let f: int = 0;
+    pl.fg = tir_ints(nf, 0);
+    pl.fm = tir_ints(nf, 0);
+    pl.fk = tir_ints(nf, 1);
+    while f < nf {
+        if cl[f] + 1 > ng { ng = cl[f] + 1; }
+        f = f + 1;
+    }
+    let g: int = 0;
+    while g < ng {
+        let nm: string = "state";
+        if g > 0 { nm = twp_free(m, sl.name, nm + int_to_str(g)); }
+        let gi: int = twp_group_open(pl, nm);
+        let al: int = 16;
+        while al >= 4 {
+            f = 0;
+            while f < nf {
+                if cl[f] == g {
+                    let t: int = sl.uty[sl.fu[f]];
+                    let e: int = twp_split_ty(m, t);
+                    let a: int = tsp_align(m, e, TSL_STD430);
+                    let mine: bool = a == al || (al == 4 && a < 4);
+                    if mine {
+                        let k: int = twp_split_n(m, t);
+                        let base: string = sl.uname[sl.fu[f]];
+                        pl.fg[f] = gi;
+                        pl.fm[f] = pl.gc[gi];
+                        pl.fk[f] = k;
+                        let c: int = 0;
+                        while c < k {
+                            let mn: string = base;
+                            if k > 1 { mn = base + "_" + twp_comp_name(c, k); }
+                            twp_member(pl, gi, e, twp_fresh(pl, mn));
+                            c = c + 1;
+                        }
+                    }
+                }
+                f = f + 1;
+            }
+            al = al / 2;
+        }
+        g = g + 1;
+    }
+    let an: string = twp_free(m, sl.name, "alive");
+    if ng == 0 { an = "state"; }
+    pl.ag = twp_group_open(pl, an);
+    let tu: int = tir_ty_u32(m);
+    twp_member(pl, pl.ag, tu, "yiri_alive");
+}
+
+fn twp_free(inout m: TMod, k: string, base: string) -> string {
+    let n: string = base;
+    let i: int = 0;
+    while i < m.globals.len() {
+        if m.insts[m.globals[i]].name == "yiri_" + k + "_" + n {
+            n = n + "_";
+            i = 0;
+            continue;
+        }
+        i = i + 1;
+    }
+    return n;
+}
+
+fn twp_fresh(inout pl: TWPlan, name: string) -> string {
+    let n: string = name;
+    let k: int = 1;
+    let again: bool = true;
+    while again {
+        again = false;
+        let i: int = 0;
+        while i < pl.mname.len() {
+            if pl.mname[i] == n { again = true; }
+            i = i + 1;
+        }
+        if again {
+            n = name + "_" + int_to_str(k);
+            k = k + 1;
+        }
+    }
+    return n;
+}
+
+fn twp_total(inout m: TMod, inout sl: TWSlice) -> int {
+    let b: int = 4;
+    let f: int = 0;
+    while f < sl.fu.len() {
+        b = b + twp_bytes(m, sl.uty[sl.fu[f]]);
+        f = f + 1;
+    }
+    return b;
+}
+
+fn twp_plan(inout m: TMod, inout sl: TWSlice, near: bool) -> TWPlan {
+    let pl: TWPlan = twp_plan_off();
+    pl.on = true;
+    let kinds: vec<int> = vec_new();
+    let starts: vec<int> = vec_new();
+    if sl.material {
+        kinds.push(TWS_GEN);
+        starts.push(sl.body);
+        kinds.push(TWS_SHADE);
+        starts.push(sl.cutb2);
+    } else {
+        kinds.push(TWS_FUSED);
+        starts.push(sl.body);
+    }
+    kinds.push(TWS_RESOLVE);
+    starts.push(sl.lx);
+    let i: int = 0;
+    while i < kinds.len() {
+        let g: TWPStage = twp_graph(m, sl, kinds[i], starts[i]);
+        twp_place(sl, g);
+        pl.st.push(g);
+        i = i + 1;
+    }
+    let cl: vec<int> = twp_cluster(m, sl, pl, near);
+    twp_members(m, sl, pl, cl);
+    twp_hoist(sl, pl);
+    return pl;
+}
+
+fn twp_stage_of(inout pl: TWPlan, kind: int) -> int {
+    let i: int = 0;
+    while i < pl.st.len() {
+        if pl.st[i].kind == kind { return i; }
+        i = i + 1;
+    }
+    return 0 - 1;
+}

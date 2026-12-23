@@ -62,7 +62,8 @@ function(yiri_add_bootstrap)
   )
   set_source_files_properties("${YIRI_BOOTSTRAP_DIR}/stage1.cpp" PROPERTIES GENERATED TRUE)
 
-  add_executable(yiric_stage1 "${YIRI_BOOTSTRAP_DIR}/stage1.cpp" "${CMAKE_SOURCE_DIR}/cpp/src/yiric_end.cpp")
+  add_executable(yiric_stage1 "${YIRI_BOOTSTRAP_DIR}/stage1.cpp"
+    "${CMAKE_SOURCE_DIR}/cpp/src/yiric_end.cpp" "${CMAKE_SOURCE_DIR}/cpp/src/pool_alloc.cpp")
   target_include_directories(yiric_stage1 PRIVATE "${CMAKE_SOURCE_DIR}/cpp/include")
   target_link_libraries(yiric_stage1 PRIVATE yiri_host_rt)
   yiri_apply_bootstrap_cxx_flags(yiric_stage1)
@@ -91,7 +92,8 @@ function(yiri_add_bootstrap)
 
   add_custom_target(bootstrap_fixed_point DEPENDS "${YIRI_BOOTSTRAP_DIR}/fixed_point.stamp")
 
-  add_executable(yiric "${YIRI_BOOTSTRAP_DIR}/stage2.cpp" "${CMAKE_SOURCE_DIR}/cpp/src/yiric_end.cpp")
+  add_executable(yiric "${YIRI_BOOTSTRAP_DIR}/stage2.cpp"
+    "${CMAKE_SOURCE_DIR}/cpp/src/yiric_end.cpp" "${CMAKE_SOURCE_DIR}/cpp/src/pool_alloc.cpp")
   add_dependencies(yiric bootstrap_fixed_point)
   target_include_directories(yiric PRIVATE "${CMAKE_SOURCE_DIR}/cpp/include")
   target_link_libraries(yiric PRIVATE yiri_host_rt)

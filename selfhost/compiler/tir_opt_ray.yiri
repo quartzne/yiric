@@ -1,0 +1,259 @@
+module tir_opt_ray;
+
+import util;
+import tir;
+import tir_verify;
+import tir_opt_core;
+
+const TOPT_RF_OPAQUE = 1;
+const TOPT_RF_FIRST = 4;
+const TOPT_RF_CULL_NONOPAQUE = 128;
+const TOPT_RF_SKIP_TRI = 256;
+const TOPT_RF_SKIP_AABB = 512;
+const TOPT_RF_OPACITY = 195;
+
+const TOPT_RC_SOME = 0;
+const TOPT_RC_ALL = 1;
+const TOPT_RC_NONE = 2;
+
+fn topt_ray_cond(inout m: TMod, v: int, q: int, tri: bool, depth: int) -> int {
+    let op: int = m.insts[v].op;
+    if op == TOP_CONST { return m.insts[v].lit; }
+    if depth > 8 { return 0 - 1; }
+    if op == TOP_NOT {
+        let r: int = topt_ray_cond(m, tir_opnd(m, v, 0), q, tri, depth + 1);
+        if r < 0 { return r; }
+        return 1 - r;
+    }
+    if op == TOP_AND || op == TOP_OR {
+        let a: int = topt_ray_cond(m, tir_opnd(m, v, 0), q, tri, depth + 1);
+        let b: int = topt_ray_cond(m, tir_opnd(m, v, 1), q, tri, depth + 1);
+        let zero: int = 0;
+        if op == TOP_OR { zero = 1; }
+        if a == zero || b == zero { return zero; }
+        if a < 0 || b < 0 { return 0 - 1; }
+        return 1 - zero;
+    }
+    if op == TOP_EQ || op == TOP_NE {
+        let x: int = tir_opnd(m, v, 0);
+        let y: int = tir_opnd(m, v, 1);
+        if m.insts[x].op == TOP_CONST {
+            x = y;
+            y = tir_opnd(m, v, 0);
+        }
+        if m.insts[x].op != TOP_RQ_GET || m.insts[y].op != TOP_CONST { return 0 - 1; }
+        if m.insts[x].a != TRQ_TYPE || m.insts[x].b != 0 || tir_opnd(m, x, 0) != q { return 0 - 1; }
+        let ty: int = 1;
+        if tri { ty = 0; }
+        let same: bool = m.insts[y].lit == ty;
+        if op == TOP_NE { same = !same; }
+        if same { return 1; }
+        return 0;
+    }
+    return 0 - 1;
+}
+
+fn topt_ray_walk(inout m: TMod, q: int, b0: int, h: int, nb: int) -> int {
+    let b: int = b0;
+    let hit: int = 0;
+    let steps: int = 0;
+    while b != h {
+        steps = steps + 1;
+        if steps > nb { return 0 - 1; }
+        let x: int = m.blks[b].first;
+        while x >= 0 {
+            if m.insts[x].op == TOP_RQ_CONFIRM { hit = 1; }
+            x = m.insts[x].next;
+        }
+        let t: int = topt_term(m, b);
+        if t < 0 { return 0 - 1; }
+        if m.insts[t].op == TOP_BR {
+            b = m.insts[t].a;
+        } else {
+            if m.insts[t].op != TOP_BR_COND { return 0 - 1; }
+            let c: int = topt_ray_cond(m, tir_opnd(m, t, 0), q, true, 0);
+            if c < 0 { return 0 - 1; }
+            if c != 0 { b = m.insts[t].a; } else { b = m.insts[t].b; }
+        }
+    }
+    return hit;
+}
+
+fn topt_ray_header(inout m: TMod, inout c: TCfg, b: int) -> int {
+    if m.blks[c.bl[b]].hdr == THDR_LOOP { return b; }
+    let h: int = c.idom[b];
+    if h < 0 || h == b || m.blks[c.bl[h]].hdr != THDR_LOOP || c.pn[b] != 1 { return 0 - 1; }
+    let t: int = topt_term(m, c.bl[h]);
+    if t < 0 || m.insts[t].op != TOP_BR || m.blks[c.bl[h]].first != t { return 0 - 1; }
+    return h;
+}
+
+fn topt_ray_loop(inout m: TMod, inout c: TCfg, q: int, p: int) -> int {
+    let pb: int = m.insts[p].blk;
+    let pl: int = tir_cfg_local(m, c, pb);
+    if pl < 0 || !tir_cfg_reachable(c, pl) { return 0 - 1; }
+    let t: int = topt_term(m, pb);
+    if t < 0 || m.insts[t].op != TOP_BR_COND { return 0 - 1; }
+    let go: int = 0 - 1;
+    let stop: int = 0 - 1;
+    let cnd: int = tir_opnd(m, t, 0);
+    if cnd == p {
+        go = m.insts[t].a;
+        stop = m.insts[t].b;
+    } else {
+        if m.insts[cnd].op != TOP_NOT || tir_opnd(m, cnd, 0) != p { return 0 - 1; }
+        go = m.insts[t].b;
+        stop = m.insts[t].a;
+    }
+    let hl: int = topt_ray_header(m, c, pl);
+    if hl < 0 { return 0 - 1; }
+    let h: int = c.bl[hl];
+    let ml: int = tir_cfg_local(m, c, m.blks[h].merge);
+    if ml < 0 { return 0 - 1; }
+    let sl: int = tir_cfg_local(m, c, stop);
+    if stop != c.bl[ml] {
+        let st: int = topt_term(m, stop);
+        if st < 0 || m.blks[stop].first != st || m.insts[st].op != TOP_BR || m.insts[st].a != c.bl[ml] || c.pn[sl] != 1 { return 0 - 1; }
+    }
+    if m.insts[m.blks[h].first].op == TOP_PHI { return 0 - 1; }
+    let inl: vec<bool> = vec_new();
+    let k: int = 0;
+    while k < c.nb {
+        let is_in: bool = tir_cfg_dominates(c, hl, k) && !tir_cfg_dominates(c, ml, k) && k != sl;
+        inl.push(is_in);
+        k = k + 1;
+    }
+    let commits: int = 0;
+    k = 0;
+    while k < c.nb {
+        if inl[k] {
+            let j: int = 0;
+            while j < c.sn[k] {
+                let s: int = c.succ[c.sp0[k] + j];
+                if !inl[s] && k != pl { return 0 - 1; }
+                j = j + 1;
+            }
+            let x: int = m.blks[c.bl[k]].first;
+            while x >= 0 {
+                let op: int = m.insts[x].op;
+                if op == TOP_RQ_PROCEED && x != p { return 0 - 1; }
+                if op == TOP_RQ_INIT || op == TOP_STORE || op == TOP_ATOMIC || op == TOP_IMG_WRITE || op == TOP_CALL { return 0 - 1; }
+                if op == TOP_RQ_CONFIRM {
+                    if tir_opnd(m, x, 0) != q { return 0 - 1; }
+                    commits = commits + 1;
+                }
+                if op == TOP_RQ_GET && (tir_opnd(m, x, 0) != q || m.insts[x].b != 0) { return 0 - 1; }
+                if op == TOP_RET || op == TOP_UNREACHABLE || op == TOP_SWITCH { return 0 - 1; }
+                if op == TOP_BUILTIN {
+                    let name: string = tir_str(m, m.insts[x].a);
+                    if name == "wave_lane" || tir_builtin_is_wave(name) { return 0 - 1; }
+                }
+                x = m.insts[x].next;
+            }
+        } else {
+            let y: int = m.blks[c.bl[k]].first;
+            while y >= 0 {
+                let step: int = 1;
+                if m.insts[y].op == TOP_PHI { step = 2; }
+                let j: int = 0;
+                while j < m.insts[y].on {
+                    let v: int = m.ops[m.insts[y].o0 + j];
+                    if v >= 0 && m.insts[v].blk >= 0 && m.insts[v].func == c.func {
+                        let vl: int = tir_cfg_local(m, c, m.insts[v].blk);
+                        if vl >= 0 && inl[vl] { return 0 - 1; }
+                    }
+                    j = j + step;
+                }
+                y = m.insts[y].next;
+            }
+        }
+        k = k + 1;
+    }
+    if commits == 0 { return TOPT_RC_NONE; }
+    if topt_ray_walk(m, q, go, h, c.nb) == 1 { return TOPT_RC_ALL; }
+    return TOPT_RC_SOME;
+}
+
+fn topt_ray_bits(inout m: TMod, inout c: TCfg, f: int, q: int, inout first: bool) -> int {
+    let kind: int = 0 - 1;
+    first = true;
+    let b: int = m.fns[f].bfirst;
+    while b >= 0 {
+        let x: int = m.blks[b].first;
+        while x >= 0 {
+            let op: int = m.insts[x].op;
+            let j: int = 0;
+            while j < m.insts[x].on {
+                if m.ops[m.insts[x].o0 + j] == q && op != TOP_RQ_INIT && op != TOP_RQ_PROCEED && op != TOP_RQ_CONFIRM && op != TOP_RQ_GET {
+                    first = false;
+                    return 0;
+                }
+                j = j + 1;
+            }
+            if op == TOP_RQ_GET && tir_opnd(m, x, 0) == q && m.insts[x].b == 1 && m.insts[x].a != TRQ_TYPE { first = false; }
+            if op == TOP_RQ_PROCEED && tir_opnd(m, x, 0) == q {
+                let r: int = topt_ray_loop(m, c, q, x);
+                if r < 0 {
+                    first = false;
+                    return 0;
+                }
+                if kind >= 0 && kind != r { r = TOPT_RC_SOME; }
+                kind = r;
+            }
+            x = m.insts[x].next;
+        }
+        b = m.blks[b].next;
+    }
+    if kind < 0 {
+        first = false;
+        return 0;
+    }
+    if kind == TOPT_RC_ALL { return TOPT_RF_SKIP_AABB | TOPT_RF_OPAQUE; }
+    if kind == TOPT_RC_NONE { return TOPT_RF_SKIP_AABB | TOPT_RF_CULL_NONOPAQUE; }
+    return TOPT_RF_SKIP_AABB;
+}
+
+fn topt_ray_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
+    let changed: bool = false;
+    let q: int = m.blks[m.fns[f].bfirst].first;
+    while q >= 0 && m.insts[q].op == TOP_VAR && tir_ty_kind(m, tir_ty_elem(m, m.insts[q].ty)) != TTY_RAY_QUERY { q = m.insts[q].next; }
+    if q < 0 || m.insts[q].op != TOP_VAR { return false; }
+    topt_cfg(o, m, f);
+    while q >= 0 && m.insts[q].op == TOP_VAR {
+        let first: bool = false;
+        let bits: int = 0;
+        if tir_ty_kind(m, tir_ty_elem(m, m.insts[q].ty)) == TTY_RAY_QUERY { bits = topt_ray_bits(m, o.cs[f], f, q, first); }
+        let b: int = m.fns[f].bfirst;
+        while b >= 0 && bits != 0 {
+            let x: int = m.blks[b].first;
+            while x >= 0 {
+                if m.insts[x].op == TOP_RQ_INIT && tir_opnd(m, x, 0) == q {
+                    let fl: int = tir_opnd(m, x, 2);
+                    let nf: int = fl;
+                    if m.insts[fl].op == TOP_CONST {
+                        let v: int = m.insts[fl].lit;
+                        let add: int = bits;
+                        if first { add = add | TOPT_RF_FIRST; }
+                        if (v & TOPT_RF_OPACITY) != 0 { add = add & (TOPT_RF_SKIP_AABB | TOPT_RF_FIRST); }
+                        if (v & TOPT_RF_SKIP_TRI) != 0 { add = 0; }
+                        nf = tir_const_int(m, m.insts[fl].ty, v | add);
+                    } else {
+                        if first {
+                            let one: int = tir_const_int(m, m.insts[fl].ty, TOPT_RF_FIRST);
+                            nf = topt_emit_before(m, x, TOP_OR, m.insts[fl].ty, tir_v2(fl, one));
+                        }
+                    }
+                    if nf != fl {
+                        m.ops[m.insts[x].o0 + 2] = nf;
+                        changed = true;
+                    }
+                }
+                x = m.insts[x].next;
+            }
+            b = m.blks[b].next;
+        }
+        q = m.insts[q].next;
+    }
+    if changed { o.changed = true; }
+    return changed;
+}

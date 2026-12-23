@@ -579,15 +579,19 @@ fn spv_fn_var(inout m: SpvMod, ptr_ty: int, rid: int) -> int {
 }
 
 fn spv_move(inout m: SpvMod, src: int, dst: int) {
+    spv_append(m.words[dst], m.words[src]);
+    spv_append(m.kinds[dst], m.kinds[src]);
+}
+
+fn spv_append(inout d: vec<int>, inout s: vec<int>) {
+    let n0: int = d.len();
+    vec_grow(d, n0 + s.len(), 0);
     let i: int = 0;
-    let n: int = m.words[src].len();
-    while i < n {
-        spv_push(m.words[dst], m.words[src][i]);
-        spv_push(m.kinds[dst], m.kinds[src][i]);
+    while i < s.len() {
+        d[n0 + i] = s[i];
         i = i + 1;
     }
-    m.words[src].clear();
-    m.kinds[src].clear();
+    s.clear();
 }
 
 fn spv_fn_end(inout m: SpvMod) {
@@ -605,7 +609,7 @@ fn spv_fn_end(inout m: SpvMod) {
 }
 
 fn spv_code(inout m: SpvMod, op: int) {
-    spv_need_fn(m, spv_op_name(op));
+    if m.fn_labels < 0 { spv_need_fn(m, spv_op_name(op)); }
     if m.fn_labels == 0 {
         fail("spv: " + spv_op_name(op) + " before the first OpLabel");
     }
@@ -742,7 +746,7 @@ fn spv_check_closed(inout m: SpvMod) {
     }
 }
 
-fn spv_encode(m: SpvMod) -> string {
+fn spv_encode(inout m: SpvMod) -> string {
     spv_check_closed(m);
     let b: string = "";
     bytes_push_u32(b, SpvMagicNumber);
@@ -970,7 +974,7 @@ fn spv_asm_inst(inout m: SpvMod, s: int, at: int, inout o: string) {
     str_push(o, "\n");
 }
 
-fn spv_asm(m: SpvMod) -> string {
+fn spv_asm(inout m: SpvMod) -> string {
     spv_check_closed(m);
     let o: string = "; SPIR-V\n; Version: ";
     str_push(o, int_to_str(SpvVersion / 65536));

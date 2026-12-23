@@ -11,7 +11,7 @@ struct TM2r {
     lfirst: vec<int>,
     bad: vec<bool>,
     lty: vec<int>,
-    owner: vec<int>,
+    owner: TTab,
     nlv: vec<int>,
     cur: vec<int>,
     ul_l: vec<int>,
@@ -87,7 +87,7 @@ fn topt_m2r_path_ok(inout m: TMod, root: int, p: int) -> bool {
 }
 
 fn topt_m2r_target(inout m: TMod, inout st: TM2r, p: int, inout lo: int, inout cnt: int, inout pk: int, inout sub: int) {
-    let cand: int = st.owner[p];
+    let cand: int = topt_tab_get(st.owner, p);
     let t: int = st.vty[cand];
     lo = st.lfirst[cand];
     pk = 0 - 1;
@@ -156,8 +156,7 @@ fn topt_m2r_split(inout m: TMod, inout st: TM2r, x: int, t: int, lo: int, w: int
 }
 
 fn topt_m2r_owned(inout st: TM2r, p: int) -> bool {
-    if p < 0 || p >= st.owner.len() { return false; }
-    let c: int = st.owner[p];
+    let c: int = topt_tab_get(st.owner, p);
     if c < 0 { return false; }
     return !st.bad[c];
 }
@@ -196,15 +195,27 @@ fn topt_flatten_access(inout o: TOpt, inout m: TMod, f: int) {
 fn topt_m2r_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
     topt_sweep(o, m, f);
     topt_flatten_access(o, m, f);
+    let v0: int = m.blks[m.fns[f].bfirst].first;
+    while v0 >= 0 && m.insts[v0].op == TOP_VAR && !topt_m2r_type_ok(m, tir_ty_elem(m, m.insts[v0].ty)) { v0 = m.insts[v0].next; }
+    if v0 < 0 || m.insts[v0].op != TOP_VAR { return false; }
     let e0: vec<int> = vec_new();
     let eb: vec<bool> = vec_new();
-    let st: TM2r = TM2r(e0, e0, e0, eb, e0, tir_ints(m.insts.len(), 0 - 1), tir_ints(m.tys.len(), 0 - 1), e0, e0, e0, 0);
+    let st: TM2r = TM2r(e0, e0, e0, eb, e0, val_take(o.own), val_take(o.nlv), e0, e0, e0, 0);
+    topt_tab_open(st.owner, m.insts.len());
+    vec_grow(st.nlv, m.tys.len(), 0 - 1);
+    let did: bool = topt_m2r_run(o, m, f, st);
+    o.own = val_take(st.owner);
+    o.nlv = val_take(st.nlv);
+    return did;
+}
+
+fn topt_m2r_run(inout o: TOpt, inout m: TMod, f: int, inout st: TM2r) -> bool {
     let entry: int = m.fns[f].bfirst;
     let x: int = m.blks[entry].first;
     while x >= 0 && m.insts[x].op == TOP_VAR {
         let vt: int = tir_ty_elem(m, m.insts[x].ty);
         if topt_m2r_type_ok(m, vt) {
-            st.owner[x] = st.vars.len();
+            topt_tab_set(st.owner, x, st.vars.len());
             st.vars.push(x);
             st.vty.push(vt);
             st.bad.push(false);
@@ -218,10 +229,10 @@ fn topt_m2r_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
         while x >= 0 {
             if m.insts[x].op == TOP_ACCESS {
                 let base: int = tir_opnd(m, x, 0);
-                if base >= 0 && base < st.owner.len() && st.owner[base] >= 0 {
-                    let cand: int = st.owner[base];
+                let cand: int = topt_tab_get(st.owner, base);
+                if cand >= 0 {
                     if m.insts[base].op == TOP_VAR && topt_m2r_path_ok(m, st.vty[cand], x) {
-                        st.owner[x] = cand;
+                        topt_tab_set(st.owner, x, cand);
                     } else {
                         st.bad[cand] = true;
                     }
@@ -246,7 +257,9 @@ fn topt_m2r_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
                 if op == TOP_LOAD && k == 0 { ok = true; }
                 if op == TOP_STORE && k == 0 { ok = true; }
                 if op == TOP_ACCESS && k == 0 { ok = true; }
-                if !ok && v >= 0 && v < st.owner.len() && st.owner[v] >= 0 { st.bad[st.owner[v]] = true; }
+                let own: int = 0 - 1;
+                if !ok { own = topt_tab_get(st.owner, v); }
+                if own >= 0 { st.bad[own] = true; }
                 k = k + step;
             }
             x = m.insts[x].next;
@@ -264,20 +277,23 @@ fn topt_m2r_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
         ci = ci + 1;
     }
     if nprom == 0 { return false; }
+    topt_cfg(o, m, f);
+    topt_m2r_ssa(o, m, f, st, o.cs[f]);
+    return true;
+}
+
+fn topt_m2r_ssa(inout o: TOpt, inout m: TMod, f: int, inout st: TM2r, inout c: TCfg) {
     let nl: int = st.lty.len();
-    let c: TCfg = tir_cfg(m, f);
     let d: TDom = topt_dom(c);
     let wstamp: vec<int> = tir_ints(nl, 0 - 1);
     let dstamp: vec<int> = tir_ints(nl, 0 - 1);
     let livein: vec<bool> = vec_new();
+    vec_grow(livein, nl, false);
+    let ev: vec<int> = vec_new();
     let defs: vec<vec<int>> = vec_new();
+    vec_grow(defs, nl, ev);
+    let x: int = 0 - 1;
     let l: int = 0;
-    while l < nl {
-        livein.push(false);
-        let ed: vec<int> = vec_new();
-        defs.push(ed);
-        l = l + 1;
-    }
     let k: int = 0;
     while k < c.nb {
         if tir_cfg_reachable(c, k) {
@@ -315,13 +331,8 @@ fn topt_m2r_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
         k = k + 1;
     }
     let df: vec<vec<int>> = vec_new();
+    vec_grow(df, c.nb, ev);
     let dfst: vec<int> = tir_ints(c.nb, 0 - 1);
-    k = 0;
-    while k < c.nb {
-        let e1: vec<int> = vec_new();
-        df.push(e1);
-        k = k + 1;
-    }
     k = 0;
     while k < c.nb {
         if tir_cfg_reachable(c, k) {
@@ -391,10 +402,10 @@ fn topt_m2r_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
         }
         l = l + 1;
     }
-    let pleaf: vec<int> = tir_ints(m.insts.len(), 0 - 1);
+    topt_tab_open(o.leaf, m.insts.len());
     let q2: int = 0;
     while q2 < ph_id.len() {
-        pleaf[ph_id[q2]] = ph_l[q2];
+        topt_tab_set(o.leaf, ph_id[q2], ph_l[q2]);
         q2 = q2 + 1;
     }
     l = 0;
@@ -408,11 +419,7 @@ fn topt_m2r_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
     let st_i: vec<int> = vec_new();
     let st_u: vec<int> = vec_new();
     let first_visit: vec<bool> = vec_new();
-    k = 0;
-    while k < c.nb {
-        first_visit.push(true);
-        k = k + 1;
-    }
+    vec_grow(first_visit, c.nb, true);
     st_n.push(0);
     st_i.push(0);
     st_u.push(0);
@@ -427,9 +434,7 @@ fn topt_m2r_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
             while x >= 0 {
                 let nx: int = m.insts[x].next;
                 let op: int = m.insts[x].op;
-                if op == TOP_PHI && x < pleaf.len() && pleaf[x] >= 0 {
-                    topt_m2r_set(st, pleaf[x], x);
-                }
+                if op == TOP_PHI && topt_tab_get(o.leaf, x) >= 0 { topt_m2r_set(st, topt_tab_get(o.leaf, x), x); }
                 if op == TOP_LOAD && topt_m2r_owned(st, tir_opnd(m, x, 0)) {
                     let lo: int = 0;
                     let cnt: int = 0;
@@ -492,9 +497,8 @@ fn topt_m2r_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
             while si < ss.len() {
                 let y: int = m.blks[ss[si]].first;
                 while y >= 0 && m.insts[y].op == TOP_PHI {
-                    if y < pleaf.len() && pleaf[y] >= 0 {
-                        tir_phi_add(m, y, st.cur[pleaf[y]], bb);
-                    }
+                    let yl: int = topt_tab_get(o.leaf, y);
+                    if yl >= 0 { tir_phi_add(m, y, st.cur[yl], bb); }
                     y = m.insts[y].next;
                 }
                 si = si + 1;
@@ -537,7 +541,7 @@ fn topt_m2r_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
         }
         q2 = q2 + 1;
     }
-    b = m.fns[f].bfirst;
+    let b: int = m.fns[f].bfirst;
     while b >= 0 {
         x = m.blks[b].first;
         while x >= 0 {
@@ -569,7 +573,6 @@ fn topt_m2r_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
     }
     topt_sweep(o, m, f);
     o.changed = true;
-    return true;
 }
 
 fn topt_addr(inout m: TMod, p: int, inout path: vec<int>) -> int {

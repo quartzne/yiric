@@ -2,12 +2,13 @@
 ; SPIR-V
 ; Version: 1.6
 ; Generator: Khronos; 0
-; Bound: 123
+; Bound: 124
 ; Schema: 0
                OpCapability Shader
                OpCapability RayQueryKHR
+               OpCapability RayTraversalPrimitiveCullingKHR
                OpExtension "SPV_KHR_ray_query"
-         %78 = OpExtInstImport "GLSL.std.450"
+         %79 = OpExtInstImport "GLSL.std.450"
                OpMemoryModel Logical GLSL450
                OpEntryPoint GLCompute %19 "path_trace" %3 %9 %10 %15 %18
                OpExecutionMode %19 LocalSize 64 1 1
@@ -67,28 +68,29 @@
          %55 = OpConstantComposite %46 %54 %48 %54
          %60 = OpConstant %42 4
          %61 = OpTypeBool
-         %64 = OpConstant %11 0
+         %64 = OpConstant %11 513
          %65 = OpConstant %11 255
          %66 = OpConstant %4 0.00100000004749745
          %67 = OpConstant %4 1000
-         %71 = OpConstant %11 1
-         %75 = OpConstant %4 0.5
-         %81 = OpConstant %4 0.699999988079071
-         %82 = OpConstantComposite %46 %75 %81 %48
-         %85 = OpConstantComposite %46 %54 %54 %54
-         %89 = OpTypePointer StorageBuffer %11
-         %92 = OpConstant %11 8
-         %95 = OpConstant %4 0.125
-         %97 = OpConstant %4 0.400000005960464
-         %99 = OpConstant %4 0.899999976158142
-        %101 = OpConstant %4 0.300000011920929
-        %103 = OpConstant %4 0.800000011920929
-        %105 = OpConstant %4 0.200000002980232
-        %111 = OpConstant %4 0.00999999977648258
-        %112 = OpConstant %4 0.0199999995529652
-        %113 = OpConstant %4 0.0299999993294477
-        %114 = OpConstantComposite %46 %111 %112 %113
-        %116 = OpConstant %42 1
+         %69 = OpConstant %11 0
+         %72 = OpConstant %11 1
+         %76 = OpConstant %4 0.5
+         %82 = OpConstant %4 0.699999988079071
+         %83 = OpConstantComposite %46 %76 %82 %48
+         %86 = OpConstantComposite %46 %54 %54 %54
+         %90 = OpTypePointer StorageBuffer %11
+         %93 = OpConstant %11 8
+         %96 = OpConstant %4 0.125
+         %98 = OpConstant %4 0.400000005960464
+        %100 = OpConstant %4 0.899999976158142
+        %102 = OpConstant %4 0.300000011920929
+        %104 = OpConstant %4 0.800000011920929
+        %106 = OpConstant %4 0.200000002980232
+        %112 = OpConstant %4 0.00999999977648258
+        %113 = OpConstant %4 0.0199999995529652
+        %114 = OpConstant %4 0.0299999993294477
+        %115 = OpConstantComposite %46 %112 %113 %114
+        %117 = OpConstant %42 1
          %19 = OpFunction %34 None %35
          %20 = OpLabel
          %38 = OpVariable %37 Function
@@ -115,10 +117,10 @@
                OpLoopMerge %28 %27 None
                OpBranchConditional %68 %24 %28
          %24 = OpLabel
-         %69 = OpRayQueryGetIntersectionTypeKHR %11 %38 %64
-         %70 = OpIEqual %61 %69 %64
+         %70 = OpRayQueryGetIntersectionTypeKHR %11 %38 %69
+         %71 = OpIEqual %61 %70 %69
                OpSelectionMerge %26 None
-               OpBranchConditional %70 %25 %26
+               OpBranchConditional %71 %25 %26
          %25 = OpLabel
                OpRayQueryConfirmIntersectionKHR %38
                OpBranch %26
@@ -127,54 +129,54 @@
          %27 = OpLabel
                OpBranch %23
          %28 = OpLabel
-         %72 = OpRayQueryGetIntersectionTypeKHR %11 %38 %71
-         %73 = OpINotEqual %61 %72 %71
+         %73 = OpRayQueryGetIntersectionTypeKHR %11 %38 %72
+         %74 = OpINotEqual %61 %73 %72
                OpSelectionMerge %31 None
-               OpBranchConditional %73 %29 %30
+               OpBranchConditional %74 %29 %30
          %29 = OpLabel
-         %74 = OpCompositeExtract %4 %57 1
-         %76 = OpFMul %4 %74 %75
-         %77 = OpFAdd %4 %76 %75
-         %79 = OpExtInst %4 %78 FClamp %77 %54 %48
-         %80 = OpCompositeConstruct %46 %79 %79 %79
-         %83 = OpExtInst %46 %78 FMix %49 %82 %80
-         %84 = OpFMul %46 %51 %83
-         %86 = OpFAdd %46 %85 %84
+         %75 = OpCompositeExtract %4 %57 1
+         %77 = OpFMul %4 %75 %76
+         %78 = OpFAdd %4 %77 %76
+         %80 = OpExtInst %4 %79 FClamp %78 %54 %48
+         %81 = OpCompositeConstruct %46 %80 %80 %80
+         %84 = OpExtInst %46 %79 FMix %49 %83 %81
+         %85 = OpFMul %46 %51 %84
+         %87 = OpFAdd %46 %86 %85
                OpBranch %33
          %30 = OpLabel
-         %87 = OpRayQueryGetIntersectionTKHR %4 %38 %71
-         %88 = OpRayQueryGetIntersectionPrimitiveIndexKHR %11 %38 %71
-         %90 = OpAccessChain %89 %15 %43 %88
-         %91 = OpLoad %11 %90
-         %93 = OpUMod %11 %91 %92
-         %94 = OpConvertUToF %4 %93
-         %96 = OpFMul %4 %94 %95
-         %98 = OpFMul %4 %96 %97
-        %100 = OpFSub %4 %99 %98
-        %102 = OpFMul %4 %96 %101
-        %104 = OpFSub %4 %103 %102
-        %106 = OpFMul %4 %96 %105
-        %107 = OpFAdd %4 %81 %106
-        %108 = OpCompositeConstruct %46 %100 %104 %107
-         %50 = OpFMul %46 %51 %108
-        %109 = OpCompositeConstruct %46 %87 %87 %87
-        %110 = OpFMul %46 %57 %109
-         %52 = OpFAdd %46 %53 %110
-        %115 = OpFAdd %46 %57 %114
-         %56 = OpExtInst %46 %78 Normalize %115
+         %88 = OpRayQueryGetIntersectionTKHR %4 %38 %72
+         %89 = OpRayQueryGetIntersectionPrimitiveIndexKHR %11 %38 %72
+         %91 = OpAccessChain %90 %15 %43 %89
+         %92 = OpLoad %11 %91
+         %94 = OpUMod %11 %92 %93
+         %95 = OpConvertUToF %4 %94
+         %97 = OpFMul %4 %95 %96
+         %99 = OpFMul %4 %97 %98
+        %101 = OpFSub %4 %100 %99
+        %103 = OpFMul %4 %97 %102
+        %105 = OpFSub %4 %104 %103
+        %107 = OpFMul %4 %97 %106
+        %108 = OpFAdd %4 %82 %107
+        %109 = OpCompositeConstruct %46 %101 %105 %108
+         %50 = OpFMul %46 %51 %109
+        %110 = OpCompositeConstruct %46 %88 %88 %88
+        %111 = OpFMul %46 %57 %110
+         %52 = OpFAdd %46 %53 %111
+        %116 = OpFAdd %46 %57 %115
+         %56 = OpExtInst %46 %79 Normalize %116
                OpBranch %31
          %31 = OpLabel
                OpBranch %32
          %32 = OpLabel
-         %58 = OpIAdd %42 %59 %116
+         %58 = OpIAdd %42 %59 %117
                OpBranch %21
          %33 = OpLabel
-        %117 = OpPhi %46 %85 %21 %86 %29
-        %118 = OpCompositeExtract %4 %117 0
-        %119 = OpCompositeExtract %4 %117 1
-        %120 = OpCompositeExtract %4 %117 2
-        %121 = OpCompositeConstruct %5 %118 %119 %120 %48
-        %122 = OpAccessChain %41 %10 %43 %40
-               OpStore %122 %121
+        %118 = OpPhi %46 %86 %21 %87 %29
+        %119 = OpCompositeExtract %4 %118 0
+        %120 = OpCompositeExtract %4 %118 1
+        %121 = OpCompositeExtract %4 %118 2
+        %122 = OpCompositeConstruct %5 %119 %120 %121 %48
+        %123 = OpAccessChain %41 %10 %43 %40
+               OpStore %123 %122
                OpReturn
                OpFunctionEnd

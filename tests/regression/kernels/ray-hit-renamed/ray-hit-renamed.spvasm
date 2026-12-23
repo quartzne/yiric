@@ -6,6 +6,7 @@
 ; Schema: 0
                OpCapability Shader
                OpCapability RayQueryKHR
+               OpCapability RayTraversalPrimitiveCullingKHR
                OpExtension "SPV_KHR_ray_query"
                OpMemoryModel Logical GLSL450
                OpEntryPoint GLCompute %13 "k" %3 %8 %12
@@ -42,7 +43,7 @@
          %28 = OpTypePointer Function %27
          %33 = OpConstant %4 0
          %34 = OpTypeVector %4 3
-         %37 = OpConstant %9 0
+         %37 = OpConstant %9 640
          %38 = OpConstant %9 255
          %39 = OpConstant %4 0.00100000004749745
          %40 = OpConstant %4 1

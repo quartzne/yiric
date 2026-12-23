@@ -2,10 +2,11 @@
 ; SPIR-V
 ; Version: 1.6
 ; Generator: Khronos; 0
-; Bound: 88
+; Bound: 90
 ; Schema: 0
                OpCapability Shader
                OpCapability RayQueryKHR
+               OpCapability RayTraversalPrimitiveCullingKHR
                OpExtension "SPV_KHR_ray_query"
                OpMemoryModel Logical GLSL450
                OpEntryPoint GLCompute %12 "k" %3 %8 %11
@@ -43,20 +44,22 @@
          %43 = OpTypePointer Function %42
          %48 = OpTypeFloat 32
          %49 = OpTypeVector %48 3
-         %52 = OpConstant %4 0
+         %52 = OpConstant %4 512
          %53 = OpConstant %4 255
          %54 = OpConstant %48 0
          %55 = OpConstant %48 1
-         %56 = OpConstant %4 1
-         %57 = OpConstant %4 4
+         %56 = OpConstant %4 513
+         %57 = OpConstant %4 644
          %58 = OpTypeBool
-         %65 = OpConstant %48 0.00100000004749745
-         %66 = OpConstantComposite %49 %54 %55 %54
-         %67 = OpConstant %48 100
-         %74 = OpTypePointer StorageBuffer %4
-         %75 = OpTypeInt 32 1
-         %76 = OpConstant %75 0
-         %80 = OpConstantFalse %58
+         %62 = OpConstant %4 1
+         %66 = OpConstant %48 0.00100000004749745
+         %67 = OpConstantComposite %49 %54 %55 %54
+         %68 = OpConstant %48 100
+         %70 = OpConstant %4 0
+         %76 = OpTypePointer StorageBuffer %4
+         %77 = OpTypeInt 32 1
+         %78 = OpConstant %77 0
+         %82 = OpConstantFalse %58
          %12 = OpFunction %40 None %41
          %13 = OpLabel
          %44 = OpVariable %43 Function
@@ -98,20 +101,20 @@
          %24 = OpLabel
                OpBranch %22
          %25 = OpLabel
-         %62 = OpRayQueryGetIntersectionTypeKHR %4 %44 %56
-         %63 = OpIEqual %58 %62 %56
-         %64 = OpRayQueryGetIntersectionInstanceIdKHR %4 %45 %56
-               OpRayQueryInitializeKHR %44 %51 %52 %53 %50 %65 %66 %67
+         %63 = OpRayQueryGetIntersectionTypeKHR %4 %44 %62
+         %64 = OpIEqual %58 %63 %62
+         %65 = OpRayQueryGetIntersectionInstanceIdKHR %4 %45 %62
+               OpRayQueryInitializeKHR %44 %51 %52 %53 %50 %66 %67 %68
                OpBranch %26
          %26 = OpLabel
-         %68 = OpRayQueryProceedKHR %58 %44
+         %69 = OpRayQueryProceedKHR %58 %44
                OpLoopMerge %31 %30 None
-               OpBranchConditional %68 %27 %31
+               OpBranchConditional %69 %27 %31
          %27 = OpLabel
-         %69 = OpRayQueryGetIntersectionTypeKHR %4 %44 %52
-         %70 = OpIEqual %58 %69 %52
+         %71 = OpRayQueryGetIntersectionTypeKHR %4 %44 %70
+         %72 = OpIEqual %58 %71 %70
                OpSelectionMerge %29 None
-               OpBranchConditional %70 %28 %29
+               OpBranchConditional %72 %28 %29
          %28 = OpLabel
                OpRayQueryConfirmIntersectionKHR %44
                OpBranch %29
@@ -120,40 +123,40 @@
          %30 = OpLabel
                OpBranch %26
          %31 = OpLabel
-         %71 = OpRayQueryGetIntersectionTypeKHR %4 %44 %56
-         %72 = OpIEqual %58 %71 %56
+         %73 = OpRayQueryGetIntersectionTypeKHR %4 %44 %62
+         %74 = OpIEqual %58 %73 %62
                OpSelectionMerge %33 None
-               OpBranchConditional %72 %32 %33
+               OpBranchConditional %74 %32 %33
          %32 = OpLabel
-         %73 = OpRayQueryGetIntersectionPrimitiveIndexKHR %4 %44 %56
-         %77 = OpAccessChain %74 %8 %76 %76
-               OpStore %77 %73
+         %75 = OpRayQueryGetIntersectionPrimitiveIndexKHR %4 %44 %62
+         %79 = OpAccessChain %76 %8 %78 %78
+               OpStore %79 %75
                OpBranch %33
          %33 = OpLabel
                OpSelectionMerge %35 None
-               OpBranchConditional %63 %34 %35
+               OpBranchConditional %64 %34 %35
          %34 = OpLabel
-         %78 = OpRayQueryGetIntersectionTypeKHR %4 %45 %56
-         %79 = OpIEqual %58 %78 %56
+         %80 = OpRayQueryGetIntersectionTypeKHR %4 %45 %62
+         %81 = OpIEqual %58 %80 %62
                OpBranch %35
          %35 = OpLabel
-         %81 = OpPhi %58 %80 %33 %79 %34
+         %83 = OpPhi %58 %82 %33 %81 %34
                OpSelectionMerge %37 None
-               OpBranchConditional %81 %36 %37
+               OpBranchConditional %83 %36 %37
          %36 = OpLabel
-         %82 = OpCompositeExtract %4 %47 0
-         %83 = OpAccessChain %74 %8 %76 %82
-               OpStore %83 %64
+         %84 = OpCompositeExtract %4 %47 0
+         %85 = OpAccessChain %76 %8 %78 %84
+               OpStore %85 %65
                OpBranch %37
          %37 = OpLabel
-         %84 = OpRayQueryGetIntersectionTypeKHR %4 %46 %56
-         %85 = OpIEqual %58 %84 %56
+         %86 = OpRayQueryGetIntersectionTypeKHR %4 %46 %62
+         %87 = OpIEqual %58 %86 %62
                OpSelectionMerge %39 None
-               OpBranchConditional %85 %38 %39
+               OpBranchConditional %87 %38 %39
          %38 = OpLabel
-         %86 = OpCompositeExtract %4 %47 1
-         %87 = OpAccessChain %74 %8 %76 %86
-               OpStore %87 %56
+         %88 = OpCompositeExtract %4 %47 1
+         %89 = OpAccessChain %76 %8 %78 %88
+               OpStore %89 %62
                OpBranch %39
          %39 = OpLabel
                OpReturn

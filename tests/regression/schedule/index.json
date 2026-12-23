@@ -6,7 +6,7 @@
     "sort_buckets": 1,
     "header_stride": 16,
     "tir_contains": [
-      "fn path_trace_sort_count\\(\\)[^}]*rem u32 %[0-9]+, u32 1\n",
+      "rem u32 %[0-9]+, u32 1\n[^}]*, i32 2, %[0-9]+\n[^}]*}\n*fn path_trace_prepare_dispatch",
       "fn path_trace_sort_scatter\\(\\)[^}]*rem u32 %[0-9]+, u32 1\n",
       "bucket_count: \\[u32[;] 1\\], bucket_offset: \\[u32[;] 1\\]"
     ]
@@ -18,7 +18,7 @@
     "sort_buckets": 8,
     "header_stride": 72,
     "tir_contains": [
-      "fn path_trace_sort_count\\(\\)[^}]*rem u32 %[0-9]+, u32 8\n",
+      "rem u32 %[0-9]+, u32 8\n[^}]*, i32 2, %[0-9]+\n[^}]*}\n*fn path_trace_prepare_dispatch",
       "fn path_trace_sort_scatter\\(\\)[^}]*rem u32 %[0-9]+, u32 8\n",
       "bucket_count: \\[u32[;] 8\\], bucket_offset: \\[u32[;] 8\\]"
     ]
@@ -30,7 +30,7 @@
     "sort_buckets": 64,
     "header_stride": 520,
     "tir_contains": [
-      "fn path_trace_sort_count\\(\\)[^}]*rem u32 %[0-9]+, u32 64\n",
+      "rem u32 %[0-9]+, u32 64\n[^}]*, i32 2, %[0-9]+\n[^}]*}\n*fn path_trace_prepare_dispatch",
       "fn path_trace_sort_scatter\\(\\)[^}]*rem u32 %[0-9]+, u32 64\n",
       "bucket_count: \\[u32[;] 64\\], bucket_offset: \\[u32[;] 64\\]"
     ]
@@ -42,7 +42,7 @@
     "sort_buckets": 256,
     "header_stride": 2056,
     "tir_contains": [
-      "fn path_trace_sort_count\\(\\)[^}]*rem u32 %[0-9]+, u32 256\n",
+      "rem u32 %[0-9]+, u32 256\n[^}]*, i32 2, %[0-9]+\n[^}]*}\n*fn path_trace_prepare_dispatch",
       "fn path_trace_sort_scatter\\(\\)[^}]*rem u32 %[0-9]+, u32 256\n",
       "bucket_count: \\[u32[;] 256\\], bucket_offset: \\[u32[;] 256\\]"
     ]
@@ -63,7 +63,7 @@
     "sort_buckets": 1024,
     "header_stride": 8200,
     "tir_contains": [
-      "fn path_trace_sort_count\\(\\)[^}]*rem u32 %[0-9]+, u32 1024\n",
+      "rem u32 %[0-9]+, u32 1024\n[^}]*, i32 2, %[0-9]+\n[^}]*}\n*fn path_trace_prepare_dispatch",
       "fn path_trace_sort_scatter\\(\\)[^}]*rem u32 %[0-9]+, u32 1024\n",
       "bucket_count: \\[u32[;] 1024\\], bucket_offset: \\[u32[;] 1024\\]"
     ]
@@ -265,7 +265,7 @@
       "bounce_zero\\.yiri:15:26: warning: the bounce loop of `path_trace` never runs: its condition is false from the start; the manifest's `bounces` is 1, the least it can be"
     ],
     "tir_contains": [
-      "construct YiriRayState_path_trace %[0-9]+, u32 0, "
+      "construct YiriRayAlive_path_trace u32 0\n"
     ]
   },
   {
@@ -277,7 +277,7 @@
       "bounce_empty_range\\.yiri:15:26: warning: the bounce loop of `path_trace` never runs"
     ],
     "tir_contains": [
-      "construct YiriRayState_path_trace %[0-9]+, u32 0, "
+      "construct YiriRayAlive_path_trace u32 0\n"
     ]
   },
   {
@@ -289,7 +289,7 @@
       "bounce_never_while\\.yiri:16:11: warning: the bounce loop of `path_trace` never runs"
     ],
     "tir_contains": [
-      "construct YiriRayState_path_trace %[0-9]+, u32 0, "
+      "construct YiriRayAlive_path_trace u32 0\n"
     ]
   },
   {
@@ -301,7 +301,7 @@
       "bounce_never_material\\.yiri:16:26: warning: the bounce loop of `path_trace` never runs"
     ],
     "tir_contains": [
-      "construct YiriRayState_path_trace %[0-9]+, u32 0, "
+      "construct YiriRayAlive_path_trace u32 0\n"
     ]
   },
   {
@@ -313,7 +313,7 @@
       "warning:"
     ],
     "tir_contains": [
-      "construct YiriRayState_path_trace %[0-9]+, u32 1, "
+      "construct YiriRayAlive_path_trace u32 1\n"
     ]
   },
   {
@@ -698,13 +698,13 @@
     "source": "generated_struct_names.yiri",
     "code": 1,
     "contains": [
-      "generated_struct_names\\.yiri:1:8: error: struct `YiriRayState_path_trace` has the name of a struct that `@wavefront` generates for kernel `path_trace`: rename the struct",
       "generated_struct_names\\.yiri:2:8: error: struct `YiriQueueHeader` has the name of a struct that `@wavefront` generates for kernel `path_trace`: rename the struct",
       "generated_struct_names\\.yiri:3:8: error: struct `YiriWorkItem_path_trace` has the name of a struct that `@wavefront` generates for kernel `path_trace`: rename the struct",
-      "yiric: 3 error"
+      "yiric: 2 error"
     ],
     "excludes": [
-      "internal compiler error"
+      "internal compiler error",
+      "YiriRayState"
     ]
   },
   {
@@ -713,6 +713,8 @@
     "code": 1,
     "args": [
       "--wave-queue",
+      "parity",
+      "--wave-state",
       "parity"
     ],
     "contains": [
@@ -746,6 +748,240 @@
     "excludes": [
       "error",
       "warning"
+    ]
+  },
+  {
+    "name": "state_names",
+    "source": "state_names.yiri",
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "tir_contains": [
+      "struct YiriRayState1_path_trace_ {",
+      "struct YiriRayAlive_path_trace_ { yiri_alive: u32 }",
+      "struct YiriRayState_path_trace {[^}]* dir_x: f32",
+      " dir_x_1: f32, dir_y: f32, dir_z: f32"
+    ],
+    "manifest_contains": [
+      "\"name\": \"yiri_path_trace_alive\", \"kind\": \"buffer\", \"stride\": 16, \"generated\": false",
+      "\"name\": \"yiri_path_trace_state1\", \"kind\": \"buffer\", \"stride\": 16, \"generated\": false",
+      "\"name\": \"yiri_path_trace_alive_\", \"kind\": \"buffer\", \"generated\": true",
+      "\"name\": \"yiri_path_trace_state1_\", \"kind\": \"buffer\", \"generated\": true"
+    ]
+  },
+  {
+    "name": "state_late",
+    "source": "state_late.yiri",
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "tir_contains": [
+      "struct YiriRayState2_path_trace { first_x: f32, first_y: f32, first_z: f32 }",
+      "struct YiriRayState1_path_trace { kept: f32 }",
+      "struct YiriRayState3_path_trace { rare: f32 }",
+      "store %first\\.[0-9]+, %[0-9]+[^:]*@yiri_path_trace_state2, ",
+      "@yiri_path_trace_state3, [^:]*store %rare\\.[0-9]+, [^:]*@yiri_path_trace_state3, "
+    ],
+    "tir_absent": [
+      "fn path_trace_shade\\(\\)[^}]*@yiri_path_trace_state2, [^}]*@yiri_path_trace_state2, ",
+      "fn path_trace_(generate|shade)\\(\\)[^}]*@yiri_path_trace_state1, ",
+      "store %turns\\.[0-9]+, %[0-9]+  [^:]*YiriRayState"
+    ]
+  },
+  {
+    "name": "state_reset",
+    "source": "state_reset.yiri",
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "tir_contains": [
+      "fn path_trace_shade\\(\\)[^}]*store %glow\\.[0-9]+, %[0-9]+\n[^}]*store %glow\\.[0-9]+, f32 0.5",
+      "store %dim\\.[0-9]+, f32 0.125[^:]*@yiri_path_trace_state1, "
+    ],
+    "tir_absent": [
+      "store %glow\\.[0-9]+, f32 0.5[^}]*store %glow\\.[0-9]+, "
+    ]
+  },
+  {
+    "name": "state_types",
+    "source": "state_types.yiri",
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "tir_contains": [
+      "struct YiriRayState[0-9]*_sorted {[^}]*view_0: f32,[^}]* view_15: f32",
+      "struct YiriRayState[0-9]*_sorted {[^}]*table: \\[f32[;] 4\\]",
+      "struct YiriRayState[0-9]*_sorted {[^}]*tint_hue_x: f32, tint_hue_y: f32",
+      "struct YiriRayState[0-9]*_fused { table: \\[f32x2[;] 2\\]"
+    ],
+    "manifest_contains": [
+      "\"name\": \"yiri_sorted_alive\", \"kind\": \"buffer\", \"generated\": true, \"stride\": 4, \"domain\": \"rays\"",
+      "\"name\": \"yiri_fused_alive\", \"kind\": \"buffer\", \"generated\": true, \"stride\": 4, \"domain\": \"rays\""
+    ]
+  },
+  {
+    "name": "state_groups",
+    "source": "state_groups.yiri",
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "manifest_contains": [
+      "\"name\": \"yiri_path_trace_state6\", \"kind\": \"buffer\", \"generated\": true",
+      "\"name\": \"yiri_path_trace_alive\", \"kind\": \"buffer\", \"generated\": true"
+    ],
+    "manifest_excludes": [
+      "yiri_path_trace_state7"
+    ]
+  },
+  {
+    "name": "sort_rounds",
+    "source": "buckets_8.yiri",
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "tir_contains": [
+      "fn path_trace_sort_count\\(\\) -> void kernel\\(64, 1, 1\\) {\n\\^0:\n    ret\n}\n",
+      "fn path_trace_sort_offsets\\(\\) -> void kernel\\(1, 1, 1\\) {\n\\^0:\n    ret\n}\n"
+    ],
+    "manifest_contains": [
+      "\"entry\": \"path_trace_queue_reset\", \"dispatch\": \"single\", \"per_bounce\": true, \"rounds\": 1 }",
+      "\"entry\": \"path_trace_generate\", \"dispatch\": \"rays\", \"per_bounce\": true }",
+      "\"entry\": \"path_trace_prepare_dispatch\", \"dispatch\": \"single\", \"per_bounce\": true }",
+      "\"entry\": \"path_trace_sort_count\", \"dispatch\": \"queue\", \"per_bounce\": true, \"rounds\": 0 }",
+      "\"entry\": \"path_trace_sort_offsets\", \"dispatch\": \"single\", \"per_bounce\": true, \"rounds\": 0 }",
+      "\"entry\": \"path_trace_sort_scatter\", \"dispatch\": \"queue\", \"per_bounce\": true }",
+      "\"entry\": \"path_trace_shade\", \"dispatch\": \"queue\", \"per_bounce\": true }"
+    ]
+  },
+  {
+    "name": "sort_rounds_parity",
+    "source": "buckets_8.yiri",
+    "code": 0,
+    "args": [
+      "--wave-queue",
+      "parity"
+    ],
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "tir_contains": [
+      "fn path_trace_sort_count\\(\\)[^}]*rem u32 %[0-9]+, u32 8\n"
+    ],
+    "manifest_contains": [
+      "\"entry\": \"path_trace_queue_reset\", \"dispatch\": \"single\", \"per_bounce\": true }",
+      "\"entry\": \"path_trace_sort_count\", \"dispatch\": \"queue\", \"per_bounce\": true }"
+    ],
+    "manifest_excludes": [
+      "rounds"
+    ]
+  },
+  {
+    "name": "sort_runs",
+    "source": "sort_runs.yiri",
+    "code": 0,
+    "sort_buckets": 16,
+    "header_stride": 136,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "tir_contains": [
+      "struct YiriQueueRuns_path_trace_ { slot: \\[u32[;] 512\\] }",
+      "fn path_trace_queue_reset\\(\\) -> void kernel\\(32, 1, 1\\)",
+      "fn path_trace_sort_offsets\\(\\) -> void kernel\\(32, 1, 1\\)[^}]*select u32 %[0-9]+, u32 16384, %[0-9]+\n    %[0-9]+ = mul u32 %",
+      "fn path_trace_sort_count\\(\\) -> void kernel\\(64, 1, 1\\)[^}]*select u32 %[0-9]+, u32 16384, %[0-9]+\n    %[0-9]+ = div u32 %",
+      "fn path_trace_sort_scatter\\(\\) -> void kernel\\(64, 1, 1\\)[^}]*select u32 %[0-9]+, u32 16384, %[0-9]+\n    %[0-9]+ = div u32 %"
+    ],
+    "tir_absent": [
+      "i32 2, %[0-9]+\n",
+      "i32 3, %[0-9]+\n"
+    ],
+    "manifest_contains": [
+      "\"name\": \"yiri_path_trace_runs\", \"kind\": \"buffer\", \"generated\": true, \"stride\": 2048, \"domain\": \"single\""
+    ],
+    "manifest_excludes": [
+      "rounds"
+    ]
+  },
+  {
+    "name": "first_round",
+    "source": "first_round.yiri",
+    "code": 0,
+    "bounces": 4,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "tir_contains": [
+      "fn path_trace_init\\(\\)[^}]*store %[0-9]+, u32 3\n    ret\n}",
+      "fn path_trace_generate\\(\\)[^}]*eq bool %[0-9]+, u32 3\n",
+      "construct YiriRayAlive_path_trace u32 1\n"
+    ],
+    "tir_absent": [
+      "fn path_trace_init\\(\\)[^}]*@origins"
+    ]
+  },
+  {
+    "name": "first_round_acts",
+    "source": "first_round_acts.yiri",
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "tir_contains": [
+      "construct YiriRayAlive_writes u32 1\n",
+      "construct YiriRayAlive_shoots u32 1\n"
+    ],
+    "tir_absent": [
+      "u32 3\n"
+    ]
+  },
+  {
+    "name": "first_round_order",
+    "source": "first_round_order.yiri",
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "tir_contains": [
+      "construct YiriRayAlive_blur u32 1\n",
+      "construct YiriRayAlive_haze u32 1\n",
+      "fn apart_init\\(\\)[^}]*store %[0-9]+, u32 3\n    ret\n}"
+    ],
+    "tir_absent": [
+      "fn (blur|haze)_init\\(\\)[^}]*store %[0-9]+, u32 3\n"
+    ]
+  },
+  {
+    "name": "state_again",
+    "source": "state_again.yiri",
+    "code": 0,
+    "excludes": [
+      "error",
+      "warning"
+    ],
+    "tir_contains": [
+      "struct YiriRayState[0-9]*_path_trace {[^}]*keep: f32",
+      "struct YiriRayState[0-9]*_path_trace {[^}]*warm: f32",
+      "fn path_trace_resolve\\(\\)[^}]*@look[^}]*buf_len u32 @origins[^}]*img_size "
+    ],
+    "tir_absent": [
+      "struct YiriRayState[0-9]*_path_trace {[^}]*(px|py|width|gain|bias|tag|count|depth): "
     ]
   }
 ]

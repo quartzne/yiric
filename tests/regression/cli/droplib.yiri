@@ -1,0 +1,7 @@
+fn drop_lib_gone(x: float) -> float { return x * drop_lib_missing; }
+
+fn drop_lib_kept(x: float) -> float {
+    let m: float3x3;
+    let n = -m;
+    return x;
+}

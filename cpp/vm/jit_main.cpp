@@ -88,18 +88,13 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  std::vector<std::string> texts;
   std::vector<yiri::File> files;
-  std::vector<yiri::Diagnostics> diags;
-  for (auto& [name, text] : imports) {
-    texts.push_back(text);
-    (void)name;
-    auto p = yiri::parse_source(text);
-    if (p.diags.has_errors()) {
-      std::cerr << yiri::render_diags(name, text, p.diags);
+  for (auto& m : imports) {
+    if (m.parsed.diags.has_errors()) {
+      std::cerr << yiri::render_diags(m.name, m.text, m.parsed.diags);
       return 1;
     }
-    files.push_back(std::move(p.file));
+    files.push_back(std::move(m.parsed.file));
   }
   files.push_back(std::move(parsed.file));
 

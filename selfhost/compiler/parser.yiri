@@ -218,6 +218,26 @@ struct Unit {
     host: bool,
     import_at: vec<int>,
     module_at: int,
+    ix: vec<map<int>>,
+    ixn: int,
+}
+
+fn find_item(inout u: Unit, kind: int, name: string) -> int {
+    if u.ix.len() == 0 || u.ixn != u.items.len() { unit_index(u); }
+    if !u.ix[kind].has(name) { return 0 - 1; }
+    return u.ix[kind].get(name);
+}
+
+fn unit_index(inout u: Unit) {
+    let none: map<int> = map_new();
+    u.ix.clear();
+    vec_grow(u.ix, IT_ENUM + 1, none);
+    let i: int = u.items.len() - 1;
+    while i >= 0 {
+        u.ix[u.items[i].kind].set(u.items[i].name, i);
+        i = i - 1;
+    }
+    u.ixn = u.items.len();
 }
 
 const NEST_MAX = 500;
@@ -386,7 +406,7 @@ fn ty0(name: string) -> TypeN {
 fn ty1(name: string, a: TypeN) -> TypeN {
     let args: vec<TypeN> = vec_new();
     args.push(a);
-    return TypeN(name, args, 0);
+    return TypeN(name, val_take(args), 0);
 }
 
 fn empty_ty() -> TypeN {
@@ -424,8 +444,8 @@ fn parse_type(inout p: Parse) -> TypeN {
             expect(p, TK_GT, "`>`");
         }
     }
-    if ck(p, TK_LBRACKET) { return parse_array_type(p, TypeN(name, args, start)); }
-    return TypeN(name, args, start);
+    if ck(p, TK_LBRACKET) { return parse_array_type(p, TypeN(name, val_take(args), start)); }
+    return TypeN(name, val_take(args), start);
 }
 
 fn lit_from_tok(t: Tok) -> Expr {
@@ -568,7 +588,7 @@ fn parse_unary_op(inout p: Parse, uop: int, start: int) -> Expr {
 
 fn parse_postfix(inout e: Expr, kind: int, name: string) -> Expr {
     let o: Expr = Expr(kind, name, 0, 0, vec_new(), 0, 0, 0.0, false, "", "", e.start, 0, 0 - 1);
-    o.kids.push(e);
+    o.kids.push(val_take(e));
     return o;
 }
 
@@ -642,7 +662,7 @@ fn parse_binary(inout p: Parse, minp: int) -> Expr {
     let ops: vec<int> = vec_new();
     let h: int = p.eh;
     let d: int = p.ed;
-    xs.push(first);
+    xs.push(val_take(first));
     while op != 0 && bop_prec(op) >= minp {
         let at: int = cur(p).start;
         adv(p);
@@ -657,27 +677,16 @@ fn parse_binary(inout p: Parse, minp: int) -> Expr {
     p.eh = h;
     p.ed = d - 1;
     parse_wrap(p, 0, 0);
-    let e: Expr = empty_expr();
-    parse_chain(e, xs, ops, ops.len());
-    return e;
-}
-
-fn parse_chain(inout e: Expr, inout xs: vec<Expr>, inout ops: vec<int>, k: int) {
-    if k == 0 {
-        e = xs[0];
-        return;
+    let e: Expr = val_take(xs[0]);
+    let k: int = 0;
+    while k < ops.len() {
+        e = parse_postfix(e, EX_BIN, "");
+        e.bop = ops[k];
+        e.kids.push(val_take(xs[k + 1]));
+        e.end = e.kids[1].end;
+        k = k + 1;
     }
-    parse_chain_node(e, xs, ops, k);
-    parse_chain(e.kids[0], xs, ops, k - 1);
-}
-
-fn parse_chain_node(inout e: Expr, inout xs: vec<Expr>, inout ops: vec<int>, k: int) {
-    e.kind = EX_BIN;
-    e.bop = ops[k - 1];
-    e.start = xs[0].start;
-    e.end = xs[k].end;
-    e.kids.push(empty_expr());
-    e.kids.push(xs[k]);
+    return e;
 }
 
 fn parse_expr(inout p: Parse) -> Expr {
@@ -844,8 +853,7 @@ fn parse_stmt(inout p: Parse) -> Stmt {
         s.kind = ST_FOR;
         s.start = sstart;
         if ckw(p, KW_LET) {
-            let ls = parse_let(p);
-            s.init.push(ls);
+            s.init.push(parse_let(p));
         } else {
             parse_error(p, "a `for` declares its variable: write `for (let i = 0; i < n; i++)`, or use `while`");
             if !ck(p, TK_SEMI) {
@@ -867,28 +875,24 @@ fn parse_stmt(inout p: Parse) -> Stmt {
         st.start = cur(p).start;
         let pre = eat_incdec(p);
         if pre != 0 {
-            let ptgt = parse_expr(p);
-            st.e = ptgt;
-            st.e2 = one_expr(ptgt.start, ptgt.end);
+            st.e = parse_expr(p);
+            st.e2 = one_expr(st.e.start, st.e.end);
             st.aop = pre;
         } else {
-            let tgt = parse_expr(p);
+            st.e = parse_expr(p);
             let post = eat_incdec(p);
             if post != 0 {
-                st.e = tgt;
-                st.e2 = one_expr(tgt.start, tgt.end);
+                st.e2 = one_expr(st.e.start, st.e.end);
                 st.aop = post;
             } else {
-                let op = eat_aop(p);
-                if op == 0 {
+                st.aop = eat_aop(p);
+                if st.aop == 0 {
                     parse_error(p, "expected `=`, `+=`, `-=`, another assignment, `++` or `--` in the step of a `for`, as in `i += 1`");
                 }
-                st.e = tgt;
-                st.aop = op;
-                if op != 0 || !ck(p, TK_RPAREN) { st.e2 = parse_expr(p); }
+                if st.aop != 0 || !ck(p, TK_RPAREN) { st.e2 = parse_expr(p); }
             }
         }
-        s.step.push(st);
+        s.step.push(val_take(st));
         expect(p, TK_RPAREN, "`)`");
         s.body = parse_block(p);
         return s;
@@ -927,8 +931,8 @@ fn parse_stmt(inout p: Parse) -> Stmt {
         let ps = empty_stmt();
         ps.kind = ST_ASSIGN;
         ps.start = sstart;
-        ps.e = ptgt;
         ps.e2 = one_expr(ptgt.start, ptgt.end);
+        ps.e = val_take(ptgt);
         ps.aop = pre;
         return ps;
     }
@@ -939,8 +943,8 @@ fn parse_stmt(inout p: Parse) -> Stmt {
         let qs = empty_stmt();
         qs.kind = ST_ASSIGN;
         qs.start = sstart;
-        qs.e = e;
         qs.e2 = one_expr(e.start, e.end);
+        qs.e = val_take(e);
         qs.aop = post;
         return qs;
     }
@@ -951,8 +955,8 @@ fn parse_stmt(inout p: Parse) -> Stmt {
         let s = empty_stmt();
         s.kind = ST_ASSIGN;
         s.start = sstart;
-        s.e = e;
-        s.e2 = v;
+        s.e = val_take(e);
+        s.e2 = val_take(v);
         s.aop = op;
         return s;
     }
@@ -960,7 +964,7 @@ fn parse_stmt(inout p: Parse) -> Stmt {
     let s = empty_stmt();
     s.kind = ST_EXPR;
     s.start = sstart;
-    s.e = e;
+    s.e = val_take(e);
     return s;
 }
 
@@ -1004,11 +1008,11 @@ fn parse_stmt_v11(inout p: Parse) -> Stmt {
                     le.kind = ST_EXPR;
                     le.start = lstart;
                     le.e = parse_expr(p);
-                    sec.init.push(le);
+                    sec.init.push(val_take(le));
                 }
                 expect(p, TK_COLON, "`:` after a `case` label");
             }
-            s.body.push(sec);
+            s.body.push(val_take(sec));
             let last: int = s.body.len() - 1;
             while !ck(p, TK_RBRACE) && !ck(p, TK_EOF) && !ckw(p, KW_CASE) && !ckw(p, KW_DEFAULT) {
                 s.body[last].body.push(parse_stmt(p));
@@ -1221,7 +1225,7 @@ fn parse_anns(inout p: Parse, place: int) -> vec<Ann> {
                 }
                 let e = parse_ann_arg(p);
                 e.key = key;
-                args.push(e);
+                args.push(val_take(e));
                 if !eat(p, TK_COMMA) {
                     break;
                 }
@@ -1231,7 +1235,7 @@ fn parse_anns(inout p: Parse, place: int) -> vec<Ann> {
         if name == "numthreads" && p.errs == errs0 {
             check_numthreads(p, at_off, args);
         }
-        out.push(Ann(name, args, at_off));
+        out.push(Ann(name, val_take(args), at_off));
     }
     return out;
 }
@@ -1243,8 +1247,8 @@ fn parse_unit_ex(path: string, src: string, inout errs: int, inout warns: int) -
 fn parse_unit_via(path: string, src: string, chain: string, inout errs: int, inout warns: int) -> Unit {
     let lerrs = 0;
     let toks: vec<Tok> = lex_via(src, path, chain, lerrs, warns);
-    let p: Parse = Parse(src, 0, toks, path, lerrs, chain, vec_new(), "", false, 0, 0, 0, 0, false, diag_pos());
-    let u: Unit = Unit("", vec_new(), vec_new(), false, vec_new(), 0);
+    let p: Parse = Parse(src, 0, val_take(toks), path, lerrs, chain, vec_new(), "", false, 0, 0, 0, 0, false, diag_pos());
+    let u: Unit = Unit("", vec_new(), vec_new(), false, vec_new(), 0, vec_new(), 0);
     while !ck(p, TK_EOF) {
         parse_flush_notes(p, u);
         if ckw(p, KW_MODULE) {
@@ -1274,7 +1278,7 @@ fn parse_unit_via(path: string, src: string, chain: string, inout errs: int, ino
             }
             expect(p, TK_RBRACE, "`}`");
             parse_decl_notes(p, anns, "enum `" + it.name + "`", "");
-            u.items.push(it);
+            u.items.push(val_take(it));
             continue;
         }
         if ckw(p, KW_RESOURCE) {
@@ -1285,8 +1289,7 @@ fn parse_unit_via(path: string, src: string, chain: string, inout errs: int, ino
             expect(p, TK_COLON, "`:`");
             let ty = parse_type(p);
             expect(p, TK_SEMI, "`;`");
-            let it: Item = Item(IT_RES, name, ty, vec_new(), vec_new(), Func("", vec_new(), vec_new(), empty_ty(), false, vec_new()), empty_expr(), false, at, vec_new());
-            u.items.push(it);
+            u.items.push(Item(IT_RES, name, val_take(ty), vec_new(), vec_new(), Func("", vec_new(), vec_new(), empty_ty(), false, vec_new()), empty_expr(), false, at, vec_new()));
             continue;
         }
         if ckw(p, KW_CONST) {
@@ -1299,8 +1302,7 @@ fn parse_unit_via(path: string, src: string, chain: string, inout errs: int, ino
                 ty = parse_type(p);
             }
             expect(p, TK_ASSIGN, "`=`");
-            let it: Item = Item(IT_CONST, name, ty, vec_new(), vec_new(), Func("", vec_new(), vec_new(), empty_ty(), false, vec_new()), empty_expr(), true, at, vec_new());
-            u.items.push(it);
+            u.items.push(Item(IT_CONST, name, val_take(ty), vec_new(), vec_new(), Func("", vec_new(), vec_new(), empty_ty(), false, vec_new()), empty_expr(), true, at, vec_new()));
             u.items[u.items.len() - 1].cst = parse_expr(p);
             expect(p, TK_SEMI, "`;`");
             continue;
@@ -1325,14 +1327,13 @@ fn parse_unit_via(path: string, src: string, chain: string, inout errs: int, ino
                 let fnm = expect_ident(p);
                 expect(p, TK_COLON, "`:`");
                 let ty = parse_type(p);
-                fields.push(Field(fnm, ty, fat));
+                fields.push(Field(fnm, val_take(ty), fat));
                 if !eat(p, TK_COMMA) {
                     break;
                 }
             }
             expect(p, TK_RBRACE, "`}`");
-            let it: Item = Item(IT_STRUCT, name, empty_ty(), fields, vec_new(), Func("", vec_new(), vec_new(), empty_ty(), false, vec_new()), empty_expr(), false, at, vec_new());
-            u.items.push(it);
+            u.items.push(Item(IT_STRUCT, name, empty_ty(), val_take(fields), vec_new(), Func("", vec_new(), vec_new(), empty_ty(), false, vec_new()), empty_expr(), false, at, vec_new()));
             continue;
         }
         if ckw(p, KW_FN) {
@@ -1353,10 +1354,10 @@ fn parse_unit_via(path: string, src: string, chain: string, inout errs: int, ino
                 let io = eatkw(p, KW_INOUT);
                 let pat: int = cur(p).start;
                 let pn = expect_ident(p);
-                panns.push(pa);
+                panns.push(val_take(pa));
                 expect(p, TK_COLON, "`:`");
                 let ty = parse_type(p);
-                params.push(Param(pn, ty, ann, io, pat, ann_at));
+                params.push(Param(pn, val_take(ty), ann, io, pat, ann_at));
                 if !eat(p, TK_COMMA) {
                     break;
                 }
@@ -1382,8 +1383,7 @@ fn parse_unit_via(path: string, src: string, chain: string, inout errs: int, ino
             }
             p.fname = name;
             p.fwave = parse_has_ann(anns, "wavefront");
-            let it: Item = Item(IT_FN, name, empty_ty(), vec_new(), vec_new(), Func(name, anns, params, ret, has_ret, vec_new()), empty_expr(), false, at, vec_new());
-            u.items.push(it);
+            u.items.push(Item(IT_FN, name, empty_ty(), vec_new(), vec_new(), Func(name, val_take(anns), val_take(params), val_take(ret), has_ret, vec_new()), empty_expr(), false, at, vec_new()));
             u.items[u.items.len() - 1].func.body = parse_block(p);
             continue;
         }

@@ -1,0 +1,44 @@
+struct ray { from: float3, near: float, toward: float3, far: float }
+
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+resource material_ids: buffer<uint>;
+
+const MAX_BOUNCE = 3;
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits", sort: "material")
+fn path_trace(@dispatch_id id: uint3) {
+    let i = int(id.x);
+    let beam = ray_make(origins[i].xyz, 0.001, float3(0.0, 1.0, 0.0), 1000.0);
+    let sum = float3(0.0, 0.0, 0.0);
+    for (let bounce = 0; bounce < MAX_BOUNCE; bounce += 1) {
+        let q = ray_query();
+        q.trace(scene, flags: 0u, mask: 0xFFu, beam);
+        while q.proceed() { if q.candidate_is_nonopaque_triangle() { q.commit_candidate(); } }
+        if q.committed() {
+            let h = q.committed_hit();
+            @sort_key let mat = material_ids[h.primitive];
+            let c = origins[i];
+            let near = c.xyz;
+            for (let d = -2; d <= 2; d += 1) {
+                let j = i + d * 3;
+                if j < 0 || j >= 256 { continue; }
+                let t = origins[j];
+                if abs(t.x - c.x) > 0.25 { continue; }
+                near += t.xyz * (1.0 - abs(t.z - c.z));
+            }
+            let s = ray_query();
+            s.trace(scene, flags: 0u, mask: 0xFFu, ray_make(beam.from, 0.001, float3(0.6, 0.8, 0.0), 50.0));
+            while s.proceed() { if s.candidate_is_nonopaque_triangle() { s.commit_candidate(); } }
+            if !s.committed() { sum += near * float(mat % 4u); }
+            beam.from += beam.toward * h.t + near * 0.01;
+        } else {
+            sum += beam.toward;
+            break;
+        }
+    }
+    radiance[i] = float4(sum.x, sum.y, sum.z, 1.0);
+}

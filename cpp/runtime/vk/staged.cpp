@@ -93,6 +93,7 @@ StagedKernel& StagedKernel::operator=(StagedKernel&& o) noexcept {
   generated_names_ = std::move(o.generated_names_);
   indirect_ = o.indirect_;
   order_ = std::move(o.order_);
+  spans_ = std::move(o.spans_);
   push_bytes_ = o.push_bytes_;
   push_name_ = std::move(o.push_name_);
   sets_ = o.sets_;
@@ -127,6 +128,7 @@ void StagedKernel::destroy() {
   sets_ = 1;
   indirect_.reset();
   order_.clear();
+  spans_.clear();
   push_bytes_ = 0;
   push_name_.clear();
   device_ = VK_NULL_HANDLE;
@@ -164,6 +166,7 @@ Result<StagedKernel> StagedKernel::build(const Gpu& gpu, const std::string& mani
     req.height = host.extent->second;
   }
   req.bounces = kernel.bounces.value_or(1);
+  req.part_rays = host.part_rays;
   HostPlan plan;
   std::string plan_err;
   if (!plan_kernel(kernel, req, plan, plan_err)) {
@@ -325,6 +328,13 @@ Result<StagedKernel> StagedKernel::build(const Gpu& gpu, const std::string& mani
     out.set_slots_.push_back(std::move(ss));
   }
 
+  bool in_parts = false;
+  for (const auto& d : plan.sequence) {
+    out.order_.push_back(d.entry);
+    out.spans_.emplace_back(d.base_x, d.groups_x);
+    in_parts = in_parts || d.base_x != 0;
+  }
+
   for (const auto& s : kernel.stages) {
     const auto spv_path =
         (std::filesystem::path(spirv_dir) / (spirv_prefix + "." + s.entry + ".spv")).string();
@@ -333,7 +343,8 @@ Result<StagedKernel> StagedKernel::build(const Gpu& gpu, const std::string& mani
     const auto access = detail::formatless_access(spirv.value);
     out.reads_formatless_ = out.reads_formatless_ || access.read;
     out.writes_formatless_ = out.writes_formatless_ || access.write;
-    auto pipeline = Pipeline::create(gpu, spirv.value, s.entry, bindings, out.push_bytes_);
+    auto pipeline = Pipeline::create(gpu, spirv.value, s.entry, bindings, out.push_bytes_,
+                                     in_parts && s.dispatch == DispatchDomain::Rays);
     if (!pipeline.ok()) {
       return Result<StagedKernel>::err(
           "kernel `" + kernel.name + "`" + (s.entry == kernel.name ? "" : ", stage `" + s.entry + "`") + ": " +
@@ -381,7 +392,6 @@ Result<StagedKernel> StagedKernel::build(const Gpu& gpu, const std::string& mani
     return Result<StagedKernel>::err(who + bad);
   }
 
-  out.order_ = kernel.frame_order(out.bounces);
   return Result<StagedKernel>::ok(std::move(out));
 }
 
@@ -441,7 +451,8 @@ Result<std::vector<Step>> StagedKernel::frame_steps() const {
   for (const auto& s : stages) by_entry[s.entry] = &s;
   std::vector<Step> steps;
   steps.reserve(order_.size());
-  for (const auto& name : order_) {
+  for (size_t i = 0; i < order_.size(); ++i) {
+    const auto& name = order_[i];
     std::string err;
     const Stage* s = frame_entry(by_entry, name, err);
     if (!s) return Result<std::vector<Step>>::err(err);
@@ -449,6 +460,10 @@ Result<std::vector<Step>> StagedKernel::frame_steps() const {
     step.pipeline = &s->pipeline;
     step.groups = s->groups;
     step.groups_y = s->groups_y;
+    if (s->dispatch == "rays") {
+      step.base_x = spans_[i].first;
+      step.groups = spans_[i].second;
+    }
     step.indirect = s->dispatch == "queue" ? indirect_buf : nullptr;
     step.label = name;
     steps.push_back(step);

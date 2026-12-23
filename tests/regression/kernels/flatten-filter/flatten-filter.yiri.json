@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "filter",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "filter", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "view", "kind": "constant", "stride": 16, "generated": false },
+        { "slot": 1, "name": "guide", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "color", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 4, "name": "out", "kind": "buffer", "stride": 16, "generated": false }
+      ]
+    },
+    {
+      "name": "members",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "members", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "view", "kind": "constant", "stride": 16, "generated": false },
+        { "slot": 3, "name": "texels", "kind": "buffer", "stride": 32, "generated": false },
+        { "slot": 4, "name": "out", "kind": "buffer", "stride": 16, "generated": false }
+      ]
+    }
+  ]
+}

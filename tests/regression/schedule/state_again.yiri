@@ -1,0 +1,43 @@
+struct Look { size: float4, tint: float4 }
+struct Dial { bias: float, tag: uint }
+
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+resource material_ids: buffer<uint>;
+resource look: constant<Look>;
+resource dial: push<Dial>;
+resource irradiance: texture3d<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "material")
+fn path_trace(@dispatch_id id: uint3) {
+    let width = uint(look.size.x) + 7u;
+    let px = id.x % width;
+    let py = id.x / width;
+    let gain = look.tint.x;
+    let bias = dial.bias;
+    let tag = dial.tag;
+    let count = origins.len();
+    let depth = irradiance.size().z;
+    let keep = origins[id.x].w;
+    let warm = look.tint.x * 1.5;
+    let pos = origins[id.x].xyz;
+    let light = float3(bias);
+    for (let b = 0; b < 3; b += 1) {
+        let q = ray_query();
+        q.trace(scene, 0u, 255u, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if q.committed() {
+            let h = q.committed_hit();
+            @sort_key let mat = material_ids[h.primitive];
+            pos.y += h.t;
+            light += float3(gain, warm, float(mat + tag));
+        } else {
+            light.x += float(px) * bias;
+            break;
+        }
+    }
+    radiance[id.x] = float4(light + float3(keep, gain, warm), float(px + py * width) + float(count + depth));
+}

@@ -3,8 +3,9 @@ if(NOT DEFINED YIRIC OR NOT DEFINED EXPECT OR NOT DEFINED CASE OR NOT DEFINED SR
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/YiriPatternList.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/YiriIndexEntry.cmake")
 
-file(READ "${EXPECT}" IDX)
+yiri_read_index("${EXPECT}" "${CASE}" "${AT}" IDX)
 string(JSON N LENGTH "${IDX}")
 math(EXPR LAST "${N} - 1")
 set(FOUND 0)
@@ -128,7 +129,7 @@ if(_OLD)
 endif()
 
 foreach(V YIRI_OPT YIRI_FP_CONTRACT YIRI_WAVE_QUEUE YIRI_WAVE_STATE YIRI_WAVE_SORT_ROUNDS
-          YIRI_WAVE_SORT_ADAPT)
+          YIRI_WAVE_SORT_RUNS YIRI_OPT_SKIP)
   unset(ENV{${V}})
 endforeach()
 execute_process(

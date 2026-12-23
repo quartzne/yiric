@@ -96,14 +96,13 @@ int main(int argc, char** argv) {
     std::cerr << yiri::render_diags(path, src, extra);
     return 1;
   }
-  for (auto& [name, text] : imports) {
-    auto p = yiri::parse_source(text);
-    if (p.diags.has_errors()) {
-      std::cerr << yiri::render_diags((dir / (name + ".yiri")).string(), text, p.diags);
+  for (auto& m : imports) {
+    if (m.parsed.diags.has_errors()) {
+      std::cerr << yiri::render_diags((dir / (m.name + ".yiri")).string(), m.text, m.parsed.diags);
       return 1;
     }
   }
-  auto out = yiri::compile_host(src, path, imports);
+  auto out = yiri::compile_host(std::move(parsed.file), std::move(imports));
   if (!out.ok || out.diags.has_errors()) {
     std::cerr << yiri::render_diags(path, src, out.diags);
     return 1;

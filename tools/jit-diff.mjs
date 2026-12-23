@@ -194,6 +194,14 @@ for (const [name, expr, want] of [
 ])
   probe(name, jit, [writeProbeSrc(`${name}.yiri`, lit(expr))], want);
 
+probe("names_of_builtins", jit,
+      [writeProbeSrc("names_of_builtins.yiri",
+                     "module m;\n\nstruct run_all {\n    vec_grow: int,\n}\n\nfn val_take(s: string) -> int {\n    return s.len();\n}\n\n" +
+                       "fn vec_grow(v: int, n: int, x: int) -> int {\n    return v * 100 + n * 10 + x;\n}\n\n" +
+                       "fn main() -> int {\n    let kept: string = \"kept\";\n    let k: int = val_take(kept);\n    let ra: run_all = run_all(vec_grow(3, 2, 1));\n" +
+                       "    print(int_to_str(k) + kept + \" \" + int_to_str(ra.vec_grow) + \"\\n\");\n    return 0;\n}\n")],
+      { stdout: "4kept 321\n" });
+
 const impMain = writeProbeSrc("seed-import/main.yiri",
                               "module seed_import;\n\nimport helper;\n\nfn main() -> int {\n    return helper_value();\n}\n");
 writeProbeSrc("seed-import/helper.yiri", "module helper;\n\nfn helper_value() -> int {\n    return 1 +;\n}\n");

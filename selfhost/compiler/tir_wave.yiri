@@ -10,39 +10,33 @@ import tir_spv_ty;
 import low_diag;
 import tir_wave_cut;
 import tir_wave_rq;
+import tir_wave_plan;
 import tir_wave_man;
 
 const TWST_PARITY = 0;
 const TWST_LIVE = 1;
 
-const TWS_INIT = 1;
-const TWS_GEN = 2;
-const TWS_SHADE = 3;
-const TWS_FUSED = 4;
-const TWS_RESOLVE = 5;
-
 const TWS_ALIVE_DONE = 2;
 
-const TWE_FOLLOW = 1;
-const TWE_ROUND = 2;
-const TWE_KILL = 3;
-const TWE_PUSH = 4;
-const TWE_PACK = 5;
+const TWS_ALIVE_FRESH = 3;
 
 const TWQ_PARITY = 0;
 const TWQ_WAVE = 1;
 
-const TWQ_SORT_ROUNDS = 64;
+const TWQ_RUNS = 64;
+const TWQ_RUN_SLOTS = 512;
+const TWQ_RUN_ITEMS = 1024;
+const TWQ_RUN_STATE = 240;
 
 struct TWCfg {
     queue: int,
-    sort_rounds: int,
-    sort_adapt: bool,
+    sort_wave: bool,
+    sort_runs: int,
     state: int,
 }
 
 fn twave_cfg() -> TWCfg {
-    return TWCfg(TWQ_WAVE, TWQ_SORT_ROUNDS, true, TWST_LIVE);
+    return TWCfg(TWQ_WAVE, true, 0 - 1, TWST_LIVE);
 }
 
 struct TWItem {
@@ -50,8 +44,10 @@ struct TWItem {
     hit: vec<bool>,
     name: string,
     stride: int,
-    rounds: int,
-    adapt: bool,
+    sort: bool,
+    runs: int,
+    rname: string,
+    few: bool,
 }
 
 struct TWGen {
@@ -61,6 +57,7 @@ struct TWGen {
     items: int,
     sorted: int,
     dispatch: int,
+    runs: int,
     item_ty: int,
     alive: int,
     din: int,
@@ -69,6 +66,9 @@ struct TWGen {
     nt2: int,
     kb: int,
     q: TWItem,
+    pl: TWPlan,
+    sg: vec<int>,
+    sgt: vec<int>,
 }
 
 struct TWClone {
@@ -82,6 +82,11 @@ struct TWClone {
     order: vec<int>,
     ray: int,
     ys: int,
+    pro: int,
+    join: int,
+    jf: vec<int>,
+    jv: vec<int>,
+    je: int,
     errs: vec<LowDiag>,
 }
 
@@ -92,7 +97,7 @@ fn tws_internal(inout errs: vec<LowDiag>, inout sl: TWSlice, msg: string) {
 fn tws_clone_new(inout m: TMod, kind: int, sf: int) -> TWClone {
     let nb0: int = m.blks.len();
     let ni0: int = m.insts.len();
-    return TWClone(kind, sf, nb0, ni0, tir_ints(2 * nb0, 0 - 1), tir_ints(2 * ni0, 0 - 1), tir_ints(ni0, 0 - 1), vec_new(), 0 - 1, 0 - 1, vec_new());
+    return TWClone(kind, sf, nb0, ni0, tir_ints(2 * nb0, 0 - 1), tir_ints(2 * ni0, 0 - 1), tir_ints(ni0, 0 - 1), vec_new(), 0 - 1, 0 - 1, 0 - 1, 0 - 1, vec_new(), vec_new(), 0 - 1, vec_new());
 }
 
 fn tws_struct(inout m: TMod, inout u: Unit, inout sl: TWSlice, name: string, ftys: vec<int>, fnames: vec<string>) -> int {
@@ -113,30 +118,41 @@ fn tws_struct(inout m: TMod, inout u: Unit, inout sl: TWSlice, name: string, fty
     return t;
 }
 
-fn tws_gen(inout m: TMod, inout u: Unit, inout f: Func, inout sl: TWSlice, nres: int, buckets: int, inout q: TWItem) -> TWGen {
+fn tws_struct_free(inout m: TMod, name: string, ftys: vec<int>, fnames: vec<string>) -> int {
+    let n: string = name;
+    while tir_ty_struct_find(m, n) >= 0 { n = n + "_"; }
+    return tir_ty_struct(m, n, ftys, fnames);
+}
+
+fn tws_gen(inout m: TMod, inout u: Unit, inout f: Func, inout sl: TWSlice, nres: int, buckets: int, inout q: TWItem, inout pl: TWPlan) -> TWGen {
     let tu: int = tir_ty_u32(m);
     let tf: int = tir_ty_f32(m);
     let tu3: int = tir_ty_vec(m, tu, 3);
     let k: string = sl.name;
-    let ftys: vec<int> = vec_new();
-    let fnames: vec<string> = vec_new();
-    let i: int = 0;
-    while i < sl.fu.len() {
-        if i == sl.falive {
-            ftys.push(tu);
-            fnames.push("yiri_alive");
+    let sgt: vec<int> = vec_new();
+    let st_ty: int = 0 - 1;
+    if pl.on {
+        let gi: int = 0;
+        while gi < pl.gname.len() {
+            sgt.push(tws_group_ty(m, k, pl, gi));
+            gi = gi + 1;
         }
-        ftys.push(sl.uty[sl.fu[i]]);
-        fnames.push(sl.uname[sl.fu[i]]);
-        i = i + 1;
-    }
-    if sl.falive >= sl.fu.len() {
+        st_ty = sgt[0];
+    } else {
+        let ftys: vec<int> = vec_new();
+        let fnames: vec<string> = vec_new();
+        let i: int = 0;
+        while i < sl.fu.len() {
+            ftys.push(sl.uty[sl.fu[i]]);
+            fnames.push(sl.uname[sl.fu[i]]);
+            i = i + 1;
+        }
         ftys.push(tu);
         fnames.push("yiri_alive");
+        st_ty = tws_struct(m, u, sl, "YiriRayState_" + k, ftys, fnames);
     }
-    let st_ty: int = tws_struct(m, u, sl, "YiriRayState_" + k, ftys, fnames);
     let din: int = tir_global_input(m, "dispatch_id", tu3, TBI_GLOBAL_INVOCATION_ID);
-    let g: TWGen = TWGen(st_ty, 0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1, sl.falive, din, tw_nt(f, 0), tw_nt(f, 1), tw_nt(f, 2), sl.kb, q);
+    let g: TWGen = TWGen(st_ty, 0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1, 0 - 1, sl.fu.len(), din, tw_nt(f, 0), tw_nt(f, 1), tw_nt(f, 2), sl.kb, q, pl, vec_new(), sgt);
     if sl.material {
         let itys: vec<int> = vec_new();
         let inames: vec<string> = vec_new();
@@ -177,7 +193,40 @@ fn tws_gen(inout m: TMod, inout u: Unit, inout f: Func, inout sl: TWSlice, nres:
     } else {
         g.state = tir_global_res(m, "yiri_" + k + "_state", tir_ty_buffer(m, st_ty), 0, nres);
     }
+    let at: int = nres + 1;
+    if sl.material { at = nres + 5; }
+    if pl.on {
+        g.sg.push(g.state);
+        let gi2: int = 1;
+        while gi2 < pl.gname.len() {
+            g.sg.push(tir_global_res(m, "yiri_" + k + "_" + pl.gname[gi2], tir_ty_buffer(m, sgt[gi2]), 0, at));
+            at = at + 1;
+            gi2 = gi2 + 1;
+        }
+    }
+    if q.runs > 1 {
+        let rty: vec<int> = tir_v1(tir_ty_array(m, tu, q.runs * sl.kb));
+        let rnm: vec<string> = vec_new();
+        rnm.push("slot");
+        let rt: int = tws_struct_free(m, "YiriQueueRuns_" + k, rty, rnm);
+        g.runs = tir_global_res(m, "yiri_" + k + "_" + q.rname, tir_ty_buffer(m, rt), 0, at);
+    }
     return g;
+}
+
+fn tws_group_ty(inout m: TMod, k: string, inout pl: TWPlan, gi: int) -> int {
+    let ftys: vec<int> = vec_new();
+    let fnames: vec<string> = vec_new();
+    let i: int = 0;
+    while i < pl.gc[gi] {
+        ftys.push(pl.mty[pl.g0[gi] + i]);
+        fnames.push(pl.mname[pl.g0[gi] + i]);
+        i = i + 1;
+    }
+    let sn: string = "YiriRayState_" + k;
+    if gi > 0 { sn = "YiriRayState" + int_to_str(gi) + "_" + k; }
+    if gi > 0 && gi == pl.ag { sn = "YiriRayAlive_" + k; }
+    return tws_struct_free(m, sn, ftys, fnames);
 }
 
 fn tws_item_order() -> vec<int> {
@@ -242,7 +291,7 @@ fn tws_hit_use(inout m: TMod, inout sl: TWSlice, x: int, inout used: vec<bool>) 
 fn tws_shade_hits(inout m: TMod, inout sl: TWSlice) -> vec<bool> {
     let used: vec<bool> = tw_bools(4);
     let nb: int = m.blks.len();
-    let c: TWClone = TWClone(TWS_SHADE, 0 - 1, nb, m.insts.len(), vec_new(), vec_new(), vec_new(), vec_new(), 0 - 1, 0 - 1, vec_new());
+    let c: TWClone = TWClone(TWS_SHADE, 0 - 1, nb, m.insts.len(), vec_new(), vec_new(), vec_new(), vec_new(), 0 - 1, 0 - 1, 0 - 1, 0 - 1, vec_new(), vec_new(), 0 - 1, vec_new());
     let seen: vec<bool> = tw_bools(nb);
     let work: vec<int> = vec_new();
     work.push(sl.cutb2);
@@ -286,19 +335,20 @@ fn tws_shade_hits(inout m: TMod, inout sl: TWSlice) -> vec<bool> {
     return used;
 }
 
-fn tws_item_plan(inout m: TMod, inout sl: TWSlice, cfg: TWCfg) -> TWItem {
+fn tws_item_plan(inout m: TMod, inout sl: TWSlice, cfg: TWCfg, runs: int) -> TWItem {
     let all: vec<bool> = tw_bools(4);
     let j: int = 0;
     while j < 4 {
         all[j] = true;
         j = j + 1;
     }
-    let q: TWItem = TWItem(false, all, "YiriWorkItem", 32, 0, false);
+    let q: TWItem = TWItem(false, all, "YiriWorkItem", 32, false, 1, "", false);
     if !sl.material || cfg.queue != TWQ_WAVE { return q; }
     q.wave = true;
-    q.rounds = cfg.sort_rounds;
-    if q.rounds < 0 { q.rounds = 0; }
-    q.adapt = cfg.sort_adapt;
+    q.sort = cfg.sort_wave;
+    q.runs = runs;
+    q.few = q.sort && runs < 2;
+    if q.runs > 1 { q.rname = twp_free(m, sl.name, "runs"); }
     q.hit = tws_shade_hits(m, sl);
     q.name = "YiriWorkItem_" + sl.name;
     let tu: int = tir_ty_u32(m);
@@ -319,6 +369,18 @@ fn tws_item_plan(inout m: TMod, inout sl: TWSlice, cfg: TWCfg) -> TWItem {
     }
     q.stride = twm_struct_size(m, tys, false, 0);
     return q;
+}
+
+fn tws_run_count(inout m: TMod, inout sl: TWSlice, cfg: TWCfg) -> int {
+    if !sl.material || cfg.queue != TWQ_WAVE || !cfg.sort_wave { return 1; }
+    let n: int = cfg.sort_runs;
+    if n < 0 {
+        if twp_total(m, sl) < TWQ_RUN_STATE { return 1; }
+        n = TWQ_RUNS;
+    }
+    if n * sl.kb > TWQ_RUN_SLOTS { n = TWQ_RUN_SLOTS / sl.kb; }
+    if n < 2 { return 1; }
+    return n;
 }
 
 fn tws_fn(inout m: TMod, name: string, x: int, y: int, z: int) -> int {
@@ -367,9 +429,115 @@ fn tws_place(inout m: TMod, inout c: TWClone, inout sl: TWSlice, i: int) -> int 
     return tir_access_field(m, v, sl.fpart[i]);
 }
 
-fn tws_mem(inout sl: TWSlice, i: int) -> int {
-    if i < sl.falive { return i; }
-    return i + 1;
+fn tws_group_elem(inout m: TMod, inout c: TWClone, inout g: TWGen, gi: int) -> int {
+    return tir_res_elem(m, g.sg[gi], c.ray);
+}
+
+fn tws_alive_ptr(inout m: TMod, inout c: TWClone, inout g: TWGen) -> int {
+    if g.pl.on {
+        let e: int = tws_group_elem(m, c, g, g.pl.ag);
+        return tir_access_field(m, e, 0);
+    }
+    return tir_access_field(m, c.ys, g.alive);
+}
+
+fn tws_field_load(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout g: TWGen, f: int) -> int {
+    let e: int = tws_group_elem(m, c, g, g.pl.fg[f]);
+    let k: int = g.pl.fk[f];
+    let parts: vec<int> = tir_ints(k, 0 - 1);
+    let i: int = 0;
+    while i < k {
+        let at: int = i;
+        if k == 3 && i < 2 { at = 1 - i; }
+        let p: int = tir_access_field(m, e, g.pl.fm[f] + at);
+        parts[at] = tir_load(m, p);
+        i = i + 1;
+    }
+    let t: int = sl.uty[sl.fu[f]];
+    if tir_ty_kind(m, t) == TTY_VEC { return tir_construct(m, t, parts); }
+    if tir_ty_kind(m, t) != TTY_MAT { return parts[0]; }
+    let ct: int = tir_ty_elem(m, t);
+    let n: int = tir_ty_len(m, ct);
+    let cols: vec<int> = vec_new();
+    let j: int = 0;
+    while j < tir_ty_len(m, t) {
+        let cp: vec<int> = vec_new();
+        i = 0;
+        while i < n {
+            cp.push(parts[j * n + i]);
+            i = i + 1;
+        }
+        cols.push(tir_construct(m, ct, cp));
+        j = j + 1;
+    }
+    return tir_construct(m, t, cols);
+}
+
+fn tws_field_parts(inout m: TMod, inout sl: TWSlice, f: int, v: int, inout out: vec<int>) {
+    let t: int = sl.uty[sl.fu[f]];
+    let kd: int = tir_ty_kind(m, t);
+    if kd == TTY_VEC {
+        let i: int = 0;
+        while i < tir_ty_len(m, t) {
+            out.push(tir_extract(m, v, i));
+            i = i + 1;
+        }
+        return;
+    }
+    if kd == TTY_MAT {
+        let j: int = 0;
+        while j < tir_ty_len(m, t) {
+            let cv: int = tir_extract(m, v, j);
+            let r: int = 0;
+            while r < tir_ty_len(m, tir_ty_elem(m, t)) {
+                out.push(tir_extract(m, cv, r));
+                r = r + 1;
+            }
+            j = j + 1;
+        }
+        return;
+    }
+    out.push(v);
+}
+
+fn tws_field_store(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout g: TWGen, f: int, v: int) {
+    let e: int = tws_group_elem(m, c, g, g.pl.fg[f]);
+    let parts: vec<int> = vec_new();
+    tws_field_parts(m, sl, f, v, parts);
+    let i: int = 0;
+    while i < parts.len() {
+        let p: int = tir_access_field(m, e, g.pl.fm[f] + i);
+        tir_store(m, p, parts[i]);
+        i = i + 1;
+    }
+}
+
+fn tws_node_loads(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout g: TWGen, key: int) {
+    let si: int = twp_stage_of(g.pl, c.kind);
+    if si < 0 { return; }
+    let f: int = 0;
+    while f < sl.fu.len() {
+        let l: int = g.pl.st[si].ld[f];
+        if l > 0 && twp_key_at(g.pl.st[si], l, c.nb0) == key {
+            let v: int = tws_field_load(m, c, sl, g, f);
+            tir_store(m, tws_place(m, c, sl, f), v);
+        }
+        f = f + 1;
+    }
+}
+
+fn tws_node_stores(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout g: TWGen, key: int) {
+    let si: int = twp_stage_of(g.pl, c.kind);
+    if si < 0 { return; }
+    let k: int = 0;
+    while k < g.pl.st[si].sat.len() {
+        if twp_key_at(g.pl.st[si], g.pl.st[si].sat[k], c.nb0) == key {
+            let f: int = g.pl.st[si].sfl[k];
+            let v: int = tir_load(m, tws_place(m, c, sl, f));
+            tws_field_store(m, c, sl, g, f, v);
+        }
+        k = k + 1;
+    }
 }
 
 fn tws_unpack(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout load: vec<bool>) {
@@ -382,7 +550,7 @@ fn tws_unpack(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout load: ve
     i = 0;
     while i < load.len() {
         if !any || load[i] {
-            let pf: int = tir_access_field(m, c.ys, tws_mem(sl, i));
+            let pf: int = tir_access_field(m, c.ys, i);
             let v: int = tir_load(m, pf);
             let dst: int = tws_place(m, c, sl, i);
             tir_store(m, dst, v);
@@ -391,14 +559,18 @@ fn tws_unpack(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout load: ve
     }
 }
 
-fn tws_repack(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout store: vec<bool>) {
+fn tws_repack(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout g: TWGen, inout store: vec<bool>) {
     let i: int = 0;
     while i < store.len() {
         if store[i] {
             let src: int = tws_place(m, c, sl, i);
             let v: int = tir_load(m, src);
-            let pf: int = tir_access_field(m, c.ys, tws_mem(sl, i));
-            tir_store(m, pf, v);
+            if g.pl.on {
+                tws_field_store(m, c, sl, g, i, v);
+            } else {
+                let pf: int = tir_access_field(m, c.ys, i);
+                tir_store(m, pf, v);
+            }
         }
         i = i + 1;
     }
@@ -461,7 +633,7 @@ fn tws_exit_round(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout g: T
     let b: int = tir_block_in(m, c.sf);
     tir_set_block(m, b);
     let ss: vec<bool> = tws_exit_set(c, sl, ctx, key, to);
-    tws_repack(m, c, sl, ss);
+    tws_repack(m, c, sl, g, ss);
     tws_writeback(m, c, g);
     tir_ret(m, 0 - 1);
     return b;
@@ -470,10 +642,10 @@ fn tws_exit_round(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout g: T
 fn tws_exit_kill(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout g: TWGen, ctx: int, key: int, to: int) -> int {
     let b: int = tir_block_in(m, c.sf);
     tir_set_block(m, b);
-    let pa: int = tir_access_field(m, c.ys, g.alive);
+    let pa: int = tws_alive_ptr(m, c, g);
     tir_store(m, pa, tws_u32(m, 0));
     let ss: vec<bool> = tws_exit_set(c, sl, ctx, key, to);
-    tws_repack(m, c, sl, ss);
+    tws_repack(m, c, sl, g, ss);
     tws_writeback(m, c, g);
     tir_ret(m, 0 - 1);
     return b;
@@ -498,24 +670,33 @@ fn tws_exit_push(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout g: TW
     let item: int = tir_construct(m, g.item_ty, parts);
     let slot: int = 0 - 1;
     if g.q.wave {
-        let pn: int = 0 - 1;
-        slot = tws_wave_add(m, g, tir_const_bool(m, true), 0, 0 - 1, true, pn);
+        slot = tws_wave_add(m, g);
     } else {
         let cp: int = tws_field0(m, g.header, 0);
         slot = tir_atomic(m, TATOM_ADD, cp, tws_u32(m, 1));
     }
     let dst: int = tir_res_elem(m, g.items, slot);
     tir_store(m, dst, item);
-    tws_repack(m, c, sl, sl.gen_store);
+    tws_repack(m, c, sl, g, sl.gen_store);
     tws_writeback(m, c, g);
+    if g.q.few {
+        let bk: int = tir_bin(m, TOP_REM, kv, tws_u32(m, g.kb));
+        let own: vec<int> = tws_wave_groups(m, bk, 0 - 1);
+        tws_lead_add(m, g, own[2], 2, bk, own[0]);
+    }
     tir_ret(m, 0 - 1);
     return b;
 }
 
 fn tws_mark_done(inout m: TMod, inout c: TWClone, inout g: TWGen) {
-    let e: int = c.ys;
-    if e < 0 || m.insts[e].op == TOP_VAR { e = tir_res_elem(m, g.state, c.ray); }
-    let pa: int = tir_access_field(m, e, g.alive);
+    let pa: int = 0 - 1;
+    if g.pl.on {
+        pa = tws_alive_ptr(m, c, g);
+    } else {
+        let e: int = c.ys;
+        if e < 0 || m.insts[e].op == TOP_VAR { e = tir_res_elem(m, g.state, c.ray); }
+        pa = tir_access_field(m, e, g.alive);
+    }
     tir_store(m, pa, tws_u32(m, TWS_ALIVE_DONE));
 }
 
@@ -524,10 +705,27 @@ fn tws_exit_pack(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout g: TW
     if sl.never { alive = 0; }
     let b: int = tir_block_in(m, c.sf);
     tir_set_block(m, b);
+    if g.pl.on {
+        tws_pack_groups(m, c, sl, g, alive);
+        if c.join < 0 {
+            tir_ret(m, 0 - 1);
+            return b;
+        }
+        c.je = b;
+        let j: int = 0;
+        while j < c.jf.len() {
+            let v3: int = tir_load(m, tws_place(m, c, sl, c.jf[j]));
+            c.jv.push(tir_extract(m, v3, 1));
+            c.jv.push(tir_extract(m, v3, 0));
+            c.jv.push(tir_extract(m, v3, 2));
+            j = j + 1;
+        }
+        tir_br(m, c.join);
+        return b;
+    }
     let parts: vec<int> = vec_new();
     let i: int = 0;
     while i < sl.fu.len() {
-        if i == sl.falive { parts.push(tws_u32(m, alive)); }
         if sl.fpro[i] {
             let src: int = tws_place(m, c, sl, i);
             parts.push(tir_load(m, src));
@@ -536,7 +734,7 @@ fn tws_exit_pack(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout g: TW
         }
         i = i + 1;
     }
-    if sl.falive >= sl.fu.len() { parts.push(tws_u32(m, alive)); }
+    parts.push(tws_u32(m, alive));
     let v: int = tir_construct(m, g.st_ty, parts);
     let e: int = tir_res_elem(m, g.state, c.ray);
     tir_store(m, e, v);
@@ -544,23 +742,40 @@ fn tws_exit_pack(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout g: TW
     return b;
 }
 
+fn tws_pack_groups(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout g: TWGen, alive: int) {
+    let mv: vec<int> = tir_ints(g.pl.mty.len(), 0 - 1);
+    mv[g.pl.g0[g.pl.ag]] = tws_u32(m, alive);
+    let f: int = 0;
+    while f < sl.fu.len() {
+        if sl.fpro[f] {
+            let v: int = tir_load(m, tws_place(m, c, sl, f));
+            let ps: vec<int> = vec_new();
+            tws_field_parts(m, sl, f, v, ps);
+            let k: int = 0;
+            while k < ps.len() {
+                mv[g.pl.g0[g.pl.fg[f]] + g.pl.fm[f] + k] = ps[k];
+                k = k + 1;
+            }
+        }
+        f = f + 1;
+    }
+    let gi: int = 0;
+    while gi < g.sg.len() {
+        let parts: vec<int> = vec_new();
+        let i: int = g.pl.g0[gi];
+        while i < g.pl.g0[gi] + g.pl.gc[gi] {
+            if mv[i] >= 0 { parts.push(mv[i]); } else { parts.push(tir_const_null(m, g.pl.mty[i])); }
+            i = i + 1;
+        }
+        let v2: int = tir_construct(m, g.sgt[gi], parts);
+        let e: int = tws_group_elem(m, c, g, gi);
+        tir_store(m, e, v2);
+        gi = gi + 1;
+    }
+}
+
 fn tws_edge(inout c: TWClone, inout sl: TWSlice, from: int, to: int, ctx: int, inout nctx: int) -> int {
-    nctx = ctx;
-    if to == sl.lx { return TWE_KILL; }
-    if to == sl.lh {
-        if c.kind == TWS_INIT { return TWE_PACK; }
-        return TWE_ROUND;
-    }
-    if to == sl.lc {
-        if sl.carried { return TWE_FOLLOW; }
-        return TWE_ROUND;
-    }
-    if c.kind == TWS_GEN && from == sl.cutb && to == sl.cutb2 { return TWE_PUSH; }
-    if c.kind == TWS_FUSED && from == sl.hc && to == sl.thit {
-        nctx = 1;
-        return TWE_FOLLOW;
-    }
-    return TWE_FOLLOW;
+    return twp_edge(c.kind, sl, from, to, ctx, nctx);
 }
 
 fn tws_discover(inout m: TMod, inout c: TWClone, inout sl: TWSlice, start: int) {
@@ -629,10 +844,16 @@ fn tws_clone(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout g: TWGen)
         let ctx: int = key / c.nb0;
         let nb: int = c.bmap[key];
         let x: int = m.blks[ob].first;
+        let early: bool = g.pl.on;
         while x >= 0 {
             let op: int = m.insts[x].op;
+            if early && op != TOP_PHI {
+                tir_set_block(m, nb);
+                tws_node_loads(m, c, sl, g, key);
+                early = false;
+            }
             let keep: bool = op != TOP_VAR && !tir_is_term(op);
-            if keep && c.kind == TWS_INIT && sl.skip[x] { keep = false; }
+            if keep && sl.skip[x] { keep = false; }
             if keep {
                 let z: int = topt_inst(m, op, m.insts[x].ty, c.sf, m.insts[x].src);
                 m.insts[z].a = m.insts[x].a;
@@ -694,6 +915,10 @@ fn tws_clone(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout g: TWGen)
         let t: int = tw_term(m, ob);
         let tsrc: int = 0 - 1;
         if t >= 0 { tsrc = m.insts[t].src; }
+        if g.pl.on {
+            tir_set_block(m, nb);
+            tws_node_stores(m, c, sl, g, key);
+        }
         if t < 0 {
             tir_set_block(m, nb);
             tir_unreachable(m);
@@ -957,6 +1182,7 @@ fn tws_live_stage(inout m: TMod, inout c: TWClone, inout sl: TWSlice, name: stri
     u = 0;
     while u < nu {
         mdi[u] = pd[u];
+        if c.pro >= 0 { mdi[c.pro * nu + u] = pd[u] || sl.lu_param[u]; }
         u = u + 1;
     }
     let changed: bool = true;
@@ -995,7 +1221,7 @@ fn tws_live_stage(inout m: TMod, inout c: TWClone, inout sl: TWSlice, name: stri
     sl.lx_to = vec_new();
     sl.lx_ws = vec_new();
     sl.gen_store = tw_bools(nf);
-    if c.kind == TWS_INIT { sl.fpro = tw_bools(nf); }
+    if c.kind == TWS_INIT || c.pro >= 0 { sl.fpro = tw_bools(nf); }
     let xw: vec<bool> = tw_bools(nx * nu);
     let e: int = 0;
     while e < nx {
@@ -1086,6 +1312,11 @@ fn tws_remat_unit(inout m: TMod, inout c: TWClone, inout sl: TWSlice, u: int, in
 
 fn tws_remat_ptr(inout m: TMod, inout c: TWClone, p: int) -> int {
     if m.insts[p].op == TOP_VAR { return tws_var(m, c, p); }
+    if m.insts[p].op == TOP_RES_ELEM {
+        let at: int = 0 - 1;
+        if m.insts[p].on > 1 { at = tir_opnd(m, p, 1); }
+        return tir_res_elem(m, tir_opnd(m, p, 0), at);
+    }
     let base: int = tws_remat_ptr(m, c, tir_opnd(m, p, 0));
     let idxs: vec<int> = vec_new();
     let k: int = 1;
@@ -1096,11 +1327,17 @@ fn tws_remat_ptr(inout m: TMod, inout c: TWClone, p: int) -> int {
     return tir_access(m, base, idxs);
 }
 
+fn tws_remat_handle(inout m: TMod, v: int) -> int {
+    if m.insts[v].op != TOP_LOAD { return v; }
+    return tir_load(m, tir_opnd(m, v, 0));
+}
+
 fn tws_remat_val(inout m: TMod, inout c: TWClone, inout sl: TWSlice, v: int, inout done: vec<bool>) -> int {
     let op: int = m.insts[v].op;
     if op == TOP_CONST || op == TOP_CONST_COMPOSITE || op == TOP_CONST_NULL { return v; }
     if op == TOP_LOAD {
         let p: int = tir_opnd(m, v, 0);
+        if tw_frame_const(m, p) { return tir_load(m, tws_remat_ptr(m, c, p)); }
         let first: int = 0 - 1;
         let plen: int = 0;
         let r: int = tw_root(m, p, first, plen);
@@ -1112,7 +1349,8 @@ fn tws_remat_val(inout m: TMod, inout c: TWClone, inout sl: TWSlice, v: int, ino
     let ops: vec<int> = vec_new();
     let k: int = 0;
     while k < m.insts[v].on {
-        ops.push(tws_remat_val(m, c, sl, tir_opnd(m, v, k), done));
+        if op == TOP_BUF_LEN || op == TOP_IMG_SIZE { ops.push(tws_remat_handle(m, tir_opnd(m, v, k))); }
+        else { ops.push(tws_remat_val(m, c, sl, tir_opnd(m, v, k), done)); }
         k = k + 1;
     }
     let z: int = topt_inst(m, op, m.insts[v].ty, c.sf, m.insts[v].src);
@@ -1159,9 +1397,18 @@ fn tws_shade_hit(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout g: TW
     tir_store(m, tws_var(m, c, sl.skv), tir_extract(m, item, 1));
 }
 
-fn tws_alive_guard(inout m: TMod, inout sl: TWSlice, inout c: TWClone, inout g: TWGen) {
-    let ap: int = tir_access_field(m, c.ys, g.alive);
+fn tws_alive_guard(inout m: TMod, inout sl: TWSlice, inout c: TWClone, inout g: TWGen) -> int {
+    let ap: int = tws_alive_ptr(m, c, g);
     let av: int = tir_load(m, ap);
+    let fresh: int = 0 - 1;
+    if sl.first {
+        fresh = tir_block(m);
+        let going: int = tir_block(m);
+        c.join = tir_block(m);
+        tir_selection_merge(m, c.join);
+        tir_br_cond(m, tir_bin(m, TOP_EQ, av, tws_u32(m, TWS_ALIVE_FRESH)), fresh, going);
+        tir_set_block(m, going);
+    }
     let dead: int = 0 - 1;
     if sl.early_ret {
         dead = tir_bin(m, TOP_NE, av, tws_u32(m, 1));
@@ -1169,10 +1416,11 @@ fn tws_alive_guard(inout m: TMod, inout sl: TWSlice, inout c: TWClone, inout g: 
         dead = tir_bin(m, TOP_EQ, av, tws_u32(m, 0));
     }
     tws_guard_ret(m, dead);
+    return fresh;
 }
 
 fn tws_done_guard(inout m: TMod, inout c: TWClone, inout g: TWGen) {
-    let ap: int = tir_access_field(m, c.ys, g.alive);
+    let ap: int = tws_alive_ptr(m, c, g);
     let av: int = tir_load(m, ap);
     let done: int = tir_bin(m, TOP_EQ, av, tws_u32(m, TWS_ALIVE_DONE));
     tws_guard_ret(m, done);
@@ -1181,9 +1429,9 @@ fn tws_done_guard(inout m: TMod, inout c: TWClone, inout g: TWGen) {
 fn tws_body_stage_live(inout m: TMod, inout sl: TWSlice, inout g: TWGen, kind: int, name: string, start: int) -> vec<LowDiag> {
     let sf: int = tws_fn(m, name, g.nt0, g.nt1, g.nt2);
     let c: TWClone = tws_clone_new(m, kind, sf);
+    let fresh: int = 0 - 1;
     if kind == TWS_SHADE {
         let item: int = tws_shade_head(m, c, sl, g);
-        c.ys = tir_res_elem(m, g.state, c.ray);
         tws_shade_hit(m, c, sl, g, item);
     } else {
         c.ray = tws_dtid_x(m, g);
@@ -1192,16 +1440,27 @@ fn tws_body_stage_live(inout m: TMod, inout sl: TWSlice, inout g: TWGen, kind: i
         tws_guard_ret(m, ge2);
         tws_rebind(m, c, sl);
         if kind != TWS_INIT {
-            c.ys = tir_res_elem(m, g.state, c.ray);
-            if kind == TWS_GEN || kind == TWS_FUSED { tws_alive_guard(m, sl, c, g); }
+            if kind == TWS_GEN || kind == TWS_FUSED { fresh = tws_alive_guard(m, sl, c, g); }
             if kind == TWS_RESOLVE && sl.early_ret { tws_done_guard(m, c, g); }
         }
     }
     let join: int = tir_cur_block(m);
+    let entry: int = m.fns[sl.kfn].bfirst;
     tws_discover(m, c, sl, start);
+    if fresh >= 0 {
+        c.pro = c.order.len();
+        tws_discover(m, c, sl, entry);
+    }
     let need: vec<bool> = tw_bools(sl.uname.len());
     let errs: vec<LowDiag> = tws_live_stage(m, c, sl, name, need);
     if errs.len() > 0 { return errs; }
+    tws_use_plan(c, sl, g, need);
+    let f: int = 0;
+    while fresh >= 0 && f < sl.fu.len() {
+        let t: int = sl.uty[sl.fu[f]];
+        if need[sl.fu[f]] && tir_ty_kind(m, t) == TTY_VEC && tir_ty_len(m, t) == 3 { c.jf.push(f); }
+        f = f + 1;
+    }
     tws_clone(m, c, sl, g);
     tir_set_block(m, join);
     let done: vec<bool> = tw_bools(sl.uname.len());
@@ -1210,18 +1469,94 @@ fn tws_body_stage_live(inout m: TMod, inout sl: TWSlice, inout g: TWGen, kind: i
         if need[u] && sl.lu_remat[u] { tws_remat_unit(m, c, sl, u, done); }
         u = u + 1;
     }
-    let f: int = 0;
+    let going: vec<int> = vec_new();
+    f = 0;
     while f < sl.fu.len() {
         if need[sl.fu[f]] {
-            let pf: int = tir_access_field(m, c.ys, tws_mem(sl, f));
-            let v: int = tir_load(m, pf);
-            let dst: int = tws_place(m, c, sl, f);
-            tir_store(m, dst, v);
+            let v: int = tws_field_load(m, c, sl, g, f);
+            if going.len() < c.jf.len() && c.jf[going.len()] == f && c.je >= 0 {
+                going.push(v);
+            } else {
+                tir_store(m, tws_place(m, c, sl, f), v);
+            }
         }
         f = f + 1;
     }
+    if fresh >= 0 {
+        tws_join_fields(m, c, sl, going);
+        tir_set_block(m, fresh);
+        tir_br(m, c.bmap[entry]);
+        tir_set_block(m, c.join);
+    }
     tir_br(m, c.bmap[start]);
     return c.errs;
+}
+
+fn tws_join_fields(inout m: TMod, inout c: TWClone, inout sl: TWSlice, inout going: vec<int>) {
+    let from: int = tir_cur_block(m);
+    let gv: vec<int> = vec_new();
+    let j: int = 0;
+    while j < going.len() {
+        gv.push(tir_extract(m, going[j], 1));
+        gv.push(tir_extract(m, going[j], 0));
+        gv.push(tir_extract(m, going[j], 2));
+        j = j + 1;
+    }
+    tir_br(m, c.join);
+    tir_set_block(m, c.join);
+    let ph: vec<int> = vec_new();
+    let k: int = 0;
+    while k < gv.len() {
+        let p: int = tir_phi(m, tir_val_ty(m, gv[k]));
+        tir_phi_add(m, p, c.jv[k], c.je);
+        tir_phi_add(m, p, gv[k], from);
+        ph.push(p);
+        k = k + 1;
+    }
+    j = 0;
+    while j < going.len() {
+        let v: int = tir_construct(m, sl.uty[sl.fu[c.jf[j]]], tir_v3(ph[j * 3 + 1], ph[j * 3], ph[j * 3 + 2]));
+        tir_store(m, tws_place(m, c, sl, c.jf[j]), v);
+        j = j + 1;
+    }
+}
+
+fn tws_init_fresh(inout m: TMod, inout g: TWGen, name: string) {
+    let sf: int = tws_fn(m, name, g.nt0, g.nt1, g.nt2);
+    let c: TWClone = tws_clone_new(m, TWS_INIT, sf);
+    c.ray = tws_dtid_x(m, g);
+    tws_guard_ret(m, tir_bin(m, TOP_GE, c.ray, tir_buf_len(m, g.state)));
+    tir_store(m, tws_alive_ptr(m, c, g), tws_u32(m, TWS_ALIVE_FRESH));
+    tir_ret(m, 0 - 1);
+}
+
+fn tws_use_plan(inout c: TWClone, inout sl: TWSlice, inout g: TWGen, inout need: vec<bool>) {
+    let si: int = twp_stage_of(g.pl, c.kind);
+    if si < 0 { return; }
+    let nf: int = sl.fu.len();
+    let ne: int = g.pl.st[si].xfrom.len();
+    sl.lx_key = vec_new();
+    sl.lx_to = vec_new();
+    sl.lx_ws = g.pl.st[si].xw;
+    sl.gen_store = tw_bools(nf);
+    let e: int = 0;
+    while e < ne {
+        sl.lx_key.push(twp_key_at(g.pl.st[si], g.pl.st[si].xfrom[e], c.nb0));
+        sl.lx_to.push(g.pl.st[si].xto[e]);
+        if g.pl.st[si].xhow[e] == TWE_PUSH {
+            let f: int = 0;
+            while f < nf {
+                if sl.lx_ws[e * nf + f] { sl.gen_store[f] = true; }
+                f = f + 1;
+            }
+        }
+        e = e + 1;
+    }
+    let f2: int = 0;
+    while f2 < nf {
+        need[sl.fu[f2]] = g.pl.st[si].ld[f2] == 0;
+        f2 = f2 + 1;
+    }
 }
 
 fn tws_body_stage(inout m: TMod, inout sl: TWSlice, inout g: TWGen, kind: int, name: string, start: int) -> vec<LowDiag> {
@@ -1262,6 +1597,10 @@ fn tws_body_stage(inout m: TMod, inout sl: TWSlice, inout g: TWGen, kind: int, n
 }
 
 fn tws_queue_reset(inout m: TMod, inout g: TWGen, name: string) {
+    if g.q.runs > 1 {
+        tws_runs_reset(m, g, name);
+        return;
+    }
     tws_fn(m, name, 1, 1, 1);
     let tu: int = tir_ty_u32(m);
     let z: int = tws_u32(m, 0);
@@ -1298,9 +1637,26 @@ fn tws_queue_reset(inout m: TMod, inout g: TWGen, name: string) {
     tir_ret(m, 0 - 1);
 }
 
+fn tws_idle(inout m: TMod, name: string, x: int, y: int, z: int) {
+    tws_fn(m, name, x, y, z);
+    tir_ret(m, 0 - 1);
+}
+
 fn tws_queue_prepare(inout m: TMod, inout g: TWGen, name: string) {
     tws_fn(m, name, 1, 1, 1);
-    let cnt: int = tir_load(m, tws_field0(m, g.header, 0));
+    if !g.q.few {
+        tws_indirect(m, g, tir_load(m, tws_field0(m, g.header, 0)));
+        tir_ret(m, 0 - 1);
+        return;
+    }
+    let cnt: int = tir_load(m, tws_field0(m, g.header, 1));
+    tir_store(m, tws_field0(m, g.header, 0), cnt);
+    tir_store(m, tws_field0(m, g.header, 1), tws_u32(m, 0));
+    tws_indirect(m, g, cnt);
+    tws_places(m, g);
+}
+
+fn tws_indirect(inout m: TMod, inout g: TWGen, cnt: int) {
     let gs: int = tws_u32(m, g.nt0);
     let a: int = tir_bin(m, TOP_ADD, cnt, gs);
     let s: int = tir_bin(m, TOP_SUB, a, tws_u32(m, 1));
@@ -1308,7 +1664,6 @@ fn tws_queue_prepare(inout m: TMod, inout g: TWGen, name: string) {
     tir_store(m, tir_res_elem(m, g.dispatch, tws_u32(m, 0)), groups);
     tir_store(m, tir_res_elem(m, g.dispatch, tws_u32(m, 1)), tws_u32(m, 1));
     tir_store(m, tir_res_elem(m, g.dispatch, tws_u32(m, 2)), tws_u32(m, 1));
-    tir_ret(m, 0 - 1);
 }
 
 fn tws_queue_count(inout m: TMod, inout g: TWGen, name: string) {
@@ -1327,7 +1682,15 @@ fn tws_queue_count(inout m: TMod, inout g: TWGen, name: string) {
 }
 
 fn tws_queue_offsets(inout m: TMod, inout g: TWGen, name: string) {
+    if g.q.runs > 1 {
+        tws_runs_offsets(m, g, name);
+        return;
+    }
     tws_fn(m, name, 1, 1, 1);
+    tws_places(m, g);
+}
+
+fn tws_places(inout m: TMod, inout g: TWGen) {
     let tu: int = tir_ty_u32(m);
     let z: int = tws_u32(m, 0);
     let run: int = tir_var(m, tu, "running");
@@ -1354,6 +1717,7 @@ fn tws_queue_offsets(inout m: TMod, inout g: TWGen, name: string) {
     let e2: int = tir_res_elem(m, g.header, z);
     let p2: int = tir_access(m, e2, tir_v2(tir_const_i32(m, 2), b2));
     let cv: int = tir_load(m, p2);
+    if g.q.few { tir_store(m, p2, z); }
     let r2: int = tir_load(m, run);
     tir_store(m, run, tir_bin(m, TOP_ADD, r2, cv));
     tir_br(m, cont);
@@ -1380,23 +1744,103 @@ fn tws_queue_scatter(inout m: TMod, inout g: TWGen, name: string) {
     tir_ret(m, 0 - 1);
 }
 
+fn tws_run_size(inout m: TMod, inout g: TWGen, cnt: int) -> int {
+    let up: int = tir_bin(m, TOP_ADD, cnt, tws_u32(m, g.q.runs - 1));
+    let even: int = tir_bin(m, TOP_DIV, up, tws_u32(m, g.q.runs));
+    let least: int = tws_u32(m, TWQ_RUN_ITEMS * g.kb);
+    return tir_select(m, tir_bin(m, TOP_LT, even, least), least, even);
+}
+
+fn tws_run_ptr(inout m: TMod, inout g: TWGen, at: int) -> int {
+    let e: int = tir_res_elem(m, g.runs, tws_u32(m, 0));
+    return tir_access(m, e, tir_v2(tir_const_i32(m, 0), at));
+}
+
+fn tws_run_open(inout m: TMod, inout g: TWGen, run: int, inout lp: vec<int>) -> int {
+    let iv: int = tir_var(m, tir_ty_u32(m), "b");
+    tir_store(m, iv, tws_u32(m, 0));
+    let base: int = tir_bin(m, TOP_MUL, run, tws_u32(m, g.kb));
+    let h: int = tir_block(m);
+    tir_br(m, h);
+    let body: int = tir_block(m);
+    lp.push(iv);
+    lp.push(tir_block(m));
+    lp.push(tir_block(m));
+    tir_set_block(m, h);
+    let b: int = tir_load(m, iv);
+    let lt: int = tir_bin(m, TOP_LT, b, tws_u32(m, g.kb));
+    tir_loop_merge(m, lp[2], lp[1]);
+    tir_br_cond(m, lt, body, lp[2]);
+    tir_set_block(m, lp[1]);
+    tir_store(m, iv, tir_bin(m, TOP_ADD, tir_load(m, iv), tws_u32(m, 1)));
+    tir_br(m, h);
+    tir_set_block(m, body);
+    return tir_bin(m, TOP_ADD, base, b);
+}
+
+fn tws_run_close(inout m: TMod, inout lp: vec<int>) {
+    tir_br(m, lp[1]);
+    tir_set_block(m, lp[2]);
+    tir_ret(m, 0 - 1);
+}
+
+fn tws_runs_reset(inout m: TMod, inout g: TWGen, name: string) {
+    tws_fn(m, name, g.q.runs, 1, 1);
+    let run: int = tws_dtid_x(m, g);
+    let z: int = tws_u32(m, 0);
+    let first: int = tir_block(m);
+    let rest: int = tir_block(m);
+    tir_selection_merge(m, rest);
+    tir_br_cond(m, tir_bin(m, TOP_EQ, run, z), first, rest);
+    tir_set_block(m, first);
+    tir_store(m, tws_field0(m, g.header, 0), z);
+    tir_store(m, tws_field0(m, g.header, 1), z);
+    tir_br(m, rest);
+    tir_set_block(m, rest);
+    let lp: vec<int> = vec_new();
+    let at: int = tws_run_open(m, g, run, lp);
+    tir_store(m, tws_run_ptr(m, g, at), z);
+    tws_run_close(m, lp);
+}
+
+fn tws_runs_offsets(inout m: TMod, inout g: TWGen, name: string) {
+    tws_fn(m, name, g.q.runs, 1, 1);
+    let rv: int = tir_var(m, tir_ty_u32(m), "running");
+    let run: int = tws_dtid_x(m, g);
+    let cnt: int = tir_load(m, tws_field0(m, g.header, 0));
+    tir_store(m, rv, tir_bin(m, TOP_MUL, run, tws_run_size(m, g, cnt)));
+    let lp: vec<int> = vec_new();
+    let at: int = tws_run_open(m, g, run, lp);
+    let p: int = tws_run_ptr(m, g, at);
+    let n: int = tir_load(m, p);
+    let from: int = tir_load(m, rv);
+    tir_store(m, p, from);
+    tir_store(m, rv, tir_bin(m, TOP_ADD, from, n));
+    tws_run_close(m, lp);
+}
+
 fn tws_hdr_ptr(inout m: TMod, inout g: TWGen, fld: int, key: int) -> int {
-    if fld == 0 { return tws_field0(m, g.header, 0); }
+    if fld < 2 { return tws_field0(m, g.header, fld); }
+    if g.q.runs > 1 { return tws_run_ptr(m, g, key); }
     let he: int = tir_res_elem(m, g.header, tws_u32(m, 0));
     return tir_access(m, he, tir_v2(tir_const_i32(m, fld), key));
 }
 
-fn tws_wave_add(inout m: TMod, inout g: TWGen, take: int, fld: int, key: int, want_base: bool, inout nout: int) -> int {
+fn tws_wave_add(inout m: TMod, inout g: TWGen) -> int {
     let tu: int = tir_ty_u32(m);
-    let tb: int = tir_ty_bool(m);
-    let tu4: int = tir_ty_vec(m, tu, 4);
-    let here: int = tir_cur_block(m);
-    let bal: int = tir_builtin(m, "wave_ballot", tu4, tir_v1(take));
+    let take: int = tir_const_bool(m, true);
+    let bal: int = tir_builtin(m, "wave_ballot", tir_ty_vec(m, tu, 4), tir_v1(take));
     let n: int = tir_builtin(m, "wave_ballot_count", tu, tir_v1(bal));
-    nout = n;
-    let pre: int = 0 - 1;
-    if want_base { pre = tir_builtin(m, "wave_prefix_count", tu, tir_v1(take)); }
-    let lead: int = tir_builtin(m, "wave_is_first", tb, tir_v0());
+    let pre: int = tir_builtin(m, "wave_prefix_count", tu, tir_v1(take));
+    let lead: int = tir_builtin(m, "wave_is_first", tir_ty_bool(m), tir_v0());
+    let fld: int = 0;
+    if g.q.few { fld = 1; }
+    let base: int = tir_builtin(m, "wave_read_first", tu, tir_v1(tws_lead_add(m, g, lead, fld, 0 - 1, n)));
+    return tir_bin(m, TOP_ADD, base, pre);
+}
+
+fn tws_lead_add(inout m: TMod, inout g: TWGen, lead: int, fld: int, key: int, n: int) -> int {
+    let here: int = tir_cur_block(m);
     let ab: int = tir_block(m);
     let mb: int = tir_block(m);
     tir_selection_merge(m, mb);
@@ -1406,23 +1850,43 @@ fn tws_wave_add(inout m: TMod, inout g: TWGen, take: int, fld: int, key: int, wa
     let old: int = tir_atomic(m, TATOM_ADD, p, n);
     tir_br(m, mb);
     tir_set_block(m, mb);
-    if !want_base { return 0 - 1; }
-    let ph: int = tir_phi(m, tu);
+    let ph: int = tir_phi(m, tir_ty_u32(m));
     tir_phi_add(m, ph, old, ab);
     tir_phi_add(m, ph, tws_u32(m, 0), here);
-    let base: int = tir_builtin(m, "wave_read_first", tu, tir_v1(ph));
-    return tir_bin(m, TOP_ADD, base, pre);
+    return ph;
+}
+
+fn tws_wave_groups(inout m: TMod, b: int, share: int) -> vec<int> {
+    let tu: int = tir_ty_u32(m);
+    let out: vec<int> = vec_new();
+    let h: int = tir_block(m);
+    tir_br(m, h);
+    let body: int = tir_block(m);
+    let cont: int = tir_block(m);
+    let ex: int = tir_block(m);
+    tir_set_block(m, h);
+    tir_loop_merge(m, ex, cont);
+    tir_br(m, body);
+    tir_set_block(m, body);
+    let k0: int = tir_builtin(m, "wave_read_first", tu, tir_v1(b));
+    let eq: int = tir_bin(m, TOP_EQ, b, k0);
+    if share < 0 {
+        let bal: int = tir_builtin(m, "wave_ballot", tir_ty_vec(m, tu, 4), tir_v1(eq));
+        out.push(tir_builtin(m, "wave_ballot_count", tu, tir_v1(bal)));
+        out.push(tir_builtin(m, "wave_prefix_count", tu, tir_v1(eq)));
+        out.push(tir_builtin(m, "wave_is_first", tir_ty_bool(m), tir_v0()));
+    } else {
+        out.push(tir_builtin(m, "wave_read_first", tu, tir_v1(share)));
+    }
+    tir_br_cond(m, eq, ex, cont);
+    tir_set_block(m, cont);
+    tir_br(m, h);
+    tir_set_block(m, ex);
+    return out;
 }
 
 fn tws_queue_sort_wave(inout m: TMod, inout g: TWGen, name: string, scatter: bool) {
     tws_fn(m, name, g.nt0, g.nt1, g.nt2);
-    let tu: int = tir_ty_u32(m);
-    let rv: int = tir_var(m, tu, "yiri_round");
-    let mv: int = 0 - 1;
-    if g.q.adapt {
-        let tb: int = tir_ty_bool(m);
-        mv = tir_var(m, tb, "yiri_more");
-    }
     let i: int = tws_dtid_x(m, g);
     let cnt: int = tir_load(m, tws_field0(m, g.header, 0));
     tws_guard_ret(m, tir_bin(m, TOP_GE, i, cnt));
@@ -1436,70 +1900,37 @@ fn tws_queue_sort_wave(inout m: TMod, inout g: TWGen, name: string, scatter: boo
         key = tir_load(m, tir_access_field(m, ie, 1));
     }
     let b: int = tir_bin(m, TOP_REM, key, tws_u32(m, g.kb));
-    tir_store(m, rv, tws_u32(m, 0));
-    if g.q.adapt { tir_store(m, mv, tir_const_bool(m, true)); }
-    let h: int = tir_block(m);
-    tir_br(m, h);
-    let pick: int = tir_block(m);
-    let fb: int = tir_block(m);
-    let body: int = tir_block(m);
-    let cont: int = tir_block(m);
-    let ex: int = tir_block(m);
-    tir_set_block(m, h);
-    tir_loop_merge(m, ex, cont);
-    tir_br(m, pick);
-    tir_set_block(m, pick);
-    let r0: int = tir_load(m, rv);
-    let capped: int = tir_bin(m, TOP_GE, r0, tws_u32(m, g.q.rounds));
-    let stop: int = capped;
-    if g.q.adapt {
-        let mo: int = tir_load(m, mv);
-        let nm: int = tir_un(m, TOP_NOT, mo);
-        stop = tir_bin(m, TOP_OR, capped, nm);
+    if g.q.runs > 1 {
+        let run: int = tir_bin(m, TOP_DIV, i, tws_run_size(m, g, cnt));
+        b = tir_bin(m, TOP_ADD, tir_bin(m, TOP_MUL, run, tws_u32(m, g.kb)), b);
     }
-    tir_selection_merge(m, body);
-    tir_br_cond(m, stop, fb, body);
-    tir_set_block(m, fb);
-    let fld0: int = 2;
-    if scatter { fld0 = 3; }
-    let fp: int = tws_hdr_ptr(m, g, fld0, b);
-    let local: int = tir_atomic(m, TATOM_ADD, fp, tws_u32(m, 1));
-    if scatter { tir_store(m, tir_res_elem(m, g.sorted, local), it); }
-    tir_br(m, ex);
-    tir_set_block(m, body);
-    let k0: int = tir_builtin(m, "wave_read_first", tu, tir_v1(b));
-    let eq: int = tir_bin(m, TOP_EQ, b, k0);
+    let own: vec<int> = tws_wave_groups(m, b, 0 - 1);
     let fld: int = 2;
     if scatter { fld = 3; }
-    let nn: int = 0 - 1;
-    let slot: int = tws_wave_add(m, g, eq, fld, k0, scatter, nn);
-    if g.q.adapt { tir_store(m, mv, tir_bin(m, TOP_GE, nn, tws_u32(m, 2))); }
+    let old: int = tws_lead_add(m, g, own[2], fld, b, own[0]);
     if scatter {
-        let w: int = tir_block(m);
-        tir_br_cond(m, eq, w, cont);
-        tir_set_block(m, w);
+        let base: vec<int> = tws_wave_groups(m, b, old);
+        let slot: int = tir_bin(m, TOP_ADD, base[0], own[1]);
         tir_store(m, tir_res_elem(m, g.sorted, slot), it);
-        tir_br(m, ex);
-    } else {
-        tir_br_cond(m, eq, ex, cont);
     }
-    tir_set_block(m, cont);
-    let r1: int = tir_load(m, rv);
-    tir_store(m, rv, tir_bin(m, TOP_ADD, r1, tws_u32(m, 1)));
-    tir_br(m, h);
-    tir_set_block(m, ex);
     tir_ret(m, 0 - 1);
 }
 
-fn tws_kernel(inout m: TMod, inout u: Unit, inout f: Func, inout sl: TWSlice, nres: int, buckets: int, stride: int, inout q: TWItem) -> vec<LowDiag> {
-    let g: TWGen = tws_gen(m, u, f, sl, nres, buckets, q);
+fn tws_kernel(inout m: TMod, inout u: Unit, inout f: Func, inout sl: TWSlice, nres: int, buckets: int, inout strides: vec<int>, inout q: TWItem, inout pl: TWPlan) -> vec<LowDiag> {
+    let g: TWGen = tws_gen(m, u, f, sl, nres, buckets, q, pl);
     if sl.errs.len() > 0 { return sl.errs; }
     let k: string = sl.name;
     let errs: vec<LowDiag> = vec_new();
-    let sst: int = tsp_stride(m, g.st_ty, TSL_STD430);
-    if sst != stride {
-        tws_internal(errs, sl, "the ray state takes " + int_to_str(sst) + " bytes, the manifest says " + int_to_str(stride));
-        return errs;
+    let gi: int = 0;
+    while gi < strides.len() {
+        let st: int = g.st_ty;
+        if gi > 0 { st = g.sgt[gi]; }
+        let sst: int = tsp_stride(m, st, TSL_STD430);
+        if sst != strides[gi] {
+            tws_internal(errs, sl, "the ray state takes " + int_to_str(sst) + " bytes, the manifest says " + int_to_str(strides[gi]));
+            return errs;
+        }
+        gi = gi + 1;
     }
     if sl.material {
         let ist: int = tsp_stride(m, g.item_ty, TSL_STD430);
@@ -1509,20 +1940,29 @@ fn tws_kernel(inout m: TMod, inout u: Unit, inout f: Func, inout sl: TWSlice, nr
             return errs;
         }
     }
-    errs = tws_body_stage(m, sl, g, TWS_INIT, k + "_init", m.fns[sl.kfn].bfirst);
-    if errs.len() > 0 { return errs; }
+    if sl.first {
+        tws_init_fresh(m, g, k + "_init");
+    } else {
+        errs = tws_body_stage(m, sl, g, TWS_INIT, k + "_init", m.fns[sl.kfn].bfirst);
+        if errs.len() > 0 { return errs; }
+    }
     if sl.material {
         tws_queue_reset(m, g, k + "_queue_reset");
         errs = tws_body_stage(m, sl, g, TWS_GEN, k + "_generate", sl.body);
         if errs.len() > 0 { return errs; }
         tws_queue_prepare(m, g, k + "_prepare_dispatch");
-        let sw: bool = g.q.wave && g.q.rounds > 0;
-        if sw {
-            tws_queue_sort_wave(m, g, k + "_sort_count", false);
+        let sw: bool = g.q.wave && g.q.sort;
+        if g.q.few {
+            tws_idle(m, k + "_sort_count", g.nt0, g.nt1, g.nt2);
+            tws_idle(m, k + "_sort_offsets", 1, 1, 1);
         } else {
-            tws_queue_count(m, g, k + "_sort_count");
+            if sw {
+                tws_queue_sort_wave(m, g, k + "_sort_count", false);
+            } else {
+                tws_queue_count(m, g, k + "_sort_count");
+            }
+            tws_queue_offsets(m, g, k + "_sort_offsets");
         }
-        tws_queue_offsets(m, g, k + "_sort_offsets");
         if sw {
             tws_queue_sort_wave(m, g, k + "_sort_scatter", true);
         } else {
@@ -1546,6 +1986,23 @@ fn twave_has_wave(inout u: Unit, force_mega: bool) -> bool {
         i = i + 1;
     }
     return false;
+}
+
+fn tws_strides(inout m: TMod, inout pl: TWPlan, whole: int) -> vec<int> {
+    if !pl.on { return tir_v1(whole); }
+    let out: vec<int> = vec_new();
+    let g: int = 0;
+    while g < pl.gname.len() {
+        let tys: vec<int> = vec_new();
+        let i: int = 0;
+        while i < pl.gc[g] {
+            tys.push(pl.mty[pl.g0[g] + i]);
+            i = i + 1;
+        }
+        out.push(twm_struct_size(m, tys, false, 0));
+        g = g + 1;
+    }
+    return out;
 }
 
 fn twave_lower_cfg(inout m: TMod, inout u: Unit, force_mega: bool, cfg: TWCfg, inout man: string, inout warns: vec<LowDiag>) -> vec<LowDiag> {
@@ -1587,10 +2044,14 @@ fn twave_lower_cfg(inout m: TMod, inout u: Unit, force_mega: bool, cfg: TWCfg, i
                     tws_internal(errs, sl, "the ray state has no size");
                     return errs;
                 }
-                let q: TWItem = tws_item_plan(m, sl, cfg);
-                let serrs: vec<LowDiag> = tws_kernel(m, u, u.items[i].func, sl, nres, buckets, stride, q);
+                let pl: TWPlan = twp_plan_off();
+                let runs: int = tws_run_count(m, sl, cfg);
+                if sl.live { pl = twp_plan(m, sl, runs > 1); }
+                let strides: vec<int> = tws_strides(m, pl, stride);
+                let q: TWItem = tws_item_plan(m, sl, cfg, runs);
+                let serrs: vec<LowDiag> = tws_kernel(m, u, u.items[i].func, sl, nres, buckets, strides, q, pl);
                 if serrs.len() > 0 { return serrs; }
-                kjsons.push(twm_wave_json_items(u.items[i].func, binds, nres, buckets, sl.bounces, stride, q.stride));
+                kjsons.push(twm_wave_json_items(u.items[i].func, binds, nres, buckets, sl.bounces, strides[0], q.stride, pl.gname, strides, q.rname, q.runs * sl.kb * 4, q.few));
                 cut.push(kfn);
             } else {
                 kjsons.push(twm_mega_json(u.items[i].func, binds));

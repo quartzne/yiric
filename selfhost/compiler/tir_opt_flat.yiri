@@ -1,0 +1,596 @@
+module tir_opt_flat;
+
+import util;
+import tir;
+import tir_verify;
+import tir_opt_core;
+import tir_opt_mem;
+
+const TOPT_FLAT_TRIPS = 32;
+const TOPT_FLAT_COST = 110;
+const TOPT_FLAT_LONE = 20;
+
+struct TFlat {
+    body: vec<bool>,
+    sure: vec<bool>,
+    np: vec<int>,
+    nx: vec<int>,
+    ld: vec<int>,
+    ld_i: vec<int>,
+    ld_s: vec<int>,
+    ld_g: vec<int>,
+}
+
+fn topt_flat_idx_ok(inout m: TMod, v: int, n: int) -> bool {
+    let k: int = topt_const_idx(m, v);
+    if k >= 0 { return k < n; }
+    if m.insts[v].op != TOP_BUILTIN || tir_ty_signed(m, m.insts[v].ty) { return false; }
+    if tir_str(m, m.insts[v].a) != "min" { return false; }
+    let a: int = topt_const_idx(m, tir_opnd(m, v, 0));
+    let b: int = topt_const_idx(m, tir_opnd(m, v, 1));
+    return (a >= 0 && a < n) || (b >= 0 && b < n);
+}
+
+fn topt_flat_path_ok(inout m: TMod, bt: int, p: int) -> bool {
+    let t: int = bt;
+    let k: int = 1;
+    while k < m.insts[p].on {
+        let v: int = tir_opnd(m, p, k);
+        let tk: int = tir_ty_kind(m, t);
+        if tk == TTY_STRUCT {
+            let i: int = topt_const_idx(m, v);
+            if i < 0 || i >= tir_ty_nfields(m, t) { return false; }
+            t = tir_ty_field(m, t, i);
+        } else {
+            if tk != TTY_VEC && tk != TTY_MAT && tk != TTY_ARRAY { return false; }
+            if !topt_flat_idx_ok(m, v, m.tys[t].b) { return false; }
+            t = m.tys[t].a;
+        }
+        k = k + 1;
+    }
+    return true;
+}
+
+fn topt_flat_divisor_ok(inout m: TMod, v: int) -> bool {
+    if !topt_is_cval(m, v) { return false; }
+    let n: int = tir_ty_ncomp(m, m.insts[v].ty);
+    let k: int = 0;
+    while k < n {
+        let x: int = m.insts[topt_comp(m, v, k)].lit;
+        if x == 0 || x == 0 - 1 { return false; }
+        k = k + 1;
+    }
+    return true;
+}
+
+fn topt_flat_builtin(name: string, n: int, k: int) -> int {
+    if tir_builtin_is_wave(name) || name == "wave_lane" { return 0 - 1; }
+    if name == "dot" { return k; }
+    if name == "length" { return k + 5; }
+    if name == "normalize" { return 2 * k + 5; }
+    if name == "cross" { return 6; }
+    if name == "reflect" { return 3 * k; }
+    if name == "lerp" { return 2 * n; }
+    if name == "sqrt" || name == "rsqrt" || name == "exp2" || name == "log2" { return 5 * n; }
+    if name == "exp" || name == "log" || name == "sin" || name == "cos" { return 6 * n; }
+    if name == "pow" { return 11 * n; }
+    if name == "tan" || name == "asin" || name == "acos" || name == "atan" || name == "atan2" { return 16 * n; }
+    return n;
+}
+
+fn topt_flat_cost(inout m: TMod, x: int) -> int {
+    let op: int = m.insts[x].op;
+    let ty: int = m.insts[x].ty;
+    if op == TOP_SPLAT || op == TOP_CONSTRUCT || op == TOP_EXTRACT || op == TOP_INSERT || op == TOP_SHUFFLE { return 0; }
+    if op == TOP_RES_ELEM || op == TOP_BUF_LEN || op == TOP_IMG_SIZE { return 0; }
+    if op == TOP_ACCESS {
+        let base: int = tir_opnd(m, x, 0);
+        if topt_flat_path_ok(m, tir_ty_elem(m, tir_val_ty(m, base)), x) { return 0; }
+        return 0 - 1;
+    }
+    if op == TOP_LOAD {
+        let sc: int = tir_ty_sc(m, tir_val_ty(m, tir_opnd(m, x, 0)));
+        if sc == TSC_FUNCTION || sc == TSC_PRIVATE { return 2; }
+        if sc == TSC_UNIFORM || sc == TSC_PUSH_CONSTANT || sc == TSC_INPUT || sc == TSC_UNIFORM_CONSTANT { return 0; }
+        return 0 - 1;
+    }
+    let n: int = tir_ty_ncomp(m, ty);
+    if n < 1 || m.insts[x].on < 1 { return 0 - 1; }
+    let a: int = tir_opnd(m, x, 0);
+    let at: int = tir_val_ty(m, a);
+    if op == TOP_EXTRACT_DYN || op == TOP_INSERT_DYN {
+        if topt_flat_idx_ok(m, tir_opnd(m, x, 1), tir_ty_len(m, at)) { return 3; }
+        return 0 - 1;
+    }
+    if op == TOP_DIV || op == TOP_REM {
+        let d: int = tir_opnd(m, x, 1);
+        if tir_ty_is_float(m, ty) {
+            if topt_is_cval(m, d) { return n; }
+            return n + 5;
+        }
+        if topt_flat_divisor_ok(m, d) { return 6 * n; }
+        return 0 - 1;
+    }
+    if op == TOP_CONVERT {
+        if tir_ty_is_float(m, at) && tir_ty_is_int(m, ty) { return 0 - 1; }
+        return n;
+    }
+    if op == TOP_AND || op == TOP_OR || op == TOP_NOT {
+        if tir_ty_kind(m, ty) == TTY_BOOL { return 0; }
+        return n;
+    }
+    if op == TOP_ADD || op == TOP_SUB {
+        let mul: bool = m.insts[a].op == TOP_MUL || m.insts[tir_opnd(m, x, 1)].op == TOP_MUL;
+        if mul && tir_ty_is_float(m, ty) { return 0; }
+        return n;
+    }
+    if tir_is_binop(op) {
+        if op == TOP_MUL && tir_ty_is_int(m, ty) { return 3 * n; }
+        return n;
+    }
+    if op == TOP_NEG || op == TOP_BNOT || op == TOP_SELECT { return n; }
+    if op == TOP_BUILTIN { return topt_flat_builtin(tir_str(m, m.insts[x].a), n, tir_ty_ncomp(m, at)); }
+    return 0 - 1;
+}
+
+fn topt_flat_trips(inout m: TMod, inout c: TCfg, h: int) -> int {
+    let hb: int = c.bl[h];
+    let t: int = topt_term(m, hb);
+    if t < 0 || m.insts[t].op != TOP_BR_COND { return 0 - 1; }
+    let cnd: int = tir_opnd(m, t, 0);
+    if !tir_is_cmp(m.insts[cnd].op) { return 0 - 1; }
+    let x: int = tir_opnd(m, cnd, 0);
+    let y: int = tir_opnd(m, cnd, 1);
+    let ty: int = tir_val_ty(m, x);
+    if tir_ty_kind(m, ty) != TTY_INT || m.tys[ty].a != 32 { return 0 - 1; }
+    let sg: bool = tir_ty_signed(m, ty);
+    let left: bool = m.insts[x].op == TOP_PHI && m.insts[x].blk == hb && m.insts[y].op == TOP_CONST;
+    if !left && !(m.insts[y].op == TOP_PHI && m.insts[y].blk == hb && m.insts[x].op == TOP_CONST) { return 0 - 1; }
+    let p: int = x;
+    let lim: int = y;
+    if !left {
+        p = y;
+        lim = x;
+    }
+    if tir_phi_count(m, p) != 2 { return 0 - 1; }
+    let init: int = tir_phi_val(m, p, 0);
+    let next: int = tir_phi_val(m, p, 1);
+    if tir_cfg_dominates(c, h, tir_cfg_local(m, c, tir_phi_from(m, p, 0))) {
+        init = tir_phi_val(m, p, 1);
+        next = tir_phi_val(m, p, 0);
+    }
+    if m.insts[init].op != TOP_CONST || (m.insts[next].op != TOP_ADD && m.insts[next].op != TOP_SUB) { return 0 - 1; }
+    let s: int = tir_opnd(m, next, 1);
+    if tir_opnd(m, next, 0) != p {
+        if tir_opnd(m, next, 1) != p || m.insts[next].op == TOP_SUB { return 0 - 1; }
+        s = tir_opnd(m, next, 0);
+    }
+    if m.insts[s].op != TOP_CONST { return 0 - 1; }
+    let step: int = m.insts[s].lit;
+    if m.insts[next].op == TOP_SUB { step = 0 - step; }
+    let stay: bool = m.insts[t].b == m.blks[hb].merge;
+    let v: int = m.insts[init].lit;
+    let w: int = m.insts[lim].lit;
+    let op: int = m.insts[cnd].op;
+    let n: int = 0;
+    while n <= TOPT_FLAT_TRIPS {
+        let l: int = v;
+        let r: int = w;
+        if !left {
+            l = w;
+            r = v;
+        }
+        let yes: bool = l == r;
+        if op == TOP_NE { yes = l != r; }
+        if op == TOP_LT { yes = l < r; }
+        if op == TOP_LE { yes = l <= r; }
+        if op == TOP_GT { yes = l > r; }
+        if op == TOP_GE { yes = l >= r; }
+        if yes != stay { return n; }
+        n = n + 1;
+        if sg { v = i32_wrap(v + step); } else { v = u32_wrap(v + step); }
+    }
+    return n;
+}
+
+fn topt_flat_safe(inout m: TMod, inout c: TCfg, inout st: TFlat, inout accs: vec<int>, x: int, k: int, inout idx: int) -> int {
+    let path: vec<int> = vec_new();
+    let root: int = topt_addr(m, tir_opnd(m, x, 0), path);
+    if m.insts[root].op != TOP_GLOBAL || path.len() < 1 { return 0 - 1; }
+    idx = path[0];
+    let j: int = 1;
+    while j < path.len() {
+        if topt_const_idx(m, path[j]) < 0 { return 0 - 1; }
+        j = j + 1;
+    }
+    let best: int = 0 - 1;
+    let q: int = 0;
+    while q < accs.len() {
+        let y: int = accs[q];
+        q = q + 1;
+        let yb: int = tir_cfg_local(m, c, m.insts[y].blk);
+        if yb < 0 || yb == k || !tir_cfg_dominates(c, yb, k) { continue; }
+        if st.body[yb] && !st.sure[yb] { continue; }
+        let py: vec<int> = vec_new();
+        if topt_addr(m, tir_opnd(m, y, 0), py) != root || py.len() < 1 || py.len() > path.len() { continue; }
+        let same: bool = true;
+        j = 1;
+        while j < py.len() {
+            if py[j] != path[j] { same = false; }
+            j = j + 1;
+        }
+        if same && (best < 0 || !st.body[yb]) { best = py[0]; }
+    }
+    return best;
+}
+
+fn topt_flat_counter(inout m: TMod, v: int) -> bool {
+    if m.insts[v].op != TOP_PHI || tir_phi_count(m, v) != 2 || m.blks[m.insts[v].blk].hdr != THDR_LOOP { return false; }
+    let k: int = 0;
+    while k < 2 {
+        let p: int = tir_phi_val(m, v, k);
+        if m.insts[p].op != TOP_CONST {
+            if m.insts[p].op != TOP_ADD && m.insts[p].op != TOP_SUB { return false; }
+            if tir_opnd(m, p, 0) != v || m.insts[tir_opnd(m, p, 1)].op != TOP_CONST { return false; }
+        }
+        k = k + 1;
+    }
+    return true;
+}
+
+fn topt_flat_weigh(inout m: TMod, inout c: TCfg, h: int, cl: int, inout st: TFlat, inout accs: vec<int>) -> bool {
+    let kind: vec<int> = tir_ints(m.insts.len(), 0);
+    let cost: int = 0;
+    let loads: int = 0;
+    let waits: bool = false;
+    let r: int = 0;
+    while r < c.rpo.len() {
+        let k: int = c.rpo[r];
+        r = r + 1;
+        if k != h && k != cl && !st.body[k] { continue; }
+        let maybe: bool = st.body[k] && !st.sure[k];
+        let bt: int = topt_term(m, c.bl[k]);
+        let x: int = m.blks[c.bl[k]].first;
+        while x != bt {
+            let i: int = x;
+            let op: int = m.insts[i].op;
+            let n: int = tir_ty_ncomp(m, m.insts[i].ty);
+            x = m.insts[i].next;
+            if op == TOP_PHI {
+                if k == h {
+                    if topt_flat_counter(m, i) { kind[i] = 1; }
+                } else {
+                    if n < 1 { return false; }
+                    cost = cost + n;
+                }
+                continue;
+            }
+            let early: bool = n > 0 && op != TOP_LOAD;
+            let got: bool = false;
+            let j: int = 0;
+            while j < m.insts[i].on {
+                let v: int = tir_opnd(m, i, j);
+                if !topt_flat_early(m, c, h, kind, v) { early = false; }
+                if kind[v] == 2 { got = true; }
+                j = j + 1;
+            }
+            if early { kind[i] = 1; }
+            if op == TOP_LOAD && st.body[k] && tir_ty_sc(m, tir_val_ty(m, tir_opnd(m, i, 0))) == TSC_STORAGE_BUFFER {
+                loads = loads + 1;
+                if maybe {
+                    let idx: int = 0 - 1;
+                    let safe: int = topt_flat_safe(m, c, st, accs, i, k, idx);
+                    if safe < 0 { return false; }
+                    st.ld.push(i);
+                    st.ld_i.push(idx);
+                    st.ld_s.push(safe);
+                    st.ld_g.push(0 - 1);
+                    kind[i] = 2;
+                    cost = cost + 2;
+                }
+                continue;
+            }
+            if !maybe { continue; }
+            let w: int = topt_flat_cost(m, i);
+            if w < 0 { return false; }
+            if op == TOP_DIV && w > n && topt_flat_early(m, c, h, kind, tir_opnd(m, i, 1)) { w = n; }
+            if !early { cost = cost + w; }
+            if got {
+                if op == TOP_EXTRACT || op == TOP_SHUFFLE || op == TOP_CONSTRUCT || op == TOP_SPLAT || op == TOP_INSERT {
+                    kind[i] = 2;
+                } else {
+                    waits = true;
+                }
+            }
+        }
+        if maybe && m.insts[bt].op == TOP_BR_COND && kind[tir_opnd(m, bt, 0)] == 2 { waits = true; }
+    }
+    if loads < 2 && cost > TOPT_FLAT_LONE { return false; }
+    return waits && cost <= TOPT_FLAT_COST;
+}
+
+fn topt_flat_early(inout m: TMod, inout c: TCfg, h: int, inout kind: vec<int>, v: int) -> bool {
+    if kind[v] == 1 { return true; }
+    let k: int = tir_cfg_local(m, c, m.insts[v].blk);
+    return k < 0 || !tir_cfg_dominates(c, h, k);
+}
+
+fn topt_flat_plan(inout m: TMod, inout c: TCfg, h: int, inout st: TFlat, inout accs: vec<int>) -> bool {
+    let hb: int = c.bl[h];
+    let ml: int = tir_cfg_local(m, c, m.blks[hb].merge);
+    let cl: int = tir_cfg_local(m, c, m.blks[hb].cont);
+    if ml < 0 || cl < 0 || !tir_cfg_reachable(c, cl) { return false; }
+    let trips: int = topt_flat_trips(m, c, h);
+    if trips < 2 || trips > TOPT_FLAT_TRIPS { return false; }
+    let ct: int = topt_term(m, c.bl[cl]);
+    if ct < 0 || m.insts[ct].op != TOP_BR { return false; }
+    let t: int = topt_term(m, hb);
+    let e: int = m.insts[t].a;
+    if e == m.blks[hb].merge { e = m.insts[t].b; }
+    let el: int = tir_cfg_local(m, c, e);
+    if el < 0 || el == cl || el == ml { return false; }
+    let k: int = 0;
+    while k < c.nb {
+        let is_in: bool = k != h && k != cl && tir_cfg_dominates(c, h, k) && !tir_cfg_dominates(c, ml, k);
+        st.body.push(is_in);
+        st.sure.push(is_in && tir_cfg_dominates(c, k, cl));
+        st.np.push(c.pn[k]);
+        st.nx.push(0 - 1);
+        k = k + 1;
+    }
+    k = 0;
+    while k < c.nb {
+        if st.body[k] {
+            let bt: int = topt_term(m, c.bl[k]);
+            if m.blks[c.bl[k]].hdr == THDR_LOOP || bt < 0 || tir_cfg_dominates(c, cl, k) { return false; }
+            if m.insts[bt].op != TOP_BR && m.insts[bt].op != TOP_BR_COND { return false; }
+            let j: int = 0;
+            while j < c.sn[k] {
+                let s: int = c.succ[c.sp0[k] + j];
+                if s != cl && !st.body[s] { return false; }
+                j = j + 1;
+            }
+        }
+        k = k + 1;
+    }
+    if !topt_flat_weigh(m, c, h, cl, st, accs) { return false; }
+    let np: vec<int> = st.np;
+    let r: int = c.rpo.len() - 1;
+    while r >= 0 {
+        k = c.rpo[r];
+        r = r - 1;
+        if !st.body[k] { continue; }
+        let y: int = 0 - 1;
+        let bt: int = topt_term(m, c.bl[k]);
+        if m.insts[bt].op == TOP_BR {
+            y = tir_cfg_local(m, c, m.insts[bt].a);
+        } else {
+            y = topt_flat_join(st, np, tir_cfg_local(m, c, m.insts[bt].a), tir_cfg_local(m, c, m.insts[bt].b), cl);
+            if y < 0 { return false; }
+            np[y] = np[y] - 1;
+        }
+        while y != cl && np[y] == 1 { y = st.nx[y]; }
+        st.nx[k] = y;
+    }
+    return st.nx[el] == cl && np[cl] == 1;
+}
+
+fn topt_flat_join(inout st: TFlat, inout np: vec<int>, a: int, b: int, cl: int) -> int {
+    let arm_a: bool = np[a] == 1 && a != cl;
+    let arm_b: bool = np[b] == 1 && b != cl;
+    if arm_a && arm_b && st.nx[a] == st.nx[b] { return st.nx[a]; }
+    if arm_a && st.nx[a] == b { return b; }
+    if arm_b && st.nx[b] == a { return a; }
+    return 0 - 1;
+}
+
+fn topt_flat_phis(inout o: TOpt, inout m: TMod, b: int) {
+    let x: int = m.blks[b].first;
+    while x >= 0 && m.insts[x].op == TOP_PHI {
+        let nx: int = m.insts[x].next;
+        topt_replace(o, m, x, topt_find(o, tir_phi_val(m, x, 0)));
+        topt_kill(m, x);
+        x = nx;
+    }
+}
+
+fn topt_flat_take(inout o: TOpt, inout m: TMod, inout st: TFlat, s: int, b: int, g: int) {
+    topt_flat_phis(o, m, s);
+    let q: int = 0;
+    while q < st.ld.len() {
+        let x: int = st.ld[q];
+        if m.insts[x].blk == s {
+            if st.ld_g[q] < 0 {
+                st.ld_g[q] = g;
+            } else {
+                st.ld_g[q] = topt_emit_before(m, x, TOP_AND, tir_ty_bool(m), tir_v2(g, st.ld_g[q]));
+            }
+        }
+        q = q + 1;
+    }
+    let t: int = topt_term(m, s);
+    topt_kill(m, t);
+    let first: int = m.blks[s].first;
+    if first >= 0 { topt_move_tail(m, first, b); }
+    topt_block_delete(m, s);
+}
+
+fn topt_flat_select(inout o: TOpt, inout m: TMod, b: int, c: int, nc: int, va: int, vb: int, src: int) -> int {
+    if va == vb || m.insts[vb].op == TOP_UNDEF { return va; }
+    if m.insts[va].op == TOP_UNDEF { return vb; }
+    let ty: int = m.insts[va].ty;
+    let tb: int = tir_ty_bool(m);
+    let inner: int = vb;
+    let w: int = va;
+    let out: int = c;
+    let nout: int = nc;
+    if m.insts[vb].op != TOP_SELECT {
+        inner = va;
+        w = vb;
+        out = nc;
+        nout = c;
+    }
+    if m.insts[inner].op == TOP_SELECT {
+        let k: int = topt_find(o, tir_opnd(m, inner, 0));
+        let p: int = topt_find(o, tir_opnd(m, inner, 1));
+        let q: int = topt_find(o, tir_opnd(m, inner, 2));
+        if tir_val_ty(m, k) == tb {
+            if p == w {
+                let g: int = topt_emit(m, b, TOP_OR, tb, tir_v2(out, k), src);
+                return topt_emit(m, b, TOP_SELECT, ty, tir_v3(g, w, q), src);
+            }
+            if q == w {
+                let g2: int = topt_emit(m, b, TOP_AND, tb, tir_v2(nout, k), src);
+                return topt_emit(m, b, TOP_SELECT, ty, tir_v3(g2, p, w), src);
+            }
+        }
+    }
+    return topt_emit(m, b, TOP_SELECT, ty, tir_v3(c, va, vb), src);
+}
+
+fn topt_flat_load(inout o: TOpt, inout m: TMod, inout st: TFlat, q: int) {
+    let x: int = st.ld[q];
+    m.insts[x].flags = m.insts[x].flags | TIF_EAGER_HLSL;
+    let i: int = topt_find(o, st.ld_i[q]);
+    let s: int = topt_find(o, st.ld_s[q]);
+    if i == s { return; }
+    let p: int = tir_opnd(m, x, 0);
+    let el: int = p;
+    while m.insts[el].op == TOP_ACCESS { el = tir_opnd(m, el, 0); }
+    let it: int = tir_val_ty(m, i);
+    if tir_val_ty(m, s) != it { s = topt_emit_before(m, x, TOP_CONVERT, it, tir_v1(s)); }
+    let j: int = topt_emit_before(m, x, TOP_SELECT, it, tir_v3(topt_find(o, st.ld_g[q]), i, s));
+    let np: int = topt_emit_before(m, x, TOP_RES_ELEM, m.insts[el].ty, tir_v2(tir_opnd(m, el, 0), j));
+    if el != p {
+        let path: vec<int> = vec_new();
+        topt_addr(m, p, path);
+        path[0] = np;
+        np = topt_emit_before(m, x, TOP_ACCESS, m.insts[p].ty, path);
+    }
+    m.ops[m.insts[x].o0] = np;
+}
+
+fn topt_flat_apply(inout o: TOpt, inout m: TMod, inout c: TCfg, f: int, h: int, inout st: TFlat) {
+    let cl: int = tir_cfg_local(m, c, m.blks[c.bl[h]].cont);
+    let tb: int = tir_ty_bool(m);
+    let np: vec<int> = st.np;
+    let r: int = c.rpo.len() - 1;
+    while r >= 0 {
+        let k: int = c.rpo[r];
+        r = r - 1;
+        if !st.body[k] { continue; }
+        let b: int = c.bl[k];
+        let t: int = topt_term(m, b);
+        let y: int = 0 - 1;
+        if m.insts[t].op == TOP_BR {
+            y = tir_cfg_local(m, c, m.insts[t].a);
+        } else {
+            let a: int = tir_cfg_local(m, c, m.insts[t].a);
+            let e: int = tir_cfg_local(m, c, m.insts[t].b);
+            y = topt_flat_join(st, np, a, e, cl);
+            let cnd: int = topt_find(o, tir_opnd(m, t, 0));
+            let src: int = m.insts[t].src;
+            topt_kill(m, t);
+            m.blks[b].hdr = THDR_NONE;
+            m.blks[b].merge = 0 - 1;
+            let nc: int = topt_emit(m, b, TOP_NOT, tb, tir_v1(cnd), src);
+            let yb: int = c.bl[y];
+            let fa: int = b;
+            let fb: int = b;
+            if a != y { fa = c.bl[a]; }
+            if e != y { fb = c.bl[e]; }
+            let vas: vec<int> = vec_new();
+            let vbs: vec<int> = vec_new();
+            let x: int = m.blks[yb].first;
+            while x >= 0 && m.insts[x].op == TOP_PHI {
+                vas.push(topt_flat_in(o, m, x, fa));
+                vbs.push(topt_flat_in(o, m, x, fb));
+                x = m.insts[x].next;
+            }
+            if a != y { topt_phi_drop(m, yb, fa); }
+            if e != y { topt_phi_drop(m, yb, fb); }
+            if a == y || e == y { topt_phi_drop(m, yb, b); }
+            if a != y { topt_flat_take(o, m, st, fa, b, cnd); }
+            if e != y { topt_flat_take(o, m, st, fb, b, nc); }
+            x = m.blks[yb].first;
+            let j: int = 0;
+            while x >= 0 && m.insts[x].op == TOP_PHI {
+                let v: int = topt_flat_select(o, m, b, cnd, nc, topt_find(o, vas[j]), topt_find(o, vbs[j]), src);
+                tir_phi_add(m, x, v, b);
+                j = j + 1;
+                x = m.insts[x].next;
+            }
+            topt_emit_br(m, b, yb, src);
+            np[y] = np[y] - 1;
+        }
+        while y != cl && np[y] == 1 {
+            let yb2: int = c.bl[y];
+            topt_flat_phis(o, m, yb2);
+            topt_kill(m, topt_term(m, b));
+            topt_move_tail(m, m.blks[yb2].first, b);
+            topt_retarget_succs(m, b, yb2);
+            topt_block_delete(m, yb2);
+            y = tir_cfg_local(m, c, m.insts[topt_term(m, b)].a);
+        }
+    }
+    let q: int = 0;
+    while q < st.ld.len() {
+        topt_flat_load(o, m, st, q);
+        q = q + 1;
+    }
+    let ht: int = topt_term(m, c.bl[h]);
+    m.insts[ht].flags = m.insts[ht].flags | TIF_UNROLL;
+    topt_sweep(o, m, f);
+    o.changed = true;
+}
+
+fn topt_flat_in(inout o: TOpt, inout m: TMod, x: int, from: int) -> int {
+    let j: int = 0;
+    while j < tir_phi_count(m, x) {
+        if tir_phi_from(m, x, j) == from { return topt_find(o, tir_phi_val(m, x, j)); }
+        j = j + 1;
+    }
+    fail("tir_opt_flat: phi has no value for a predecessor (internal)");
+    return 0 - 1;
+}
+
+fn topt_flat_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
+    let accs: vec<int> = vec_new();
+    let loops: int = 0;
+    let b: int = m.fns[f].bfirst;
+    while b >= 0 {
+        if m.blks[b].hdr == THDR_LOOP { loops = loops + 1; }
+        let x: int = m.blks[b].first;
+        while x >= 0 {
+            let op: int = m.insts[x].op;
+            if op == TOP_LOAD || op == TOP_STORE {
+                if tir_ty_sc(m, tir_val_ty(m, tir_opnd(m, x, 0))) == TSC_STORAGE_BUFFER { accs.push(x); }
+            }
+            x = m.insts[x].next;
+        }
+        b = m.blks[b].next;
+    }
+    if loops == 0 || accs.len() < 2 { return false; }
+    topt_cfg(o, m, f);
+    let changed: bool = topt_flat_c(o, m, f, o.cs[f], accs);
+    if changed { topt_stale(o, f); }
+    return changed;
+}
+
+fn topt_flat_c(inout o: TOpt, inout m: TMod, f: int, inout c: TCfg, inout accs: vec<int>) -> bool {
+    let changed: bool = false;
+    let r: int = 0;
+    while r < c.rpo.len() {
+        let h: int = c.rpo[r];
+        r = r + 1;
+        if m.blks[c.bl[h]].hdr != THDR_LOOP { continue; }
+        let eb: vec<bool> = vec_new();
+        let e0: vec<int> = vec_new();
+        let st: TFlat = TFlat(eb, eb, e0, e0, e0, e0, e0, e0);
+        if topt_flat_plan(m, c, h, st, accs) {
+            topt_flat_apply(o, m, c, f, h, st);
+            changed = true;
+        }
+    }
+    return changed;
+}

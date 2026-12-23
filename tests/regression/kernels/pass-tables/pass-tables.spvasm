@@ -1,0 +1,221 @@
+; entry dead_edge
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 40
+; Schema: 0
+               OpCapability Shader
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %9 "dead_edge" %5 %8
+               OpExecutionMode %9 LocalSize 8 1 1
+               OpName %3 "buffer<u32>"
+               OpName %5 "u"
+               OpName %8 "dispatch_id"
+               OpName %9 "dead_edge"
+               OpDecorate %2 ArrayStride 4
+               OpDecorate %3 Block
+               OpMemberDecorate %3 0 Offset 0
+               OpDecorate %5 Binding 1
+               OpDecorate %5 DescriptorSet 0
+               OpDecorate %8 BuiltIn GlobalInvocationId
+          %1 = OpTypeInt 32 0
+          %2 = OpTypeRuntimeArray %1
+          %3 = OpTypeStruct %2
+          %4 = OpTypePointer StorageBuffer %3
+          %5 = OpVariable %4 StorageBuffer
+          %6 = OpTypeVector %1 3
+          %7 = OpTypePointer Input %6
+          %8 = OpVariable %7 Input
+         %19 = OpTypeVoid
+         %20 = OpTypeFunction %19
+         %23 = OpTypePointer StorageBuffer %1
+         %24 = OpTypeInt 32 1
+         %25 = OpConstant %24 0
+         %27 = OpConstant %1 1
+         %29 = OpConstant %1 3
+         %30 = OpTypeBool
+         %33 = OpConstant %1 2
+         %35 = OpConstant %24 7
+         %37 = OpConstant %24 9
+         %39 = OpConstant %1 5
+          %9 = OpFunction %19 None %20
+         %10 = OpLabel
+         %21 = OpLoad %6 %8
+               OpBranch %11
+         %11 = OpLabel
+               OpLoopMerge %17 %18 None
+               OpBranch %12
+         %12 = OpLabel
+         %22 = OpCompositeExtract %1 %21 0
+         %26 = OpAccessChain %23 %5 %25 %22
+               OpStore %26 %27
+         %28 = OpCompositeExtract %1 %21 1
+         %31 = OpUGreaterThan %30 %28 %29
+               OpSelectionMerge %16 None
+               OpBranchConditional %31 %13 %16
+         %13 = OpLabel
+         %32 = OpCompositeExtract %1 %21 2
+         %34 = OpUGreaterThan %30 %32 %33
+               OpSelectionMerge %15 None
+               OpBranchConditional %34 %14 %15
+         %14 = OpLabel
+               OpBranch %17
+         %15 = OpLabel
+         %36 = OpAccessChain %23 %5 %25 %35
+               OpStore %36 %22
+               OpBranch %16
+         %16 = OpLabel
+               OpBranch %17
+         %17 = OpLabel
+         %38 = OpAccessChain %23 %5 %25 %37
+               OpStore %38 %39
+               OpReturn
+         %18 = OpLabel
+               OpBranch %11
+               OpFunctionEnd
+; entry empty_switch
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 20
+; Schema: 0
+               OpCapability Shader
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %9 "empty_switch" %5 %8
+               OpExecutionMode %9 LocalSize 8 1 1
+               OpName %3 "buffer<u32>"
+               OpName %5 "u"
+               OpName %8 "dispatch_id"
+               OpName %9 "empty_switch"
+               OpDecorate %2 ArrayStride 4
+               OpDecorate %3 Block
+               OpMemberDecorate %3 0 Offset 0
+               OpDecorate %5 Binding 1
+               OpDecorate %5 DescriptorSet 0
+               OpDecorate %8 BuiltIn GlobalInvocationId
+          %1 = OpTypeInt 32 0
+          %2 = OpTypeRuntimeArray %1
+          %3 = OpTypeStruct %2
+          %4 = OpTypePointer StorageBuffer %3
+          %5 = OpVariable %4 StorageBuffer
+          %6 = OpTypeVector %1 3
+          %7 = OpTypePointer Input %6
+          %8 = OpVariable %7 Input
+         %11 = OpTypeVoid
+         %12 = OpTypeFunction %11
+         %15 = OpTypePointer StorageBuffer %1
+         %16 = OpTypeInt 32 1
+         %17 = OpConstant %16 0
+         %18 = OpConstant %16 8
+          %9 = OpFunction %11 None %12
+         %10 = OpLabel
+         %13 = OpLoad %6 %8
+         %14 = OpCompositeExtract %1 %13 1
+         %19 = OpAccessChain %15 %5 %17 %18
+               OpStore %19 %14
+               OpReturn
+               OpFunctionEnd
+; entry swizzles
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 82
+; Schema: 0
+               OpCapability Shader
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %11 "swizzles" %6 %10
+               OpExecutionMode %11 LocalSize 8 1 1
+               OpName %4 "buffer<f32x4>"
+               OpName %6 "b"
+               OpName %10 "dispatch_id"
+               OpName %11 "swizzles"
+               OpDecorate %3 ArrayStride 16
+               OpDecorate %4 Block
+               OpMemberDecorate %4 0 Offset 0
+               OpDecorate %6 Binding 0
+               OpDecorate %6 DescriptorSet 0
+               OpDecorate %10 BuiltIn GlobalInvocationId
+          %1 = OpTypeFloat 32
+          %2 = OpTypeVector %1 4
+          %3 = OpTypeRuntimeArray %2
+          %4 = OpTypeStruct %3
+          %5 = OpTypePointer StorageBuffer %4
+          %6 = OpVariable %5 StorageBuffer
+          %7 = OpTypeInt 32 0
+          %8 = OpTypeVector %7 3
+          %9 = OpTypePointer Input %8
+         %10 = OpVariable %9 Input
+         %13 = OpTypeVoid
+         %14 = OpTypeFunction %13
+         %17 = OpTypePointer StorageBuffer %2
+         %18 = OpTypeInt 32 1
+         %19 = OpConstant %18 0
+         %22 = OpTypeVector %1 3
+         %78 = OpConstant %1 0
+         %80 = OpConstant %18 1
+         %11 = OpFunction %13 None %14
+         %12 = OpLabel
+         %15 = OpLoad %8 %10
+         %16 = OpCompositeExtract %7 %15 0
+         %20 = OpAccessChain %17 %6 %19 %16
+         %21 = OpLoad %2 %20
+         %23 = OpVectorShuffle %22 %21 %21 0 0 3
+         %24 = OpVectorShuffle %22 %21 %21 0 2 2
+         %25 = OpFAdd %22 %23 %24
+         %26 = OpVectorShuffle %22 %21 %21 1 1 1
+         %27 = OpFAdd %22 %25 %26
+         %28 = OpVectorShuffle %22 %21 %21 1 3 0
+         %29 = OpFAdd %22 %27 %28
+         %30 = OpVectorShuffle %22 %21 %21 2 1 3
+         %31 = OpFAdd %22 %29 %30
+         %32 = OpVectorShuffle %22 %21 %21 2 3 2
+         %33 = OpFAdd %22 %31 %32
+         %34 = OpVectorShuffle %22 %21 %21 3 2 1
+         %35 = OpFAdd %22 %33 %34
+         %36 = OpVectorShuffle %22 %21 %21 0 0 0
+         %37 = OpVectorShuffle %22 %21 %21 0 1 3
+         %38 = OpFAdd %22 %36 %37
+         %39 = OpVectorShuffle %22 %21 %21 0 3 2
+         %40 = OpFAdd %22 %38 %39
+         %41 = OpVectorShuffle %22 %21 %21 1 2 1
+         %42 = OpFAdd %22 %40 %41
+         %43 = OpVectorShuffle %22 %21 %21 2 0 0
+         %44 = OpFAdd %22 %42 %43
+         %45 = OpVectorShuffle %22 %21 %21 2 2 3
+         %46 = OpFAdd %22 %44 %45
+         %47 = OpVectorShuffle %22 %21 %21 3 0 2
+         %48 = OpFAdd %22 %46 %47
+         %49 = OpFAdd %22 %35 %48
+         %50 = OpVectorShuffle %22 %21 %21 3 3 1
+         %51 = OpVectorShuffle %22 %21 %21 0 1 0
+         %52 = OpFAdd %22 %50 %51
+         %53 = OpVectorShuffle %22 %21 %21 0 2 3
+         %54 = OpFAdd %22 %52 %53
+         %55 = OpVectorShuffle %22 %21 %21 1 0 2
+         %56 = OpFAdd %22 %54 %55
+         %57 = OpVectorShuffle %22 %21 %21 1 3 1
+         %58 = OpFAdd %22 %56 %57
+         %59 = OpVectorShuffle %22 %21 %21 2 2 0
+         %60 = OpFAdd %22 %58 %59
+         %61 = OpVectorShuffle %22 %21 %21 2 3 3
+         %62 = OpFAdd %22 %60 %61
+         %63 = OpFAdd %22 %49 %62
+         %64 = OpVectorShuffle %22 %21 %21 3 1 2
+         %65 = OpVectorShuffle %22 %21 %21 0 0 1
+         %66 = OpFAdd %22 %64 %65
+         %67 = OpVectorShuffle %22 %21 %21 0 2 0
+         %68 = OpFAdd %22 %66 %67
+         %69 = OpVectorShuffle %22 %21 %21 1 1 3
+         %70 = OpFAdd %22 %68 %69
+         %71 = OpVectorShuffle %22 %21 %21 1 2 2
+         %72 = OpFAdd %22 %70 %71
+         %73 = OpVectorShuffle %22 %21 %21 2 0 1
+         %74 = OpFAdd %22 %72 %73
+         %75 = OpVectorShuffle %22 %21 %21 3 2 0
+         %76 = OpFAdd %22 %74 %75
+         %77 = OpFAdd %22 %63 %76
+         %79 = OpCompositeConstruct %2 %77 %78
+         %81 = OpAccessChain %17 %6 %19 %80
+               OpStore %81 %79
+               OpReturn
+               OpFunctionEnd

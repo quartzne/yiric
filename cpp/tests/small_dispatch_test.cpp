@@ -36,6 +36,8 @@ auto device_or_skip(R r, const std::string& what) {
 
 constexpr uint32_t kRays = 5;
 constexpr uint32_t kSlots = 64;
+constexpr uint32_t kPartRays = 200;
+constexpr uint32_t kPartSlots = 256;
 constexpr uint32_t kUntouched = 0xDEADBEEFu;
 constexpr const char* kWaves[] = {"few_rays", "few_rays_sort"};
 
@@ -43,16 +45,16 @@ const std::vector<std::array<float, 3>> kVerts = {
     {-100.0f, -100.0f, 5.0f}, {100.0f, -100.0f, 5.0f}, {0.0f, 100.0f, 5.0f}};
 const std::vector<uint32_t> kIdx = {0, 1, 2};
 
-void check_few(const std::vector<uint32_t>& got, const std::string& what) {
-  for (uint32_t i = 0; i < kSlots; ++i) {
-    const uint32_t want = i < kRays ? 1000 + i * 10 + 2 : kUntouched;
+void check_few(const std::vector<uint32_t>& got, const std::string& what, uint32_t rays = kRays) {
+  for (uint32_t i = 0; i < got.size(); ++i) {
+    const uint32_t want = i < rays ? 1000 + i * 10 + 2 : kUntouched;
     if (got[i] != want) {
       throw std::runtime_error(what + ": element " + std::to_string(i) + " is " + std::to_string(got[i]) +
                                ", want " + std::to_string(want) +
-                               (i < kRays ? "" : " (a ray that does not exist wrote it)"));
+                               (i < rays ? "" : " (a ray that does not exist wrote it)"));
     }
   }
-  std::cout << what << ": " << kRays << " rays, nothing written past them\n";
+  std::cout << what << ": " << rays << " rays, nothing written past them\n";
 }
 
 void run_vk(const fs::path& out) {
@@ -77,6 +79,29 @@ void run_vk(const fs::path& out) {
       must(run_sequence(gpu, must(kernel.frame_sequence(), "steps of " + name)), "run " + name);
       check_few(must(gpu.read_back<uint32_t>(buf, kSlots), "read " + name), "Vulkan " + name);
       kernel.destroy();
+      gpu.destroy_buffer(buf);
+    }
+    for (const std::string name : kWaves) {
+      const std::vector<uint32_t> blank(kPartSlots, kUntouched);
+      auto buf = must(gpu.upload(std::span<const uint32_t>(blank), usage), "out_buf");
+      HostResources host;
+      host.tlas = accel.tlas;
+      host.ray_count = kPartRays;
+      host.named["out_buf"] = &buf;
+      auto whole = build(name, host);
+      host.part_rays = 64;
+      auto kernel = build(name, host);
+      auto steps = must(kernel.frame_sequence(), "steps of " + name + " in parts");
+      if (kernel.frame_order().size() != 4 * whole.frame_order().size() || steps.size() != kernel.frame_order().size())
+        throw std::runtime_error(name + " in parts: " + std::to_string(steps.size()) + " steps");
+      must(run_sequence(gpu, steps), "run " + name + " in parts");
+      check_few(must(gpu.read_back<uint32_t>(buf, kPartSlots), "read " + name), "Vulkan " + name + " in parts", kPartRays);
+      must(run_sequence_timed(gpu, steps), "time " + name + " in parts");
+      auto wrong = must(whole.frame_sequence(), "steps of " + name);
+      wrong[0].base_x = 1;
+      if (run_sequence(gpu, wrong).ok()) throw std::runtime_error(name + ": a step with a base group ran on a pipeline that takes none");
+      kernel.destroy();
+      whole.destroy();
       gpu.destroy_buffer(buf);
     }
     accel.destroy(gpu);

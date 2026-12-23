@@ -18,8 +18,8 @@ struct Env {
     varying: vec<bool>,
     rq: vec<int>,
     n: int,
-    gn: int,
-    gat: map<int>,
+    at: map<int>,
+    prev: vec<int>,
 }
 
 struct TVal {
@@ -99,13 +99,19 @@ fn host_builtin_ret(name: string) -> string {
        name == "u32_wrap" { return "int"; }
     if name == "parse_float" || name == "f32_round" || name == "f32_from_bits" { return "float"; }
     if name == "str_eq" || name == "file_exists" || name == "make_dirs" || name == "try_write_file" { return "bool"; }
-    if name == "args" { return "vec<string>"; }
+    if name == "args" || name == "run_all" { return "vec<string>"; }
     if name == "vec_new" { return "vec<int>"; }
     if name == "map_new" { return "map<int>"; }
     if name == "print" || name == "eprint" || name == "fail" ||
        name == "write_file" || name == "remove_file" ||
-       name == "str_push" || name == "bytes_push_u32" { return "void"; }
+       name == "str_push" || name == "bytes_push_u32" || name == "vec_grow" { return "void"; }
+    if name == "val_take" { return "<error>"; }
     return "";
+}
+
+fn host_call_ret(name: string, argv: vec<TVal>) -> string {
+    if name == "val_take" && argv.len() == 1 { return argv[0].ty; }
+    return host_builtin_ret(name);
 }
 
 fn host_rt_arity(name: string) -> int {
@@ -113,12 +119,12 @@ fn host_rt_arity(name: string) -> int {
     if name == "read_file" || name == "print" || name == "eprint" || name == "fail" ||
        name == "parse_int" || name == "parse_float" || name == "int_to_str" || name == "remove_file" ||
        name == "make_dirs" || name == "file_exists" || name == "run_cmd" || name == "env_get" ||
-       name == "float_to_str" || name == "str_len" || name == "str_from_byte" { return 1; }
+       name == "float_to_str" || name == "str_len" || name == "str_from_byte" || name == "val_take" { return 1; }
     if name == "f32_round" || name == "f32_bits" || name == "f32_from_bits" || name == "i32_wrap" ||
        name == "u32_wrap" { return 1; }
     if name == "write_file" || name == "try_write_file" || name == "run_argv" || name == "str_byte" || name == "str_eq" ||
-       name == "str_push" || name == "bytes_push_u32" || name == "bytes_u32_at" { return 2; }
-    if name == "str_slice" { return 3; }
+       name == "str_push" || name == "bytes_push_u32" || name == "bytes_u32_at" || name == "run_all" { return 2; }
+    if name == "str_slice" || name == "vec_grow" { return 3; }
     return 0 - 1;
 }
 
@@ -134,53 +140,44 @@ fn tv(ty: string, v: bool) -> TVal {
 }
 
 fn empty_env() -> Env {
-    return Env(vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), 0, 0, map_new());
+    return Env(vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), 0, map_new(), vec_new());
 }
 
 fn env_put(inout e: Env, name: string, ty: string, asg: bool, var: bool) {
+    let old: int = env_get(e, name);
     if e.n < e.names.len() {
         e.names[e.n] = name;
         e.tys[e.n] = ty;
         e.assignable[e.n] = asg;
         e.varying[e.n] = var;
         e.rq[e.n] = 0 - 1;
+        e.prev[e.n] = old;
     } else {
         e.names.push(name);
         e.tys.push(ty);
         e.assignable.push(asg);
         e.varying.push(var);
         e.rq.push(0 - 1);
+        e.prev.push(old);
     }
+    e.at.set(name, e.n);
     e.n = e.n + 1;
 }
 
-fn env_put_module(inout e: Env, name: string, ty: string, var: bool) {
-    e.gat.set(name, e.n);
-    env_put(e, name, ty, false, var);
-    e.gn = e.n;
+fn env_cut(inout e: Env, mark: int) {
+    while e.n > mark {
+        e.n = e.n - 1;
+        e.at.set(e.names[e.n], e.prev[e.n]);
+    }
 }
 
 fn env_get(inout e: Env, name: string) -> int {
-    let i = e.n - 1;
-    while i >= e.gn {
-        if e.names[i] == name {
-            return i;
-        }
-        i = i - 1;
-    }
-    if e.gat.has(name) { return e.gat.get(name); }
-    return 0 - 1;
+    if !e.at.has(name) { return 0 - 1; }
+    return e.at.get(name);
 }
 
 fn env_has_here(inout e: Env, name: string, mark: int) -> bool {
-    let i = mark;
-    while i < e.n {
-        if e.names[i] == name {
-            return true;
-        }
-        i = i + 1;
-    }
-    return false;
+    return env_get(e, name) >= mark;
 }
 
 fn sema_err(inout s: Sema, off: int, msg: string) {
@@ -876,17 +873,6 @@ fn wave_ann_sema(inout f: Func) -> Ann {
     return Ann("", vec_new(), 0);
 }
 
-fn find_item(inout u: Unit, kind: int, name: string) -> int {
-    let i = 0;
-    while i < u.items.len() {
-        if u.items[i].kind == kind && u.items[i].name == name {
-            return i;
-        }
-        i = i + 1;
-    }
-    return 0 - 1;
-}
-
 fn sema_rt_fields(name: string) -> string {
     if name == "ray" { return "origin: float3, tmin: float, dir: float3, tmax: float"; }
     return "t: float, primitive: uint, instance: uint, bary: float2";
@@ -1154,8 +1140,11 @@ fn builtin_arity(name: string) -> int {
 }
 
 fn builtin_ret_ty(name: string, args: vec<string>) -> string {
-    let arg0: string = "";
-    if args.len() > 0 { arg0 = args[0]; }
+    if args.len() > 0 { return builtin_ret_ty1(name, args[0]); }
+    return builtin_ret_ty1(name, "");
+}
+
+fn builtin_ret_ty1(name: string, arg0: string) -> string {
     if name == "isnan" || name == "isinf" { return "bool"; }
     if name == "atomic_min" || name == "atomic_add" { return "uint"; }
     if name == "exp2" { return arg0; }
@@ -1172,9 +1161,7 @@ fn builtin_ret_ty(name: string, args: vec<string>) -> string {
 }
 
 fn is_builtin_fn(name: string) -> bool {
-    let one: vec<string> = vec_new();
-    one.push("float");
-    return builtin_ret_ty(name, one) != "";
+    return builtin_ret_ty1(name, "float") != "";
 }
 
 fn sema_fn_wins(name: string, np: int, n: int, host: bool, kernel: bool) -> bool {
@@ -1315,6 +1302,12 @@ fn check_wave_ann(inout s: Sema, a: Ann) {
 }
 
 fn sema_wave_buffer_names(inout s: Sema, inout u: Unit, k: string) {
+    let any: bool = find_item(u, IT_RES, "yiri_" + k + "_state") >= 0;
+    if s.sort_mode == "material" {
+        any = any || find_item(u, IT_RES, "yiri_" + k + "_header") >= 0 || find_item(u, IT_RES, "yiri_" + k + "_items") >= 0;
+        any = any || find_item(u, IT_RES, "yiri_" + k + "_sorted") >= 0 || find_item(u, IT_RES, "yiri_" + k + "_dispatch") >= 0;
+    }
+    if !any { return; }
     let i: int = 0;
     while i < u.items.len() {
         let n: string = u.items[i].name;
@@ -1333,9 +1326,11 @@ fn sema_wave_stage_names(inout s: Sema, inout u: Unit, k: string, ki: int) {
     while i < u.items.len() {
         let j: int = 0;
         while j < st.len() {
-            let n: string = st[j];
+            let at: int = j;
             j = j + 1;
-            if u.items[i].kind != IT_FN || ascii_lower(u.items[i].name) != ascii_lower(n) { continue; }
+            if u.items[i].kind != IT_FN || u.items[i].name.len() != st[at].len() { continue; }
+            let n: string = st[at];
+            if ascii_lower(u.items[i].name) != ascii_lower(n) { continue; }
             if !has_ann(u.items[i].func, "kernel") || has_ann(u.items[i].func, "wavefront") { continue; }
             let other: string = u.items[i].name;
             if i > ki {
@@ -1770,13 +1765,13 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
         }
         let fi = find_item(u, IT_FN, e.name);
         let own: bool = fi >= 0 && sema_fn_wins(e.name, u.items[fi].func.params.len(), e.kids.len(), s.host, parse_has_ann(u.items[fi].func.anns, "kernel"));
-        if own && e.name == s.cur_fn {
-            if !s.host { sema_err(s, e.start, "recursion is not allowed in kernels: `" + s.cur_fn + "` calls itself" + sema_rec_fix()); }
+        if own && !s.host && e.name == s.cur_fn {
+            sema_err(s, e.start, "recursion is not allowed in kernels: `" + s.cur_fn + "` calls itself" + sema_rec_fix());
         }
-        if own && e.name != s.cur_fn {
+        if own && !s.host && e.name != s.cur_fn {
             if stmts_call(u, u.items[fi].func.body, s.cur_fn) {
                 let rway: string = "`" + s.cur_fn + "` -> `" + e.name + "` -> `" + s.cur_fn + "`";
-                if !s.host { sema_err(s, e.start, sema_rec_text("`" + s.cur_fn + "`", e.name, s.cur_fn, rway) + sema_rec_fix()); }
+                sema_err(s, e.start, sema_rec_text("`" + s.cur_fn + "`", e.name, s.cur_fn, rway) + sema_rec_fix());
             }
         }
         if !own && is_builtin_fn(e.name) && sema_struct_call(u, e.name, e.kids.len(), s.host) < 0 {
@@ -1835,7 +1830,7 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
         }
         if fi >= 0 {
             if s.host && e.kids.len() != u.items[fi].func.params.len() && host_builtin_ret(e.name) != "" {
-                return tv(host_builtin_ret(e.name), false);
+                return tv(host_call_ret(e.name, argv), false);
             }
             if e.kids.len() != u.items[fi].func.params.len() {
                 sema_err_live(s, e.start, sema_count_msg(e.name, u.items[fi].func.params.len(), e.kids.len()) + ": `" + sema_fn_head(u.items[fi].func) + "`");
@@ -1885,7 +1880,7 @@ fn check_expr_raw(inout s: Sema, inout u: Unit, inout e: Expr) -> TVal {
         if s.host && host_builtin_ret(e.name) != "" {
             let nh: int = host_rt_arity(e.name);
             if nh >= 0 && nh != e.kids.len() { sema_err(s, e.start, sema_count_msg(e.name, nh, e.kids.len())); }
-            return tv(host_builtin_ret(e.name), false);
+            return tv(host_call_ret(e.name, argv), false);
         }
         sema_no_call(s, e);
         return tv("<error>", false);
@@ -2387,7 +2382,7 @@ fn check_stmts(inout s: Sema, inout u: Unit, inout sts: vec<Stmt>) {
                                 check_stmts(s, u, sts[i].body);
                                 check_stmts(s, u, sts[i].step);
                                 s.loop_depth = s.loop_depth - 1;
-                                s.env.n = fm;
+                                env_cut(s.env, fm);
                                 s.last_hit = false;
                             } else {
                                 if sts[i].kind == ST_RETURN {
@@ -2445,7 +2440,7 @@ fn check_stmts(inout s: Sema, inout u: Unit, inout sts: vec<Stmt>) {
         }
         i = i + 1;
     }
-    s.env.n = mark;
+    env_cut(s.env, mark);
 }
 
 fn sema_bare_return(inout s: Sema, inout u: Unit, inout st: Stmt) {
@@ -2669,7 +2664,7 @@ fn check_fn(inout s: Sema, inout u: Unit, inout f: Func, at: int) {
     if wave && !kernel && s.errs == e0 {
         sema_warn(s, sema_ann_at(f, "wavefront", at), "`@wavefront` does nothing on function `" + f.name + "`, which is not a @kernel");
     }
-    s.env.n = mark;
+    env_cut(s.env, mark);
     s.cur_fn = "";
     s.in_wave = false;
     s.in_kernel = false;
@@ -3016,12 +3011,7 @@ struct SemaRecEdge {
 }
 
 fn sema_item_index(inout u: Unit, kind: int, name: string) -> int {
-    let i: int = 0;
-    while i < u.items.len() {
-        if u.items[i].kind == kind && u.items[i].name == name { return i; }
-        i = i + 1;
-    }
-    return 0 - 1;
+    return find_item(u, kind, name);
 }
 
 fn sema_rec_has(inout names: vec<string>, name: string) -> bool {
@@ -3033,10 +3023,10 @@ fn sema_rec_has(inout names: vec<string>, name: string) -> bool {
     return false;
 }
 
-fn sema_rec_local_names(inout sts: vec<Stmt>, inout out: vec<string>) {
+fn sema_rec_local_names(inout sts: vec<Stmt>, inout out: map<int>) {
     let i: int = 0;
     while i < sts.len() {
-        if (sts[i].kind == ST_LET || sts[i].kind == ST_CONST) && sts[i].name != "" { out.push(sts[i].name); }
+        if (sts[i].kind == ST_LET || sts[i].kind == ST_CONST) && sts[i].name != "" { out.set(sts[i].name, 1); }
         sema_rec_local_names(sts[i].init, out);
         sema_rec_local_names(sts[i].step, out);
         sema_rec_local_names(sts[i].body, out);
@@ -3086,12 +3076,12 @@ fn sema_rec_init_calls(inout u: Unit, inout e: Expr, depth: int, inout rc: SemaR
     }
 }
 
-fn sema_rec_walk_expr(inout u: Unit, inout e: Expr, inout locals: vec<string>, inout rc: SemaRecCalls, inout names: vec<string>, inout offs: vec<int>) {
+fn sema_rec_walk_expr(inout u: Unit, inout e: Expr, inout locals: map<int>, inout rc: SemaRecCalls, inout names: vec<string>, inout offs: vec<int>) {
     if sema_user_call(u, e) {
         names.push(e.name);
         offs.push(e.start);
     }
-    if e.kind == EX_IDENT && !sema_rec_has(locals, e.name) {
+    if e.kind == EX_IDENT && !locals.has(e.name) {
         let ci: int = sema_item_index(u, IT_CONST, e.name);
         if ci >= 0 && u.items[ci].has_cst {
             let at: int = sema_rec_const_calls(u, ci, 1, rc);
@@ -3110,7 +3100,7 @@ fn sema_rec_walk_expr(inout u: Unit, inout e: Expr, inout locals: vec<string>, i
     }
 }
 
-fn sema_rec_walk_stmts(inout u: Unit, inout sts: vec<Stmt>, inout locals: vec<string>, inout rc: SemaRecCalls, inout names: vec<string>, inout offs: vec<int>) {
+fn sema_rec_walk_stmts(inout u: Unit, inout sts: vec<Stmt>, inout locals: map<int>, inout rc: SemaRecCalls, inout names: vec<string>, inout offs: vec<int>) {
     let i: int = 0;
     while i < sts.len() {
         sema_rec_walk_stmts(u, sts[i].init, locals, rc, names, offs);
@@ -3125,11 +3115,7 @@ fn sema_rec_walk_stmts(inout u: Unit, inout sts: vec<Stmt>, inout locals: vec<st
 
 fn sema_rec_reaches(inout cbeg: vec<int>, inout callee: vec<int>, nfn: int, g: int, f: int) -> bool {
     let seen: vec<bool> = vec_new();
-    let k: int = 0;
-    while k < nfn {
-        seen.push(false);
-        k = k + 1;
-    }
+    vec_grow(seen, nfn, false);
     let work: vec<int> = vec_new();
     work.push(g);
     seen[g] = true;
@@ -3151,6 +3137,62 @@ fn sema_rec_reaches(inout cbeg: vec<int>, inout callee: vec<int>, nfn: int, g: i
     return false;
 }
 
+fn sema_rec_left(inout cbeg: vec<int>, inout callee: vec<int>, nfn: int) -> vec<bool> {
+    let out: vec<int> = vec_new();
+    let at: vec<int> = vec_new();
+    vec_grow(out, nfn, 0);
+    vec_grow(at, nfn + 1, 0);
+    let x: int = 0;
+    let c: int = 0;
+    while c < callee.len() {
+        if callee[c] >= 0 { at[callee[c]] = at[callee[c]] + 1; }
+        c = c + 1;
+    }
+    let sum: int = 0;
+    while x <= nfn {
+        sum = sum + at[x];
+        at[x] = sum;
+        x = x + 1;
+    }
+    let by: vec<int> = vec_new();
+    vec_grow(by, sum, 0);
+    x = 0;
+    while x < nfn {
+        c = cbeg[x];
+        while c < cbeg[x + 1] {
+            let y: int = callee[c];
+            if y >= 0 {
+                at[y] = at[y] - 1;
+                by[at[y]] = x;
+                out[x] = out[x] + 1;
+            }
+            c = c + 1;
+        }
+        x = x + 1;
+    }
+    let left: vec<bool> = vec_new();
+    vec_grow(left, nfn, true);
+    let work: vec<int> = vec_new();
+    x = 0;
+    while x < nfn {
+        if out[x] == 0 { work.push(x); }
+        x = x + 1;
+    }
+    let w: int = 0;
+    while w < work.len() {
+        let y: int = work[w];
+        left[y] = false;
+        c = at[y];
+        while c < at[y + 1] {
+            out[by[c]] = out[by[c]] - 1;
+            if out[by[c]] == 0 { work.push(by[c]); }
+            c = c + 1;
+        }
+        w = w + 1;
+    }
+    return left;
+}
+
 fn sema_rec_edges(inout u: Unit) -> vec<SemaRecEdge> {
     let edges: vec<SemaRecEdge> = vec_new();
     let fns: vec<int> = vec_new();
@@ -3158,15 +3200,18 @@ fn sema_rec_edges(inout u: Unit) -> vec<SemaRecEdge> {
     let coff: vec<int> = vec_new();
     let cbeg: vec<int> = vec_new();
     let rc: SemaRecCalls = SemaRecCalls(vec_new(), vec_new());
+    let ord: vec<int> = vec_new();
+    vec_grow(ord, u.items.len(), 0 - 1);
     let i: int = 0;
     while i < u.items.len() {
         if u.items[i].kind == IT_FN {
+            ord[i] = fns.len();
             fns.push(i);
             cbeg.push(cname.len());
-            let locals: vec<string> = vec_new();
+            let locals: map<int> = map_new();
             let pk: int = 0;
             while pk < u.items[i].func.params.len() {
-                locals.push(u.items[i].func.params[pk].name);
+                locals.set(u.items[i].func.params[pk].name, 1);
                 pk = pk + 1;
             }
             sema_rec_local_names(u.items[i].func.body, locals);
@@ -3178,30 +3223,22 @@ fn sema_rec_edges(inout u: Unit) -> vec<SemaRecEdge> {
     let callee: vec<int> = vec_new();
     let c: int = 0;
     while c < cname.len() {
-        let o: int = 0 - 1;
-        let j: int = 0;
-        while j < fns.len() && o < 0 {
-            if u.items[fns[j]].name == cname[c] { o = j; }
-            j = j + 1;
-        }
+        let o: int = find_item(u, IT_FN, cname[c]);
+        if o >= 0 { o = ord[o]; }
         callee.push(o);
         c = c + 1;
     }
+    let left: vec<bool> = sema_rec_left(cbeg, callee, fns.len());
+    let judged: vec<int> = vec_new();
+    vec_grow(judged, fns.len(), 0 - 1);
     let f: int = 0;
     while f < fns.len() {
         let fname: string = u.items[fns[f]].name;
-        let judged: vec<int> = vec_new();
         c = cbeg[f];
         while c < cbeg[f + 1] {
             let g: int = callee[c];
-            let fresh: bool = g >= 0 && g != f;
-            let q: int = 0;
-            while fresh && q < judged.len() {
-                if judged[q] == g { fresh = false; }
-                q = q + 1;
-            }
-            if fresh {
-                judged.push(g);
+            if g >= 0 && g != f && left[f] && left[g] && judged[g] != f {
+                judged[g] = f;
                 if !stmts_call(u, u.items[fns[g]].func.body, fname) && sema_rec_reaches(cbeg, callee, fns.len(), g, f) {
                     edges.push(SemaRecEdge(fname, cname[c], coff[c], fns[f]));
                 }
@@ -3426,7 +3463,7 @@ fn sema_unit(inout s: Sema, inout u: Unit) {
                 t = "<error>";
                 s.lost = true;
             }
-            env_put_module(s.env, u.items[i].name, t, true);
+            env_put(s.env, u.items[i].name, t, false, true);
         }
         if u.items[i].kind == IT_STRUCT {
             let j = 0;
@@ -3440,7 +3477,7 @@ fn sema_unit(inout s: Sema, inout u: Unit) {
             if env_get(s.env, u.items[i].name) >= 0 {
                 sema_err(s, u.items[i].at, "duplicate name `" + u.items[i].name + "`");
             }
-            env_put_module(s.env, u.items[i].name, u.items[i].name, false);
+            env_put(s.env, u.items[i].name, u.items[i].name, false, false);
             sema_struct_name(s, u.items[i].name, u.items[i].at);
         }
         if u.items[i].kind == IT_ENUM && !s.host {
@@ -3453,7 +3490,7 @@ fn sema_unit(inout s: Sema, inout u: Unit) {
             }
             citems.push(i);
             cslots.push(s.env.n);
-            env_put_module(s.env, u.items[i].name, t, false);
+            env_put(s.env, u.items[i].name, t, false, false);
         }
         if u.items[i].kind == IT_FN {
             if env_get(s.env, u.items[i].name) >= 0 {
@@ -3461,7 +3498,7 @@ fn sema_unit(inout s: Sema, inout u: Unit) {
             }
             let rt = "void";
             if u.items[i].func.has_ret { rt = type_str_sema(u.items[i].func.ret); }
-            env_put_module(s.env, u.items[i].name, rt, false);
+            env_put(s.env, u.items[i].name, rt, false, false);
             if !s.host && (is_builtin_ctor(u.items[i].name) || u.items[i].name == "ray_query") && !has_ann(u.items[i].func, "kernel") {
                 sema_warn(s, u.items[i].at, "function `" + u.items[i].name + "` is never called: `" + u.items[i].name + "(...)` constructs the built-in type; rename the function");
             }
@@ -3544,12 +3581,7 @@ fn type_table_dump(inout u: Unit, inout tt: TypeTable) -> string {
 }
 
 fn sema_struct_index(inout u: Unit, name: string) -> int {
-    let i = 0;
-    while i < u.items.len() {
-        if u.items[i].kind == IT_STRUCT && u.items[i].name == name { return i; }
-        i = i + 1;
-    }
-    return 0 - 1;
+    return find_item(u, IT_STRUCT, name);
 }
 
 fn sema_arr_elem_exists(inout u: Unit, el: string) -> bool {
@@ -3655,12 +3687,9 @@ fn sema_const_look(inout e: Expr, inout neg: bool, inout name: string, inout ok:
 
 fn sema_const_named(inout s: Sema, inout u: Unit, name: string) -> int {
     let i: int = env_get(s.env, name);
-    if i < 0 { return 0 - 1; }
-    let j: int = 0;
-    while j < i && s.env.names[j] != name { j = j + 1; }
-    if j != i || s.env.assignable[i] { return 0 - 1; }
-    let k: int = 0;
-    while k < u.items.len() {
+    if i < 0 || s.env.prev[i] >= 0 || s.env.assignable[i] { return 0 - 1; }
+    let k: int = find_item(u, IT_CONST, name);
+    while k >= 0 && k < u.items.len() {
         if u.items[k].kind == IT_CONST && u.items[k].name == name && u.items[k].has_cst { return k; }
         k = k + 1;
     }
@@ -4079,13 +4108,7 @@ fn sema_lit_bits(inout s: Sema, inout e: Expr) -> bool {
 fn sema_v11_shadowed(inout s: Sema, inout e: Expr) -> bool {
     if e.kind == EX_IDENT {
         let last: int = env_get(s.env, e.name);
-        let first: int = 0 - 1;
-        let k: int = 0;
-        while k < s.env.n && first < 0 {
-            if s.env.names[k] == e.name { first = k; }
-            k = k + 1;
-        }
-        return last != first;
+        return last >= 0 && s.env.prev[last] >= 0;
     }
     let i: int = 0;
     while i < e.kids.len() {

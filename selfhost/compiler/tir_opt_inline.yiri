@@ -38,12 +38,26 @@ fn topt_outside_all(inout m: TMod, inout c: TCfg, k: int) -> bool {
 }
 
 fn topt_has_calls(inout m: TMod, g: int) -> bool {
-    let cs: vec<int> = topt_calls_of(m, g);
-    return cs.len() > 0;
+    let b: int = m.fns[g].bfirst;
+    while b >= 0 {
+        let x: int = m.blks[b].first;
+        while x >= 0 {
+            if m.insts[x].op == TOP_CALL { return true; }
+            x = m.insts[x].next;
+        }
+        b = m.blks[b].next;
+    }
+    return false;
 }
 
 fn topt_inline_call(inout o: TOpt, inout m: TMod, f: int, x: int, g: int) -> bool {
-    let cg: TCfg = tir_cfg(m, g);
+    topt_cfg(o, m, g);
+    let did: bool = topt_inline_call_c(o, m, f, x, g, o.cs[g]);
+    if did { topt_stale(o, f); }
+    return did;
+}
+
+fn topt_inline_call_c(inout o: TOpt, inout m: TMod, f: int, x: int, g: int, inout cg: TCfg) -> bool {
     let rets: vec<int> = vec_new();
     let hdrs: vec<int> = vec_new();
     let k: int = 0;
@@ -82,11 +96,7 @@ fn topt_inline_call(inout o: TOpt, inout m: TMod, f: int, x: int, g: int) -> boo
     if rets.len() == 1 { direct = topt_outside_all(m, cg, rets[0]); }
     let needflag: bool = false;
     let need: vec<bool> = vec_new();
-    k = 0;
-    while k < cg.nb {
-        need.push(false);
-        k = k + 1;
-    }
+    vec_grow(need, cg.nb, false);
     if !direct {
         let j: int = 0;
         while j < rets.len() {
@@ -130,34 +140,34 @@ fn topt_inline_call(inout o: TOpt, inout m: TMod, f: int, x: int, g: int) -> boo
     let fv: int = 0 - 1;
     if !direct && nonvoid { rv = topt_add_var(m, f, ret_ty, "ret", src); }
     if !direct && needflag { fv = topt_add_var(m, f, tb, "ret_flag", src); }
-    let imap: vec<int> = tir_ints(m.insts.len(), 0 - 1);
-    let bmap: vec<int> = tir_ints(m.blks.len(), 0 - 1);
+    topt_tab_open(o.imap, m.insts.len());
+    topt_tab_open(o.bmap, m.blks.len());
     let gloc: vec<int> = vec_new();
     let p: int = 0;
     while p < m.fns[g].np {
-        imap[m.fns[g].p0 + p] = topt_find(o, tir_opnd(m, x, p));
+        topt_tab_set(o.imap, m.fns[g].p0 + p, topt_find(o, tir_opnd(m, x, p)));
         p = p + 1;
     }
     let gbl: vec<int> = tir_fn_blocks(m, g);
     k = 0;
     while k < gbl.len() {
         let nb: int = topt_block_new(m, f);
-        bmap[gbl[k]] = nb;
+        topt_tab_set(o.bmap, gbl[k], nb);
         k = k + 1;
     }
     let clones: vec<int> = vec_new();
     k = 0;
     while k < gbl.len() {
         let gb: int = gbl[k];
-        let nb: int = bmap[gb];
+        let nb: int = topt_tab_get(o.bmap, gb);
         m.blks[nb].hdr = m.blks[gb].hdr;
-        if m.blks[gb].merge >= 0 { m.blks[nb].merge = bmap[m.blks[gb].merge]; }
-        if m.blks[gb].cont >= 0 { m.blks[nb].cont = bmap[m.blks[gb].cont]; }
+        if m.blks[gb].merge >= 0 { m.blks[nb].merge = topt_tab_get(o.bmap, m.blks[gb].merge); }
+        if m.blks[gb].cont >= 0 { m.blks[nb].cont = topt_tab_get(o.bmap, m.blks[gb].cont); }
         let y: int = m.blks[gb].first;
         while y >= 0 {
             if m.insts[y].op == TOP_VAR {
                 let v2: int = topt_add_var(m, f, tir_ty_elem(m, m.insts[y].ty), m.insts[y].name, m.insts[y].src);
-                imap[y] = v2;
+                topt_tab_set(o.imap, y, v2);
             } else {
                 let z: int = topt_inst(m, m.insts[y].op, m.insts[y].ty, f, m.insts[y].src);
                 m.insts[z].a = m.insts[y].a;
@@ -173,7 +183,7 @@ fn topt_inline_call(inout o: TOpt, inout m: TMod, f: int, x: int, g: int) -> boo
                     q = q + 1;
                 }
                 tir_link_last(m, nb, z);
-                imap[y] = z;
+                topt_tab_set(o.imap, y, z);
                 clones.push(z);
                 gloc.push(tir_cfg_local(m, cg, gb));
             }
@@ -188,20 +198,26 @@ fn topt_inline_call(inout o: TOpt, inout m: TMod, f: int, x: int, g: int) -> boo
         let q: int = 0;
         while q < m.insts[z].on {
             let at: int = m.insts[z].o0 + q;
-            let v: int = m.ops[at];
-            if op == TOP_PHI && q % 2 == 1 {
-                if v >= 0 && v < bmap.len() && bmap[v] >= 0 { m.ops[at] = bmap[v]; }
-            } else {
-                if v >= 0 && v < imap.len() && imap[v] >= 0 { m.ops[at] = imap[v]; }
-            }
+            let to: int = 0 - 1;
+            if op == TOP_PHI && q % 2 == 1 { to = topt_tab_get(o.bmap, m.ops[at]); } else { to = topt_tab_get(o.imap, m.ops[at]); }
+            if to >= 0 { m.ops[at] = to; }
             q = q + 1;
         }
-        if op == TOP_BR || op == TOP_BR_COND { m.insts[z].a = bmap[m.insts[z].a]; }
-        if op == TOP_BR_COND { m.insts[z].b = bmap[m.insts[z].b]; }
-        if op == TOP_SWITCH { topt_switch_remap(m, z, bmap); }
+        if op == TOP_BR || op == TOP_BR_COND { m.insts[z].a = topt_tab_get(o.bmap, m.insts[z].a); }
+        if op == TOP_BR_COND { m.insts[z].b = topt_tab_get(o.bmap, m.insts[z].b); }
+        if op == TOP_SWITCH {
+            let blks: vec<int> = tir_switch_blks(m, z);
+            let sk: int = 0;
+            while sk < blks.len() {
+                blks[sk] = topt_tab_get(o.bmap, blks[sk]);
+                sk = sk + 1;
+            }
+            m.insts[z].a = topt_tab_get(o.bmap, m.insts[z].a);
+            tir_switch_set_table(m, z, tir_switch_lits(m, z), blks);
+        }
         ci = ci + 1;
     }
-    let e2: int = bmap[m.fns[g].bfirst];
+    let e2: int = topt_tab_get(o.bmap, m.fns[g].bfirst);
     let got: int = 0 - 1;
     ci = 0;
     while ci < clones.len() {
@@ -224,7 +240,7 @@ fn topt_inline_call(inout o: TOpt, inout m: TMod, f: int, x: int, g: int) -> boo
                 if h >= 0 {
                     let tc: int = tir_const_bool(m, true);
                     topt_emit(m, rb, TOP_STORE, tv, tir_v2(fv, tc), zsrc);
-                    topt_emit_br(m, rb, bmap[m.blks[cg.bl[h]].merge], zsrc);
+                    topt_emit_br(m, rb, topt_tab_get(o.bmap, m.blks[cg.bl[h]].merge), zsrc);
                 } else {
                     topt_emit_br(m, rb, b2, zsrc);
                 }
@@ -236,9 +252,9 @@ fn topt_inline_call(inout o: TOpt, inout m: TMod, f: int, x: int, g: int) -> boo
         k = 0;
         while k < cg.nb {
             if need[k] {
-                let mc: int = bmap[m.blks[cg.bl[k]].merge];
+                let mc: int = topt_tab_get(o.bmap, m.blks[cg.bl[k]].merge);
                 let exitl: int = b2;
-                if outer[k] >= 0 { exitl = bmap[m.blks[cg.bl[outer[k]]].merge]; }
+                if outer[k] >= 0 { exitl = topt_tab_get(o.bmap, m.blks[cg.bl[outer[k]]].merge); }
                 let rest: int = topt_block_new(m, f);
                 let y: int = m.blks[mc].first;
                 while y >= 0 && m.insts[y].op == TOP_PHI {
@@ -421,6 +437,7 @@ fn topt_inline_down(inout o: TOpt, inout m: TMod, inout cyc: vec<bool>) -> bool 
             topt_sweep(o, m, f);
             topt_fix_phis(o, m, f);
             topt_dead_cont_fn(m, f);
+            topt_stale(o, f);
             changed = true;
         }
         f = f + 1;
@@ -431,11 +448,7 @@ fn topt_inline_down(inout o: TOpt, inout m: TMod, inout cyc: vec<bool>) -> bool 
 fn topt_inline_module(inout o: TOpt, inout m: TMod) -> bool {
     let nf: int = m.fns.len();
     let cyc: vec<bool> = vec_new();
-    let i: int = 0;
-    while i < nf {
-        cyc.push(false);
-        i = i + 1;
-    }
+    vec_grow(cyc, nf, false);
     let order: vec<int> = topt_call_order(m, cyc);
     if topt_inline_cost(m, order) > TOPT_INLINE_DOWN { return topt_inline_down(o, m, cyc); }
     let changed: bool = false;
@@ -459,6 +472,7 @@ fn topt_inline_module(inout o: TOpt, inout m: TMod) -> bool {
             topt_sweep(o, m, f);
             topt_fix_phis(o, m, f);
             topt_dead_cont_fn(m, f);
+            topt_stale(o, f);
             changed = true;
         }
         oi = oi + 1;
@@ -555,7 +569,8 @@ fn topt_drop_fns(inout o: TOpt, inout m: TMod) -> bool {
         }
         f = f + 1;
     }
-    m.fns = fns;
+    m.fns = val_take(fns);
+    topt_forget(o);
     m.cur_fn = 0 - 1;
     m.cur_blk = 0 - 1;
     o.changed = true;

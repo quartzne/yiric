@@ -37,21 +37,13 @@ struct THl {
 
 fn thl_bools(n: int) -> vec<bool> {
     let out: vec<bool> = vec_new();
-    let i: int = 0;
-    while i < n {
-        out.push(false);
-        i = i + 1;
-    }
+    vec_grow(out, n, false);
     return out;
 }
 
 fn thl_strs(n: int) -> vec<string> {
     let out: vec<string> = vec_new();
-    let i: int = 0;
-    while i < n {
-        out.push("");
-        i = i + 1;
-    }
+    vec_grow(out, n, "");
     return out;
 }
 
@@ -306,6 +298,10 @@ fn thl_reserved(n: string) -> bool {
     if n == "RWTexture2D" || n == "RWStructuredBuffer" || n == "StructuredBuffer" || n == "ConstantBuffer" { return true; }
     if n == "RaytracingAccelerationStructure" || n == "Buffer" || n == "RWBuffer" || n == "ByteAddressBuffer" { return true; }
     if n == "Texture3D" || n == "RWTexture3D" || n == "RAY_FLAG_NONE" { return true; }
+    if n == "RAY_FLAG_FORCE_OPAQUE" || n == "RAY_FLAG_FORCE_NON_OPAQUE" || n == "RAY_FLAG_CULL_OPAQUE" { return true; }
+    if n == "RAY_FLAG_CULL_NON_OPAQUE" || n == "RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH" { return true; }
+    if n == "RAY_FLAG_CULL_BACK_FACING_TRIANGLES" || n == "RAY_FLAG_CULL_FRONT_FACING_TRIANGLES" { return true; }
+    if n == "RAY_FLAG_SKIP_TRIANGLES" || n == "RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES" { return true; }
     if n == "WaveGetLaneIndex" || n == "WaveIsFirstLane" || n == "WaveActiveSum" || n == "WaveActiveBallot" { return true; }
     if n == "WavePrefixCountBits" || n == "WaveReadLaneFirst" { return true; }
     if n == "InterlockedAdd" || n == "InterlockedAnd" || n == "InterlockedExchange" || n == "InterlockedMax" { return true; }
@@ -1351,7 +1347,7 @@ fn thl_decide_inline(inout st: THl, inout m: TMod, b: int) {
             if thl_pure(st, m, i) {
                 st.inl[i] = true;
             } else {
-                if thl_memread(m, i) {
+                if thl_memread(m, i) && (m.insts[i].flags & TIF_EAGER_HLSL) == 0 {
                     let ep: int = thl_eval_point(st, m, i, b);
                     if ep >= 0 {
                         let clean: bool = true;
@@ -2034,6 +2030,57 @@ fn thl_name_locals(inout st: THl, inout m: TMod, f: int) {
     }
 }
 
+fn thl_rq_static(inout m: TMod, f: int, q: int) -> int {
+    let bits: int = 0 - 1;
+    let b: int = m.fns[f].bfirst;
+    while b >= 0 {
+        let x: int = m.blks[b].first;
+        while x >= 0 {
+            let k: int = 0;
+            while m.insts[x].op == TOP_CALL && k < m.insts[x].on {
+                if tir_opnd(m, x, k) == q { return 0; }
+                k = k + 1;
+            }
+            if m.insts[x].op == TOP_RQ_INIT && tir_opnd(m, x, 0) == q {
+                let v: int = 0;
+                let fl: int = tir_opnd(m, x, 2);
+                if m.insts[fl].op == TOP_CONST { v = m.insts[fl].lit; }
+                if bits < 0 { bits = v; } else { bits = bits & v; }
+            }
+            x = m.insts[x].next;
+        }
+        b = m.blks[b].next;
+    }
+    if bits < 0 { return 0; }
+    return bits;
+}
+
+fn thl_rq_type(bits: int) -> string {
+    let s: string = "";
+    let k: int = 0;
+    let bit: int = 1;
+    while k < 10 {
+        let n: string = "";
+        if k == 0 { n = "FORCE_OPAQUE"; }
+        if k == 1 { n = "FORCE_NON_OPAQUE"; }
+        if k == 2 { n = "ACCEPT_FIRST_HIT_AND_END_SEARCH"; }
+        if k == 4 { n = "CULL_BACK_FACING_TRIANGLES"; }
+        if k == 5 { n = "CULL_FRONT_FACING_TRIANGLES"; }
+        if k == 6 { n = "CULL_OPAQUE"; }
+        if k == 7 { n = "CULL_NON_OPAQUE"; }
+        if k == 8 { n = "SKIP_TRIANGLES"; }
+        if k == 9 { n = "SKIP_PROCEDURAL_PRIMITIVES"; }
+        if n != "" && (bits & bit) != 0 {
+            if s != "" { str_push(s, " | "); }
+            str_push(s, "RAY_FLAG_" + n);
+        }
+        bit = bit * 2;
+        k = k + 1;
+    }
+    if s == "" { s = "RAY_FLAG_NONE"; }
+    return "RayQuery<" + s + ">";
+}
+
 fn thl_function(inout st: THl, inout m: TMod, f: int, inputs: vec<int>, entry: bool) -> string {
     let c: TCfg = tir_cfg(m, f);
     let b: int = m.fns[f].bfirst;
@@ -2062,7 +2109,11 @@ fn thl_function(inout st: THl, inout m: TMod, f: int, inputs: vec<int>, entry: b
                     let vinit: string = "";
                     let vt: int = tir_ty_elem(m, m.insts[x].ty);
                     if thy_zero_init(m, vt) { vinit = " = (" + st.sname[vt] + ")0"; }
-                    thl_line(st, thl_decl(st, m, vt, st.vname[x]) + vinit + ";");
+                    if tir_ty_kind(m, vt) == TTY_RAY_QUERY {
+                        thl_line(st, thl_rq_type(thl_rq_static(m, f, x)) + " " + st.vname[x] + ";");
+                    } else {
+                        thl_line(st, thl_decl(st, m, vt, st.vname[x]) + vinit + ";");
+                    }
                 }
                 x = m.insts[x].next;
             }
@@ -2305,9 +2356,106 @@ fn thl_emit_mk(inout st: THl, inout m: TMod, t: int, inout out: string) {
     str_push(out, st.sname[t] + " yiri_make_" + st.sname[t] + "(" + ps + ")\n{\n    " + st.sname[t] + " r" + rinit + ";\n" + body + "    return r;\n}\n\n");
 }
 
-fn thl_lower(inout m: TMod, only: int, ename: string) -> string {
-    let st: THl = thl_state(m);
-    let u: ThlUse = thl_uses(m);
+struct ThlRun {
+    st: THl,
+    u: ThlUse,
+    rq: vec<int>,
+}
+
+fn thl_run(inout m: TMod) -> ThlRun {
+    let rq: vec<int> = vec_new();
+    let v: int = 0;
+    while v < m.insts.len() {
+        if (m.insts[v].op == TOP_VAR || m.insts[v].op == TOP_PARAM) && tir_ty_kind(m, tir_ty_elem(m, m.insts[v].ty)) == TTY_RAY_QUERY { rq.push(v); }
+        v = v + 1;
+    }
+    return ThlRun(thl_state(m), thl_uses(m), val_take(rq));
+}
+
+fn thl_unuse(inout st: THl, v: int) {
+    if v < 0 || v >= st.nuse.len() { return; }
+    st.nuse[v] = 0;
+    st.uhead[v] = 0 - 1;
+    st.phiu[v] = false;
+}
+
+fn thl_wipe(inout st: THl, inout m: TMod, inout gl: vec<int>, inout rq: vec<int>) {
+    let i: int = 0;
+    while i < gl.len() {
+        st.vname[gl[i]] = "";
+        i = i + 1;
+    }
+    i = 0;
+    while i < rq.len() {
+        st.rqoff[rq[i]] = false;
+        i = i + 1;
+    }
+    let f: int = 0;
+    while f < m.fns.len() {
+        let b: int = 0 - 1;
+        if st.emit_fn[f] {
+            b = m.fns[f].bfirst;
+            i = 0;
+            while i < m.fns[f].np {
+                let p: int = m.fns[f].p0 + i;
+                st.vname[p] = "";
+                st.num[p] = 0;
+                thl_unuse(st, p);
+                i = i + 1;
+            }
+        }
+        while b >= 0 {
+            st.reach[b] = false;
+            st.bnum[b] = 0;
+            let x: int = m.blks[b].first;
+            while x >= 0 {
+                st.vname[x] = "";
+                st.inl[x] = false;
+                st.loc[x] = false;
+                st.num[x] = 0;
+                st.pos[x] = 0;
+                st.nest[x] = 0;
+                thl_unuse(st, x);
+                i = 0;
+                while i < m.insts[x].on {
+                    thl_unuse(st, m.ops[m.insts[x].o0 + i]);
+                    i = i + 1;
+                }
+                x = m.insts[x].next;
+            }
+            b = m.blks[b].next;
+        }
+        f = f + 1;
+    }
+    f = 0;
+    while f < m.fns.len() {
+        st.emit_fn[f] = false;
+        st.fname[f] = "";
+        f = f + 1;
+    }
+    let t: int = 0;
+    while t < st.sname.len() {
+        st.sname[t] = "";
+        st.used_ty[t] = false;
+        st.need_mk[t] = false;
+        t = t + 1;
+    }
+    st.unext.clear();
+    st.uinst.clear();
+    st.taken.clear();
+    st.gtaken.clear();
+    st.sw.clear();
+    st.body = "";
+    st.ind = 0;
+    st.fret = 0 - 1;
+    st.depth = 0;
+    st.raymk = false;
+}
+
+fn thl_lower(inout st: THl, inout u: ThlUse, inout rq: vec<int>, inout m: TMod, only: int, ename: string) -> string {
+    vec_grow(st.sname, m.tys.len(), "");
+    vec_grow(st.used_ty, m.tys.len(), false);
+    vec_grow(st.need_mk, m.tys.len(), false);
     let f: int = 0;
     if only < 0 {
         while f < m.fns.len() {
@@ -2408,7 +2556,7 @@ fn thl_lower(inout m: TMod, only: int, ename: string) -> string {
         pass = pass + 1;
     }
     thl_push_names(st, m, gl);
-    thl_rq_unused(st, m);
+    thl_rq_unused(st, m, rq);
     let protos: string = "";
     let fns: string = "";
     f = 0;
@@ -2492,25 +2640,32 @@ fn thl_lower(inout m: TMod, only: int, ename: string) -> string {
     if kdecl != "" { str_push(out, kdecl + "\n"); }
     if protos != "" { str_push(out, protos + "\n"); }
     str_push(out, fns);
+    if only >= 0 { thl_wipe(st, m, gl, rq); }
     return out;
 }
 
 fn hlsl_from_tir(inout m: TMod) -> string {
-    return thl_lower(m, 0 - 1, "");
+    let run: ThlRun = thl_run(m);
+    return thl_lower(run.st, run.u, run.rq, m, 0 - 1, "");
 }
 
 fn hlsl_from_tir_entry(inout m: TMod, entry: string, inout name: string) -> string {
+    let run: ThlRun = thl_run(m);
+    return hlsl_from_tir_run(m, run, entry, name);
+}
+
+fn hlsl_from_tir_run(inout m: TMod, inout run: ThlRun, entry: string, inout name: string) -> string {
     let f: int = tir_fn_find(m, entry);
     if f < 0 || !m.fns[f].kernel {
         tir_bug("no kernel `" + entry + "`");
     }
     name = entry;
     if !thl_bad_entry(entry) {
-        let text: string = thl_lower(m, f, name);
+        let text: string = thl_lower(run.st, run.u, run.rq, m, f, name);
         if !thl_reserved(entry) || !hlsl_names(text, entry) { return text; }
     }
     name = thl_kernel_alt(m, entry);
-    return thl_lower(m, f, name);
+    return thl_lower(run.st, run.u, run.rq, m, f, name);
 }
 
 fn thl_kernel_alt(inout m: TMod, n: string) -> string {
@@ -2544,14 +2699,11 @@ fn hlsl_names(text: string, name: string) -> bool {
     return n > 1;
 }
 
-fn thl_rq_unused(inout st: THl, inout m: TMod) {
-    let any: bool = false;
+fn thl_rq_unused(inout st: THl, inout m: TMod, inout rq: vec<int>) {
+    let any: bool = rq.len() > 0;
     let v: int = 0;
-    while v < m.insts.len() {
-        if (m.insts[v].op == TOP_VAR || m.insts[v].op == TOP_PARAM) && tir_ty_kind(m, tir_ty_elem(m, m.insts[v].ty)) == TTY_RAY_QUERY {
-            st.rqoff[v] = true;
-            any = true;
-        }
+    while v < rq.len() {
+        st.rqoff[rq[v]] = true;
         v = v + 1;
     }
     let live: vec<bool> = thl_bools(m.blks.len());

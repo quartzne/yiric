@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## v1
+## v1 (출시 전)
 
 첫 공개 릴리스입니다. 언어 v1, 매니페스트 schema 1, XML 교환 형식 1을 담고 있습니다. 이후의 모든 버전에 무엇을 약속하는지는
 [버전과 호환](docs/ko/compatibility.md)에 있습니다.

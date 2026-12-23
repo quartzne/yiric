@@ -332,6 +332,13 @@ class Pipeline {
   void record(const Gpu& gpu, VkCommandBuffer cmd, uint32_t groups, uint32_t groups_y,
               const Buffer* indirect, uint32_t binding_set, const std::byte* push) const;
 
+  static Result<Pipeline> create(const Gpu& gpu, std::span<const uint32_t> spirv,
+                                 const std::string& entry, const std::vector<Binding>& bindings,
+                                 uint32_t push_bytes, bool dispatch_base);
+  bool dispatch_base() const { return dispatch_base_; }
+  void record_from(const Gpu& gpu, VkCommandBuffer cmd, uint32_t base_x, uint32_t groups,
+                   uint32_t groups_y, uint32_t binding_set, const std::byte* push) const;
+
  private:
   VkDevice device_ = VK_NULL_HANDLE;
   VkPipelineLayout layout_ = VK_NULL_HANDLE;
@@ -341,10 +348,12 @@ class Pipeline {
   VkDescriptorSet set_ = VK_NULL_HANDLE;
   VkShaderModule module_ = VK_NULL_HANDLE;
   uint32_t push_bytes_ = 0;
+  bool dispatch_base_ = false;
   std::vector<std::pair<VkDescriptorType, uint32_t>> layout_desc_;
   std::vector<VkDescriptorPool> extra_pools_;
   std::vector<VkDescriptorSet> extra_sets_;
   void steal(Pipeline& o);
+  bool bind(VkCommandBuffer cmd, uint32_t binding_set, const std::byte* push) const;
   void drop_last_binding_set();
   friend class StagedKernel;
 };
@@ -358,6 +367,7 @@ struct Step {
   uint32_t binding_set = 0;
   std::array<std::byte, MAX_PUSH_BYTES> push{};
   uint32_t push_size = 0;
+  uint32_t base_x = 0;
 };
 
 Status validate_step(const Step& step);
@@ -376,6 +386,7 @@ struct HostResources {
   std::unordered_map<std::string, const Sampler*> samplers;
   uint32_t ray_count = 0;
   std::optional<std::pair<uint32_t, uint32_t>> extent;
+  uint32_t part_rays = 0;
 };
 
 struct BindingOverrides {
@@ -433,6 +444,7 @@ class StagedKernel {
   std::vector<std::string> generated_names_;
   std::optional<size_t> indirect_;
   std::vector<std::string> order_;
+  std::vector<std::pair<uint32_t, uint32_t>> spans_;
   struct SetSlot {
     std::string name;
     VkFormat format = VK_FORMAT_UNDEFINED;

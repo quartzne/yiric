@@ -1,0 +1,9 @@
+resource u: buffer<uint>;
+
+fn pick(a: uint) -> uint { return a; }
+
+fn pick(a: uint, b: uint) -> uint { return a + b; }
+
+@kernel
+@numthreads(8, 1, 1)
+fn k(@dispatch_id d: uint3) { u[0] = pick(d.x) + pick(d.y); }

@@ -67,6 +67,10 @@ fn main() -> int {
     let tw = Tw(7);
     print("cxx " + int_to_str(new) + " " + int_to_str(class_yiri) + " " + int_to_str(stdout) + " " + int_to_str(tw.template) + " " + int_to_str(delete(4)) + "\n");
     print("cast " + float_to_str(float(w) / 2.0) + " " + int_to_str(int(3.75)) + " " + float_to_str(vec_push(w)) + " " + int_to_str(VecPusher(6).n) + "\n");
+    let kept = "kept";
+    let k = val_take(kept);
+    let ra = run_all(vec_grow(w, 2, 1));
+    print("later " + int_to_str(k) + kept + " " + int_to_str(ra.vec_grow) + "\n");
     let outer: vec<vec<int>> = vec_new();
     outer.push(vec_new());
     outer.push(vec_new());
@@ -115,4 +119,16 @@ struct VecPusher {
 
 fn vec_push(x: float) -> float {
     return x * 2.0;
+}
+
+fn val_take(s: string) -> int {
+    return s.len();
+}
+
+fn vec_grow(v: int, n: int, x: int) -> int {
+    return v * 100 + n * 10 + x;
+}
+
+struct run_all {
+    vec_grow: int,
 }

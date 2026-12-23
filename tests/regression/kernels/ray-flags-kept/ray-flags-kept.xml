@@ -1,0 +1,1083 @@
+<yiri version="1">
+  <resource name="scene">
+    <type name="accel" />
+  </resource>
+  <resource name="pts">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="out">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <resource name="cfg">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="up">
+    <param name="i" inout="false">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="ray" />
+    </returns>
+    <body>
+      <return>
+        <call callee="ray_make">
+          <arg>
+            <member name="xyz">
+              <index>
+                <ident name="pts" />
+                <ident name="i" />
+              </index>
+            </member>
+          </arg>
+          <arg>
+            <lit kind="float" value="0.001" />
+          </arg>
+          <arg>
+            <call callee="float3">
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="1.0" />
+              </arg>
+              <arg>
+                <lit kind="float" value="0.0" />
+              </arg>
+            </call>
+          </arg>
+          <arg>
+            <lit kind="float" value="100.0" />
+          </arg>
+        </call>
+      </return>
+    </body>
+  </fn>
+  <fn name="counts">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="q">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="q" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg key="flags">
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg key="mask">
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="up">
+              <arg>
+                <member name="x">
+                  <ident name="d" />
+                </member>
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <let name="n">
+        <lit kind="uint" value="0" />
+      </let>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="q" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+          <assign op="add">
+            <target>
+              <ident name="n" />
+            </target>
+            <value>
+              <lit kind="uint" value="1" />
+            </value>
+          </assign>
+          <if>
+            <cond>
+              <method name="candidate_is_nonopaque_triangle">
+                <recv>
+                  <ident name="q" />
+                </recv>
+              </method>
+            </cond>
+            <then>
+              <exprstmt>
+                <method name="commit_candidate">
+                  <recv>
+                    <ident name="q" />
+                  </recv>
+                </method>
+              </exprstmt>
+            </then>
+          </if>
+        </body>
+      </while>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <method name="committed">
+              <recv>
+                <ident name="q" />
+              </recv>
+            </method>
+            <ident name="n" />
+            <lit kind="uint" value="0" />
+          </ternary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="first_two">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="q">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="q" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg key="flags">
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg key="mask">
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="up">
+              <arg>
+                <member name="x">
+                  <ident name="d" />
+                </member>
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <let name="n">
+        <lit kind="uint" value="0" />
+      </let>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="q" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+          <if>
+            <cond>
+              <binary op="and">
+                <method name="candidate_is_nonopaque_triangle">
+                  <recv>
+                    <ident name="q" />
+                  </recv>
+                </method>
+                <binary op="lt">
+                  <ident name="n" />
+                  <lit kind="uint" value="2" />
+                </binary>
+              </binary>
+            </cond>
+            <then>
+              <exprstmt>
+                <method name="commit_candidate">
+                  <recv>
+                    <ident name="q" />
+                  </recv>
+                </method>
+              </exprstmt>
+            </then>
+          </if>
+          <assign op="add">
+            <target>
+              <ident name="n" />
+            </target>
+            <value>
+              <lit kind="uint" value="1" />
+            </value>
+          </assign>
+        </body>
+      </while>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <method name="committed">
+              <recv>
+                <ident name="q" />
+              </recv>
+            </method>
+            <lit kind="uint" value="1" />
+            <lit kind="uint" value="0" />
+          </ternary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="leaves">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="q">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="q" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg key="flags">
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg key="mask">
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="up">
+              <arg>
+                <member name="x">
+                  <ident name="d" />
+                </member>
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="q" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+          <if>
+            <cond>
+              <method name="candidate_is_nonopaque_triangle">
+                <recv>
+                  <ident name="q" />
+                </recv>
+              </method>
+            </cond>
+            <then>
+              <exprstmt>
+                <method name="commit_candidate">
+                  <recv>
+                    <ident name="q" />
+                  </recv>
+                </method>
+              </exprstmt>
+              <break />
+            </then>
+          </if>
+        </body>
+      </while>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <method name="committed">
+              <recv>
+                <ident name="q" />
+              </recv>
+            </method>
+            <lit kind="uint" value="1" />
+            <lit kind="uint" value="0" />
+          </ternary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="limited">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="q">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="q" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg key="flags">
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg key="mask">
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="up">
+              <arg>
+                <member name="x">
+                  <ident name="d" />
+                </member>
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <for>
+        <init>
+          <let name="i">
+            <lit kind="int" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="and">
+            <binary op="lt">
+              <ident name="i" />
+              <lit kind="int" value="4" />
+            </binary>
+            <method name="proceed">
+              <recv>
+                <ident name="q" />
+              </recv>
+            </method>
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="i" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <if>
+            <cond>
+              <method name="candidate_is_nonopaque_triangle">
+                <recv>
+                  <ident name="q" />
+                </recv>
+              </method>
+            </cond>
+            <then>
+              <exprstmt>
+                <method name="commit_candidate">
+                  <recv>
+                    <ident name="q" />
+                  </recv>
+                </method>
+              </exprstmt>
+            </then>
+          </if>
+        </body>
+      </for>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <method name="committed">
+              <recv>
+                <ident name="q" />
+              </recv>
+            </method>
+            <lit kind="uint" value="1" />
+            <lit kind="uint" value="0" />
+          </ternary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="writes">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="q">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="q" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg key="flags">
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg key="mask">
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="up">
+              <arg>
+                <member name="x">
+                  <ident name="d" />
+                </member>
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="q" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+          <exprstmt>
+            <call callee="atomic_add">
+              <arg>
+                <index>
+                  <ident name="cfg" />
+                  <lit kind="uint" value="1" />
+                </index>
+              </arg>
+              <arg>
+                <lit kind="uint" value="1" />
+              </arg>
+            </call>
+          </exprstmt>
+          <if>
+            <cond>
+              <method name="candidate_is_nonopaque_triangle">
+                <recv>
+                  <ident name="q" />
+                </recv>
+              </method>
+            </cond>
+            <then>
+              <exprstmt>
+                <method name="commit_candidate">
+                  <recv>
+                    <ident name="q" />
+                  </recv>
+                </method>
+              </exprstmt>
+            </then>
+          </if>
+        </body>
+      </while>
+      <let name="r">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="r" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg key="flags">
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg key="mask">
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="up">
+              <arg>
+                <binary op="add">
+                  <member name="x">
+                    <ident name="d" />
+                  </member>
+                  <lit kind="uint" value="1" />
+                </binary>
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="r" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="out" />
+                <member name="x">
+                  <ident name="d" />
+                </member>
+              </index>
+            </target>
+            <value>
+              <binary op="add">
+                <index>
+                  <ident name="out" />
+                  <member name="x">
+                    <ident name="d" />
+                  </member>
+                </index>
+                <lit kind="uint" value="1" />
+              </binary>
+            </value>
+          </assign>
+          <if>
+            <cond>
+              <method name="candidate_is_nonopaque_triangle">
+                <recv>
+                  <ident name="r" />
+                </recv>
+              </method>
+            </cond>
+            <then>
+              <exprstmt>
+                <method name="commit_candidate">
+                  <recv>
+                    <ident name="r" />
+                  </recv>
+                </method>
+              </exprstmt>
+            </then>
+          </if>
+        </body>
+      </while>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <binary op="and">
+              <method name="committed">
+                <recv>
+                  <ident name="q" />
+                </recv>
+              </method>
+              <method name="committed">
+                <recv>
+                  <ident name="r" />
+                </recv>
+              </method>
+            </binary>
+            <lit kind="uint" value="1" />
+            <lit kind="uint" value="0" />
+          </ternary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="looks_back">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="q">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="q" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg key="flags">
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg key="mask">
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="up">
+              <arg>
+                <member name="x">
+                  <ident name="d" />
+                </member>
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="q" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+          <if>
+            <cond>
+              <binary op="and">
+                <method name="candidate_is_nonopaque_triangle">
+                  <recv>
+                    <ident name="q" />
+                  </recv>
+                </method>
+                <unary op="not">
+                  <method name="committed">
+                    <recv>
+                      <ident name="q" />
+                    </recv>
+                  </method>
+                </unary>
+              </binary>
+            </cond>
+            <then>
+              <exprstmt>
+                <method name="commit_candidate">
+                  <recv>
+                    <ident name="q" />
+                  </recv>
+                </method>
+              </exprstmt>
+            </then>
+          </if>
+        </body>
+      </while>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <method name="committed">
+              <recv>
+                <ident name="q" />
+              </recv>
+            </method>
+            <lit kind="uint" value="1" />
+            <lit kind="uint" value="0" />
+          </ternary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="asks_the_wave">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="q">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="q" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg key="flags">
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg key="mask">
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="up">
+              <arg>
+                <member name="x">
+                  <ident name="d" />
+                </member>
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="q" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+          <if>
+            <cond>
+              <binary op="and">
+                <binary op="gt">
+                  <call callee="wave_active_sum">
+                    <arg>
+                      <lit kind="uint" value="1" />
+                    </arg>
+                  </call>
+                  <lit kind="uint" value="3" />
+                </binary>
+                <method name="candidate_is_nonopaque_triangle">
+                  <recv>
+                    <ident name="q" />
+                  </recv>
+                </method>
+              </binary>
+            </cond>
+            <then>
+              <exprstmt>
+                <method name="commit_candidate">
+                  <recv>
+                    <ident name="q" />
+                  </recv>
+                </method>
+              </exprstmt>
+            </then>
+          </if>
+        </body>
+      </while>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <method name="committed">
+              <recv>
+                <ident name="q" />
+              </recv>
+            </method>
+            <lit kind="uint" value="1" />
+            <lit kind="uint" value="0" />
+          </ternary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="not_a_loop">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="q">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="q" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg key="flags">
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg key="mask">
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="up">
+              <arg>
+                <member name="x">
+                  <ident name="d" />
+                </member>
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <exprstmt>
+        <method name="proceed">
+          <recv>
+            <ident name="q" />
+          </recv>
+        </method>
+      </exprstmt>
+      <let name="r">
+        <call callee="ray_query">
+        </call>
+      </let>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="r" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg key="flags">
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg key="mask">
+            <lit kind="uint" value="255" />
+          </arg>
+          <arg>
+            <call callee="up">
+              <arg>
+                <binary op="add">
+                  <member name="x">
+                    <ident name="d" />
+                  </member>
+                  <lit kind="uint" value="1" />
+                </binary>
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="r" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+          <if>
+            <cond>
+              <method name="candidate_is_nonopaque_triangle">
+                <recv>
+                  <ident name="r" />
+                </recv>
+              </method>
+            </cond>
+            <then>
+              <exprstmt>
+                <method name="commit_candidate">
+                  <recv>
+                    <ident name="r" />
+                  </recv>
+                </method>
+              </exprstmt>
+            </then>
+          </if>
+        </body>
+      </while>
+      <let name="a">
+        <method name="committed">
+          <recv>
+            <ident name="r" />
+          </recv>
+        </method>
+      </let>
+      <exprstmt>
+        <method name="trace">
+          <recv>
+            <ident name="r" />
+          </recv>
+          <arg>
+            <ident name="scene" />
+          </arg>
+          <arg key="flags">
+            <lit kind="uint" value="0" />
+          </arg>
+          <arg key="mask">
+            <lit kind="uint" value="15" />
+          </arg>
+          <arg>
+            <call callee="up">
+              <arg>
+                <binary op="add">
+                  <member name="x">
+                    <ident name="d" />
+                  </member>
+                  <lit kind="uint" value="2" />
+                </binary>
+              </arg>
+            </call>
+          </arg>
+        </method>
+      </exprstmt>
+      <while>
+        <cond>
+          <method name="proceed">
+            <recv>
+              <ident name="r" />
+            </recv>
+          </method>
+        </cond>
+        <body>
+          <if>
+            <cond>
+              <method name="candidate_is_nonopaque_triangle">
+                <recv>
+                  <ident name="r" />
+                </recv>
+              </method>
+            </cond>
+            <then>
+              <break />
+            </then>
+          </if>
+        </body>
+      </while>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <binary op="and">
+              <binary op="and">
+                <method name="committed">
+                  <recv>
+                    <ident name="q" />
+                  </recv>
+                </method>
+                <ident name="a" />
+              </binary>
+              <method name="committed">
+                <recv>
+                  <ident name="r" />
+                </recv>
+              </method>
+            </binary>
+            <lit kind="uint" value="1" />
+            <lit kind="uint" value="0" />
+          </ternary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

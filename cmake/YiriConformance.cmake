@@ -160,6 +160,7 @@ function(yiri_add_conformance)
         -D SRC=${CMAKE_SOURCE_DIR}/tests/conformance/diagnostics/${NAME}.yiri
         -D EXPECT=${CMAKE_SOURCE_DIR}/tests/conformance/diagnostics/index.json
         -D CASE=${NAME}
+        -D AT=${I}
         -D OUT_DIR=${CMAKE_BINARY_DIR}/diag-out/${NAME}
         -P ${CMAKE_SOURCE_DIR}/cmake/YiriDiagCheck.cmake)
     set_tests_properties("diag.${NAME}" PROPERTIES LABELS "diagnostics;conformance")
@@ -170,6 +171,7 @@ function(yiri_add_conformance)
         -D SRC=${CMAKE_SOURCE_DIR}/tests/conformance/diagnostics/${NAME}.yiri
         -D EXPECT=${CMAKE_SOURCE_DIR}/tests/conformance/diagnostics/index.json
         -D CASE=${NAME}
+        -D AT=${I}
         -D OUT_DIR=${CMAKE_BINARY_DIR}/diag-out-stage1/${NAME}
         -P ${CMAKE_SOURCE_DIR}/cmake/YiriDiagCheck.cmake)
     set_tests_properties("diag.stage1.${NAME}" PROPERTIES LABELS "diagnostics;conformance;stage1")
@@ -187,6 +189,7 @@ function(yiri_add_conformance)
         -D SRC=${CMAKE_SOURCE_DIR}/tests/regression/diagnostics/${NAME}.yiri
         -D EXPECT=${CMAKE_SOURCE_DIR}/tests/regression/diagnostics/index.json
         -D CASE=${NAME}
+        -D AT=${I}
         -D OUT_DIR=${CMAKE_BINARY_DIR}/reg-diag/${NAME}
         -P ${CMAKE_SOURCE_DIR}/cmake/YiriDiagCheck.cmake)
     set_tests_properties("reg.diag.${NAME}" PROPERTIES LABELS "diagnostics;regression")
@@ -197,6 +200,7 @@ function(yiri_add_conformance)
         -D SRC=${CMAKE_SOURCE_DIR}/tests/regression/diagnostics/${NAME}.yiri
         -D EXPECT=${CMAKE_SOURCE_DIR}/tests/regression/diagnostics/index.json
         -D CASE=${NAME}
+        -D AT=${I}
         -D OUT_DIR=${CMAKE_BINARY_DIR}/reg-diag-stage1/${NAME}
         -P ${CMAKE_SOURCE_DIR}/cmake/YiriDiagCheck.cmake)
     set_tests_properties("reg.diag.stage1.${NAME}" PROPERTIES LABELS "diagnostics;regression;stage1")
@@ -239,6 +243,7 @@ function(yiri_add_conformance)
         -D YIRIC=$<TARGET_FILE:yiric>
         -D EXPECT=${CMAKE_SOURCE_DIR}/tests/regression/cli/index.json
         -D CASE=${NAME}
+        -D AT=${I}
         -D SRC_DIR=${CMAKE_SOURCE_DIR}/tests/regression/cli
         -D OUT_DIR=${CMAKE_BINARY_DIR}/reg-cli/${NAME}
         -P ${CMAKE_SOURCE_DIR}/cmake/YiriCliCheck.cmake)
@@ -249,6 +254,7 @@ function(yiri_add_conformance)
         -D YIRIC=$<TARGET_FILE:yiric_stage1>
         -D EXPECT=${CMAKE_SOURCE_DIR}/tests/regression/cli/index.json
         -D CASE=${NAME}
+        -D AT=${I}
         -D SRC_DIR=${CMAKE_SOURCE_DIR}/tests/regression/cli
         -D OUT_DIR=${CMAKE_BINARY_DIR}/reg-cli-stage1/${NAME}
         -P ${CMAKE_SOURCE_DIR}/cmake/YiriCliCheck.cmake)
@@ -266,6 +272,7 @@ function(yiri_add_conformance)
         -D YIRIC=$<TARGET_FILE:yiric>
         -D EXPECT=${CMAKE_SOURCE_DIR}/tests/regression/schedule/index.json
         -D CASE=${NAME}
+        -D AT=${I}
         -D SRC_DIR=${CMAKE_SOURCE_DIR}/tests/regression/schedule
         -D OUT_DIR=${CMAKE_BINARY_DIR}/reg-sched/${NAME}
         -P ${CMAKE_SOURCE_DIR}/cmake/YiriScheduleCheck.cmake)
@@ -276,6 +283,7 @@ function(yiri_add_conformance)
         -D YIRIC=$<TARGET_FILE:yiric_stage1>
         -D EXPECT=${CMAKE_SOURCE_DIR}/tests/regression/schedule/index.json
         -D CASE=${NAME}
+        -D AT=${I}
         -D SRC_DIR=${CMAKE_SOURCE_DIR}/tests/regression/schedule
         -D OUT_DIR=${CMAKE_BINARY_DIR}/reg-sched-stage1/${NAME}
         -P ${CMAKE_SOURCE_DIR}/cmake/YiriScheduleCheck.cmake)
@@ -406,6 +414,16 @@ function(yiri_add_conformance)
   else()
     message(STATUS "yiri gates: dxc not found; new_backend_dxil is not registered")
   endif()
+
+  add_executable(yiri_fake_dxc "${CMAKE_SOURCE_DIR}/cpp/tests/fake_dxc.cpp")
+  add_test(NAME dxc_side_by_side
+    COMMAND ${CMAKE_COMMAND}
+      -D YIRIC=$<TARGET_FILE:yiric>
+      -D FAKE_DXC=$<TARGET_FILE:yiri_fake_dxc>
+      -D WORK=${CMAKE_BINARY_DIR}/dxc-side-by-side
+      -P ${CMAKE_SOURCE_DIR}/cmake/YiriFakeDxcCheck.cmake)
+  set_tests_properties(dxc_side_by_side PROPERTIES LABELS "dxil")
+  yiri_asan_test(dxc_side_by_side)
 
   foreach(_sec cli_patterns validation_run version_line gate_inventory program_imports)
     add_test(NAME check_selftest.${_sec}

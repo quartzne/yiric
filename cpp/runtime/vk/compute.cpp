@@ -54,6 +54,7 @@ void Pipeline::steal(Pipeline& o) {
   set_ = o.set_;
   module_ = o.module_;
   push_bytes_ = o.push_bytes_;
+  dispatch_base_ = o.dispatch_base_;
   layout_desc_ = std::move(o.layout_desc_);
   extra_pools_ = std::move(o.extra_pools_);
   extra_sets_ = std::move(o.extra_sets_);
@@ -109,6 +110,12 @@ Result<Pipeline> Pipeline::create(const Gpu& gpu, std::span<const uint32_t> spir
 Result<Pipeline> Pipeline::create(const Gpu& gpu, std::span<const uint32_t> spirv,
                                   const std::string& entry, const std::vector<Binding>& bindings,
                                   uint32_t push_bytes) {
+  return create(gpu, spirv, entry, bindings, push_bytes, false);
+}
+
+Result<Pipeline> Pipeline::create(const Gpu& gpu, std::span<const uint32_t> spirv,
+                                  const std::string& entry, const std::vector<Binding>& bindings,
+                                  uint32_t push_bytes, bool dispatch_base) {
   if (push_bytes % 4 != 0 || push_bytes > MAX_PUSH_BYTES ||
       push_bytes > gpu.limits.maxPushConstantsSize) {
     return Result<Pipeline>::err("push constant range of " + std::to_string(push_bytes) +
@@ -363,6 +370,7 @@ Result<Pipeline> Pipeline::create(const Gpu& gpu, std::span<const uint32_t> spir
   cpci.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
   cpci.stage = stage;
   cpci.layout = layout;
+  if (dispatch_base) cpci.flags |= VK_PIPELINE_CREATE_DISPATCH_BASE_BIT;
   VkPipeline pipeline = VK_NULL_HANDLE;
   r = vkCreateComputePipelines(gpu.device, gpu.pipeline_cache(), 1, &cpci, nullptr, &pipeline);
   if (r != VK_SUCCESS) {
@@ -382,6 +390,7 @@ Result<Pipeline> Pipeline::create(const Gpu& gpu, std::span<const uint32_t> spir
   out.set_ = set;
   out.module_ = module;
   out.push_bytes_ = push_bytes;
+  out.dispatch_base_ = dispatch_base;
   for (const auto& lb : layout_bindings) out.layout_desc_.push_back({lb.descriptorType, lb.binding});
   return Result<Pipeline>::ok(std::move(out));
 }
@@ -393,7 +402,28 @@ void Pipeline::record(const Gpu& gpu, VkCommandBuffer cmd, uint32_t groups, uint
 
 void Pipeline::record(const Gpu& gpu, VkCommandBuffer cmd, uint32_t groups, uint32_t groups_y,
                       const Buffer* indirect, uint32_t binding_set, const std::byte* push) const {
-  if (binding_set > extra_sets_.size()) return;
+  if (!indirect) {
+    record_from(gpu, cmd, 0, groups, groups_y, binding_set, push);
+    return;
+  }
+  if (!bind(cmd, binding_set, push)) return;
+  vkCmdDispatchIndirect(cmd, indirect->buffer, 0);
+}
+
+void Pipeline::record_from(const Gpu& gpu, VkCommandBuffer cmd, uint32_t base_x, uint32_t groups,
+                           uint32_t groups_y, uint32_t binding_set, const std::byte* push) const {
+  if (!bind(cmd, binding_set, push)) return;
+  const uint32_t y = groups_y < 1 ? 1 : groups_y;
+  if (base_x == 0) {
+    vkCmdDispatch(cmd, groups, y, 1);
+  } else {
+    vkCmdDispatchBase(cmd, base_x, 0, 0, groups, y, 1);
+  }
+  (void)gpu;
+}
+
+bool Pipeline::bind(VkCommandBuffer cmd, uint32_t binding_set, const std::byte* push) const {
+  if (binding_set > extra_sets_.size()) return false;
   const VkDescriptorSet set = binding_set == 0 ? set_ : extra_sets_[binding_set - 1];
   vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline_);
   vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, layout_, 0, 1, &set, 0, nullptr);
@@ -402,12 +432,7 @@ void Pipeline::record(const Gpu& gpu, VkCommandBuffer cmd, uint32_t groups, uint
     vkCmdPushConstants(cmd, layout_, VK_SHADER_STAGE_COMPUTE_BIT, 0, push_bytes_,
                        push ? static_cast<const void*>(push) : static_cast<const void*>(zeros.data()));
   }
-  if (indirect) {
-    vkCmdDispatchIndirect(cmd, indirect->buffer, 0);
-  } else {
-    vkCmdDispatch(cmd, groups, groups_y < 1 ? 1 : groups_y, 1);
-  }
-  (void)gpu;
+  return true;
 }
 
 namespace {
@@ -532,6 +557,23 @@ void Pipeline::drop_last_binding_set() {
   extra_sets_.pop_back();
 }
 
+namespace {
+Status check_base(const Step& step) {
+  if (step.base_x == 0) return Status::success();
+  if (step.indirect != nullptr) return Status::fail("step starts at group " + std::to_string(step.base_x) + ", but its dispatch is indirect");
+  if (!step.pipeline->dispatch_base()) {
+    return Status::fail("step starts at group " + std::to_string(step.base_x) + ", but its pipeline was not made for that (Pipeline::create, dispatch_base)");
+  }
+  return Status::success();
+}
+
+uint32_t last_group(const Step& step) {
+  const uint64_t n = uint64_t{step.base_x} + step.groups;
+  return n > UINT32_MAX ? UINT32_MAX : static_cast<uint32_t>(n);
+}
+
+}
+
 Status validate_step(const Step& step) {
   if (!step.pipeline) return Status::fail("step has no pipeline");
   if (step.binding_set >= step.pipeline->binding_sets()) {
@@ -543,7 +585,7 @@ Status validate_step(const Step& step) {
                         " push bytes; the pipeline's push range is " +
                         std::to_string(step.pipeline->push_bytes()));
   }
-  return Status::success();
+  return check_base(step);
 }
 
 Result<double> Pipeline::dispatch_timed(const Gpu& gpu, uint32_t groups) const {
@@ -591,6 +633,14 @@ std::string with_trail(std::string error, const Breadcrumbs& crumbs) {
   return error + "\n  how far it got:\n" + crumbs.trail();
 }
 
+void record_step(const Gpu& gpu, VkCommandBuffer cmd, const Step& step) {
+  if (step.indirect != nullptr) {
+    step.pipeline->record(gpu, cmd, step.groups, step.groups_y, step.indirect, step.binding_set, step.push.data());
+  } else {
+    step.pipeline->record_from(gpu, cmd, step.base_x, step.groups, step.groups_y, step.binding_set, step.push.data());
+  }
+}
+
 std::string step_name(const Step& step, size_t i) {
   return step.label.empty() ? ("step " + std::to_string(i)) : step.label;
 }
@@ -609,7 +659,7 @@ Status guard_steps(const Gpu& gpu, const std::vector<Step>& stages) {
       return Status::fail("in '" + step_name(step, i) + "': " + ok.error);
     }
     if (step.indirect != nullptr) continue;
-    if (auto ok = guard_dispatch(gpu, step.groups, step.groups_y, 1); !ok.ok()) {
+    if (auto ok = guard_dispatch(gpu, step.groups == 0 ? 0 : last_group(step), step.groups_y, 1); !ok.ok()) {
       return Status::fail("in '" + step_name(step, i) + "': " + ok.error);
     }
   }
@@ -623,8 +673,11 @@ Status guard_run_steps(const Gpu& gpu, const std::vector<Step>& stages) {
     if (!step.pipeline || step.binding_set >= step.pipeline->binding_sets()) {
       return Status::fail("in '" + step_name(step, i) + "': " + validate_step(step).error);
     }
+    if (auto ok = check_base(step); !ok.ok()) {
+      return Status::fail("in '" + step_name(step, i) + "': " + ok.error);
+    }
     if (step.indirect != nullptr) continue;
-    const uint32_t x = step.groups == 0 ? 1 : step.groups;
+    const uint32_t x = step.groups == 0 ? 1 : last_group(step);
     const uint32_t y = step.groups_y < 1 ? 1 : step.groups_y;
     if (auto ok = guard_dispatch(gpu, x, y, 1); !ok.ok()) {
       return Status::fail("in '" + step_name(step, i) + "': " + ok.error);
@@ -642,8 +695,7 @@ void record_sequence(const Gpu& gpu, VkCommandBuffer cmd, const std::vector<Step
     const std::string name =
         step.label.empty() ? ("step " + std::to_string(i)) : step.label;
     crumbs.started(cmd, name);
-    step.pipeline->record(gpu, cmd, step.groups, step.groups_y, step.indirect, step.binding_set,
-                          step.push.data());
+    record_step(gpu, cmd, step);
     crumbs.finished(cmd, name);
     if (i + 1 < stages.size()) {
       VkMemoryBarrier barrier{};
@@ -684,8 +736,7 @@ Result<std::vector<double>> run_sequence_timed(const Gpu& gpu, const std::vector
       const std::string name =
           step.label.empty() ? ("step " + std::to_string(i)) : step.label;
       crumbs.started(cmd, name);
-      step.pipeline->record(gpu, cmd, step.groups, step.groups_y, step.indirect, step.binding_set,
-                            step.push.data());
+      record_step(gpu, cmd, step);
       crumbs.finished(cmd, name);
       if (i + 1 < stages.size()) {
         VkMemoryBarrier barrier{};

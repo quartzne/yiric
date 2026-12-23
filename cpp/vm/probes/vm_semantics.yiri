@@ -251,6 +251,68 @@ fn case_order_index() {
     line("order-index " + int_to_str(arr[0]) + " " + int_to_str(arr[1]));
 }
 
+fn case_grow() {
+    let v: vec<int> = vec_new();
+    v.push(4);
+    let c: vec<int> = v;
+    vec_grow(v, 3, 9);
+    vec_grow(v, 1, 5);
+    vec_grow(v, 0 - 2, 5);
+    line("grow " + int_to_str(v.len()) + " " + int_to_str(v[0]) + " " + int_to_str(v[2]) + " " + int_to_str(c.len()));
+}
+
+fn case_grow_vec() {
+    let one: vec<string> = vec_new();
+    one.push("x");
+    let vv: vec<vec<string>> = vec_new();
+    vec_grow(vv, 2, one);
+    vv[0].push("y");
+    line("grow-vec " + int_to_str(vv.len()) + " " + int_to_str(vv[0].len()) + " " + int_to_str(vv[1].len()) + " " + int_to_str(one.len()));
+}
+
+fn case_take_vec() {
+    let v: vec<int> = vec_new();
+    v.push(4);
+    let c: vec<int> = v;
+    let t: vec<int> = val_take(v);
+    v.push(6);
+    v.push(7);
+    line("take-vec " + int_to_str(t.len()) + " " + int_to_str(t[0]) + " " + int_to_str(v.len()) + " " + int_to_str(c.len()));
+}
+
+fn case_take_struct() {
+    let ws: vec<Wrap> = vec_new();
+    let w: Wrap;
+    w.p.x = 2;
+    w.tag = "t";
+    w.items.push(8);
+    ws.push(w);
+    let t: Wrap = val_take(ws[0]);
+    line("take-struct " + float_to_str(t.p.x / 4) + " " + t.tag + " " + int_to_str(t.items.len()) + " " + float_to_str(ws[0].p.x) + " [" + ws[0].tag + "] " + int_to_str(ws[0].items.len()) + " " + int_to_str(ws.len()));
+}
+
+fn case_take_scalar() {
+    let n: int = 3;
+    let x: float = 1.5;
+    let b: bool = true;
+    let s: string = "abc";
+    let m: map<string> = mkmap();
+    let n1: int = val_take(n);
+    let x1: float = val_take(x);
+    let b1: bool = val_take(b);
+    let s1: string = val_take(s);
+    let m1: map<string> = val_take(m);
+    let left: int = m.len();
+    let gone: string = m.get("a");
+    line("take-scalar " + int_to_str(n1) + " " + int_to_str(n) + " " + float_to_str(x1) + " " + float_to_str(x) + " " + (b1 && !b ? "yes" : "no") + " " + s1 + "[" + s + "] " + int_to_str(m1.len()) + " " + int_to_str(left) + " [" + gone + "]");
+}
+
+fn case_run_all() {
+    let cmds: vec<vec<string>> = vec_new();
+    let r: vec<string> = run_all("no such program", cmds);
+    line("run-all " + int_to_str(r.len()));
+}
+
 fn main() -> int {
     let a = args();
     let c = "";
@@ -286,5 +348,11 @@ fn main() -> int {
     if want(c, "let-nested") { case_let_nested(); }
     if want(c, "order") { case_order(); }
     if want(c, "order-index") { case_order_index(); }
+    if want(c, "grow") { case_grow(); }
+    if want(c, "grow-vec") { case_grow_vec(); }
+    if want(c, "take-vec") { case_take_vec(); }
+    if want(c, "take-struct") { case_take_struct(); }
+    if want(c, "take-scalar") { case_take_scalar(); }
+    if want(c, "run-all") { case_run_all(); }
     return 0;
 }

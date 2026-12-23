@@ -202,11 +202,11 @@ inline bool is_builtin(const std::string& name) {
          name == "file_exists" || name == "make_dirs" || name == "try_write_file" ||
          name == "bytes_u32_at" || name == "f32_round" || name == "f32_bits" ||
          name == "f32_from_bits" || name == "i32_wrap" || name == "u32_wrap" ||
-         name == "env_get" || name == "vec_new" || name == "map_new";
+         name == "env_get" || name == "vec_new" || name == "map_new" || name == "run_all";
 }
 
 inline bool is_inout_builtin(const std::string& name) {
-  return name == "str_push" || name == "bytes_push_u32";
+  return name == "str_push" || name == "bytes_push_u32" || name == "vec_grow" || name == "val_take";
 }
 
 struct Vm {
@@ -474,6 +474,19 @@ Val Vm::call_builtin(const std::string& name, const std::vector<Val>& args) {
     for (auto& a : args[1].v()) av.push_back(a.k == Val::K::Str ? a.str() : a.render());
     return Val::mk_int(yiri::run_argv(exe.str(), av));
   }
+  if (name == "run_all") {
+    need(2);
+    if (args[1].k != Val::K::Vec) abort("jit: run_all args must be a vec<vec<string>>");
+    std::vector<std::vector<std::string>> all;
+    for (auto& one : args[1].v()) {
+      if (one.k != Val::K::Vec) abort("jit: run_all args must be a vec<vec<string>>");
+      all.emplace_back();
+      for (auto& a : one.v()) all.back().push_back(S(a));
+    }
+    Val v = Val::mk_vec();
+    for (auto& s : yiri::run_all(S(args[0]), all)) v.vec->push_back(Val::mk_str(std::move(s)));
+    return v;
+  }
   if (name == "remove_file") { need(1); yiri::remove_file(S(args[0])); return Val::mk_int(0); }
   if (name == "file_exists") { need(1); return Val::mk_bool(yiri::file_exists(S(args[0]))); }
   if (name == "make_dirs") { need(1); return Val::mk_bool(yiri::make_dirs(S(args[0]))); }
@@ -498,10 +511,47 @@ Val Vm::call_builtin(const std::string& name, const std::vector<Val>& args) {
 
 Val Vm::call_inout_builtin(const Expr& e, Frame& env) {
   const std::string& name = e.name;
-  if (e.args.size() != 2)
-    abort("builtin `" + name + "` expects 2 arg(s), got " + std::to_string(e.args.size()));
+  const size_t want = name == "val_take" ? 1 : name == "vec_grow" ? 3 : 2;
+  if (e.args.size() != want)
+    abort("builtin `" + name + "` expects " + std::to_string(want) + " arg(s), got " + std::to_string(e.args.size()));
   LHS l = resolve_lhs(*e.args[0].value, env);
+  if (name == "val_take") {
+    Val* p = place_of(l);
+    Val r = std::move(*p);
+    Val rest;
+    switch (r.k) {
+      case Val::K::Int: rest = Val::mk_int(0); break;
+      case Val::K::UInt: rest = Val::mk_uint(0); break;
+      case Val::K::Float: rest = Val::mk_float(0.0); break;
+      case Val::K::Bool: rest = Val::mk_bool(false); break;
+      case Val::K::Str: rest = Val::mk_str(""); break;
+      case Val::K::Vec: rest = Val::mk_vec(); break;
+      case Val::K::Map: rest = Val::mk_map(); rest.mval = r.mval; break;
+      case Val::K::Struct: {
+        TypeName t;
+        t.name = r.sv;
+        rest = default_val(t);
+        break;
+      }
+      case Val::K::Nil: break;
+    }
+    *p = std::move(rest);
+    st_writes++;
+    return r;
+  }
   Val x = eval_expr(*e.args[1].value, env);
+  if (name == "vec_grow") {
+    Val fill = eval_expr(*e.args[2].value, env);
+    Val* p = place_of(l);
+    if (p->k != Val::K::Vec) abort("jit: vec_grow needs a vec variable as its first argument");
+    const int64_t n = as_int(x);
+    if (n > 0 && static_cast<size_t>(n) > p->vec->size()) {
+      p->v_mut();
+      p->vec->resize(static_cast<size_t>(n), fill);
+    }
+    st_writes++;
+    return Val::mk_int(0);
+  }
   Val* p = place_of(l);
   if (p->k != Val::K::Str) abort("jit: `" + name + "` needs a string variable as its first argument");
   if (!p->s) {
@@ -703,7 +753,7 @@ Val Vm::eval_expr(const Expr& e, Frame& env) {
     }
     case ExprKind::Call: {
       auto fi = pgm->fns.find(e.name);
-      const bool builtin_name = is_builtin(e.name) || is_inout_builtin(e.name);
+      const bool builtin_name = (is_builtin(e.name) || is_inout_builtin(e.name)) && !pgm->structs.count(e.name);
       if (fi != pgm->fns.end() &&
           (!builtin_name || fi->second->params.size() == e.args.size())) {
         const FnDecl* fn = fi->second;
@@ -728,8 +778,8 @@ Val Vm::eval_expr(const Expr& e, Frame& env) {
         }
         return call_fn(e.name, &vals, &cells);
       }
-      if (is_inout_builtin(e.name)) return call_inout_builtin(e, env);
-      if (is_builtin(e.name)) {
+      if (builtin_name && is_inout_builtin(e.name)) return call_inout_builtin(e, env);
+      if (builtin_name) {
         std::vector<Val> args;
         for (auto& a : e.args) args.push_back(eval_expr(*a.value, env));
         return call_builtin(e.name, args);

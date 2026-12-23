@@ -1,0 +1,631 @@
+<yiri version="1">
+  <struct name="View">
+    <field name="w">
+      <type name="uint" />
+    </field>
+    <field name="h">
+      <type name="uint" />
+    </field>
+    <field name="step">
+      <type name="int" />
+    </field>
+    <field name="sharp">
+      <type name="float" />
+    </field>
+  </struct>
+  <struct name="Texel">
+    <field name="n">
+      <type name="float3" />
+    </field>
+    <field name="id">
+      <type name="uint" />
+    </field>
+    <field name="c">
+      <type name="float3" />
+    </field>
+    <field name="w">
+      <type name="float" />
+    </field>
+  </struct>
+  <resource name="view">
+    <type name="constant">
+      <type name="View" />
+    </type>
+  </resource>
+  <resource name="guide">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="color">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="texels">
+    <type name="buffer">
+      <type name="Texel" />
+    </type>
+  </resource>
+  <resource name="out">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <fn name="filter">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="d" />
+        </member>
+      </let>
+      <if>
+        <cond>
+          <binary op="ge">
+            <ident name="i" />
+            <binary op="mul">
+              <member name="w">
+                <ident name="view" />
+              </member>
+              <member name="h">
+                <ident name="view" />
+              </member>
+            </binary>
+          </binary>
+        </cond>
+        <then>
+          <return />
+        </then>
+      </if>
+      <let name="x">
+        <call callee="int">
+          <arg>
+            <binary op="mod">
+              <ident name="i" />
+              <member name="w">
+                <ident name="view" />
+              </member>
+            </binary>
+          </arg>
+        </call>
+      </let>
+      <let name="y">
+        <call callee="int">
+          <arg>
+            <binary op="div">
+              <ident name="i" />
+              <member name="w">
+                <ident name="view" />
+              </member>
+            </binary>
+          </arg>
+        </call>
+      </let>
+      <let name="g">
+        <index>
+          <ident name="guide" />
+          <ident name="i" />
+        </index>
+      </let>
+      <let name="c">
+        <index>
+          <ident name="color" />
+          <ident name="i" />
+        </index>
+      </let>
+      <let name="sum">
+        <member name="xyz">
+          <ident name="c" />
+        </member>
+      </let>
+      <let name="sw">
+        <lit kind="float" value="1.0" />
+      </let>
+      <for>
+        <init>
+          <let name="dy">
+            <unary op="neg">
+              <lit kind="int" value="2" />
+            </unary>
+          </let>
+        </init>
+        <cond>
+          <binary op="le">
+            <ident name="dy" />
+            <lit kind="int" value="2" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="dy" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <for>
+            <init>
+              <let name="dx">
+                <unary op="neg">
+                  <lit kind="int" value="2" />
+                </unary>
+              </let>
+            </init>
+            <cond>
+              <binary op="le">
+                <ident name="dx" />
+                <lit kind="int" value="2" />
+              </binary>
+            </cond>
+            <step>
+              <assign op="add">
+                <target>
+                  <ident name="dx" />
+                </target>
+                <value>
+                  <lit kind="int" value="1" />
+                </value>
+              </assign>
+            </step>
+            <body>
+              <if>
+                <cond>
+                  <binary op="and">
+                    <binary op="eq">
+                      <ident name="dx" />
+                      <lit kind="int" value="0" />
+                    </binary>
+                    <binary op="eq">
+                      <ident name="dy" />
+                      <lit kind="int" value="0" />
+                    </binary>
+                  </binary>
+                </cond>
+                <then>
+                  <continue />
+                </then>
+              </if>
+              <let name="px">
+                <binary op="add">
+                  <ident name="x" />
+                  <binary op="mul">
+                    <ident name="dx" />
+                    <member name="step">
+                      <ident name="view" />
+                    </member>
+                  </binary>
+                </binary>
+              </let>
+              <let name="py">
+                <binary op="add">
+                  <ident name="y" />
+                  <binary op="mul">
+                    <ident name="dy" />
+                    <member name="step">
+                      <ident name="view" />
+                    </member>
+                  </binary>
+                </binary>
+              </let>
+              <if>
+                <cond>
+                  <binary op="or">
+                    <binary op="or">
+                      <binary op="or">
+                        <binary op="lt">
+                          <ident name="px" />
+                          <lit kind="int" value="0" />
+                        </binary>
+                        <binary op="lt">
+                          <ident name="py" />
+                          <lit kind="int" value="0" />
+                        </binary>
+                      </binary>
+                      <binary op="ge">
+                        <ident name="px" />
+                        <call callee="int">
+                          <arg>
+                            <member name="w">
+                              <ident name="view" />
+                            </member>
+                          </arg>
+                        </call>
+                      </binary>
+                    </binary>
+                    <binary op="ge">
+                      <ident name="py" />
+                      <call callee="int">
+                        <arg>
+                          <member name="h">
+                            <ident name="view" />
+                          </member>
+                        </arg>
+                      </call>
+                    </binary>
+                  </binary>
+                </cond>
+                <then>
+                  <continue />
+                </then>
+              </if>
+              <let name="j">
+                <binary op="add">
+                  <binary op="mul">
+                    <call callee="uint">
+                      <arg>
+                        <ident name="py" />
+                      </arg>
+                    </call>
+                    <member name="w">
+                      <ident name="view" />
+                    </member>
+                  </binary>
+                  <call callee="uint">
+                    <arg>
+                      <ident name="px" />
+                    </arg>
+                  </call>
+                </binary>
+              </let>
+              <let name="gt">
+                <index>
+                  <ident name="guide" />
+                  <ident name="j" />
+                </index>
+              </let>
+              <if>
+                <cond>
+                  <binary op="gt">
+                    <call callee="abs">
+                      <arg>
+                        <binary op="sub">
+                          <member name="w">
+                            <ident name="gt" />
+                          </member>
+                          <member name="w">
+                            <ident name="g" />
+                          </member>
+                        </binary>
+                      </arg>
+                    </call>
+                    <lit kind="float" value="0.5" />
+                  </binary>
+                </cond>
+                <then>
+                  <continue />
+                </then>
+              </if>
+              <let name="k">
+                <call callee="pow">
+                  <arg>
+                    <call callee="max">
+                      <arg>
+                        <call callee="dot">
+                          <arg>
+                            <member name="xyz">
+                              <ident name="gt" />
+                            </member>
+                          </arg>
+                          <arg>
+                            <member name="xyz">
+                              <ident name="g" />
+                            </member>
+                          </arg>
+                        </call>
+                      </arg>
+                      <arg>
+                        <lit kind="float" value="0.0" />
+                      </arg>
+                    </call>
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="8.0" />
+                  </arg>
+                </call>
+              </let>
+              <if>
+                <cond>
+                  <binary op="lt">
+                    <ident name="k" />
+                    <lit kind="float" value="0.001" />
+                  </binary>
+                </cond>
+                <then>
+                  <continue />
+                </then>
+              </if>
+              <assign op="add">
+                <target>
+                  <ident name="sum" />
+                </target>
+                <value>
+                  <binary op="mul">
+                    <member name="xyz">
+                      <index>
+                        <ident name="color" />
+                        <ident name="j" />
+                      </index>
+                    </member>
+                    <ident name="k" />
+                  </binary>
+                </value>
+              </assign>
+              <assign op="add">
+                <target>
+                  <ident name="sw" />
+                </target>
+                <value>
+                  <ident name="k" />
+                </value>
+              </assign>
+            </body>
+          </for>
+        </body>
+      </for>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <call callee="float4">
+            <arg>
+              <binary op="div">
+                <member name="x">
+                  <ident name="sum" />
+                </member>
+                <ident name="sw" />
+              </binary>
+            </arg>
+            <arg>
+              <binary op="div">
+                <member name="y">
+                  <ident name="sum" />
+                </member>
+                <ident name="sw" />
+              </binary>
+            </arg>
+            <arg>
+              <binary op="div">
+                <member name="z">
+                  <ident name="sum" />
+                </member>
+                <ident name="sw" />
+              </binary>
+            </arg>
+            <arg>
+              <ident name="sw" />
+            </arg>
+          </call>
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="members">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="d" />
+        </member>
+      </let>
+      <let name="t">
+        <index>
+          <ident name="texels" />
+          <ident name="i" />
+        </index>
+      </let>
+      <let name="lo">
+        <lit kind="float" value="0.0" />
+      </let>
+      <let name="hi">
+        <lit kind="float" value="0.0" />
+      </let>
+      <let name="same">
+        <lit kind="uint" value="0" />
+      </let>
+      <for>
+        <init>
+          <let name="k">
+            <lit kind="int" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="k" />
+            <lit kind="int" value="8" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="k" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <let name="j">
+            <binary op="sub">
+              <binary op="add">
+                <call callee="int">
+                  <arg>
+                    <ident name="i" />
+                  </arg>
+                </call>
+                <binary op="mul">
+                  <ident name="k" />
+                  <lit kind="int" value="3" />
+                </binary>
+              </binary>
+              <lit kind="int" value="12" />
+            </binary>
+          </let>
+          <if>
+            <cond>
+              <binary op="and">
+                <binary op="ge">
+                  <ident name="j" />
+                  <lit kind="int" value="0" />
+                </binary>
+                <binary op="lt">
+                  <ident name="j" />
+                  <call callee="int">
+                    <arg>
+                      <binary op="mul">
+                        <member name="w">
+                          <ident name="view" />
+                        </member>
+                        <member name="h">
+                          <ident name="view" />
+                        </member>
+                      </binary>
+                    </arg>
+                  </call>
+                </binary>
+              </binary>
+            </cond>
+            <then>
+              <let name="id">
+                <member name="id">
+                  <index>
+                    <ident name="texels" />
+                    <ident name="j" />
+                  </index>
+                </member>
+              </let>
+              <if>
+                <cond>
+                  <binary op="eq">
+                    <ident name="id" />
+                    <member name="id">
+                      <ident name="t" />
+                    </member>
+                  </binary>
+                </cond>
+                <then>
+                  <assign op="add">
+                    <target>
+                      <ident name="lo" />
+                    </target>
+                    <value>
+                      <binary op="mul">
+                        <call callee="dot">
+                          <arg>
+                            <member name="c">
+                              <index>
+                                <ident name="texels" />
+                                <ident name="j" />
+                              </index>
+                            </member>
+                          </arg>
+                          <arg>
+                            <member name="n">
+                              <ident name="t" />
+                            </member>
+                          </arg>
+                        </call>
+                        <member name="w">
+                          <index>
+                            <ident name="texels" />
+                            <ident name="j" />
+                          </index>
+                        </member>
+                      </binary>
+                    </value>
+                  </assign>
+                  <assign op="add">
+                    <target>
+                      <ident name="same" />
+                    </target>
+                    <value>
+                      <lit kind="uint" value="1" />
+                    </value>
+                  </assign>
+                </then>
+                <else>
+                  <assign op="assign">
+                    <target>
+                      <ident name="hi" />
+                    </target>
+                    <value>
+                      <call callee="max">
+                        <arg>
+                          <ident name="hi" />
+                        </arg>
+                        <arg>
+                          <member name="w">
+                            <index>
+                              <ident name="texels" />
+                              <ident name="j" />
+                            </index>
+                          </member>
+                        </arg>
+                      </call>
+                    </value>
+                  </assign>
+                </else>
+              </if>
+            </then>
+          </if>
+        </body>
+      </for>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="out" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <call callee="float4">
+            <arg>
+              <ident name="lo" />
+            </arg>
+            <arg>
+              <ident name="hi" />
+            </arg>
+            <arg>
+              <call callee="float">
+                <arg>
+                  <ident name="same" />
+                </arg>
+              </call>
+            </arg>
+            <arg>
+              <member name="w">
+                <ident name="t" />
+              </member>
+            </arg>
+          </call>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

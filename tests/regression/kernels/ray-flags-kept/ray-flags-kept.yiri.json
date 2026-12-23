@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "counts",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "counts", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "pts", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "out", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "first_two",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "first_two", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "pts", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "out", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "leaves",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "leaves", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "pts", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "out", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "limited",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "limited", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "pts", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "out", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "writes",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "writes", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "pts", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "out", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 3, "name": "cfg", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "looks_back",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "looks_back", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "pts", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "out", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "asks_the_wave",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "asks_the_wave", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "pts", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "out", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "not_a_loop",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "not_a_loop", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "pts", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "out", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

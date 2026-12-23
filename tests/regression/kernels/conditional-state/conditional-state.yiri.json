@@ -11,11 +11,11 @@
       "sort_buckets": 8,
       "stages": [
         { "entry": "conditional_state_init", "dispatch": "rays", "per_bounce": false },
-        { "entry": "conditional_state_queue_reset", "dispatch": "single", "per_bounce": true },
+        { "entry": "conditional_state_queue_reset", "dispatch": "single", "per_bounce": true, "rounds": 1 },
         { "entry": "conditional_state_generate", "dispatch": "rays", "per_bounce": true },
         { "entry": "conditional_state_prepare_dispatch", "dispatch": "single", "per_bounce": true },
-        { "entry": "conditional_state_sort_count", "dispatch": "queue", "per_bounce": true },
-        { "entry": "conditional_state_sort_offsets", "dispatch": "single", "per_bounce": true },
+        { "entry": "conditional_state_sort_count", "dispatch": "queue", "per_bounce": true, "rounds": 0 },
+        { "entry": "conditional_state_sort_offsets", "dispatch": "single", "per_bounce": true, "rounds": 0 },
         { "entry": "conditional_state_sort_scatter", "dispatch": "queue", "per_bounce": true },
         { "entry": "conditional_state_shade", "dispatch": "queue", "per_bounce": true },
         { "entry": "conditional_state_resolve", "dispatch": "rays", "per_bounce": false }
@@ -28,8 +28,10 @@
         { "slot": 4, "name": "yiri_conditional_state_header", "kind": "buffer", "generated": true, "stride": 72, "domain": "single" },
         { "slot": 5, "name": "yiri_conditional_state_items", "kind": "buffer", "generated": true, "stride": 12, "domain": "queue" },
         { "slot": 6, "name": "yiri_conditional_state_sorted", "kind": "buffer", "generated": true, "stride": 12, "domain": "queue" },
-        { "slot": 7, "name": "yiri_conditional_state_state", "kind": "buffer", "generated": true, "stride": 64, "domain": "rays" },
-        { "slot": 8, "name": "yiri_conditional_state_dispatch", "kind": "buffer", "generated": true, "stride": 4, "domain": "indirect" }
+        { "slot": 7, "name": "yiri_conditional_state_state", "kind": "buffer", "generated": true, "stride": 40, "domain": "rays" },
+        { "slot": 8, "name": "yiri_conditional_state_dispatch", "kind": "buffer", "generated": true, "stride": 4, "domain": "indirect" },
+        { "slot": 9, "name": "yiri_conditional_state_state1", "kind": "buffer", "generated": true, "stride": 16, "domain": "rays" },
+        { "slot": 10, "name": "yiri_conditional_state_alive", "kind": "buffer", "generated": true, "stride": 4, "domain": "rays" }
       ]
     }
   ]

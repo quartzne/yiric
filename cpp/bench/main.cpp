@@ -515,6 +515,15 @@ PairMeasurement measure_pair(yiri::vk::Gpu& gpu, Accel& accel, const yiri::vk::B
   return r;
 }
 
+std::uint32_t bench_part_rays(const std::filesystem::path& manifest) {
+  const char* mb = std::getenv("YIRI_BENCH_CACHE_MB");
+  if (mb == nullptr) return 0;
+  yiri::Manifest m;
+  std::string err;
+  if (!yiri::Manifest::from_json(read_text(manifest), m, err) || m.kernels.empty()) return 0;
+  return static_cast<std::uint32_t>(yiri::part_rays_for_cache(m.kernels.front(), RAY_COUNT, std::strtoull(mb, nullptr, 10) << 20));
+}
+
 bool compare_one_schedule(yiri::vk::Gpu& gpu, const std::filesystem::path& root,
                           const std::filesystem::path& kernels, const std::filesystem::path& out_dir,
                           Accel& accel, const yiri::vk::Buffer& origins,
@@ -531,10 +540,10 @@ bool compare_one_schedule(yiri::vk::Gpu& gpu, const std::filesystem::path& root,
   auto cost_buf = must_buffer(gpu, 256, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true);
   check(gpu.write_u32(cost_buf, 0, c.sweep_n ? c.sweep[0] : 24u));
 
-  auto build = [&](const yiri::vk::Buffer& out_buf, const char* label,
-                   Schedule schedule) -> yiri::vk::StagedKernel {
+  auto build = [&](const yiri::vk::Buffer& out_buf, const char* label, Schedule schedule,
+                   std::uint32_t part_rays = 0) -> yiri::vk::StagedKernel {
     const std::string prefix = std::string(c.name) + "_sched_" + label;
-    compile_yiri(root, src, out_dir / prefix, schedule);
+    if (part_rays == 0) compile_yiri(root, src, out_dir / prefix, schedule);
     yiri::vk::HostResources host{};
     host.tlas = accel.tlas;
     host.named["origins"] = &origins;
@@ -542,6 +551,7 @@ bool compare_one_schedule(yiri::vk::Gpu& gpu, const std::filesystem::path& root,
     host.named["shading_cost"] = &cost_buf;
     host.named[c.output] = &out_buf;
     host.ray_count = static_cast<std::uint32_t>(RAY_COUNT);
+    host.part_rays = part_rays;
     return unwrap(yiri::vk::StagedKernel::build(gpu, (out_dir / (prefix + ".yiri.json")).string(),
                                                out_dir.string(), prefix, host),
                   "StagedKernel::build");
@@ -573,9 +583,18 @@ bool compare_one_schedule(yiri::vk::Gpu& gpu, const std::filesystem::path& root,
   if (c.sweep_n == 0) weights.push_back(0);
   else weights.assign(c.sweep, c.sweep + c.sweep_n);
 
+  const std::uint32_t part_rays = bench_part_rays(out_dir / (std::string(c.name) + "_sched_wavefront.yiri.json"));
+  std::optional<yiri::vk::StagedKernel> in_parts;
+  std::vector<yiri::vk::Step> parts_seq;
+  if (part_rays != 0) {
+    in_parts = build(wave_out, "wavefront", Schedule::Auto, part_rays);
+    parts_seq = unwrap(in_parts->frame_sequence(), "parts frame_sequence");
+  }
+
   std::cout << "    " << std::setw(12) << "shading cost" << std::setw(14) << "megakernel (ms)"
-            << std::setw(14) << "wavefront (ms)" << std::setw(12) << "wavefront"
-            << "\n";
+            << std::setw(14) << "wavefront (ms)" << std::setw(12) << "wavefront";
+  if (in_parts) std::cout << "   in parts of " << part_rays << " rays (ms)";
+  std::cout << "\n";
 
   const auto mega_seq = unwrap(mega.frame_sequence(), "mega frame_sequence");
   const auto wave_seq = unwrap(wave.frame_sequence(), "wave frame_sequence");
@@ -639,7 +658,16 @@ bool compare_one_schedule(yiri::vk::Gpu& gpu, const std::filesystem::path& root,
     else label << w;
     std::cout << "    " << std::setw(12) << label.str() << std::setw(14) << std::fixed
               << std::setprecision(4) << m.min << std::setw(14) << v.min << std::setw(11)
-              << std::setprecision(2) << ratio << "x\n";
+              << std::setprecision(2) << ratio << "x";
+    if (in_parts) {
+      const auto whole = unwrap(gpu.read_back_staged<std::uint32_t>(wave_out, words), "wave read_back");
+      const auto p = measure_sequence(gpu, parts_seq);
+      const auto got = unwrap(gpu.read_back_staged<std::uint32_t>(wave_out, words), "parts read_back");
+      if (got != whole) throw std::runtime_error(std::string(c.name) + ": the frame in parts differs from the whole frame");
+      std::cout << "  " << std::setw(14) << std::setprecision(4) << p.min << std::setw(11) << std::setprecision(2)
+                << m.min / p.min << "x";
+    }
+    std::cout << "\n";
   }
 
   if (have_bad && c.sweep_n) {
@@ -669,6 +697,7 @@ bool compare_one_schedule(yiri::vk::Gpu& gpu, const std::filesystem::path& root,
 
   mega.destroy();
   wave.destroy();
+  if (in_parts) in_parts->destroy();
   gpu.destroy_buffer(cost_buf);
   gpu.destroy_buffer(mega_out);
   gpu.destroy_buffer(wave_out);
@@ -1013,14 +1042,14 @@ void check_sort_bucket_artifacts(const std::filesystem::path& out_dir, std::uint
     }
   }
   if (!saw_header) throw std::runtime_error(prefix + " missing queue header binding");
-  const yiri::StageInfo* count_stage = nullptr;
+  const yiri::StageInfo* sort_stage = nullptr;
   for (const auto& st : m.kernels.front().stages) {
     const std::string_view e = st.entry;
-    constexpr std::string_view tail = "_sort_count";
-    if (e.size() > tail.size() && e.substr(e.size() - tail.size()) == tail) count_stage = &st;
+    constexpr std::string_view tail = "_sort_scatter";
+    if (e.size() > tail.size() && e.substr(e.size() - tail.size()) == tail) sort_stage = &st;
   }
-  if (!count_stage) throw std::runtime_error(prefix + " has no *_sort_count stage");
-  const auto spv_path = out_dir / (prefix + "." + count_stage->entry + ".spv");
+  if (!sort_stage) throw std::runtime_error(prefix + " has no *_sort_scatter stage");
+  const auto spv_path = out_dir / (prefix + "." + sort_stage->entry + ".spv");
   const auto bytes = read_text(spv_path);
   std::vector<std::uint32_t> words(bytes.size() / 4);
   if (!words.empty()) std::memcpy(words.data(), bytes.data(), words.size() * 4);
@@ -1029,7 +1058,7 @@ void check_sort_bucket_artifacts(const std::filesystem::path& out_dir, std::uint
   if (!ev.valid) throw std::runtime_error(spv_path.string() + " is not SPIR-V");
   if (!ev.array) {
     throw std::runtime_error(spv_path.string() + " has no array of length " + n +
-                             " (bucket_count[" + n + "])");
+                             " (bucket_offset[" + n + "])");
   }
   if (!ev.umod) {
     throw std::runtime_error(spv_path.string() + " has no OpUMod by " + n + " (key % " + n + "u)");

@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "no_centre",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "no_centre", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "view", "kind": "constant", "stride": 16, "generated": false },
+        { "slot": 1, "name": "guide", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "ids", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 4, "name": "out", "kind": "buffer", "stride": 16, "generated": false }
+      ]
+    },
+    {
+      "name": "centre_sometimes",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "centre_sometimes", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "view", "kind": "constant", "stride": 16, "generated": false },
+        { "slot": 1, "name": "guide", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 4, "name": "out", "kind": "buffer", "stride": 16, "generated": false }
+      ]
+    },
+    {
+      "name": "part_of_the_centre",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "part_of_the_centre", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "view", "kind": "constant", "stride": 16, "generated": false },
+        { "slot": 1, "name": "guide", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 4, "name": "out", "kind": "buffer", "stride": 16, "generated": false }
+      ]
+    },
+    {
+      "name": "undefined_if_early",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "undefined_if_early", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "view", "kind": "constant", "stride": 16, "generated": false },
+        { "slot": 1, "name": "guide", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "ids", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 4, "name": "out", "kind": "buffer", "stride": 16, "generated": false }
+      ]
+    },
+    {
+      "name": "effects",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "effects", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "view", "kind": "constant", "stride": 16, "generated": false },
+        { "slot": 1, "name": "guide", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 3, "name": "hits", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 4, "name": "out", "kind": "buffer", "stride": 16, "generated": false }
+      ]
+    },
+    {
+      "name": "no_gain",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "no_gain", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "view", "kind": "constant", "stride": 16, "generated": false },
+        { "slot": 1, "name": "guide", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 4, "name": "out", "kind": "buffer", "stride": 16, "generated": false }
+      ]
+    }
+  ]
+}

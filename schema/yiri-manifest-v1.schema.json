@@ -47,7 +47,8 @@
       "properties": {
         "entry": { "type": "string", "minLength": 1 },
         "dispatch": { "enum": ["rays", "queue", "single", "extent"] },
-        "per_bounce": { "type": "boolean" }
+        "per_bounce": { "type": "boolean" },
+        "rounds": { "type": "integer", "minimum": 0 }
       }
     },
     "binding": {

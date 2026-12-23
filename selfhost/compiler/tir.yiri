@@ -64,6 +64,8 @@ const TOP_DEAD = 90;
 
 const TIF_NOCONTRACT = 1;
 const TIF_PRECISE_HLSL = 2;
+const TIF_EAGER_HLSL = 4;
+const TIF_UNROLL = 8;
 
 const TTY_VOID = 1;
 const TTY_BOOL = 2;
@@ -178,6 +180,8 @@ struct TBlk {
     hdr: int,
     merge: int,
     cont: int,
+    li: int,
+    lc: int,
 }
 
 struct TFn {
@@ -210,6 +214,7 @@ struct TMod {
     cur_fn: int,
     cur_blk: int,
     cur_src: int,
+    ncfg: int,
 }
 
 fn tir_new() -> TMod {
@@ -223,16 +228,19 @@ fn tir_new() -> TMod {
     let globals: vec<int> = vec_new();
     let strs: vec<string> = vec_new();
     let key: map<int> = map_new();
-    return TMod(tys, fty, fname, insts, ops, blks, fns, globals, strs, key, 0 - 1, 0 - 1, 0 - 1);
+    return TMod(tys, fty, fname, insts, ops, blks, fns, globals, strs, key, 0 - 1, 0 - 1, 0 - 1, 0);
 }
 
 fn tir_ints(n: int, v: int) -> vec<int> {
     let out: vec<int> = vec_new();
-    let i: int = 0;
-    while i < n {
-        out.push(v);
-        i = i + 1;
-    }
+    vec_grow(out, n, v);
+    return out;
+}
+
+fn tir_room(n: int) -> vec<int> {
+    let out: vec<int> = vec_new();
+    vec_grow(out, n, 0);
+    out.clear();
     return out;
 }
 
@@ -1227,7 +1235,7 @@ fn tir_blk_chk(inout m: TMod, b: int, who: string) {
 fn tir_block_in(inout m: TMod, f: int) -> int {
     let b: int = m.blks.len();
     let last: int = m.fns[f].blast;
-    m.blks.push(TBlk(f, 0 - 1, 0 - 1, last, 0 - 1, THDR_NONE, 0 - 1, 0 - 1));
+    m.blks.push(TBlk(f, 0 - 1, 0 - 1, last, 0 - 1, THDR_NONE, 0 - 1, 0 - 1, 0, 0 - 1));
     if last >= 0 {
         m.blks[last].next = b;
     } else {
@@ -1281,7 +1289,7 @@ fn tir_fn_entry(inout m: TMod, f: int) -> int {
 
 fn tir_fn_blocks(inout m: TMod, f: int) -> vec<int> {
     tir_fn_chk(m, f, "tir_fn_blocks");
-    let out: vec<int> = vec_new();
+    let out: vec<int> = tir_room(m.fns[f].nblk);
     let b: int = m.fns[f].bfirst;
     while b >= 0 {
         out.push(b);
@@ -1295,18 +1303,13 @@ fn tir_fn_set_layout(inout m: TMod, f: int, order: vec<int>) {
     if order.len() != m.fns[f].nblk { tir_bug("tir_fn_set_layout: `" + m.fns[f].name + "` has " + int_to_str(m.fns[f].nblk) + " blocks, the order lists " + int_to_str(order.len())); }
     if order.len() == 0 { return; }
     if order[0] != m.fns[f].bfirst { tir_bug("tir_fn_set_layout: the entry block of `" + m.fns[f].name + "` must stay first"); }
-    let seen: vec<bool> = vec_new();
+    m.ncfg = m.ncfg + 1;
     let i: int = 0;
-    while i < m.blks.len() {
-        seen.push(false);
-        i = i + 1;
-    }
-    i = 0;
     while i < order.len() {
         let b: int = order[i];
         tir_blk_chk(m, b, "tir_fn_set_layout");
-        if m.blks[b].func != f || seen[b] { tir_bug("tir_fn_set_layout: block " + int_to_str(b) + " is not a single block of `" + m.fns[f].name + "`"); }
-        seen[b] = true;
+        if m.blks[b].func != f || m.blks[b].lc == m.ncfg { tir_bug("tir_fn_set_layout: block " + int_to_str(b) + " is not a single block of `" + m.fns[f].name + "`"); }
+        m.blks[b].lc = m.ncfg;
         i = i + 1;
     }
     i = 0;

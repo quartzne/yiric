@@ -1,0 +1,7 @@
+import droplib;
+
+resource hits: buffer<float>;
+
+@kernel
+@numthreads(1, 1, 1)
+fn k(@dispatch_id id: uint3) { hits[id.x] = drop_lib_kept(1.5); }

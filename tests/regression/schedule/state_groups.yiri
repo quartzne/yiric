@@ -1,0 +1,46 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+resource material_ids: buffer<uint>;
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "material")
+fn path_trace(@dispatch_id id: uint3) {
+    let pos = origins[id.x].xyz;
+    let a0 = float4(0.0);
+    let a1 = float4(1.0);
+    let a2 = float4(2.0);
+    let a3 = float4(3.0);
+    let a4 = float4(4.0);
+    let a5 = float4(5.0);
+    let a6 = float4(6.0);
+    let a7 = float4(7.0);
+    let a8 = float4(8.0);
+    let a9 = float4(9.0);
+    for (let b = 0; b < 4; b += 1) {
+        let q = ray_query();
+        q.trace(scene, 0u, 255u, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if q.committed() {
+            let h = q.committed_hit();
+            @sort_key let mat = material_ids[h.primitive];
+            pos.y += h.t;
+            switch mat {
+                case 0u: a0 += float4(h.t); break;
+                case 1u: a1 *= h.t; break;
+                case 2u: a2 -= float4(h.t); break;
+                case 3u: a3 += a3.yzwx; break;
+                case 4u: a4.x += h.t; break;
+                case 5u: a5 = a5 * 0.5 + float4(1.0); break;
+                case 6u: a6 = a6.wzyx; break;
+                case 7u: a7 = float4(h.t); break;
+                case 8u: a8 = a8 * a8 * 0.125; break;
+                default: a9 += float4(1.0); break;
+            }
+        } else {
+            break;
+        }
+    }
+    radiance[id.x] = a0 + a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9;
+}

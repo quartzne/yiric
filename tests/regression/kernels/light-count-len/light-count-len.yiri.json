@@ -21,7 +21,9 @@
         { "slot": 3, "name": "lights", "kind": "buffer", "stride": 16, "generated": false },
         { "slot": 4, "name": "irradiance", "kind": "texture3d", "generated": false },
         { "slot": 5, "name": "samp", "kind": "sampler", "generated": false },
-        { "slot": 6, "name": "yiri_light_count_state", "kind": "buffer", "generated": true, "stride": 64, "domain": "rays" }
+        { "slot": 6, "name": "yiri_light_count_state", "kind": "buffer", "generated": true, "stride": 24, "domain": "rays" },
+        { "slot": 7, "name": "yiri_light_count_state1", "kind": "buffer", "generated": true, "stride": 12, "domain": "rays" },
+        { "slot": 8, "name": "yiri_light_count_alive", "kind": "buffer", "generated": true, "stride": 4, "domain": "rays" }
       ]
     }
   ]

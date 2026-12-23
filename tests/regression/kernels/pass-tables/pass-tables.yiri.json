@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "swizzles",
+      "schedule": "megakernel",
+      "numthreads": [8, 1, 1],
+      "stages": [
+        { "entry": "swizzles", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "b", "kind": "buffer", "stride": 16, "generated": false }
+      ]
+    },
+    {
+      "name": "dead_edge",
+      "schedule": "megakernel",
+      "numthreads": [8, 1, 1],
+      "stages": [
+        { "entry": "dead_edge", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 1, "name": "u", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "empty_switch",
+      "schedule": "megakernel",
+      "numthreads": [8, 1, 1],
+      "stages": [
+        { "entry": "empty_switch", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 1, "name": "u", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

@@ -2,7 +2,9 @@ if(NOT DEFINED YIRIC OR NOT DEFINED SRC OR NOT DEFINED EXPECT OR NOT DEFINED CAS
   message(FATAL_ERROR "YiriDiagCheck: missing args")
 endif()
 
-file(READ "${EXPECT}" IDX)
+include("${CMAKE_CURRENT_LIST_DIR}/YiriIndexEntry.cmake")
+
+yiri_read_index("${EXPECT}" "${CASE}" "${AT}" IDX)
 string(JSON N LENGTH "${IDX}")
 math(EXPR LAST "${N} - 1")
 set(WANT_CODE 1)

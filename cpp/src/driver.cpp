@@ -42,8 +42,7 @@ static std::filesystem::path module_path(const std::filesystem::path& dir, const
 }
 
 static void load_import_dfs(const std::string& name, const std::string& dir, Diagnostics& diags,
-                            std::unordered_set<std::string>& seen,
-                            std::vector<std::pair<std::string, std::string>>& extras) {
+                            std::unordered_set<std::string>& seen, std::vector<ImportedModule>& extras) {
   if (seen.count(name)) return;
   seen.insert(name);
   auto p = module_path(dir, name);
@@ -54,13 +53,11 @@ static void load_import_dfs(const std::string& name, const std::string& dir, Dia
   auto text = read_file(p.string());
   auto parsed = parse_source(text);
   for (auto& im : parsed.file.imports) load_import_dfs(im, dir, diags, seen, extras);
-  extras.push_back({name, text});
+  extras.push_back({name, std::move(text), std::move(parsed)});
 }
 
-std::vector<std::pair<std::string, std::string>> load_imports(const File& file,
-                                                             const std::string& dir,
-                                                             Diagnostics& diags) {
-  std::vector<std::pair<std::string, std::string>> extras;
+std::vector<ImportedModule> load_imports(const File& file, const std::string& dir, Diagnostics& diags) {
+  std::vector<ImportedModule> extras;
   std::unordered_set<std::string> seen;
   for (auto& im : file.imports) load_import_dfs(im, dir, diags, seen, extras);
   return extras;

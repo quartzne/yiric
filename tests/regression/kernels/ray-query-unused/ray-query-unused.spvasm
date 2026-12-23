@@ -104,10 +104,11 @@
 ; SPIR-V
 ; Version: 1.6
 ; Generator: Khronos; 0
-; Bound: 46
+; Bound: 47
 ; Schema: 0
                OpCapability Shader
                OpCapability RayQueryKHR
+               OpCapability RayTraversalPrimitiveCullingKHR
                OpExtension "SPV_KHR_ray_query"
                OpMemoryModel Logical GLSL450
                OpEntryPoint GLCompute %12 "one_of_two" %3 %8 %11
@@ -141,7 +142,7 @@
          %19 = OpTypeFunction %18
          %20 = OpTypeRayQueryKHR
          %21 = OpTypePointer Function %20
-         %25 = OpConstant %4 0
+         %25 = OpConstant %4 644
          %26 = OpConstant %4 255
          %27 = OpTypeFloat 32
          %28 = OpConstant %27 0
@@ -153,9 +154,10 @@
          %34 = OpConstant %27 100
          %35 = OpTypeBool
          %37 = OpConstant %4 1
-         %42 = OpTypePointer StorageBuffer %4
-         %43 = OpTypeInt 32 1
-         %44 = OpConstant %43 0
+         %40 = OpConstant %4 0
+         %43 = OpTypePointer StorageBuffer %4
+         %44 = OpTypeInt 32 1
+         %45 = OpConstant %44 0
          %12 = OpFunction %18 None %19
          %13 = OpLabel
          %22 = OpVariable %21 Function
@@ -174,9 +176,9 @@
          %17 = OpLabel
          %38 = OpRayQueryGetIntersectionTypeKHR %4 %22 %37
          %39 = OpIEqual %35 %38 %37
-         %40 = OpSelect %4 %39 %37 %25
-         %41 = OpCompositeExtract %4 %23 0
-         %45 = OpAccessChain %42 %8 %44 %41
-               OpStore %45 %40
+         %41 = OpSelect %4 %39 %37 %40
+         %42 = OpCompositeExtract %4 %23 0
+         %46 = OpAccessChain %43 %8 %45 %42
+               OpStore %46 %41
                OpReturn
                OpFunctionEnd

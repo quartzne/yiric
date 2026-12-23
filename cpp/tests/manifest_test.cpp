@@ -199,7 +199,10 @@ static void bench_material_wavefront_roundtrip() {
   auto order = k.frame_order(4);
   CHECK(!order.empty() && order.front() == "path_trace_init");
   CHECK(order.back() == "path_trace_resolve");
-  CHECK(order.size() == 1 + 7 * 4 + 1);
+  const bool few = k.stages[1].rounds.has_value();
+  CHECK(order.size() == (few ? size_t{1 + 1 + 4 * 4 + 1} : size_t{1 + 7 * 4 + 1}));
+  for (auto& s : k.stages) s.rounds.reset();
+  CHECK(k.frame_order(4).size() == 1 + 7 * 4 + 1);
   CHECK(yiri::generated_count("queue", 1024, 2048) == 2048);
   CHECK(yiri::generated_count("indirect", 1024, 2048) == 3);
   CHECK(yiri::generated_count("single", 1024, 2048) == 1);
@@ -755,7 +758,132 @@ static void frame_order_keeps_every_stage() {
   CHECK(plan.sequence.size() == 5 && plan.sequence[1].entry == "b" && plan.sequence[4].entry == "d");
 }
 
+static void rounds_leaves_out_idle_stages() {
+  auto k = staged({{"init", false}, {"reset", true}, {"generate", true}, {"count", true}, {"shade", true}, {"resolve", false}});
+  CHECK(order_is(k, 2, {"init", "reset", "generate", "count", "shade", "reset", "generate", "count", "shade", "resolve"}));
+  k.stages[1].rounds = 1;
+  k.stages[3].rounds = 0;
+  CHECK(order_is(k, 3, {"init", "reset", "generate", "shade", "generate", "shade", "generate", "shade", "resolve"}));
+  CHECK(order_is(k, 0, {"init", "reset", "generate", "shade", "resolve"}));
+  std::string err;
+  yiri::HostRequest req;
+  req.ray_count = 64;
+  req.bounces = 2;
+  yiri::HostPlan plan;
+  CHECK(yiri::plan_kernel(k, req, plan, err));
+  CHECK(plan.sequence.size() == 7 && plan.sequence[1].entry == "reset" && plan.sequence[4].entry == "generate");
+  yiri::Manifest m;
+  m.kernels.push_back(k);
+  const std::string text = m.to_json();
+  yiri::Manifest back;
+  CHECK(yiri::Manifest::from_json(text, back, err));
+  CHECK(back == m);
+  CHECK(back.kernels[0].stages[3].rounds == 0u && !back.kernels[0].stages[2].rounds);
+  const std::string field = "\"rounds\": 1";
+  const auto at = text.find(field);
+  CHECK(at != std::string::npos);
+  for (const char* bad : {"\"rounds\": -1", "\"rounds\": 1.5", "\"rounds\": \"1\""}) {
+    std::string t = text;
+    if (at != std::string::npos) t.replace(at, field.size(), bad);
+    CHECK(!yiri::Manifest::from_json(t, back, err));
+  }
+}
+
+static void plan_runs_a_frame_in_parts() {
+  auto text = load_kernel_json("bench", "path_trace_wavefront", WAVEFRONT_JSON);
+  yiri::Manifest m;
+  std::string err;
+  CHECK(yiri::Manifest::from_json(text, m, err));
+  auto k = m.kernels[0];
+  yiri::HostRequest req;
+  req.ray_count = 1000;
+  req.bounces = 2;
+  yiri::HostPlan whole, parts;
+  CHECK(yiri::plan_kernel(k, req, whole, err));
+  for (const auto& d : whole.sequence) CHECK(d.base_x == 0);
+  req.part_rays = 300;
+  CHECK(yiri::plan_kernel(k, req, parts, err));
+  const size_t n = whole.sequence.size();
+  CHECK(parts.sequence.size() == 4 * n);
+  if (parts.sequence.size() == 4 * n) {
+    for (size_t i = 0; i < 4 * n; ++i) {
+      const auto& d = parts.sequence[i];
+      const auto& w = whole.sequence[i % n];
+      CHECK(d.entry == w.entry && d.indirect == w.indirect);
+      const bool rays = d.dispatch == yiri::DispatchDomain::Rays;
+      CHECK(d.base_x == (rays ? 5 * (i / n) : 0));
+      CHECK(d.groups_x == (!rays ? w.groups_x : i / n < 3 ? 5u : 1u));
+    }
+  }
+  auto count = [](const yiri::HostPlan& p, const char* name) {
+    for (const auto& b : p.buffers)
+      if (b.name == name) return b.count;
+    return uint64_t{0};
+  };
+  CHECK(count(parts, "yiri_path_trace_state") == 1000 && count(whole, "yiri_path_trace_state") == 1000);
+  CHECK(count(parts, "yiri_path_trace_items") == 320 && count(whole, "yiri_path_trace_items") == 1000);
+  k.capacity = 320;
+  CHECK(yiri::plan_kernel(k, req, parts, err) && count(parts, "yiri_path_trace_items") == 320);
+  k.capacity = 319;
+  CHECK(!yiri::plan_kernel(k, req, parts, err));
+  k.capacity.reset();
+  for (uint64_t part : {uint64_t{961}, uint64_t{1000}, UINT64_MAX}) {
+    req.part_rays = part;
+    CHECK(yiri::plan_kernel(k, req, parts, err) && parts.sequence.size() == n);
+  }
+  req.part_rays = 64;
+  req.ray_count = 0;
+  CHECK(yiri::plan_kernel(k, req, parts, err) && parts.sequence.size() == n && parts.sequence[0].groups_x == 0);
+  const uint64_t most = 1048576 / n;
+  req.ray_count = most * 64;
+  CHECK(yiri::plan_kernel(k, req, parts, err) && parts.sequence.size() == most * n);
+  req.ray_count += 1;
+  CHECK(!yiri::plan_kernel(k, req, parts, err) && err.find("ask for larger parts") != std::string::npos);
+  req.ray_count = 64ull * 0xFFFFFFFFu;
+  CHECK(!yiri::plan_kernel(k, req, parts, err));
+  yiri::KernelManifest none;
+  none.name = "n";
+  none.schedule = "wavefront";
+  CHECK(yiri::plan_kernel(none, req, parts, err) && parts.sequence.empty());
+  yiri::KernelManifest mega;
+  mega.name = "m";
+  mega.stages.push_back({"m", yiri::DispatchDomain::Rays, false});
+  req.ray_count = 1000;
+  CHECK(yiri::plan_kernel(mega, req, parts, err) && parts.sequence.size() == 1 && parts.sequence[0].groups_x == 16);
+}
+
+static void part_rays_fit_the_cache() {
+  yiri::KernelManifest k;
+  k.schedule = "wavefront";
+  auto buffer = [&k](uint32_t stride, const char* domain) {
+    yiri::BindingInfo b;
+    b.kind = "buffer";
+    b.stride = stride;
+    b.generated = domain != nullptr;
+    if (domain) b.domain = domain;
+    k.bindings.push_back(b);
+  };
+  buffer(16, nullptr);
+  buffer(64, "rays");
+  buffer(10, "queue");
+  buffer(10, "queue");
+  buffer(2048, "single");
+  buffer(4, "indirect");
+  const uint64_t cache = 100 * 640000;
+  CHECK(yiri::part_rays_for_cache(k, 1000000, cache) == 0);
+  CHECK(yiri::part_rays_for_cache(k, 1279999, cache) == 0);
+  CHECK(yiri::part_rays_for_cache(k, 1280000, cache) == 640000);
+  CHECK(yiri::part_rays_for_cache(k, 1500000, cache) == 750016);
+  CHECK(yiri::part_rays_for_cache(k, 1600000, cache) == 533376);
+  CHECK(yiri::part_rays_for_cache(k, 100000000, 100 * 65535) == 0);
+  k.schedule = "megakernel";
+  CHECK(yiri::part_rays_for_cache(k, 100000000, cache) == 0);
+}
+
 int main() {
+  plan_runs_a_frame_in_parts();
+  part_rays_fit_the_cache();
+  rounds_leaves_out_idle_stages();
   validate_rejects_each_rule();
   missing_stages_or_bindings_names_the_kernel();
   to_json_escapes_control_bytes();

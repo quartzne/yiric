@@ -44,105 +44,111 @@ fn reach_calls_of(inout items: vec<Item>, name: string, inout out: vec<string>) 
     }
 }
 
-fn reach_const_calls(inout items: vec<Item>, inout seen: vec<string>, inout work: vec<string>) {
+struct Reach {
+    seen: map<int>,
+    work: vec<string>,
+}
+
+fn reach_name(inout r: Reach, name: string) {
+    if r.seen.has(name) { return; }
+    r.seen.set(name, 1);
+    r.work.push(name);
+}
+
+fn reach_names(inout r: Reach, inout names: vec<string>) {
     let i: int = 0;
-    while i < items.len() {
-        if items[i].kind == IT_CONST && items[i].has_cst {
+    while i < names.len() {
+        reach_name(r, names[i]);
+        i = i + 1;
+    }
+}
+
+fn reach_consts(inout r: Reach, inout u: Unit, inout count: map<int>) {
+    let i: int = 0;
+    while i < u.items.len() {
+        let n: int = 1;
+        if count.has(u.items[i].name) { n = count.get(u.items[i].name) + 1; }
+        count.set(u.items[i].name, n);
+        if u.items[i].kind == IT_CONST && u.items[i].has_cst {
             let cc: vec<string> = vec_new();
-            reach_calls_expr(items[i].cst, cc);
-            let q: int = 0;
-            while q < cc.len() {
-                if !reach_has(seen, cc[q]) {
-                    seen.push(cc[q]);
-                    work.push(cc[q]);
-                }
-                q = q + 1;
-            }
+            reach_calls_expr(u.items[i].cst, cc);
+            reach_names(r, cc);
         }
         i = i + 1;
     }
 }
 
-fn reach_count(inout items: vec<Item>, name: string) -> int {
-    let n: int = 0;
-    let i: int = 0;
-    while i < items.len() {
-        if items[i].name == name { n = n + 1; }
-        i = i + 1;
+fn reach_unit(inout r: Reach, inout u: Unit, name: string, n: int) {
+    let i: int = find_item(u, IT_FN, name);
+    if i < 0 { return; }
+    let calls: vec<string> = vec_new();
+    if n == 1 {
+        reach_calls_stmts(u.items[i].func.body, calls);
+    } else {
+        reach_calls_of(u.items, name, calls);
     }
-    return n;
+    reach_names(r, calls);
 }
 
 fn lib_unreached(inout files: vec<Unit>, inout main: Unit) -> vec<string> {
-    let lib_fns: vec<string> = vec_new();
-    let fi: int = 0;
-    while fi < files.len() {
-        let j: int = 0;
-        while j < files[fi].items.len() {
-            if files[fi].items[j].kind == IT_FN { lib_fns.push(files[fi].items[j].name); }
-            j = j + 1;
-        }
-        fi = fi + 1;
-    }
-    let work: vec<string> = vec_new();
-    let seen: vec<string> = vec_new();
+    let out: vec<string> = vec_new();
+    if files.len() == 0 { return out; }
+    let r: Reach = Reach(map_new(), vec_new());
+    let count: map<int> = map_new();
     let k: int = 0;
     while k < main.items.len() {
-        if main.items[k].kind == IT_FN && !reach_has(seen, main.items[k].name) {
-            seen.push(main.items[k].name);
-            work.push(main.items[k].name);
-        }
+        if main.items[k].kind == IT_FN { reach_name(r, main.items[k].name); }
         k = k + 1;
+    }
+    let fi: int = 0;
+    while fi < files.len() {
+        reach_consts(r, files[fi], count);
+        fi = fi + 1;
+    }
+    reach_consts(r, main, count);
+    let wi: int = 0;
+    while wi < r.work.len() {
+        let name: string = r.work[wi];
+        let n: int = 0;
+        if count.has(name) { n = count.get(name); }
+        fi = 0;
+        while n > 0 && fi < files.len() {
+            reach_unit(r, files[fi], name, n);
+            fi = fi + 1;
+        }
+        if n > 0 { reach_unit(r, main, name, n); }
+        wi = wi + 1;
     }
     fi = 0;
     while fi < files.len() {
-        reach_const_calls(files[fi].items, seen, work);
+        let j: int = 0;
+        while j < files[fi].items.len() {
+            let n: string = files[fi].items[j].name;
+            if files[fi].items[j].kind == IT_FN && !r.seen.has(n) && count.get(n) == 1 { out.push(n); }
+            j = j + 1;
+        }
         fi = fi + 1;
-    }
-    reach_const_calls(main.items, seen, work);
-    let wi: int = 0;
-    while wi < work.len() {
-        let calls: vec<string> = vec_new();
-        fi = 0;
-        while fi < files.len() {
-            reach_calls_of(files[fi].items, work[wi], calls);
-            fi = fi + 1;
-        }
-        reach_calls_of(main.items, work[wi], calls);
-        let c: int = 0;
-        while c < calls.len() {
-            if !reach_has(seen, calls[c]) {
-                seen.push(calls[c]);
-                work.push(calls[c]);
-            }
-            c = c + 1;
-        }
-        wi = wi + 1;
-    }
-    let out: vec<string> = vec_new();
-    let li: int = 0;
-    while li < lib_fns.len() {
-        let n: string = lib_fns[li];
-        if !reach_has(seen, n) && !reach_has(out, n) {
-            let cnt: int = reach_count(main.items, n);
-            fi = 0;
-            while fi < files.len() {
-                cnt = cnt + reach_count(files[fi].items, n);
-                fi = fi + 1;
-            }
-            if cnt == 1 { out.push(n); }
-        }
-        li = li + 1;
     }
     return out;
 }
 
 fn drop_dangling(inout u: Unit, lenient: vec<string>, dangling: vec<string>) -> Unit {
     if dangling.len() == 0 { return u; }
-    let gone: vec<string> = vec_new();
+    let gone: vec<bool> = reach_gone(u, lenient, dangling);
+    let kept: vec<Item> = vec_new();
+    let k: int = 0;
+    while k < u.items.len() {
+        if !gone[k] { kept.push(u.items[k]); }
+        k = k + 1;
+    }
+    return Unit(u.module_name, u.imports, val_take(kept), u.host, u.import_at, u.module_at, vec_new(), 0);
+}
+
+fn reach_gone(inout u: Unit, inout lenient: vec<string>, inout dangling: vec<string>) -> vec<bool> {
+    let gone: map<int> = map_new();
     let i: int = 0;
     while i < dangling.len() {
-        gone.push(dangling[i]);
+        gone.set(dangling[i], 1);
         i = i + 1;
     }
     let changed: bool = true;
@@ -150,14 +156,13 @@ fn drop_dangling(inout u: Unit, lenient: vec<string>, dangling: vec<string>) -> 
         changed = false;
         let li: int = 0;
         while li < lenient.len() {
-            let n: string = lenient[li];
-            if !reach_has(gone, n) {
+            if !gone.has(lenient[li]) {
                 let calls: vec<string> = vec_new();
-                reach_calls_of(u.items, n, calls);
+                reach_calls_of(u.items, lenient[li], calls);
                 let c: int = 0;
                 while c < calls.len() {
-                    if reach_has(gone, calls[c]) {
-                        gone.push(n);
+                    if gone.has(calls[c]) {
+                        gone.set(lenient[li], 1);
                         changed = true;
                         break;
                     }
@@ -167,13 +172,11 @@ fn drop_dangling(inout u: Unit, lenient: vec<string>, dangling: vec<string>) -> 
             li = li + 1;
         }
     }
-    let kept: vec<Item> = vec_new();
+    let out: vec<bool> = vec_new();
     let k: int = 0;
     while k < u.items.len() {
-        if !(u.items[k].kind == IT_FN && reach_has(gone, u.items[k].name) && reach_has(lenient, u.items[k].name)) {
-            kept.push(u.items[k]);
-        }
+        out.push(u.items[k].kind == IT_FN && gone.has(u.items[k].name) && reach_has(lenient, u.items[k].name));
         k = k + 1;
     }
-    return Unit(u.module_name, u.imports, kept, u.host, u.import_at, u.module_at);
+    return out;
 }

@@ -9,13 +9,17 @@
 #endif
 #include <windows.h>
 #else
+#include <fcntl.h>
+#include <poll.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <system_error>
+#include <thread>
 
 namespace yiri {
 
@@ -93,6 +97,166 @@ int64_t run_argv(const Str& exe, const Vec<Str>& args) {
   if (WIFEXITED(st)) return WEXITSTATUS(st);
   return 1;
 #endif
+}
+
+namespace {
+struct Child {
+  size_t job = 0;
+#ifdef _WIN32
+  HANDLE proc = nullptr;
+  std::thread readers[2];
+#else
+  pid_t pid = -1;
+  int fd[2] = {-1, -1};
+#endif
+};
+
+#ifdef _WIN32
+void drain(HANDLE h, Str* out) {
+  char buf[4096];
+  DWORD n = 0;
+  while (ReadFile(h, buf, sizeof buf, &n, nullptr) && n > 0) out->append(buf, n);
+  CloseHandle(h);
+}
+
+void undo_text_mode(Str& s) {
+  size_t w = 0;
+  for (size_t i = 0; i < s.size(); ++i)
+    if (!(s[i] == '\r' && i + 1 < s.size() && s[i + 1] == '\n')) s[w++] = s[i];
+  s.resize(w);
+}
+
+bool start_child(const Str& exe, const Vec<Str>& args, Child& c, Str* out, Str* err) {
+  std::wstring wexe = widen(exe);
+  std::wstring cmd = quote_win(wexe);
+  for (const auto& a : args) {
+    cmd += L' ';
+    cmd += quote_win(widen(a));
+  }
+  std::vector<wchar_t> buf(cmd.begin(), cmd.end());
+  buf.push_back(0);
+  SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
+  HANDLE rd[2] = {}, wr[2] = {};
+  for (int i = 0; i < 2; ++i) {
+    if (!CreatePipe(&rd[i], &wr[i], &sa, 0)) return false;
+    SetHandleInformation(rd[i], HANDLE_FLAG_INHERIT, 0);
+  }
+  STARTUPINFOW si{};
+  si.cb = sizeof(si);
+  si.dwFlags = STARTF_USESTDHANDLES;
+  si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+  si.hStdOutput = wr[0];
+  si.hStdError = wr[1];
+  PROCESS_INFORMATION pi{};
+  const bool has_path = exe.find('/') != Str::npos || exe.find('\\') != Str::npos;
+  const BOOL ok = CreateProcessW(has_path ? wexe.c_str() : nullptr, buf.data(), nullptr, nullptr, TRUE, 0, nullptr,
+                                 nullptr, &si, &pi);
+  for (HANDLE h : wr) CloseHandle(h);
+  if (!ok) {
+    for (HANDLE h : rd) CloseHandle(h);
+    return false;
+  }
+  CloseHandle(pi.hThread);
+  c.proc = pi.hProcess;
+  c.readers[0] = std::thread(drain, rd[0], out);
+  c.readers[1] = std::thread(drain, rd[1], err);
+  return true;
+}
+#else
+bool start_child(const Str& exe, const Vec<Str>& args, Child& c, Str*, Str*) {
+  std::vector<char*> argv;
+  argv.push_back(const_cast<char*>(exe.c_str()));
+  for (const auto& a : args) argv.push_back(const_cast<char*>(a.c_str()));
+  argv.push_back(nullptr);
+  int p[2][2];
+  for (int i = 0; i < 2; ++i) {
+    if (pipe(p[i]) != 0) {
+      if (i == 1) {
+        close(p[0][0]);
+        close(p[0][1]);
+      }
+      return false;
+    }
+    fcntl(p[i][0], F_SETFD, FD_CLOEXEC);
+    fcntl(p[i][1], F_SETFD, FD_CLOEXEC);
+  }
+  const pid_t pid = fork();
+  if (pid == 0) {
+    dup2(p[0][1], 1);
+    dup2(p[1][1], 2);
+    execvp(exe.c_str(), argv.data());
+    _exit(127);
+  }
+  for (auto& e : p) close(e[1]);
+  if (pid < 0) {
+    for (auto& e : p) close(e[0]);
+    return false;
+  }
+  c.pid = pid;
+  c.fd[0] = p[0][0];
+  c.fd[1] = p[1][0];
+  return true;
+}
+#endif
+
+}
+
+Vec<Str> run_all(const Str& exe, const Vec<Vec<Str>>& argvs) {
+  Vec<Str> out(argvs.size() * 3);
+  const size_t jobs = std::min<size_t>(std::max(1u, std::thread::hardware_concurrency()), 60);
+  std::vector<Child> live;
+  size_t next = 0;
+  while (next < argvs.size() || !live.empty()) {
+    while (next < argvs.size() && live.size() < jobs) {
+      Child c;
+      c.job = next++;
+      out[c.job * 3] = "1";
+      if (start_child(exe, argvs[c.job], c, &out[c.job * 3 + 1], &out[c.job * 3 + 2])) live.push_back(std::move(c));
+    }
+    if (live.empty()) continue;
+#ifdef _WIN32
+    std::vector<HANDLE> hs;
+    for (const auto& c : live) hs.push_back(c.proc);
+    const DWORD w = WaitForMultipleObjects(static_cast<DWORD>(hs.size()), hs.data(), FALSE, INFINITE);
+    const size_t i = w < WAIT_OBJECT_0 + hs.size() ? w - WAIT_OBJECT_0 : 0;
+    WaitForSingleObject(live[i].proc, INFINITE);
+    DWORD code = 1;
+    GetExitCodeProcess(live[i].proc, &code);
+    CloseHandle(live[i].proc);
+    for (auto& t : live[i].readers) t.join();
+    undo_text_mode(out[live[i].job * 3 + 1]);
+    undo_text_mode(out[live[i].job * 3 + 2]);
+    out[live[i].job * 3] = std::to_string(static_cast<int64_t>(code));
+    live.erase(live.begin() + static_cast<std::ptrdiff_t>(i));
+#else
+    std::vector<pollfd> ps;
+    for (const auto& c : live)
+      for (int f : c.fd) ps.push_back({f, POLLIN, 0});
+    if (poll(ps.data(), static_cast<nfds_t>(ps.size()), -1) < 0) continue;
+    for (size_t i = 0; i < ps.size(); ++i) {
+      if (ps[i].fd < 0 || !(ps[i].revents & (POLLIN | POLLHUP | POLLERR))) continue;
+      char buf[4096];
+      const ssize_t n = read(ps[i].fd, buf, sizeof buf);
+      if (n < 0 && errno == EINTR) continue;
+      if (n > 0) {
+        out[live[i / 2].job * 3 + 1 + i % 2].append(buf, static_cast<size_t>(n));
+      } else {
+        close(ps[i].fd);
+        live[i / 2].fd[i % 2] = -1;
+      }
+    }
+    for (size_t i = live.size(); i-- > 0;) {
+      if (live[i].fd[0] >= 0 || live[i].fd[1] >= 0) continue;
+      int st = 0;
+      pid_t got = -1;
+      do got = waitpid(live[i].pid, &st, 0);
+      while (got < 0 && errno == EINTR);
+      if (got >= 0 && WIFEXITED(st)) out[live[i].job * 3] = std::to_string(WEXITSTATUS(st));
+      live.erase(live.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+#endif
+  }
+  return out;
 }
 
 void remove_file(const Str& path) { std::remove(path.c_str()); }

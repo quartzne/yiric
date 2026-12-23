@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "after_cse",
+      "schedule": "megakernel",
+      "numthreads": [8, 1, 1],
+      "stages": [
+        { "entry": "after_cse", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "u", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "after_dce",
+      "schedule": "megakernel",
+      "numthreads": [8, 1, 1],
+      "stages": [
+        { "entry": "after_dce", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "u", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "after_cfg",
+      "schedule": "megakernel",
+      "numthreads": [8, 1, 1],
+      "stages": [
+        { "entry": "after_cfg", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "u", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "after_fold",
+      "schedule": "megakernel",
+      "numthreads": [8, 1, 1],
+      "stages": [
+        { "entry": "after_fold", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "u", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "after_mem2reg",
+      "schedule": "megakernel",
+      "numthreads": [8, 1, 1],
+      "stages": [
+        { "entry": "after_mem2reg", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "u", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "after_forward",
+      "schedule": "megakernel",
+      "numthreads": [8, 1, 1],
+      "stages": [
+        { "entry": "after_forward", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "u", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

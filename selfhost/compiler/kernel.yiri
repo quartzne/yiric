@@ -70,17 +70,16 @@ fn kernel_entries(inout u: Unit, force_mega: bool) -> vec<string> {
     let i = 0;
     while i < u.items.len() {
         if u.items[i].kind == IT_FN && is_kernel_fn(u.items[i].func) {
-            let f: Func = u.items[i].func;
-            let wf = wave_ann(f);
+            let wf: Ann = wave_ann(u.items[i].func);
             if !force_mega && wf.name == "wavefront" {
-                let st: vec<string> = kernel_stages(f.name, wave_sort_is_material(wf));
+                let st: vec<string> = kernel_stages(u.items[i].func.name, wave_sort_is_material(wf));
                 let k: int = 0;
                 while k < st.len() {
                     out.push(st[k]);
                     k = k + 1;
                 }
             } else {
-                out.push(f.name);
+                out.push(u.items[i].func.name);
             }
         }
         i = i + 1;

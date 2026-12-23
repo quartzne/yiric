@@ -13,5 +13,8 @@ fn main() -> int {
     v.push(s.byte(0) + s.len());
     m.set("x", v[0]);
     if m.has("x") { print(s.slice(0, 2) + int_to_str(m.get("x"))); }
+    vec_grow(v, 3);
+    let d: vec<int> = val_take(v, v);
+    let e = run_all(s);
     return f(1);
 }

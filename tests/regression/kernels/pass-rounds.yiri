@@ -1,0 +1,53 @@
+resource u: buffer<uint>;
+
+@kernel
+@numthreads(8, 1, 1)
+fn after_cse(@dispatch_id d: uint3) {
+    u[0] = d.x * 3u - d.x * 3u;
+}
+
+@kernel
+@numthreads(8, 1, 1)
+fn after_dce(@dispatch_id d: uint3) {
+    if d.x > 7u {
+        let unused = u[d.y] * 2u;
+    }
+    u[1] = d.z;
+}
+
+@kernel
+@numthreads(8, 1, 1)
+fn after_cfg(@dispatch_id d: uint3) {
+    let far = false;
+    if d.x > 7u { far = true; }
+    u[2] = far ? 5u : d.z;
+}
+
+@kernel
+@numthreads(8, 1, 1)
+fn after_fold(@dispatch_id d: uint3) {
+    let k = d.y;
+    for (let i = 0u; i < d.x; i += 1u) {
+        k = k + 0u;
+        u[i] = d.z;
+    }
+    u[3] = k;
+}
+
+@kernel
+@numthreads(8, 1, 1)
+fn after_mem2reg(@dispatch_id d: uint3) {
+    let t = uint[2](3u, 4u);
+    let unused = t[d.x];
+    u[4] = t[1];
+}
+
+@kernel
+@numthreads(8, 1, 1)
+fn after_forward(@dispatch_id d: uint3) {
+    u[5] = 1u;
+    let i = u[5];
+    u[6] = 3u;
+    u[i] = d.x;
+    u[7] = u[6] + 1u;
+}

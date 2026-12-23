@@ -839,6 +839,8 @@ fn tsp_i_rq(inout st: TSpv, inout m: TMod, i: int) {
     st.cap_rq = true;
     if op == TOP_RQ_INIT {
         let ids: vec<int> = tsp_opnd_ids(st, m, i, 0);
+        let fl: int = tir_opnd(m, i, 2);
+        if m.insts[fl].op == TOP_CONST && (m.insts[fl].lit & 768) != 0 { st.cap_rq_skip = true; }
         spv_code(st.sm, SpvOpRayQueryInitializeKHR);
         tsp_args(st, ids);
         return;
@@ -905,7 +907,9 @@ fn tsp_i_term(inout st: TSpv, inout m: TMod, i: int) {
     let cs: int = 0;
     if op == TOP_BR_COND { cs = tsp_v(st, m, tir_opnd(m, i, 0)); }
     if hdr == THDR_LOOP {
-        spv_loop_merge(st.sm, st.lbl[m.blks[b].merge], st.lbl[m.blks[b].cont], SpvLoopControlMaskNone);
+        let ctl: int = SpvLoopControlMaskNone;
+        if (m.insts[i].flags & TIF_UNROLL) != 0 { ctl = SpvLoopControlUnrollMask; }
+        spv_loop_merge(st.sm, st.lbl[m.blks[b].merge], st.lbl[m.blks[b].cont], ctl);
     }
     if hdr == THDR_SELECTION && op == TOP_BR_COND {
         spv_selection_merge(st.sm, st.lbl[m.blks[b].merge], SpvSelectionControlMaskNone);
@@ -1034,6 +1038,16 @@ struct TspUse {
     lane: vec<bool>,
 }
 
+struct SpvRun {
+    u: TspUse,
+    val: vec<int>,
+    ptee: vec<int>,
+    lbl: vec<int>,
+    fid: vec<int>,
+    seen: vec<int>,
+    mark: int,
+}
+
 fn tsp_uses(inout m: TMod) -> TspUse {
     let globs: vec<vec<int>> = vec_new();
     let calls: vec<vec<int>> = vec_new();
@@ -1062,12 +1076,58 @@ fn tsp_uses(inout m: TMod) -> TspUse {
             }
             b = m.blks[b].next;
         }
-        globs.push(gs);
-        calls.push(cs);
+        globs.push(val_take(gs));
+        calls.push(val_take(cs));
         lane.push(ln);
         f = f + 1;
     }
-    return TspUse(globs, calls, lane);
+    return TspUse(val_take(globs), val_take(calls), val_take(lane));
+}
+
+fn spv_run(inout m: TMod) -> SpvRun {
+    let e: vec<int> = vec_new();
+    return SpvRun(tsp_uses(m), e, e, e, e, tir_ints(m.insts.len(), 0), 0);
+}
+
+fn tsp_wipe(inout m: TMod, inout run: SpvRun, inout emit: vec<bool>, inout gl: vec<int>) {
+    let nv: int = run.val.len();
+    let i: int = 0;
+    while i < gl.len() {
+        run.val[gl[i]] = 0;
+        run.ptee[gl[i]] = 0;
+        i = i + 1;
+    }
+    let f: int = 0;
+    while f < m.fns.len() {
+        let b: int = 0 - 1;
+        if emit[f] {
+            b = m.fns[f].bfirst;
+            run.fid[f] = 0;
+            i = 0;
+            while i < m.fns[f].np {
+                run.val[m.fns[f].p0 + i] = 0;
+                run.ptee[m.fns[f].p0 + i] = 0;
+                i = i + 1;
+            }
+        }
+        while b >= 0 {
+            run.lbl[b] = 0;
+            let x: int = m.blks[b].first;
+            while x >= 0 {
+                run.val[x] = 0;
+                run.ptee[x] = 0;
+                let k: int = 0;
+                while k < m.insts[x].on {
+                    let v: int = m.ops[m.insts[x].o0 + k];
+                    if v >= 0 && v < nv { run.val[v] = 0; }
+                    k = k + 1;
+                }
+                x = m.insts[x].next;
+            }
+            b = m.blks[b].next;
+        }
+        f = f + 1;
+    }
 }
 
 fn tsp_reach(inout u: TspUse, f: int, inout mark: vec<bool>) {
@@ -1082,22 +1142,18 @@ fn tsp_reach(inout u: TspUse, f: int, inout mark: vec<bool>) {
 
 fn tsp_bools(n: int) -> vec<bool> {
     let out: vec<bool> = vec_new();
-    let i: int = 0;
-    while i < n {
-        out.push(false);
-        i = i + 1;
-    }
+    vec_grow(out, n, false);
     return out;
 }
 
-fn tsp_globals_of(inout m: TMod, inout u: TspUse, inout fmark: vec<bool>) -> vec<int> {
-    let gmark: vec<bool> = tsp_bools(m.insts.len());
+fn tsp_globals_of(inout m: TMod, inout run: SpvRun, inout fmark: vec<bool>) -> vec<int> {
+    run.mark = run.mark + 1;
     let f: int = 0;
     while f < m.fns.len() {
         if fmark[f] {
             let k: int = 0;
-            while k < u.globs[f].len() {
-                gmark[u.globs[f][k]] = true;
+            while k < run.u.globs[f].len() {
+                run.seen[run.u.globs[f][k]] = run.mark;
                 k = k + 1;
             }
         }
@@ -1106,7 +1162,7 @@ fn tsp_globals_of(inout m: TMod, inout u: TspUse, inout fmark: vec<bool>) -> vec
     let out: vec<int> = vec_new();
     let i: int = 0;
     while i < m.globals.len() {
-        if gmark[m.globals[i]] { out.push(m.globals[i]); }
+        if run.seen[m.globals[i]] == run.mark { out.push(m.globals[i]); }
         i = i + 1;
     }
     return out;
@@ -1153,15 +1209,19 @@ fn tsp_caps(inout st: TSpv) {
     if st.cap_img_query { spv_capability(st.sm, SpvCapabilityImageQuery); }
     if st.cap_rq {
         spv_capability(st.sm, SpvCapabilityRayQueryKHR);
+        if st.cap_rq_skip { spv_capability(st.sm, SpvCapabilityRayTraversalPrimitiveCullingKHR); }
         spv_extension(st.sm, "SPV_KHR_ray_query");
     }
     spv_memory_model(st.sm, SpvAddressingModelLogical, SpvMemoryModelGLSL450);
 }
 
-fn tsp_lower(inout m: TMod, opts: SpvOpts, only: int) -> SpvMod {
+fn tsp_lower(inout m: TMod, opts: SpvOpts, inout run: SpvRun, only: int) -> SpvMod {
     let st: TSpv = tsp_state();
+    st.val = val_take(run.val);
+    st.ptee = val_take(run.ptee);
+    st.lbl = val_take(run.lbl);
+    st.fid = val_take(run.fid);
     tsp_sync(st, m);
-    let u: TspUse = tsp_uses(m);
     let emit: vec<bool> = tsp_bools(m.fns.len());
     let nk: int = 0;
     let f: int = 0;
@@ -1173,19 +1233,19 @@ fn tsp_lower(inout m: TMod, opts: SpvOpts, only: int) -> SpvMod {
         f = f + 1;
     }
     if only >= 0 {
-        tsp_reach(u, only, emit);
+        tsp_reach(run.u, only, emit);
         nk = 1;
     }
     if opts.entry_main && nk > 1 {
         tir_bug("--spirv-entry-main names every entry `main`, so the module may hold one kernel; lower each with spv_from_tir_entry");
     }
-    let gl: vec<int> = tsp_globals_of(m, u, emit);
+    let gl: vec<int> = tsp_globals_of(m, run, emit);
     let k: int = 0;
     while k < gl.len() {
         tsp_global(st, m, gl[k]);
         k = k + 1;
     }
-    if tsp_lane_of(m, u, emit) {
+    if tsp_lane_of(m, run.u, emit) {
         let tu: int = spv_ty_u32(st.sm);
         let lp: int = spv_ty_ptr(st.sm, SpvStorageClassInput, tu);
         st.lane = spv_global(st.sm, lp, SpvStorageClassInput);
@@ -1208,8 +1268,8 @@ fn tsp_lower(inout m: TMod, opts: SpvOpts, only: int) -> SpvMod {
         let is_entry: bool = m.fns[f].kernel && emit[f] && (only < 0 || f == only);
         if is_entry {
             let fm: vec<bool> = tsp_bools(m.fns.len());
-            tsp_reach(u, f, fm);
-            let iface: vec<int> = tsp_globals_of(m, u, fm);
+            tsp_reach(run.u, f, fm);
+            let iface: vec<int> = tsp_globals_of(m, run, fm);
             let name: string = m.fns[f].name;
             if opts.entry_main { name = "main"; }
             spv_entry_point(st.sm, SpvExecutionModelGLCompute, st.fid[f], name);
@@ -1218,23 +1278,34 @@ fn tsp_lower(inout m: TMod, opts: SpvOpts, only: int) -> SpvMod {
                 spv_arg_id(st.sm, st.val[iface[k]]);
                 k = k + 1;
             }
-            if tsp_lane_of(m, u, fm) { spv_arg_id(st.sm, st.lane); }
+            if tsp_lane_of(m, run.u, fm) { spv_arg_id(st.sm, st.lane); }
             spv_local_size(st.sm, st.fid[f], m.fns[f].lx, m.fns[f].ly, m.fns[f].lz);
         }
         f = f + 1;
     }
     tsp_caps(st);
-    return st.sm;
+    run.val = val_take(st.val);
+    run.ptee = val_take(st.ptee);
+    run.lbl = val_take(st.lbl);
+    run.fid = val_take(st.fid);
+    tsp_wipe(m, run, emit, gl);
+    return val_take(st.sm);
 }
 
 fn spv_from_tir(inout m: TMod, opts: SpvOpts) -> SpvMod {
-    return tsp_lower(m, opts, 0 - 1);
+    let run: SpvRun = spv_run(m);
+    return tsp_lower(m, opts, run, 0 - 1);
 }
 
 fn spv_from_tir_entry(inout m: TMod, opts: SpvOpts, entry: string) -> SpvMod {
+    let run: SpvRun = spv_run(m);
+    return spv_from_tir_run(m, opts, run, entry);
+}
+
+fn spv_from_tir_run(inout m: TMod, opts: SpvOpts, inout run: SpvRun, entry: string) -> SpvMod {
     let f: int = tir_fn_find(m, entry);
     if f < 0 || !m.fns[f].kernel {
         tir_bug("no kernel `" + entry + "`");
     }
-    return tsp_lower(m, opts, f);
+    return tsp_lower(m, opts, run, f);
 }

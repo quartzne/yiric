@@ -1,0 +1,104 @@
+resource scene: accel;
+resource pts: buffer<float4>;
+resource out: buffer<uint>;
+resource dist: buffer<float>;
+resource cfg: buffer<uint>;
+
+fn up(i: uint) -> ray { return ray_make(pts[i].xyz, 0.001, float3(0.0, 1.0, 0.0), 100.0); }
+
+@kernel
+@numthreads(64, 1, 1)
+fn any_hit(@dispatch_id d: uint3) {
+    let q = ray_query();
+    q.trace(scene, flags: 0u, mask: 0xFFu, up(d.x));
+    while q.proceed() { if q.candidate_is_nonopaque_triangle() { q.commit_candidate(); } }
+    out[d.x] = q.committed() ? 1u : 0u;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn closest_hit(@dispatch_id d: uint3) {
+    let q = ray_query();
+    q.trace(scene, flags: 0u, mask: 0xFFu, up(d.x));
+    while q.proceed() { if q.candidate_is_nonopaque_triangle() { q.commit_candidate(); } }
+    if q.committed() { dist[d.x] = q.committed_hit().t; }
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn only_opaque(@dispatch_id d: uint3) {
+    let q = ray_query();
+    q.trace(scene, flags: 0u, mask: 0xFFu, up(d.x));
+    while q.proceed() { }
+    out[d.x] = q.committed() ? 1u : 0u;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn some_hits(@dispatch_id d: uint3) {
+    let q = ray_query();
+    q.trace(scene, flags: 0u, mask: 0xFFu, up(d.x));
+    while q.proceed() { if q.candidate_is_nonopaque_triangle() && cfg[0u] == 1u { q.commit_candidate(); } }
+    out[d.x] = q.committed() ? 1u : 0u;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn two_traces(@dispatch_id d: uint3) {
+    let q = ray_query();
+    q.trace(scene, flags: 0x10u, mask: 0xFFu, up(d.x));
+    while q.proceed() { if q.candidate_is_nonopaque_triangle() { q.commit_candidate(); } }
+    let a = q.committed();
+    q.trace(scene, flags: 0x20u, mask: 0xFFu, up(d.x + 1u));
+    while q.proceed() { }
+    out[d.x] = a && q.committed() ? 1u : 0u;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn flags_at_run_time(@dispatch_id d: uint3) {
+    let q = ray_query();
+    q.trace(scene, flags: cfg[2u], mask: 0xFFu, up(d.x));
+    while q.proceed() { if q.candidate_is_nonopaque_triangle() { q.commit_candidate(); } }
+    out[d.x] = q.committed() ? 1u : 0u;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn given_flags(@dispatch_id d: uint3) {
+    let i = d.x;
+    let q = ray_query();
+    q.trace(scene, flags: 2u, mask: 0xFFu, up(i));
+    while q.proceed() { if q.candidate_is_nonopaque_triangle() { q.commit_candidate(); } }
+    out[i * 4u] = q.committed() ? 1u : 0u;
+    let r = ray_query();
+    r.trace(scene, flags: 0x10u, mask: 0xFFu, up(i));
+    while r.proceed() { if r.candidate_is_nonopaque_triangle() { r.commit_candidate(); } }
+    dist[i] = r.committed() ? r.committed_hit().t : 0.0;
+    let s = ray_query();
+    s.trace(scene, flags: 0x100u, mask: 0xFFu, up(i));
+    while s.proceed() { if s.candidate_is_nonopaque_triangle() { s.commit_candidate(); } }
+    out[i * 4u + 1u] = s.committed() ? 1u : 0u;
+    let u = ray_query();
+    u.trace(scene, flags: 0x80u, mask: 0xFFu, up(i));
+    while u.proceed() { if u.candidate_is_nonopaque_triangle() { u.commit_candidate(); } }
+    out[i * 4u + 2u] = u.committed() ? u.committed_hit().primitive : 0u;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn other_shapes(@dispatch_id d: uint3) {
+    let q = ray_query();
+    q.trace(scene, flags: 0u, mask: 0xFFu, up(d.x));
+    while true {
+        if !q.proceed() { break; }
+        if q.candidate_is_nonopaque_triangle() { q.commit_candidate(); }
+    }
+    let r = ray_query();
+    r.trace(scene, flags: 0u, mask: 0xFFu, up(d.x + 1u));
+    while r.proceed() {
+        if !r.candidate_is_nonopaque_triangle() { continue; }
+        r.commit_candidate();
+    }
+    out[d.x] = q.committed() && r.committed() ? 1u : 0u;
+}

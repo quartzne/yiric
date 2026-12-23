@@ -123,11 +123,10 @@ fn twm_state_stride(inout m: TMod, inout sl: TWSlice) -> int {
     let tys: vec<int> = vec_new();
     let i: int = 0;
     while i < sl.fu.len() {
-        if i == sl.falive { tys.push(tir_ty_u32(m)); }
         tys.push(sl.uty[sl.fu[i]]);
         i = i + 1;
     }
-    if sl.falive >= sl.fu.len() { tys.push(tir_ty_u32(m)); }
+    tys.push(tir_ty_u32(m));
     return twm_struct_size(m, tys, false, 0);
 }
 
@@ -250,9 +249,11 @@ fn twm_mega_json(inout f: Func, binds: string) -> string {
     return o;
 }
 
-fn twm_stage(name: string, disp: string, per: bool, last: bool) -> string {
+fn twm_stage(name: string, disp: string, per: bool, rounds: int, last: bool) -> string {
     let o: string = "        { \"entry\": " + quote_json(name) + ", \"dispatch\": \"" + disp + "\", \"per_bounce\": ";
-    if per { str_push(o, "true }"); } else { str_push(o, "false }"); }
+    if per { str_push(o, "true"); } else { str_push(o, "false"); }
+    if rounds >= 0 { str_push(o, ", \"rounds\": " + int_to_str(rounds)); }
+    str_push(o, " }");
     if !last { str_push(o, ","); }
     str_push(o, "\n");
     return o;
@@ -307,10 +308,12 @@ fn twm_json_str(s: string) -> string {
 }
 
 fn twm_wave_json(inout f: Func, binds_user: string, nres: int, buckets: int, bounces: int, stride: int) -> string {
-    return twm_wave_json_items(f, binds_user, nres, buckets, bounces, stride, 32);
+    let none: vec<string> = vec_new();
+    let nos: vec<int> = vec_new();
+    return twm_wave_json_items(f, binds_user, nres, buckets, bounces, stride, 32, none, nos, "", 0, false);
 }
 
-fn twm_wave_json_items(inout f: Func, binds_user: string, nres: int, buckets: int, bounces: int, stride: int, istride: int) -> string {
+fn twm_wave_json_items(inout f: Func, binds_user: string, nres: int, buckets: int, bounces: int, stride: int, istride: int, inout gname: vec<string>, inout gstride: vec<int>, runs: string, rstride: int, few: bool) -> string {
     let k: string = f.name;
     let extra: string = "";
     let stages: string = "";
@@ -324,15 +327,21 @@ fn twm_wave_json_items(inout f: Func, binds_user: string, nres: int, buckets: in
         str_push(extra, "      \"bounces\": " + int_to_str(bounces) + ",\n");
         str_push(extra, "      \"sort_buckets\": " + int_to_str(kb) + ",\n");
         if cap > 0 { str_push(extra, "      \"capacity\": " + int_to_str(cap) + ",\n"); }
-        str_push(stages, twm_stage(k + "_init", "rays", false, false));
-        str_push(stages, twm_stage(k + "_queue_reset", "single", true, false));
-        str_push(stages, twm_stage(k + "_generate", "rays", true, false));
-        str_push(stages, twm_stage(k + "_prepare_dispatch", "single", true, false));
-        str_push(stages, twm_stage(k + "_sort_count", "queue", true, false));
-        str_push(stages, twm_stage(k + "_sort_offsets", "single", true, false));
-        str_push(stages, twm_stage(k + "_sort_scatter", "queue", true, false));
-        str_push(stages, twm_stage(k + "_shade", "queue", true, false));
-        str_push(stages, twm_stage(k + "_resolve", "rays", false, true));
+        let once: int = 0 - 1;
+        let never: int = 0 - 1;
+        if few {
+            once = 1;
+            never = 0;
+        }
+        str_push(stages, twm_stage(k + "_init", "rays", false, 0 - 1, false));
+        str_push(stages, twm_stage(k + "_queue_reset", "single", true, once, false));
+        str_push(stages, twm_stage(k + "_generate", "rays", true, 0 - 1, false));
+        str_push(stages, twm_stage(k + "_prepare_dispatch", "single", true, 0 - 1, false));
+        str_push(stages, twm_stage(k + "_sort_count", "queue", true, never, false));
+        str_push(stages, twm_stage(k + "_sort_offsets", "single", true, never, false));
+        str_push(stages, twm_stage(k + "_sort_scatter", "queue", true, 0 - 1, false));
+        str_push(stages, twm_stage(k + "_shade", "queue", true, 0 - 1, false));
+        str_push(stages, twm_stage(k + "_resolve", "rays", false, 0 - 1, true));
         if binds != "" { str_push(binds, ",\n"); }
         str_push(binds, twm_gen_bind(nres, "yiri_" + k + "_header", 8 + buckets * 8, "single") + ",\n");
         str_push(binds, twm_gen_bind(nres + 1, "yiri_" + k + "_items", istride, "queue") + ",\n");
@@ -345,12 +354,21 @@ fn twm_wave_json_items(inout f: Func, binds_user: string, nres: int, buckets: in
         str_push(extra, "      \"sort\": \"none\",\n");
         str_push(extra, "      \"bounces\": " + int_to_str(bounces) + ",\n");
         if cap > 0 { str_push(extra, "      \"capacity\": " + int_to_str(cap) + ",\n"); }
-        str_push(stages, twm_stage(k + "_init", "rays", false, false));
-        str_push(stages, twm_stage(k + "_bounce", "rays", true, false));
-        str_push(stages, twm_stage(k + "_resolve", "rays", false, true));
+        str_push(stages, twm_stage(k + "_init", "rays", false, 0 - 1, false));
+        str_push(stages, twm_stage(k + "_bounce", "rays", true, 0 - 1, false));
+        str_push(stages, twm_stage(k + "_resolve", "rays", false, 0 - 1, true));
         if binds != "" { str_push(binds, ",\n"); }
         str_push(binds, twm_gen_bind(nres, "yiri_" + k + "_state", stride, "rays"));
     }
+    let slot: int = nres + 1;
+    if material { slot = nres + 5; }
+    let gi: int = 1;
+    while gi < gname.len() {
+        str_push(binds, ",\n" + twm_gen_bind(slot, "yiri_" + k + "_" + gname[gi], gstride[gi], "rays"));
+        slot = slot + 1;
+        gi = gi + 1;
+    }
+    if runs != "" { str_push(binds, ",\n" + twm_gen_bind(slot, "yiri_" + k + "_" + runs, rstride, "single")); }
     let o: string = "    {\n      \"name\": " + quote_json(k) + ",\n      \"schedule\": \"wavefront\",\n      \"numthreads\": " + twm_nt_json(f) + ",\n";
     str_push(o, extra);
     str_push(o, "      \"stages\": [\n" + stages + "      ],\n      \"bindings\": [\n" + binds + "\n      ]\n    }");

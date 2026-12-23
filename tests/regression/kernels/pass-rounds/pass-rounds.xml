@@ -1,0 +1,344 @@
+<yiri version="1">
+  <resource name="u">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <fn name="after_cse">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="u" />
+            <lit kind="int" value="0" />
+          </index>
+        </target>
+        <value>
+          <binary op="sub">
+            <binary op="mul">
+              <member name="x">
+                <ident name="d" />
+              </member>
+              <lit kind="uint" value="3" />
+            </binary>
+            <binary op="mul">
+              <member name="x">
+                <ident name="d" />
+              </member>
+              <lit kind="uint" value="3" />
+            </binary>
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="after_dce">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <if>
+        <cond>
+          <binary op="gt">
+            <member name="x">
+              <ident name="d" />
+            </member>
+            <lit kind="uint" value="7" />
+          </binary>
+        </cond>
+        <then>
+          <let name="unused">
+            <binary op="mul">
+              <index>
+                <ident name="u" />
+                <member name="y">
+                  <ident name="d" />
+                </member>
+              </index>
+              <lit kind="uint" value="2" />
+            </binary>
+          </let>
+        </then>
+      </if>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="u" />
+            <lit kind="int" value="1" />
+          </index>
+        </target>
+        <value>
+          <member name="z">
+            <ident name="d" />
+          </member>
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="after_cfg">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="far">
+        <lit kind="bool" value="false" />
+      </let>
+      <if>
+        <cond>
+          <binary op="gt">
+            <member name="x">
+              <ident name="d" />
+            </member>
+            <lit kind="uint" value="7" />
+          </binary>
+        </cond>
+        <then>
+          <assign op="assign">
+            <target>
+              <ident name="far" />
+            </target>
+            <value>
+              <lit kind="bool" value="true" />
+            </value>
+          </assign>
+        </then>
+      </if>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="u" />
+            <lit kind="int" value="2" />
+          </index>
+        </target>
+        <value>
+          <ternary>
+            <ident name="far" />
+            <lit kind="uint" value="5" />
+            <member name="z">
+              <ident name="d" />
+            </member>
+          </ternary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="after_fold">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="k">
+        <member name="y">
+          <ident name="d" />
+        </member>
+      </let>
+      <for>
+        <init>
+          <let name="i">
+            <lit kind="uint" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="i" />
+            <member name="x">
+              <ident name="d" />
+            </member>
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="i" />
+            </target>
+            <value>
+              <lit kind="uint" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <assign op="assign">
+            <target>
+              <ident name="k" />
+            </target>
+            <value>
+              <binary op="add">
+                <ident name="k" />
+                <lit kind="uint" value="0" />
+              </binary>
+            </value>
+          </assign>
+          <assign op="assign">
+            <target>
+              <index>
+                <ident name="u" />
+                <ident name="i" />
+              </index>
+            </target>
+            <value>
+              <member name="z">
+                <ident name="d" />
+              </member>
+            </value>
+          </assign>
+        </body>
+      </for>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="u" />
+            <lit kind="int" value="3" />
+          </index>
+        </target>
+        <value>
+          <ident name="k" />
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="after_mem2reg">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="t">
+        <array type="uint[2]">
+          <lit kind="uint" value="3" />
+          <lit kind="uint" value="4" />
+        </array>
+      </let>
+      <let name="unused">
+        <index>
+          <ident name="t" />
+          <member name="x">
+            <ident name="d" />
+          </member>
+        </index>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="u" />
+            <lit kind="int" value="4" />
+          </index>
+        </target>
+        <value>
+          <index>
+            <ident name="t" />
+            <lit kind="int" value="1" />
+          </index>
+        </value>
+      </assign>
+    </body>
+  </fn>
+  <fn name="after_forward">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="8" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <param name="d" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="u" />
+            <lit kind="int" value="5" />
+          </index>
+        </target>
+        <value>
+          <lit kind="uint" value="1" />
+        </value>
+      </assign>
+      <let name="i">
+        <index>
+          <ident name="u" />
+          <lit kind="int" value="5" />
+        </index>
+      </let>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="u" />
+            <lit kind="int" value="6" />
+          </index>
+        </target>
+        <value>
+          <lit kind="uint" value="3" />
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="u" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <member name="x">
+            <ident name="d" />
+          </member>
+        </value>
+      </assign>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="u" />
+            <lit kind="int" value="7" />
+          </index>
+        </target>
+        <value>
+          <binary op="add">
+            <index>
+              <ident name="u" />
+              <lit kind="int" value="6" />
+            </index>
+            <lit kind="uint" value="1" />
+          </binary>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

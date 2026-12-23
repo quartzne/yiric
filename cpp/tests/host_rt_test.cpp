@@ -61,6 +61,21 @@ int child_argv(int argc, char** argv) {
   return out ? 0 : 1;
 }
 
+int child_say(const char* tag, const char* n, const char* code) {
+  std::string out, err;
+  for (int i = 0; i < std::atoi(n); i++) {
+    out += std::string("out ") + tag + " " + std::to_string(i) + "\n";
+    err += std::string("err ") + tag + " " + std::to_string(i) + "\n";
+    if (i % 100 == 99 || i + 1 == std::atoi(n)) {
+      std::cout << out << std::flush;
+      std::cerr << err;
+      out.clear();
+      err.clear();
+    }
+  }
+  return std::atoi(code);
+}
+
 #ifndef _WIN32
 int child_limited(const char* path) {
   std::signal(SIGXFSZ, SIG_IGN);
@@ -266,12 +281,81 @@ void test_run_argv_quoting(const std::string& self) {
   fs::remove(out, ec);
 }
 
+std::string said(const char* stream, const std::string& tag, int n) {
+  std::string s;
+  for (int i = 0; i < n; i++) s += std::string(stream) + " " + tag + " " + std::to_string(i) + "\n";
+  return s;
+}
+
+void test_run_all(const std::string& self) {
+  check(yiri::run_all(self, {}).empty(), "run_all: no commands, no results");
+  const int count = 70;
+  std::vector<std::vector<std::string>> cmds;
+  for (int i = 0; i < count; i++)
+    cmds.push_back({"--say", "job " + std::to_string(i), std::to_string(i % 7 == 0 ? 400 : i % 3), std::to_string(i % 5)});
+  const std::vector<std::string> got = yiri::run_all(self, cmds);
+  check(got.size() == static_cast<size_t>(3 * count), "run_all: three strings per command");
+  bool codes = true, outs = true, errs = true;
+  for (int i = 0; i < count && got.size() == static_cast<size_t>(3 * count); i++) {
+    const std::string tag = "job " + std::to_string(i);
+    const int n = i % 7 == 0 ? 400 : i % 3;
+    codes = codes && got[3 * i] == std::to_string(i % 5);
+    outs = outs && got[3 * i + 1] == said("out", tag, n);
+    errs = errs && got[3 * i + 2] == said("err", tag, n);
+  }
+  check(codes, "run_all: exit codes in the order of the commands");
+  check(outs, "run_all: each command's stdout, with the line ends it wrote");
+  check(errs, "run_all: each command's stderr");
+  const std::vector<std::string> big = yiri::run_all(self, {{"--say", "big", "60000", "0"}});
+  check(big.size() == 3 && big[0] == "0" && big[1] == said("out", "big", 60000) && big[2] == said("err", "big", 60000),
+        "run_all: a megabyte on each stream");
+  const std::vector<std::string> none = yiri::run_all(scratch_name("no such program"), {{"a"}, {"b"}});
+#ifdef _WIN32
+  check(none == std::vector<std::string>({"1", "", "", "1", "", ""}), "run_all: a program that does not start is exit code 1");
+#else
+  check(none == std::vector<std::string>({"127", "", "", "127", "", ""}), "run_all: a program that does not start is exit code 127");
+#endif
+}
+
+struct Pair {
+  int64_t n{};
+  yiri::Str s;
+};
+
+void test_vec_grow_val_take() {
+  yiri::Vec<int64_t> v = {5};
+  yiri::vec_grow(v, 4, -1);
+  check(v == yiri::Vec<int64_t>({5, -1, -1, -1}), "vec_grow: fills up to n");
+  yiri::vec_grow(v, 2, 9);
+  yiri::vec_grow(v, -3, 9);
+  check(v.size() == 4, "vec_grow: a vec that is long enough stays, and so it does for a negative n");
+  yiri::vec_grow(v, 6, v[0]);
+  check(v == yiri::Vec<int64_t>({5, -1, -1, -1, 5, 5}), "vec_grow: the fill may be an element of the vec itself");
+  yiri::Vec<bool> b;
+  yiri::vec_grow(b, 70, true);
+  check(b == yiri::Vec<bool>(70, true), "vec_grow: a vec of bool");
+  yiri::Vec<yiri::Str> t;
+  yiri::vec_grow(t, 2, "ab");
+  check(t == yiri::Vec<yiri::Str>({"ab", "ab"}), "vec_grow: a string literal as the fill");
+
+  yiri::Str s = "a string that is longer than the small buffer";
+  check(yiri::val_take(s) == "a string that is longer than the small buffer" && s.empty(), "val_take: a string leaves \"\"");
+  yiri::Vec<Pair> ps(2);
+  ps[1].n = 7;
+  ps[1].s = "seven";
+  const Pair p = yiri::val_take(ps[1]);
+  check(p.n == 7 && p.s == "seven" && ps.size() == 2 && ps[1].n == 0 && ps[1].s.empty(), "val_take: a struct leaves its default");
+  int64_t i = 3;
+  check(yiri::val_take(i) == 3 && i == 0, "val_take: a number leaves 0");
+}
+
 }
 
 int main(int argc, char** argv) {
   if (argc >= 3 && std::string(argv[1]) == "--read") return child_read(argv[2]);
   if (argc >= 4 && std::string(argv[1]) == "--write") return child_write(argv[2], argv[3]);
   if (argc >= 3 && std::string(argv[1]) == "--argv") return child_argv(argc, argv);
+  if (argc >= 5 && std::string(argv[1]) == "--say") return child_say(argv[2], argv[3], argv[4]);
 #ifndef _WIN32
   if (argc >= 3 && std::string(argv[1]) == "--limited") return child_limited(argv[2]);
 #endif
@@ -282,6 +366,8 @@ int main(int argc, char** argv) {
   test_read(self);
   test_write(self);
   test_run_argv_quoting(self);
+  test_run_all(self);
+  test_vec_grow_val_take();
   std::cout << (g_fail ? "host_rt_test: FAILED (" + std::to_string(g_fail) + ")" : "host_rt_test: all passed")
             << "\n";
   return g_fail ? 1 : 0;

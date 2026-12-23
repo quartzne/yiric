@@ -178,6 +178,7 @@ fn tir_dump_fn_into(inout m: TMod, f: int, inout o: string, inout num: vec<int>,
             if x == last && ended { str_push(o, tir_merge_line(m, f, b, bnum)); }
             str_push(o, "    " + tir_inst_str(m, f, x, num, bnum));
             if (m.insts[x].flags & TIF_NOCONTRACT) != 0 { str_push(o, " nocontract"); }
+            if (m.insts[x].flags & TIF_UNROLL) != 0 { str_push(o, " unroll"); }
             if m.insts[x].src >= 0 { str_push(o, "  ; src " + int_to_str(m.insts[x].src)); }
             str_push(o, "\n");
             x = m.insts[x].next;

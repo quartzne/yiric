@@ -33,17 +33,16 @@ struct TSpv {
     cap_write_nf: bool,
     cap_gnu_ballot: bool,
     cap_img_query: bool,
+    cap_rq_skip: bool,
 }
 
 fn tsp_state() -> TSpv {
     let e: vec<int> = vec_new();
-    return TSpv(spv_module(), e, e, e, e, e, e, e, e, e, e, 0, false, false, false, false, false, false, false, false, false, false, false);
+    return TSpv(spv_module(), e, e, e, e, e, e, e, e, e, e, 0, false, false, false, false, false, false, false, false, false, false, false, false);
 }
 
 fn tsp_grow(inout v: vec<int>, n: int) {
-    while v.len() < n {
-        v.push(0);
-    }
+    vec_grow(v, n, 0);
 }
 
 fn tsp_sync(inout st: TSpv, inout m: TMod) {

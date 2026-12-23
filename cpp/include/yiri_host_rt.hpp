@@ -106,6 +106,7 @@ inline double parse_float(const Str& s) {
 }
 inline Str int_to_str(int64_t v) { return std::to_string(v); }
 int64_t run_argv(const Str& exe, const Vec<Str>& args);
+Vec<Str> run_all(const Str& exe, const Vec<Vec<Str>>& argvs);
 void remove_file(const Str& path);
 bool make_dirs(const Str& path);
 
@@ -201,6 +202,9 @@ template <class V>
 struct VecPusher {
   V& v;
   V& operator()(typename V::value_type x) {
+    if constexpr (!std::is_same_v<typename V::value_type, bool>) {
+      if (v.size() == v.capacity()) v.reserve(!v.empty() ? 2 * v.size() : sizeof(x) <= 64 ? 4 : 1);
+    }
     v.push_back(std::move(x));
     return v;
   }
@@ -208,6 +212,18 @@ struct VecPusher {
 template <class V>
 inline VecPusher<std::remove_reference_t<V>> vec_push(V&& v) {
   return {v};
+}
+
+template <class T>
+inline void vec_grow(Vec<T>& v, int64_t n, std::type_identity_t<T> x) {
+  if (n > 0 && static_cast<size_t>(n) > v.size()) v.resize(static_cast<size_t>(n), x);
+}
+
+template <class T>
+inline T val_take(T& x) {
+  T r = std::move(x);
+  x = T();
+  return r;
 }
 
 }

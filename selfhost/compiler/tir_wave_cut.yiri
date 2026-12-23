@@ -69,7 +69,6 @@ struct TWSlice {
     fpart: vec<int>,
     errs: vec<LowDiag>,
     live: bool,
-    falive: int,
     lsplit: vec<bool>,
     lbi: vec<int>,
     lbl: vec<int>,
@@ -89,6 +88,8 @@ struct TWSlice {
     lx_to: vec<int>,
     lx_ws: vec<bool>,
     early_ret: bool,
+    first: bool,
+    pro: vec<bool>,
     warns: vec<LowDiag>,
 }
 
@@ -102,23 +103,19 @@ fn tw_slice_new(kfn: int, item: int, name: string) -> TWSlice {
                    vec_new(), vec_new(), map_new(), vec_new(), vec_new(), vec_new(), map_new(),
                    vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(), vec_new(),
                    vec_new(), vec_new(), vec_new(),
-                   false, 0,
+                   false,
                    vec_new(), vec_new(), vec_new(),
                    vec_new(), vec_new(), vec_new(),
                    vec_new(), vec_new(), vec_new(),
                    vec_new(), vec_new(), vec_new(),
                    vec_new(), vec_new(), vec_new(),
                    vec_new(), vec_new(), vec_new(),
-                   false, vec_new());
+                   false, false, vec_new(), vec_new());
 }
 
 fn tw_bools(n: int) -> vec<bool> {
     let out: vec<bool> = vec_new();
-    let i: int = 0;
-    while i < n {
-        out.push(false);
-        i = i + 1;
-    }
+    vec_grow(out, n, false);
     return out;
 }
 
@@ -2102,6 +2099,19 @@ fn tw_remat_op(inout m: TMod, v: int) -> bool {
     return false;
 }
 
+fn tw_frame_const(inout m: TMod, p: int) -> bool {
+    let op: int = m.insts[p].op;
+    let k: int = 1;
+    while (op == TOP_ACCESS || op == TOP_RES_ELEM) && k < m.insts[p].on {
+        if tir_const_index(m, tir_opnd(m, p, k)) < 0 { return false; }
+        k = k + 1;
+    }
+    if op == TOP_ACCESS { return tw_frame_const(m, tir_opnd(m, p, 0)); }
+    if op != TOP_RES_ELEM { return false; }
+    let sc: int = m.tys[tir_val_ty(m, p)].b;
+    return sc == TSC_UNIFORM || sc == TSC_PUSH_CONSTANT;
+}
+
 fn tw_const_chain(inout m: TMod, p: int) -> bool {
     if m.insts[p].op == TOP_VAR { return true; }
     if m.insts[p].op != TOP_ACCESS { return false; }
@@ -2122,6 +2132,10 @@ fn tw_remat_val(inout m: TMod, inout sl: TWSlice, v: int, depth: int, inout cost
         let p: int = tir_opnd(m, v, 0);
         let first: int = 0 - 1;
         let plen: int = 0;
+        if tw_frame_const(m, p) {
+            cost = cost + 1;
+            return true;
+        }
         let r: int = tw_root(m, p, first, plen);
         if !tw_is_var(m, sl, r) || sl.lsplit[r] || !tw_const_chain(m, p) { return false; }
         let ru: int = tw_unit_of(sl, r, 0 - 1);
@@ -2130,6 +2144,10 @@ fn tw_remat_val(inout m: TMod, inout sl: TWSlice, v: int, depth: int, inout cost
         if sl.lu_inv[ru] { return true; }
         if plen > 0 || sl.lu_rdef[ru] < 0 { return false; }
         return tw_remat_val(m, sl, tir_opnd(m, sl.lu_rdef[ru], 1), depth + 1, cost);
+    }
+    if op == TOP_BUF_LEN || op == TOP_IMG_SIZE {
+        cost = cost + 1;
+        return true;
     }
     if !tw_remat_op(m, v) { return false; }
     cost = cost + 1;
@@ -2206,85 +2224,21 @@ fn tw_lremat(inout m: TMod, inout sl: TWSlice) {
     }
 }
 
-fn tw_lpack(inout m: TMod, inout sl: TWSlice, inout cand: vec<int>) -> vec<int> {
-    let n: int = cand.len();
-    let sz: vec<int> = vec_new();
-    let al: vec<int> = vec_new();
-    let i: int = 0;
-    while i < n {
-        let s: int = 4;
-        let a: int = 4;
-        if cand[i] >= 0 {
-            s = tsp_size(m, sl.uty[cand[i]], TSL_STD430);
-            a = tsp_align(m, sl.uty[cand[i]], TSL_STD430);
-            if s <= 0 || a <= 0 {
-                s = 4;
-                a = 4;
-            }
-        }
-        sz.push(s);
-        al.push(a);
-        i = i + 1;
-    }
-    let used: vec<bool> = tw_bools(n);
-    let out: vec<int> = vec_new();
-    let off: int = 0;
-    while out.len() < n {
-        let best: int = 0 - 1;
-        i = 0;
-        while i < n {
-            if !used[i] && off % al[i] == 0 {
-                if best < 0 || al[i] > al[best] || (al[i] == al[best] && sz[i] > sz[best]) { best = i; }
-            }
-            i = i + 1;
-        }
-        if best < 0 {
-            let bpad: int = 0;
-            i = 0;
-            while i < n {
-                if !used[i] {
-                    let pad: int = (off + al[i] - 1) / al[i] * al[i] - off;
-                    if best < 0 || pad < bpad || (pad == bpad && (al[i] > al[best] || (al[i] == al[best] && sz[i] > sz[best]))) {
-                        best = i;
-                        bpad = pad;
-                    }
-                }
-                i = i + 1;
-            }
-        }
-        used[best] = true;
-        out.push(cand[best]);
-        off = (off + al[best] - 1) / al[best] * al[best] + sz[best];
-    }
-    return out;
-}
-
-fn tw_lfields(inout m: TMod, inout sl: TWSlice) {
+fn tw_lfields(inout sl: TWSlice) {
     let nu: int = sl.uname.len();
-    let cand: vec<int> = vec_new();
-    cand.push(0 - 1);
-    let u: int = 0;
-    while u < nu {
-        if (sl.lv_h[u] || sl.lv_p[u]) && !sl.lu_inv[u] && !sl.lu_remat[u] { cand.push(u); }
-        u = u + 1;
-    }
-    let order: vec<int> = tw_lpack(m, sl, cand);
     sl.fu = vec_new();
     sl.fvar = vec_new();
     sl.fpart = vec_new();
     sl.lu_field = tir_ints(nu, 0 - 1);
-    sl.falive = 0;
-    let i: int = 0;
-    while i < order.len() {
-        if order[i] < 0 {
-            sl.falive = sl.fu.len();
-        } else {
-            sl.lu_field[order[i]] = sl.fu.len();
-            sl.fu.push(order[i]);
-            sl.fvar.push(sl.plv[order[i]]);
-            sl.fpart.push(sl.plp[order[i]]);
+    let u: int = 0;
+    while u < nu {
+        if (sl.lv_h[u] || sl.lv_p[u]) && !sl.lu_inv[u] && !sl.lu_remat[u] {
+            sl.lu_field[u] = sl.fu.len();
+            sl.fu.push(u);
+            sl.fvar.push(sl.plv[u]);
+            sl.fpart.push(sl.plp[u]);
         }
-        i = i + 1;
+        u = u + 1;
     }
     let nf: int = sl.fu.len();
     sl.fpro = tw_bools(nf);
@@ -2304,7 +2258,143 @@ fn tw_select_live(inout m: TMod, inout sl: TWSlice) {
     tw_lroles(m, sl);
     tw_live(m, sl);
     tw_lremat(m, sl);
-    tw_lfields(m, sl);
+    tw_lfields(sl);
+    sl.first = !sl.never && tw_first_round(m, sl);
+}
+
+fn tw_acts(inout m: TMod, x: int, depth: int) -> bool {
+    let op: int = m.insts[x].op;
+    if op == TOP_ATOMIC || op == TOP_IMG_WRITE { return true; }
+    if op == TOP_RQ_INIT || op == TOP_RQ_PROCEED || op == TOP_RQ_CONFIRM || op == TOP_RQ_GET { return true; }
+    if op == TOP_STORE { return m.tys[tir_val_ty(m, tir_opnd(m, x, 0))].b != TSC_FUNCTION; }
+    if op == TOP_BUILTIN { return starts_with(tir_str(m, m.insts[x].a), "wave"); }
+    if op != TOP_CALL { return false; }
+    let k: int = 0;
+    while k < m.insts[x].on {
+        let t: int = tir_val_ty(m, tir_opnd(m, x, k));
+        if tir_ty_kind(m, t) == TTY_PTR && m.tys[t].b != TSC_FUNCTION { return true; }
+        k = k + 1;
+    }
+    if depth > 16 { return true; }
+    let b: int = m.fns[m.insts[x].a].bfirst;
+    while b >= 0 {
+        let y: int = m.blks[b].first;
+        while y >= 0 {
+            if tw_acts(m, y, depth + 1) { return true; }
+            y = m.insts[y].next;
+        }
+        b = m.blks[b].next;
+    }
+    return false;
+}
+
+fn tw_res_root(inout m: TMod, p: int) -> int {
+    let v: int = p;
+    while m.insts[v].op == TOP_ACCESS || m.insts[v].op == TOP_RES_ELEM || m.insts[v].op == TOP_LOAD { v = tir_opnd(m, v, 0); }
+    if m.insts[v].op == TOP_GLOBAL && m.insts[v].b >= 0 { return v; }
+    return 0 - 1;
+}
+
+fn tw_res_use(inout m: TMod, bl: vec<int>, inout rd: vec<bool>, inout wr: vec<bool>) {
+    let work: vec<int> = bl;
+    let fmark: vec<bool> = tw_bools(m.fns.len());
+    let wi: int = 0;
+    while wi < work.len() {
+        let x: int = m.blks[work[wi]].first;
+        wi = wi + 1;
+        while x >= 0 {
+            let op: int = m.insts[x].op;
+            let reads: bool = op == TOP_IMG_READ || (op == TOP_LOAD && tir_ty_img_dims(m, m.insts[x].ty) == 0);
+            let writes: bool = op == TOP_STORE || op == TOP_ATOMIC || op == TOP_IMG_WRITE;
+            if reads || writes {
+                let r: int = tw_res_root(m, tir_opnd(m, x, 0));
+                if r >= 0 && reads { rd[r] = true; }
+                if r >= 0 && writes { wr[r] = true; }
+            }
+            if op == TOP_CALL {
+                let k: int = 0;
+                while k < m.insts[x].on {
+                    let a: int = tir_opnd(m, x, k);
+                    let t: int = tir_val_ty(m, a);
+                    if tir_ty_kind(m, t) == TTY_PTR && m.tys[t].b != TSC_FUNCTION && tw_res_root(m, a) >= 0 {
+                        rd[tw_res_root(m, a)] = true;
+                        wr[tw_res_root(m, a)] = true;
+                    }
+                    k = k + 1;
+                }
+                let c: int = m.insts[x].a;
+                if !fmark[c] {
+                    fmark[c] = true;
+                    let b: int = m.fns[c].bfirst;
+                    while b >= 0 {
+                        work.push(b);
+                        b = m.blks[b].next;
+                    }
+                }
+            }
+            x = m.insts[x].next;
+        }
+    }
+}
+
+fn tw_round_blocks(inout m: TMod, inout sl: TWSlice) -> vec<int> {
+    let seen: vec<bool> = tw_bools(m.blks.len());
+    let work: vec<int> = vec_new();
+    work.push(sl.body);
+    seen[sl.body] = true;
+    let wi: int = 0;
+    while wi < work.len() {
+        let b: int = work[wi];
+        wi = wi + 1;
+        let ss: vec<int> = tir_succs(m, b);
+        let k: int = 0;
+        while k < ss.len() {
+            let out: bool = ss[k] == sl.lx || ss[k] == sl.lh || (sl.material && b == sl.cutb && ss[k] == sl.cutb2);
+            if !out && !seen[ss[k]] {
+                seen[ss[k]] = true;
+                work.push(ss[k]);
+            }
+            k = k + 1;
+        }
+    }
+    return work;
+}
+
+fn tw_first_round(inout m: TMod, inout sl: TWSlice) -> bool {
+    sl.pro = tw_bools(m.blks.len());
+    let work: vec<int> = vec_new();
+    work.push(m.fns[sl.kfn].bfirst);
+    sl.pro[work[0]] = true;
+    let wi: int = 0;
+    while wi < work.len() {
+        let b: int = work[wi];
+        wi = wi + 1;
+        let x: int = m.blks[b].first;
+        while x >= 0 {
+            if tw_acts(m, x, 0) { return false; }
+            x = m.insts[x].next;
+        }
+        let ss: vec<int> = tir_succs(m, b);
+        let k: int = 0;
+        while k < ss.len() {
+            if ss[k] != sl.lh && !sl.pro[ss[k]] {
+                sl.pro[ss[k]] = true;
+                work.push(ss[k]);
+            }
+            k = k + 1;
+        }
+    }
+    let rd: vec<bool> = tw_bools(m.insts.len());
+    let wr: vec<bool> = tw_bools(m.insts.len());
+    let rest: vec<bool> = tw_bools(m.insts.len());
+    tw_res_use(m, work, rd, rest);
+    tw_res_use(m, tw_round_blocks(m, sl), rest, wr);
+    let i: int = 0;
+    while i < m.globals.len() {
+        if rd[m.globals[i]] && wr[m.globals[i]] { return false; }
+        i = i + 1;
+    }
+    return true;
 }
 
 fn tw_early_ret(inout m: TMod, inout sl: TWSlice) -> bool {
@@ -2357,6 +2447,5 @@ fn tw_analyze_st(inout m: TMod, inout u: Unit, fitem: int, kfn: int, live: bool)
     tw_units(m, sl);
     tw_select_state(m, sl);
     tw_places(m, sl);
-    sl.falive = sl.fu.len();
     return sl;
 }

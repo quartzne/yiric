@@ -64,6 +64,7 @@ fn crec_suspect(inout u: Unit) -> bool {
             tbld_const_decl(b, u.items[i].name, i, "");
         }
         if u.items[i].kind == IT_FN {
+            tbld_enter(b.fat, u.items[i].func.name, b.fname.len());
             b.fname.push(u.items[i].func.name);
             b.fitem.push(i);
             let np: int = u.items[i].func.params.len();

@@ -73,7 +73,7 @@ message("${_t}")
 
   function(cli_case NAME WANT PATTERN)
     run_script(rc out "${CHECKS_DIR}/YiriCliCheck.cmake"
-      "-DYIRIC=${CMAKE_COMMAND}" "-DEXPECT=${WORK}/index.json" "-DCASE=${NAME}"
+      "-DYIRIC=${CMAKE_COMMAND}" "-DEXPECT=${WORK}/index.json" "-DCASE=${NAME}" ${ARGN}
       "-DSRC_DIR=${WORK}" "-DOUT_DIR=${WORK}/out/${NAME}")
     expect("cli ${NAME}" "${rc}" "${out}" "${WANT}" "${PATTERN}")
     set(FAILS "${FAILS}" PARENT_SCOPE)
@@ -84,6 +84,11 @@ message("${_t}")
   cli_case(escaped_brackets PASS "")
   cli_case(excludes_semicolon PASS "")
   cli_case(unbalanced_bracket FAIL "did not become one list element")
+  cli_case(ordered_members PASS "" "-DAT=0")
+  cli_case(swapped_members FAIL "output missing" "-DAT=1")
+  cli_case(escaped_brackets PASS "" "-DAT=1")
+  cli_case(escaped_brackets PASS "" "-DAT=99")
+  cli_case(no_such_case FAIL "unknown case" "-DAT=0")
 elseif(SECTION STREQUAL "diag_text")
   if(NOT DEFINED YIRIC)
     message(FATAL_ERROR "YiriChecksSelftest diag_text: missing YIRIC")

@@ -3,7 +3,6 @@
 #include <cstdio>
 #include <sstream>
 #include <unordered_map>
-#include <unordered_set>
 
 namespace yiri {
 namespace {
@@ -13,12 +12,13 @@ int host_rt_arity(const std::string& n) {
       n == "parse_float" || n == "int_to_str" || n == "remove_file" || n == "make_dirs" ||
       n == "file_exists" || n == "run_cmd" || n == "env_get" || n == "float_to_str" ||
       n == "str_len" || n == "str_from_byte" || n == "f32_round" || n == "f32_bits" ||
-      n == "f32_from_bits" || n == "i32_wrap" || n == "u32_wrap")
+      n == "f32_from_bits" || n == "i32_wrap" || n == "u32_wrap" || n == "val_take")
     return 1;
   if (n == "write_file" || n == "try_write_file" || n == "run_argv" || n == "str_byte" ||
-      n == "str_eq" || n == "str_push" || n == "bytes_push_u32" || n == "bytes_u32_at")
+      n == "str_eq" || n == "str_push" || n == "bytes_push_u32" || n == "bytes_u32_at" ||
+      n == "run_all")
     return 2;
-  if (n == "str_slice") return 3;
+  if (n == "str_slice" || n == "vec_grow") return 3;
   return -1;
 }
 
@@ -111,7 +111,7 @@ struct HostTy {
         if (auto* f = user_fn(e.name, e.args.size())) return f->ret;
         if (e.name == "read_file" || e.name == "int_to_str" || e.name == "str_slice")
           return Ty::prim(TyK::String);
-        if (e.name == "args") return Ty::wrap(TyK::VecH, Ty::prim(TyK::String));
+        if (e.name == "args" || e.name == "run_all") return Ty::wrap(TyK::VecH, Ty::prim(TyK::String));
         if (e.name == "parse_int" || e.name == "str_len" || e.name == "str_byte" || e.name == "run_cmd" ||
             e.name == "run_argv")
           return Ty::prim(TyK::Int);
@@ -125,6 +125,7 @@ struct HostTy {
         if (e.name == "str_from_byte" || e.name == "float_to_str") return Ty::prim(TyK::String);
         if (e.name == "vec_new") return Ty::wrap(TyK::VecH, Ty::prim(TyK::Int));
         if (e.name == "map_new") return Ty::wrap(TyK::MapH, Ty::prim(TyK::Int));
+        if (e.name == "val_take" && e.args.size() == 1) return infer(*e.args[0].value);
         if (fns.count(e.name)) return fns[e.name].back().ret;
         if (structs.count(e.name)) return structs[e.name];
         break;
@@ -522,25 +523,12 @@ std::string emit_unit(const std::vector<File>& files) {
 
 }
 
-CompileOut compile_host(const std::string& src, const std::string& path,
-                        const std::vector<std::pair<std::string, std::string>>& extras) {
-  (void)path;
+CompileOut compile_host(File main, std::vector<ImportedModule> imports) {
   CompileOut o;
   o.host = true;
-  auto parsed = parse_source(src);
-  o.diags = parsed.diags;
-  if (o.diags.has_errors()) return o;
   std::vector<File> files;
-  std::unordered_set<std::string> seen;
-  for (auto& [name, text] : extras) {
-    if (seen.count(name)) continue;
-    seen.insert(name);
-    auto p = parse_source(text);
-    o.diags.extend(p.diags);
-    if (p.diags.has_errors()) return o;
-    files.push_back(std::move(p.file));
-  }
-  files.push_back(std::move(parsed.file));
+  for (auto& m : imports) files.push_back(std::move(m.parsed.file));
+  files.push_back(std::move(main));
   o.cpp = emit_unit(files);
   o.ok = !o.diags.has_errors();
   return o;

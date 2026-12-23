@@ -42,15 +42,15 @@ D3D12_CPU_DESCRIPTOR_HANDLE offset_cpu(D3D12_CPU_DESCRIPTOR_HANDLE base, uint32_
 
 uint64_t align256(uint64_t v) { return (v + 255ull) & ~255ull; }
 
-void transition(ID3D12GraphicsCommandList* cmd, ID3D12Resource* resource,
-                D3D12_RESOURCE_STATES from, D3D12_RESOURCE_STATES to) {
+D3D12_RESOURCE_BARRIER transition_of(ID3D12Resource* resource, D3D12_RESOURCE_STATES from,
+                                     D3D12_RESOURCE_STATES to) {
   D3D12_RESOURCE_BARRIER barrier{};
   barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
   barrier.Transition.pResource = resource;
   barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
   barrier.Transition.StateBefore = from;
   barrier.Transition.StateAfter = to;
-  cmd->ResourceBarrier(1, &barrier);
+  return barrier;
 }
 
 }
@@ -139,17 +139,27 @@ Result<Pipeline> Pipeline::create(const Device& device, std::span<const std::byt
 }
 
 void record_sequence(ID3D12GraphicsCommandList* cmd, const std::vector<Step>& stages) {
-  std::vector<ID3D12Resource*> indirect;
-  for (const auto& step : stages) {
-    if (!step.indirect) continue;
-    ID3D12Resource* r = step.indirect->resource.Get();
-    if (std::find(indirect.begin(), indirect.end(), r) == indirect.end()) indirect.push_back(r);
-  }
-  for (ID3D12Resource* r : indirect) {
-    transition(cmd, r, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-  }
+  std::vector<std::pair<ID3D12Resource*, D3D12_RESOURCE_STATES>> args;
+  std::vector<D3D12_RESOURCE_BARRIER> before;
   for (size_t i = 0; i < stages.size(); ++i) {
     const auto& step = stages[i];
+    const bool indirect = step.indirect && step.command_sig;
+    before.clear();
+    if (i > 0) {
+      D3D12_RESOURCE_BARRIER uav{};
+      uav.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+      before.push_back(uav);
+    }
+    if (step.indirect) {
+      ID3D12Resource* r = step.indirect->resource.Get();
+      auto at = std::find_if(args.begin(), args.end(), [r](const auto& a) { return a.first == r; });
+      if (at == args.end()) at = args.insert(args.end(), {r, D3D12_RESOURCE_STATE_COMMON});
+      const D3D12_RESOURCE_STATES want =
+          indirect ? D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT : D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+      if (at->second != want) before.push_back(transition_of(r, at->second, want));
+      at->second = want;
+    }
+    if (!before.empty()) cmd->ResourceBarrier(static_cast<UINT>(before.size()), before.data());
     ID3D12DescriptorHeap* heaps[2];
     UINT heap_count = 1;
     heaps[0] = step.heap;
@@ -173,25 +183,15 @@ void record_sequence(ID3D12GraphicsCommandList* cmd, const std::vector<Step>& st
                                         step.pipeline->push_words, step.push.data(), 0);
     }
 
-    if (step.indirect && step.command_sig) {
-      transition(cmd, step.indirect->resource.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                 D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT);
+    if (indirect) {
       cmd->ExecuteIndirect(step.command_sig, 1, step.indirect->resource.Get(), 0, nullptr, 0);
-      transition(cmd, step.indirect->resource.Get(), D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT,
-                 D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
     } else {
       cmd->Dispatch(step.groups, step.groups_y < 1 ? 1 : step.groups_y, 1);
     }
-
-    if (i + 1 < stages.size()) {
-      D3D12_RESOURCE_BARRIER barrier{};
-      barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
-      cmd->ResourceBarrier(1, &barrier);
-    }
   }
-  for (ID3D12Resource* r : indirect) {
-    transition(cmd, r, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON);
-  }
+  before.clear();
+  for (const auto& [r, now] : args) before.push_back(transition_of(r, now, D3D12_RESOURCE_STATE_COMMON));
+  if (!before.empty()) cmd->ResourceBarrier(static_cast<UINT>(before.size()), before.data());
 }
 
 Result<ComPtr<ID3D12RootSignature>> create_root_signature(ID3D12Device5* device,

@@ -27,3 +27,9 @@ let-struct 0.5
 let-nested 1 [t]
 order 11
 order-index 0 7
+grow 3 4 9 1
+grow-vec 2 2 1 1
+take-vec 1 4 2 1
+take-struct 0.5 t 1 0 [] 0 1
+take-scalar 3 0 1.5 0 yes abc[] 1 0 []
+run-all 0

@@ -32,6 +32,7 @@ struct StageInfo {
   std::string entry;
   DispatchDomain dispatch = DispatchDomain::Rays;
   bool per_bounce = false;
+  std::optional<uint32_t> rounds;
   bool operator==(const StageInfo&) const = default;
 };
 
@@ -82,6 +83,7 @@ struct HostRequest {
   uint32_t width = 0;
   uint32_t height = 0;
   uint32_t bounces = 0;
+  uint64_t part_rays = 0;
 };
 
 struct PlannedBuffer {
@@ -103,6 +105,7 @@ struct PlannedDispatch {
   uint32_t groups_x = 1;
   uint32_t groups_y = 1;
   uint32_t groups_z = 1;
+  uint32_t base_x = 0;
 };
 
 struct HostPlan {
@@ -115,6 +118,8 @@ struct HostPlan {
 };
 
 bool plan_kernel(const KernelManifest& k, const HostRequest& req, HostPlan& out, std::string& err);
+
+uint64_t part_rays_for_cache(const KernelManifest& k, uint64_t ray_count, uint64_t cache_bytes);
 
 inline uint32_t image_kind_dims(std::string_view kind) {
   if (kind == "texture2d" || kind == "rwtexture2d") return 2;

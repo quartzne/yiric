@@ -1,0 +1,72 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource light: buffer<float4>;
+resource mist: rwtexture2d<float4>;
+resource radiance: buffer<float4>;
+
+fn keep(i: uint, v: float) {
+    light[i] = float4(v);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "none")
+fn blur(@dispatch_id id: uint3) {
+    let pos = origins[id.x].xyz;
+    let sum = light[(id.x + 4096u) % light.len()].x * 0.5;
+    for (let b = 0; b < 3; b += 1) {
+        let q = ray_query();
+        q.trace(scene, 0u, 255u, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if !q.committed() { keep(id.x, sum); break; }
+        pos.y += q.committed_hit().t;
+        sum += 1.0;
+    }
+    radiance[id.x] = float4(sum);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "material")
+fn haze(@dispatch_id id: uint3) {
+    let pos = origins[id.x].xyz;
+    let sum = mist[uint2(id.x % 64u, id.x / 64u + 1u)].x;
+    for (let b = 0; b < 3; b += 1) {
+        let q = ray_query();
+        q.trace(scene, 0u, 255u, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if q.committed() {
+            let h = q.committed_hit();
+            @sort_key let key = h.primitive;
+            pos.y += h.t;
+            sum += float(key);
+        } else {
+            mist[uint2(id.x % 64u, id.x / 64u)] = float4(sum);
+            break;
+        }
+    }
+    radiance[id.x] = float4(sum);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "material")
+fn apart(@dispatch_id id: uint3) {
+    let pos = origins[id.x].xyz;
+    let sum = light[(id.x + 4096u) % light.len()].x * 0.5;
+    for (let b = 0; b < 3; b += 1) {
+        let q = ray_query();
+        q.trace(scene, 0u, 255u, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if q.committed() {
+            let h = q.committed_hit();
+            @sort_key let key = h.primitive;
+            pos.y += h.t;
+            sum += float(key);
+            keep(id.x, sum);
+        } else {
+            break;
+        }
+    }
+    radiance[id.x] = float4(sum);
+}

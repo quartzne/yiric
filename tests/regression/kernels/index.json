@@ -430,5 +430,33 @@
   {
     "name": "scalar-reflect",
     "code": 0
+  },
+  {
+    "name": "pass-rounds",
+    "code": 0
+  },
+  {
+    "name": "pass-tables",
+    "code": 0
+  },
+  {
+    "name": "ray-flags",
+    "code": 0
+  },
+  {
+    "name": "ray-flags-kept",
+    "code": 0
+  },
+  {
+    "name": "flatten-filter",
+    "code": 0
+  },
+  {
+    "name": "flatten-kept",
+    "code": 0
+  },
+  {
+    "name": "wave-flatten",
+    "code": 0
   }
 ]

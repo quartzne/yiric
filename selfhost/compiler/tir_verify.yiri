@@ -6,9 +6,9 @@ import tir_dump;
 
 struct TCfg {
     func: int,
+    id: int,
     nb: int,
     bl: vec<int>,
-    lidx: vec<int>,
     sp0: vec<int>,
     sn: vec<int>,
     succ: vec<int>,
@@ -20,6 +20,11 @@ struct TCfg {
     idom: vec<int>,
     dpre: vec<int>,
     dpost: vec<int>,
+}
+
+fn tir_cfg_none() -> TCfg {
+    let e: vec<int> = vec_new();
+    return TCfg(0 - 1, 0 - 1, 0, e, e, e, e, e, e, e, e, e, e, e, e);
 }
 
 fn tir_stack_push(inout st_n: vec<int>, inout st_i: vec<int>, inout sp: int, x: int) {
@@ -43,56 +48,61 @@ fn tir_cfg_intersect(inout idom: vec<int>, inout rpon: vec<int>, a0: int, b0: in
     return a;
 }
 
+fn tir_cfg_edge(inout m: TMod, f: int, id: int, s: int, inout succ: vec<int>, n0: int) {
+    if s < 0 || s >= m.blks.len() { return; }
+    if m.blks[s].func != f || m.blks[s].lc != id { return; }
+    let l: int = m.blks[s].li;
+    if succ.len() > n0 && succ[succ.len() - 1] == l { return; }
+    succ.push(l);
+}
+
 fn tir_cfg(inout m: TMod, f: int) -> TCfg {
     let bl: vec<int> = tir_fn_blocks(m, f);
     let nb: int = bl.len();
-    let lidx: vec<int> = tir_ints(m.blks.len(), 0 - 1);
+    m.ncfg = m.ncfg + 1;
+    let id: int = m.ncfg;
     let k: int = 0;
     while k < nb {
-        lidx[bl[k]] = k;
+        m.blks[bl[k]].li = k;
+        m.blks[bl[k]].lc = id;
         k = k + 1;
     }
-    let sp0: vec<int> = vec_new();
-    let sn: vec<int> = vec_new();
-    let succ: vec<int> = vec_new();
+    let sp0: vec<int> = tir_ints(nb, 0);
+    let sn: vec<int> = tir_ints(nb, 0);
+    let succ: vec<int> = tir_room(2 * nb);
     k = 0;
     while k < nb {
-        sp0.push(succ.len());
-        let ss: vec<int> = tir_succs(m, bl[k]);
-        let cnt: int = 0;
-        let j: int = 0;
-        while j < ss.len() {
-            let s: int = ss[j];
-            if s >= 0 && s < m.blks.len() && m.blks[s].func == f && lidx[s] >= 0 {
-                let dup: bool = cnt > 0 && succ[succ.len() - 1] == lidx[s];
-                if !dup {
-                    succ.push(lidx[s]);
-                    cnt = cnt + 1;
-                }
+        let n0: int = succ.len();
+        sp0[k] = n0;
+        let last: int = m.blks[bl[k]].last;
+        let op: int = 0;
+        if last >= 0 { op = m.insts[last].op; }
+        if op == TOP_BR || op == TOP_BR_COND { tir_cfg_edge(m, f, id, m.insts[last].a, succ, n0); }
+        if op == TOP_BR_COND { tir_cfg_edge(m, f, id, m.insts[last].b, succ, n0); }
+        if op == TOP_SWITCH {
+            let ss: vec<int> = tir_succs(m, bl[k]);
+            let j: int = 0;
+            while j < ss.len() {
+                tir_cfg_edge(m, f, id, ss[j], succ, n0);
+                j = j + 1;
             }
-            j = j + 1;
         }
-        sn.push(cnt);
+        sn[k] = succ.len() - n0;
         k = k + 1;
     }
     let pn: vec<int> = tir_ints(nb, 0);
     k = 0;
-    while k < nb {
-        let j: int = 0;
-        while j < sn[k] {
-            let s: int = succ[sp0[k] + j];
-            pn[s] = pn[s] + 1;
-            j = j + 1;
-        }
+    while k < succ.len() {
+        pn[succ[k]] = pn[succ[k]] + 1;
         k = k + 1;
     }
-    let pp0: vec<int> = vec_new();
-    let fill: vec<int> = vec_new();
+    let pp0: vec<int> = tir_ints(nb, 0);
+    let fill: vec<int> = tir_ints(nb, 0);
     let acc: int = 0;
     k = 0;
     while k < nb {
-        pp0.push(acc);
-        fill.push(acc);
+        pp0[k] = acc;
+        fill[k] = acc;
         acc = acc + pn[k];
         k = k + 1;
     }
@@ -110,9 +120,9 @@ fn tir_cfg(inout m: TMod, f: int) -> TCfg {
     }
     let rpon: vec<int> = tir_ints(nb, 0 - 1);
     let mark: vec<int> = tir_ints(nb, 0);
-    let post: vec<int> = vec_new();
-    let st_n: vec<int> = vec_new();
-    let st_i: vec<int> = vec_new();
+    let post: vec<int> = tir_room(nb);
+    let st_n: vec<int> = tir_room(nb);
+    let st_i: vec<int> = tir_room(nb);
     let sp: int = 0;
     if nb > 0 {
         mark[0] = 1;
@@ -133,7 +143,7 @@ fn tir_cfg(inout m: TMod, f: int) -> TCfg {
             sp = sp - 1;
         }
     }
-    let rpo: vec<int> = vec_new();
+    let rpo: vec<int> = tir_room(post.len());
     let r: int = post.len() - 1;
     while r >= 0 {
         rpon[post[r]] = rpo.len();
@@ -174,13 +184,12 @@ fn tir_cfg(inout m: TMod, f: int) -> TCfg {
         if idom[k] >= 0 { cn[idom[k]] = cn[idom[k]] + 1; }
         k = k + 1;
     }
-    let c0: vec<int> = vec_new();
-    let cfill: vec<int> = vec_new();
+    let c0: vec<int> = tir_ints(nb, 0);
     acc = 0;
     k = 0;
     while k < nb {
-        c0.push(acc);
-        cfill.push(acc);
+        c0[k] = acc;
+        fill[k] = acc;
         acc = acc + cn[k];
         k = k + 1;
     }
@@ -189,8 +198,8 @@ fn tir_cfg(inout m: TMod, f: int) -> TCfg {
     while k < nb {
         if idom[k] >= 0 {
             let p: int = idom[k];
-            kids[cfill[p]] = k;
-            cfill[p] = cfill[p] + 1;
+            kids[fill[p]] = k;
+            fill[p] = fill[p] + 1;
         }
         k = k + 1;
     }
@@ -219,7 +228,7 @@ fn tir_cfg(inout m: TMod, f: int) -> TCfg {
             sp = sp - 1;
         }
     }
-    return TCfg(f, nb, bl, lidx, sp0, sn, succ, pp0, pn, pred, rpo, rpon, idom, dpre, dpost);
+    return TCfg(f, id, nb, val_take(bl), val_take(sp0), val_take(sn), val_take(succ), val_take(pp0), val_take(pn), val_take(pred), val_take(rpo), val_take(rpon), val_take(idom), val_take(dpre), val_take(dpost));
 }
 
 fn tir_cfg_dominates(inout c: TCfg, a: int, b: int) -> bool {
@@ -236,7 +245,13 @@ fn tir_cfg_reachable(inout c: TCfg, k: int) -> bool {
 fn tir_cfg_local(inout m: TMod, inout c: TCfg, b: int) -> int {
     if b < 0 || b >= m.blks.len() { return 0 - 1; }
     if m.blks[b].func != c.func { return 0 - 1; }
-    return c.lidx[b];
+    if m.blks[b].lc == c.id { return m.blks[b].li; }
+    let k: int = 0;
+    while k < c.nb {
+        if c.bl[k] == b { return k; }
+        k = k + 1;
+    }
+    return 0 - 1;
 }
 
 fn tir_cfg_is_pred(inout c: TCfg, p: int, k: int) -> bool {
@@ -250,8 +265,11 @@ fn tir_cfg_is_pred(inout c: TCfg, p: int, k: int) -> bool {
 
 fn tir_fn_sort_rpo(inout m: TMod, f: int) {
     let c: TCfg = tir_cfg(m, f);
-    let order: vec<int> = vec_new();
     let r: int = 0;
+    while r < c.rpo.len() && c.rpo[r] == r { r = r + 1; }
+    if r == c.nb { return; }
+    let order: vec<int> = tir_room(c.nb);
+    r = 0;
     while r < c.rpo.len() {
         order.push(c.bl[c.rpo[r]]);
         r = r + 1;

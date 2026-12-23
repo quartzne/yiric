@@ -1,0 +1,42 @@
+@kernel
+@numthreads(8, 1, 1)
+fn swizzles(@dispatch_id d: uint3) {
+    let p = b[d.x];
+    let s = p.xxw + p.xzz + p.yyy + p.ywx + p.zyw + p.zwz + p.wzy;
+    s += p.xxx + p.xyw + p.xwz + p.yzy + p.zxx + p.zzw + p.wxz;
+    s += p.wwy + p.xyx + p.xzw + p.yxz + p.ywy + p.zzx + p.zww;
+    s += p.wyz + p.xxy + p.xzx + p.yyw + p.yzz + p.zxy + p.wzx;
+    b[1] = float4(s, 0.0);
+}
+
+@kernel
+@numthreads(8, 1, 1)
+fn dead_edge(@dispatch_id d: uint3) {
+    let s = 1u;
+    for (let i = 0u; i < 4u; i += 1u) {
+        u[d.x + i] = s;
+        s = 5u;
+        if d.y > 3u {
+            if d.z > 2u { break; }
+            u[7] = d.x;
+        }
+        if ONCE == 1 { break; }
+    }
+    u[9] = s;
+}
+
+@kernel
+@numthreads(8, 1, 1)
+fn empty_switch(@dispatch_id d: uint3) {
+    switch u[d.x] {
+        case 0u: break;
+        case 1u: break;
+        default: break;
+    }
+    u[8] = d.y;
+}
+
+const ONCE = 1;
+
+resource b: buffer<float4>;
+resource u: buffer<uint>;

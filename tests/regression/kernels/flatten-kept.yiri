@@ -1,0 +1,129 @@
+struct View { w: uint, h: uint, step: int, sharp: float }
+
+resource view: constant<View>;
+resource guide: buffer<float4>;
+resource ids: buffer<uint>;
+resource hits: buffer<uint>;
+resource out: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn no_centre(@dispatch_id d: uint3) {
+    let g = guide[d.x];
+    let s = 0.0;
+    for (let k = 0u; k < 5u; k += 1u) {
+        let j = d.x + k;
+        if j >= view.w { continue; }
+        let gt = guide[j];
+        if gt.w < g.w { continue; }
+        s += float(ids[j]) * gt.x;
+    }
+    out[d.x] = float4(s, 0.0, 0.0, 0.0);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn centre_sometimes(@dispatch_id d: uint3) {
+    let s = 0.0;
+    if d.x < view.w { s = guide[d.x].w; }
+    for (let k = 0u; k < 5u; k += 1u) {
+        let j = d.x + k;
+        if j >= view.w { continue; }
+        s += guide[j].w * view.sharp;
+    }
+    out[d.x] = float4(s, 0.0, 0.0, 0.0);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn part_of_the_centre(@dispatch_id d: uint3) {
+    let s = guide[d.x].x;
+    for (let k = 0u; k < 5u; k += 1u) {
+        let j = d.x + k;
+        if j >= view.w { continue; }
+        s += dot(guide[j], guide[j]);
+    }
+    out[d.x] = float4(s, 0.0, 0.0, 0.0);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn undefined_if_early(@dispatch_id d: uint3) {
+    let id = ids[d.x];
+    let g = guide[d.x];
+    let n = 0u;
+    for (let k = 0u; k < 5u; k += 1u) {
+        let t = ids[min(d.x + k, view.w - 1u)];
+        if t == 0u { continue; }
+        n += ids[min(d.x + id / t, view.w - 1u)] * 3u;
+    }
+    let m = 0;
+    for (let k = 0u; k < 5u; k += 1u) {
+        let t = guide[min(d.x + k, view.w - 1u)];
+        if abs(t.w) > 1000.0 { continue; }
+        m += int(t.w) * int(guide[min(d.x + k * 2u, view.w - 1u)].x > g.x);
+    }
+    let q = 0;
+    for (let k = 0u; k < 5u; k += 1u) {
+        let t = int(ids[min(d.x + k, view.w - 1u)]);
+        if t < 0 { continue; }
+        q += t / -1 + int(ids[min(d.x + k * 2u, view.w - 1u)] & 7u);
+    }
+    out[d.x] = float4(float(n), float(m), float(q), 0.0);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn effects(@dispatch_id d: uint3) {
+    let g = guide[d.x];
+    let s = 0.0;
+    for (let k = 0u; k < 5u; k += 1u) {
+        let j = d.x + k;
+        if j >= view.w { continue; }
+        let gt = guide[j];
+        if gt.w < g.w { continue; }
+        hits[j] = 1u;
+        s += gt.x * 2.0;
+    }
+    for (let k = 0u; k < 5u; k += 1u) {
+        let j = d.x + k * 7u;
+        if j >= view.w { break; }
+        s += guide[j].y * 2.0;
+    }
+    for (let k = 0u; k < 5u; k += 1u) {
+        let j = d.x + k * 9u;
+        if j >= view.w { continue; }
+        s += guide[j].z * float(wave_active_sum(1u));
+    }
+    out[d.x] = float4(s, 0.0, 0.0, 0.0);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn no_gain(@dispatch_id d: uint3) {
+    let g = guide[d.x];
+    let m = g.x;
+    for (let k = 0u; k < 5u; k += 1u) {
+        let j = d.x + k;
+        let v = 0.0;
+        if j < view.w { v = guide[j].x; }
+        m = max(m, v);
+    }
+    for (let k = 0u; k < 33u; k += 1u) {
+        let j = d.x + k * 3u;
+        if j >= view.w { continue; }
+        let gt = guide[j];
+        if gt.w < g.w { continue; }
+        m += guide[j + 1u & 63u].y * gt.x;
+    }
+    for (let k = 0u; k < 5u; k += 1u) {
+        let j = d.x + k * 5u;
+        if j >= view.w { continue; }
+        let gt = guide[j];
+        if gt.w < g.w { continue; }
+        let e = pow(abs(gt.x), 1.5) * pow(abs(gt.y), 2.5) * exp(0.0 - gt.z) + pow(abs(gt.z), 3.5) * exp(0.0 - gt.w);
+        m += e * pow(abs(gt.x - g.x), 0.5) * pow(abs(gt.y - g.y), 0.25) * sin(gt.x) * cos(gt.y) * log(abs(gt.z) + 1.0) * tan(gt.w);
+        m += guide[j + 1u & 63u].y;
+    }
+    out[d.x] = float4(m, 0.0, 0.0, 0.0);
+}

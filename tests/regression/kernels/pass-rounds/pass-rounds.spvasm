@@ -1,0 +1,275 @@
+; entry after_cfg
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 26
+; Schema: 0
+               OpCapability Shader
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %9 "after_cfg" %5 %8
+               OpExecutionMode %9 LocalSize 8 1 1
+               OpName %3 "buffer<u32>"
+               OpName %5 "u"
+               OpName %8 "dispatch_id"
+               OpName %9 "after_cfg"
+               OpDecorate %2 ArrayStride 4
+               OpDecorate %3 Block
+               OpMemberDecorate %3 0 Offset 0
+               OpDecorate %5 Binding 0
+               OpDecorate %5 DescriptorSet 0
+               OpDecorate %8 BuiltIn GlobalInvocationId
+          %1 = OpTypeInt 32 0
+          %2 = OpTypeRuntimeArray %1
+          %3 = OpTypeStruct %2
+          %4 = OpTypePointer StorageBuffer %3
+          %5 = OpVariable %4 StorageBuffer
+          %6 = OpTypeVector %1 3
+          %7 = OpTypePointer Input %6
+          %8 = OpVariable %7 Input
+         %11 = OpTypeVoid
+         %12 = OpTypeFunction %11
+         %15 = OpConstant %1 7
+         %16 = OpTypeBool
+         %19 = OpConstant %1 5
+         %21 = OpTypePointer StorageBuffer %1
+         %22 = OpTypeInt 32 1
+         %23 = OpConstant %22 0
+         %24 = OpConstant %22 2
+          %9 = OpFunction %11 None %12
+         %10 = OpLabel
+         %13 = OpLoad %6 %8
+         %14 = OpCompositeExtract %1 %13 0
+         %17 = OpUGreaterThan %16 %14 %15
+         %18 = OpCompositeExtract %1 %13 2
+         %20 = OpSelect %1 %17 %19 %18
+         %25 = OpAccessChain %21 %5 %23 %24
+               OpStore %25 %20
+               OpReturn
+               OpFunctionEnd
+; entry after_cse
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 15
+; Schema: 0
+               OpCapability Shader
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %6 "after_cse" %5
+               OpExecutionMode %6 LocalSize 8 1 1
+               OpName %3 "buffer<u32>"
+               OpName %5 "u"
+               OpName %6 "after_cse"
+               OpDecorate %2 ArrayStride 4
+               OpDecorate %3 Block
+               OpMemberDecorate %3 0 Offset 0
+               OpDecorate %5 Binding 0
+               OpDecorate %5 DescriptorSet 0
+          %1 = OpTypeInt 32 0
+          %2 = OpTypeRuntimeArray %1
+          %3 = OpTypeStruct %2
+          %4 = OpTypePointer StorageBuffer %3
+          %5 = OpVariable %4 StorageBuffer
+          %8 = OpTypeVoid
+          %9 = OpTypeFunction %8
+         %10 = OpTypePointer StorageBuffer %1
+         %11 = OpTypeInt 32 1
+         %12 = OpConstant %11 0
+         %14 = OpConstant %1 0
+          %6 = OpFunction %8 None %9
+          %7 = OpLabel
+         %13 = OpAccessChain %10 %5 %12 %12
+               OpStore %13 %14
+               OpReturn
+               OpFunctionEnd
+; entry after_dce
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 20
+; Schema: 0
+               OpCapability Shader
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %9 "after_dce" %5 %8
+               OpExecutionMode %9 LocalSize 8 1 1
+               OpName %3 "buffer<u32>"
+               OpName %5 "u"
+               OpName %8 "dispatch_id"
+               OpName %9 "after_dce"
+               OpDecorate %2 ArrayStride 4
+               OpDecorate %3 Block
+               OpMemberDecorate %3 0 Offset 0
+               OpDecorate %5 Binding 0
+               OpDecorate %5 DescriptorSet 0
+               OpDecorate %8 BuiltIn GlobalInvocationId
+          %1 = OpTypeInt 32 0
+          %2 = OpTypeRuntimeArray %1
+          %3 = OpTypeStruct %2
+          %4 = OpTypePointer StorageBuffer %3
+          %5 = OpVariable %4 StorageBuffer
+          %6 = OpTypeVector %1 3
+          %7 = OpTypePointer Input %6
+          %8 = OpVariable %7 Input
+         %11 = OpTypeVoid
+         %12 = OpTypeFunction %11
+         %15 = OpTypePointer StorageBuffer %1
+         %16 = OpTypeInt 32 1
+         %17 = OpConstant %16 0
+         %18 = OpConstant %16 1
+          %9 = OpFunction %11 None %12
+         %10 = OpLabel
+         %13 = OpLoad %6 %8
+         %14 = OpCompositeExtract %1 %13 2
+         %19 = OpAccessChain %15 %5 %17 %18
+               OpStore %19 %14
+               OpReturn
+               OpFunctionEnd
+; entry after_fold
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 33
+; Schema: 0
+               OpCapability Shader
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %9 "after_fold" %5 %8
+               OpExecutionMode %9 LocalSize 8 1 1
+               OpName %3 "buffer<u32>"
+               OpName %5 "u"
+               OpName %8 "dispatch_id"
+               OpName %9 "after_fold"
+               OpDecorate %2 ArrayStride 4
+               OpDecorate %3 Block
+               OpMemberDecorate %3 0 Offset 0
+               OpDecorate %5 Binding 0
+               OpDecorate %5 DescriptorSet 0
+               OpDecorate %8 BuiltIn GlobalInvocationId
+          %1 = OpTypeInt 32 0
+          %2 = OpTypeRuntimeArray %1
+          %3 = OpTypeStruct %2
+          %4 = OpTypePointer StorageBuffer %3
+          %5 = OpVariable %4 StorageBuffer
+          %6 = OpTypeVector %1 3
+          %7 = OpTypePointer Input %6
+          %8 = OpVariable %7 Input
+         %15 = OpTypeVoid
+         %16 = OpTypeFunction %15
+         %19 = OpConstant %1 0
+         %23 = OpTypeBool
+         %26 = OpTypePointer StorageBuffer %1
+         %27 = OpTypeInt 32 1
+         %28 = OpConstant %27 0
+         %30 = OpConstant %1 1
+         %31 = OpConstant %27 3
+          %9 = OpFunction %15 None %16
+         %10 = OpLabel
+         %17 = OpLoad %6 %8
+         %18 = OpCompositeExtract %1 %17 1
+               OpBranch %11
+         %11 = OpLabel
+         %21 = OpPhi %1 %19 %10 %20 %13
+         %22 = OpCompositeExtract %1 %17 0
+         %24 = OpULessThan %23 %21 %22
+               OpLoopMerge %14 %13 None
+               OpBranchConditional %24 %12 %14
+         %12 = OpLabel
+         %25 = OpCompositeExtract %1 %17 2
+         %29 = OpAccessChain %26 %5 %28 %21
+               OpStore %29 %25
+               OpBranch %13
+         %13 = OpLabel
+         %20 = OpIAdd %1 %21 %30
+               OpBranch %11
+         %14 = OpLabel
+         %32 = OpAccessChain %26 %5 %28 %31
+               OpStore %32 %18
+               OpReturn
+               OpFunctionEnd
+; entry after_forward
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 28
+; Schema: 0
+               OpCapability Shader
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %9 "after_forward" %5 %8
+               OpExecutionMode %9 LocalSize 8 1 1
+               OpName %3 "buffer<u32>"
+               OpName %5 "u"
+               OpName %8 "dispatch_id"
+               OpName %9 "after_forward"
+               OpDecorate %2 ArrayStride 4
+               OpDecorate %3 Block
+               OpMemberDecorate %3 0 Offset 0
+               OpDecorate %5 Binding 0
+               OpDecorate %5 DescriptorSet 0
+               OpDecorate %8 BuiltIn GlobalInvocationId
+          %1 = OpTypeInt 32 0
+          %2 = OpTypeRuntimeArray %1
+          %3 = OpTypeStruct %2
+          %4 = OpTypePointer StorageBuffer %3
+          %5 = OpVariable %4 StorageBuffer
+          %6 = OpTypeVector %1 3
+          %7 = OpTypePointer Input %6
+          %8 = OpVariable %7 Input
+         %11 = OpTypeVoid
+         %12 = OpTypeFunction %11
+         %14 = OpTypePointer StorageBuffer %1
+         %15 = OpTypeInt 32 1
+         %16 = OpConstant %15 0
+         %17 = OpConstant %15 5
+         %19 = OpConstant %1 1
+         %20 = OpConstant %15 6
+         %22 = OpConstant %1 3
+         %25 = OpConstant %15 7
+         %27 = OpConstant %1 4
+          %9 = OpFunction %11 None %12
+         %10 = OpLabel
+         %13 = OpLoad %6 %8
+         %18 = OpAccessChain %14 %5 %16 %17
+               OpStore %18 %19
+         %21 = OpAccessChain %14 %5 %16 %20
+               OpStore %21 %22
+         %23 = OpCompositeExtract %1 %13 0
+         %24 = OpAccessChain %14 %5 %16 %19
+               OpStore %24 %23
+         %26 = OpAccessChain %14 %5 %16 %25
+               OpStore %26 %27
+               OpReturn
+               OpFunctionEnd
+; entry after_mem2reg
+; SPIR-V
+; Version: 1.6
+; Generator: Khronos; 0
+; Bound: 16
+; Schema: 0
+               OpCapability Shader
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %6 "after_mem2reg" %5
+               OpExecutionMode %6 LocalSize 8 1 1
+               OpName %3 "buffer<u32>"
+               OpName %5 "u"
+               OpName %6 "after_mem2reg"
+               OpDecorate %2 ArrayStride 4
+               OpDecorate %3 Block
+               OpMemberDecorate %3 0 Offset 0
+               OpDecorate %5 Binding 0
+               OpDecorate %5 DescriptorSet 0
+          %1 = OpTypeInt 32 0
+          %2 = OpTypeRuntimeArray %1
+          %3 = OpTypeStruct %2
+          %4 = OpTypePointer StorageBuffer %3
+          %5 = OpVariable %4 StorageBuffer
+          %8 = OpTypeVoid
+          %9 = OpTypeFunction %8
+         %10 = OpTypePointer StorageBuffer %1
+         %11 = OpTypeInt 32 1
+         %12 = OpConstant %11 0
+         %13 = OpConstant %11 4
+         %15 = OpConstant %1 4
+          %6 = OpFunction %8 None %9
+          %7 = OpLabel
+         %14 = OpAccessChain %10 %5 %12 %13
+               OpStore %14 %15
+               OpReturn
+               OpFunctionEnd

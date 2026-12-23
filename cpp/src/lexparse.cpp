@@ -91,9 +91,9 @@ struct Lexer {
       t.kw = *kw;
     } else {
       t.kind = TokKind::Ident;
-      t.text = text;
+      t.text = std::move(text);
     }
-    toks.push_back(t);
+    toks.push_back(std::move(t));
   }
   bool eat_u() {
     if (peek() == 'u') { pos++; return true; }
@@ -970,6 +970,7 @@ std::optional<Expr> Parser::parse_primary() {
 
 ParseOut parse_source(const std::string& src) {
   Lexer lx{src};
+  lx.toks.reserve(src.size() / 8);
   lx.run();
   Parser p;
   p.toks = std::move(lx.toks);

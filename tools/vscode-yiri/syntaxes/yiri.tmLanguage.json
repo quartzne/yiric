@@ -203,7 +203,7 @@
         {
           "comment": "host-profile builtins (sema host_builtin_ret)",
           "name": "support.function.builtin.host.yiri",
-          "match": "\\b(print|eprint|fail|args|vec_new|map_new|read_file|write_file|try_write_file|remove_file|file_exists|make_dirs|env_get|run_cmd|run_argv|parse_int|parse_float|int_to_str|float_to_str|str_len|str_byte|str_eq|str_slice|str_from_byte|str_push|bytes_push_u32|bytes_u32_at|f32_bits|i32_wrap|u32_wrap|f32_round|f32_from_bits|prelude|pad)\\b(?=\\s*\\()"
+          "match": "\\b(print|eprint|fail|args|vec_new|map_new|vec_grow|val_take|read_file|write_file|try_write_file|remove_file|file_exists|make_dirs|env_get|run_cmd|run_argv|run_all|parse_int|parse_float|int_to_str|float_to_str|str_len|str_byte|str_eq|str_slice|str_from_byte|str_push|bytes_push_u32|bytes_u32_at|f32_bits|i32_wrap|u32_wrap|f32_round|f32_from_bits|prelude|pad)\\b(?=\\s*\\()"
         }
       ]
     },

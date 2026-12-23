@@ -2,278 +2,422 @@
 ; SPIR-V
 ; Version: 1.6
 ; Generator: Khronos; 0
-; Bound: 116
+; Bound: 198
 ; Schema: 0
                OpCapability Shader
                OpCapability GroupNonUniform
                OpCapability GroupNonUniformBallot
                OpCapability RayQueryKHR
+               OpCapability RayTraversalPrimitiveCullingKHR
                OpExtension "SPV_KHR_ray_query"
                OpMemoryModel Logical GLSL450
-               OpEntryPoint GLCompute %31 "tail_constant_generate" %3 %8 %11 %18 %24 %30
-               OpExecutionMode %31 LocalSize 64 1 1
+               OpEntryPoint GLCompute %44 "tail_constant_generate" %3 %8 %13 %16 %23 %28 %33 %38 %43
+               OpExecutionMode %44 LocalSize 64 1 1
                OpName %3 "scene"
-               OpName %6 "buffer<u32>"
-               OpName %8 "material_ids"
-               OpName %11 "dispatch_id"
-               OpName %14 "YiriQueueHeader_std430"
-               OpMemberName %14 0 "count"
-               OpMemberName %14 1 "cursor"
-               OpMemberName %14 2 "bucket_count"
-               OpMemberName %14 3 "bucket_offset"
-               OpName %16 "buffer<YiriQueueHeader>"
-               OpName %18 "yiri_tail_constant_header"
-               OpName %20 "YiriWorkItem_tail_constant_std430"
-               OpMemberName %20 0 "ray_index"
-               OpMemberName %20 1 "sort_key"
-               OpMemberName %20 2 "hit_t"
-               OpName %22 "buffer<YiriWorkItem_tail_constant>"
-               OpName %24 "yiri_tail_constant_items"
-               OpName %26 "YiriRayState_tail_constant_std430"
-               OpMemberName %26 0 "accum"
-               OpMemberName %26 1 "yiri_alive"
-               OpMemberName %26 2 "pos"
-               OpMemberName %26 3 "dir"
-               OpName %28 "buffer<YiriRayState_tail_constant>"
-               OpName %30 "yiri_tail_constant_state"
-               OpName %31 "tail_constant_generate"
-               OpName %52 "q"
-               OpName %96 "YiriWorkItem_tail_constant"
-               OpMemberName %96 0 "ray_index"
-               OpMemberName %96 1 "sort_key"
-               OpMemberName %96 2 "hit_t"
+               OpName %6 "CameraParams_block"
+               OpMemberName %6 0 "eye"
+               OpMemberName %6 1 "params"
+               OpName %8 "camera"
+               OpName %11 "buffer<u32>"
+               OpName %13 "material_ids"
+               OpName %16 "dispatch_id"
+               OpName %19 "YiriQueueHeader_std430"
+               OpMemberName %19 0 "count"
+               OpMemberName %19 1 "cursor"
+               OpMemberName %19 2 "bucket_count"
+               OpMemberName %19 3 "bucket_offset"
+               OpName %21 "buffer<YiriQueueHeader>"
+               OpName %23 "yiri_tail_constant_header"
+               OpName %24 "YiriWorkItem_tail_constant_std430"
+               OpMemberName %24 0 "ray_index"
+               OpMemberName %24 1 "sort_key"
+               OpMemberName %24 2 "hit_t"
+               OpName %26 "buffer<YiriWorkItem_tail_constant>"
+               OpName %28 "yiri_tail_constant_items"
+               OpName %29 "YiriRayState_tail_constant_std430"
+               OpMemberName %29 0 "accum_x"
+               OpMemberName %29 1 "accum_y"
+               OpMemberName %29 2 "accum_z"
+               OpName %31 "buffer<YiriRayState_tail_constant>"
+               OpName %33 "yiri_tail_constant_state"
+               OpName %34 "YiriRayState1_tail_constant_std430"
+               OpMemberName %34 0 "pos_x"
+               OpMemberName %34 1 "pos_y"
+               OpMemberName %34 2 "pos_z"
+               OpMemberName %34 3 "dir_x"
+               OpMemberName %34 4 "dir_y"
+               OpMemberName %34 5 "dir_z"
+               OpName %36 "buffer<YiriRayState1_tail_constant>"
+               OpName %38 "yiri_tail_constant_state1"
+               OpName %39 "YiriRayAlive_tail_constant_std430"
+               OpMemberName %39 0 "yiri_alive"
+               OpName %41 "buffer<YiriRayAlive_tail_constant>"
+               OpName %43 "yiri_tail_constant_alive"
+               OpName %44 "tail_constant_generate"
+               OpName %74 "q"
+               OpName %98 "YiriRayState_tail_constant"
+               OpMemberName %98 0 "accum_x"
+               OpMemberName %98 1 "accum_y"
+               OpMemberName %98 2 "accum_z"
+               OpName %102 "YiriRayState1_tail_constant"
+               OpMemberName %102 0 "pos_x"
+               OpMemberName %102 1 "pos_y"
+               OpMemberName %102 2 "pos_z"
+               OpMemberName %102 3 "dir_x"
+               OpMemberName %102 4 "dir_y"
+               OpMemberName %102 5 "dir_z"
+               OpName %108 "YiriRayAlive_tail_constant"
+               OpMemberName %108 0 "yiri_alive"
+               OpName %170 "YiriWorkItem_tail_constant"
+               OpMemberName %170 0 "ray_index"
+               OpMemberName %170 1 "sort_key"
+               OpMemberName %170 2 "hit_t"
                OpDecorate %3 Binding 0
                OpDecorate %3 DescriptorSet 0
-               OpDecorate %5 ArrayStride 4
                OpDecorate %6 Block
                OpMemberDecorate %6 0 Offset 0
-               OpDecorate %8 Binding 3
+               OpMemberDecorate %6 1 Offset 16
+               OpDecorate %8 Binding 1
                OpDecorate %8 DescriptorSet 0
-               OpDecorate %11 BuiltIn GlobalInvocationId
-               OpDecorate %13 ArrayStride 4
-               OpMemberDecorate %14 0 Offset 0
-               OpMemberDecorate %14 1 Offset 4
-               OpMemberDecorate %14 2 Offset 8
-               OpMemberDecorate %14 3 Offset 40
-               OpDecorate %15 ArrayStride 72
-               OpDecorate %16 Block
-               OpMemberDecorate %16 0 Offset 0
-               OpDecorate %18 Binding 4
-               OpDecorate %18 DescriptorSet 0
-               OpMemberDecorate %20 0 Offset 0
-               OpMemberDecorate %20 1 Offset 4
-               OpMemberDecorate %20 2 Offset 8
-               OpDecorate %21 ArrayStride 12
-               OpDecorate %22 Block
-               OpMemberDecorate %22 0 Offset 0
-               OpDecorate %24 Binding 5
-               OpDecorate %24 DescriptorSet 0
+               OpDecorate %10 ArrayStride 4
+               OpDecorate %11 Block
+               OpMemberDecorate %11 0 Offset 0
+               OpDecorate %13 Binding 3
+               OpDecorate %13 DescriptorSet 0
+               OpDecorate %16 BuiltIn GlobalInvocationId
+               OpDecorate %18 ArrayStride 4
+               OpMemberDecorate %19 0 Offset 0
+               OpMemberDecorate %19 1 Offset 4
+               OpMemberDecorate %19 2 Offset 8
+               OpMemberDecorate %19 3 Offset 40
+               OpDecorate %20 ArrayStride 72
+               OpDecorate %21 Block
+               OpMemberDecorate %21 0 Offset 0
+               OpDecorate %23 Binding 4
+               OpDecorate %23 DescriptorSet 0
+               OpMemberDecorate %24 0 Offset 0
+               OpMemberDecorate %24 1 Offset 4
+               OpMemberDecorate %24 2 Offset 8
+               OpDecorate %25 ArrayStride 12
+               OpDecorate %26 Block
                OpMemberDecorate %26 0 Offset 0
-               OpMemberDecorate %26 1 Offset 12
-               OpMemberDecorate %26 2 Offset 16
-               OpMemberDecorate %26 3 Offset 32
-               OpDecorate %27 ArrayStride 48
-               OpDecorate %28 Block
-               OpMemberDecorate %28 0 Offset 0
-               OpDecorate %30 Binding 7
-               OpDecorate %30 DescriptorSet 0
+               OpDecorate %28 Binding 5
+               OpDecorate %28 DescriptorSet 0
+               OpMemberDecorate %29 0 Offset 0
+               OpMemberDecorate %29 1 Offset 4
+               OpMemberDecorate %29 2 Offset 8
+               OpDecorate %30 ArrayStride 12
+               OpDecorate %31 Block
+               OpMemberDecorate %31 0 Offset 0
+               OpDecorate %33 Binding 7
+               OpDecorate %33 DescriptorSet 0
+               OpMemberDecorate %34 0 Offset 0
+               OpMemberDecorate %34 1 Offset 4
+               OpMemberDecorate %34 2 Offset 8
+               OpMemberDecorate %34 3 Offset 12
+               OpMemberDecorate %34 4 Offset 16
+               OpMemberDecorate %34 5 Offset 20
+               OpDecorate %35 ArrayStride 24
+               OpDecorate %36 Block
+               OpMemberDecorate %36 0 Offset 0
+               OpDecorate %38 Binding 9
+               OpDecorate %38 DescriptorSet 0
+               OpMemberDecorate %39 0 Offset 0
+               OpDecorate %40 ArrayStride 4
+               OpDecorate %41 Block
+               OpMemberDecorate %41 0 Offset 0
+               OpDecorate %43 Binding 10
+               OpDecorate %43 DescriptorSet 0
           %1 = OpTypeAccelerationStructureKHR
           %2 = OpTypePointer UniformConstant %1
           %3 = OpVariable %2 UniformConstant
-          %4 = OpTypeInt 32 0
-          %5 = OpTypeRuntimeArray %4
-          %6 = OpTypeStruct %5
-          %7 = OpTypePointer StorageBuffer %6
-          %8 = OpVariable %7 StorageBuffer
-          %9 = OpTypeVector %4 3
-         %10 = OpTypePointer Input %9
-         %11 = OpVariable %10 Input
-         %12 = OpConstant %4 8
-         %13 = OpTypeArray %4 %12
-         %14 = OpTypeStruct %4 %4 %13 %13
-         %15 = OpTypeRuntimeArray %14
-         %16 = OpTypeStruct %15
-         %17 = OpTypePointer StorageBuffer %16
-         %18 = OpVariable %17 StorageBuffer
-         %19 = OpTypeFloat 32
-         %20 = OpTypeStruct %4 %4 %19
-         %21 = OpTypeRuntimeArray %20
-         %22 = OpTypeStruct %21
-         %23 = OpTypePointer StorageBuffer %22
-         %24 = OpVariable %23 StorageBuffer
-         %25 = OpTypeVector %19 3
-         %26 = OpTypeStruct %25 %4 %25 %25
-         %27 = OpTypeRuntimeArray %26
-         %28 = OpTypeStruct %27
-         %29 = OpTypePointer StorageBuffer %28
-         %30 = OpVariable %29 StorageBuffer
-         %48 = OpTypeVoid
-         %49 = OpTypeFunction %48
-         %50 = OpTypeRayQueryKHR
-         %51 = OpTypePointer Function %50
-         %56 = OpTypeBool
-         %58 = OpTypePointer StorageBuffer %26
-         %59 = OpTypeInt 32 1
-         %60 = OpConstant %59 0
-         %62 = OpConstant %59 1
-         %63 = OpTypePointer StorageBuffer %4
-         %66 = OpConstant %4 0
-         %68 = OpTypePointer StorageBuffer %25
-         %71 = OpConstant %59 2
-         %74 = OpConstant %59 3
-         %78 = OpConstant %4 255
-         %79 = OpConstant %19 0.00100000004749745
-         %80 = OpConstant %19 1000
-         %84 = OpConstant %4 1
-         %87 = OpConstant %19 0.5
-         %88 = OpConstant %19 0.699999988079071
-         %89 = OpConstant %19 1
-         %90 = OpConstantComposite %25 %87 %88 %89
-         %96 = OpTypeStruct %4 %4 %19
-         %98 = OpTypeVector %4 4
-         %99 = OpConstantTrue %56
-        %100 = OpConstant %4 3
-        %106 = OpTypePointer StorageBuffer %14
-        %113 = OpTypePointer StorageBuffer %20
-         %31 = OpFunction %48 None %49
-         %32 = OpLabel
-         %52 = OpVariable %51 Function
-         %53 = OpLoad %9 %11
-         %54 = OpCompositeExtract %4 %53 0
-         %55 = OpArrayLength %4 %30 0
-         %57 = OpUGreaterThanEqual %56 %54 %55
-               OpSelectionMerge %34 None
-               OpBranchConditional %57 %33 %34
-         %33 = OpLabel
-               OpReturn
-         %34 = OpLabel
-         %61 = OpAccessChain %58 %30 %60 %54
-         %64 = OpAccessChain %63 %61 %62
-         %65 = OpLoad %4 %64
-         %67 = OpIEqual %56 %65 %66
-               OpSelectionMerge %36 None
-               OpBranchConditional %67 %35 %36
-         %35 = OpLabel
-               OpReturn
-         %36 = OpLabel
-         %69 = OpAccessChain %68 %61 %60
-         %70 = OpLoad %25 %69
-         %72 = OpAccessChain %68 %61 %71
-         %73 = OpLoad %25 %72
-         %75 = OpAccessChain %68 %61 %74
-         %76 = OpLoad %25 %75
-         %77 = OpLoad %1 %3
-               OpRayQueryInitializeKHR %52 %77 %66 %78 %73 %79 %76 %80
-               OpBranch %37
-         %37 = OpLabel
-         %81 = OpRayQueryProceedKHR %56 %52
-               OpLoopMerge %42 %41 None
-               OpBranchConditional %81 %38 %42
-         %38 = OpLabel
-         %82 = OpRayQueryGetIntersectionTypeKHR %4 %52 %66
-         %83 = OpIEqual %56 %82 %66
-               OpSelectionMerge %40 None
-               OpBranchConditional %83 %39 %40
-         %39 = OpLabel
-               OpRayQueryConfirmIntersectionKHR %52
-               OpBranch %40
-         %40 = OpLabel
-               OpBranch %41
-         %41 = OpLabel
-               OpBranch %37
-         %42 = OpLabel
-         %85 = OpRayQueryGetIntersectionTypeKHR %4 %52 %84
-         %86 = OpINotEqual %56 %85 %84
-               OpSelectionMerge %47 None
-               OpBranchConditional %86 %43 %44
-         %43 = OpLabel
-         %91 = OpFAdd %25 %70 %90
-               OpStore %64 %66
-               OpStore %69 %91
-               OpReturn
-         %44 = OpLabel
-         %92 = OpRayQueryGetIntersectionTKHR %19 %52 %84
-         %93 = OpRayQueryGetIntersectionPrimitiveIndexKHR %4 %52 %84
-         %94 = OpAccessChain %63 %8 %60 %93
-         %95 = OpLoad %4 %94
-         %97 = OpCompositeConstruct %96 %54 %95 %92
-        %101 = OpGroupNonUniformBallot %98 %100 %99
-        %102 = OpGroupNonUniformBallotBitCount %4 %100 Reduce %101
-        %103 = OpGroupNonUniformBallot %98 %100 %99
-        %104 = OpGroupNonUniformBallotBitCount %4 %100 ExclusiveScan %103
-        %105 = OpGroupNonUniformElect %56 %100
-               OpSelectionMerge %46 None
-               OpBranchConditional %105 %45 %46
+          %4 = OpTypeFloat 32
+          %5 = OpTypeVector %4 4
+          %6 = OpTypeStruct %5 %5
+          %7 = OpTypePointer Uniform %6
+          %8 = OpVariable %7 Uniform
+          %9 = OpTypeInt 32 0
+         %10 = OpTypeRuntimeArray %9
+         %11 = OpTypeStruct %10
+         %12 = OpTypePointer StorageBuffer %11
+         %13 = OpVariable %12 StorageBuffer
+         %14 = OpTypeVector %9 3
+         %15 = OpTypePointer Input %14
+         %16 = OpVariable %15 Input
+         %17 = OpConstant %9 8
+         %18 = OpTypeArray %9 %17
+         %19 = OpTypeStruct %9 %9 %18 %18
+         %20 = OpTypeRuntimeArray %19
+         %21 = OpTypeStruct %20
+         %22 = OpTypePointer StorageBuffer %21
+         %23 = OpVariable %22 StorageBuffer
+         %24 = OpTypeStruct %9 %9 %4
+         %25 = OpTypeRuntimeArray %24
+         %26 = OpTypeStruct %25
+         %27 = OpTypePointer StorageBuffer %26
+         %28 = OpVariable %27 StorageBuffer
+         %29 = OpTypeStruct %4 %4 %4
+         %30 = OpTypeRuntimeArray %29
+         %31 = OpTypeStruct %30
+         %32 = OpTypePointer StorageBuffer %31
+         %33 = OpVariable %32 StorageBuffer
+         %34 = OpTypeStruct %4 %4 %4 %4 %4 %4
+         %35 = OpTypeRuntimeArray %34
+         %36 = OpTypeStruct %35
+         %37 = OpTypePointer StorageBuffer %36
+         %38 = OpVariable %37 StorageBuffer
+         %39 = OpTypeStruct %9
+         %40 = OpTypeRuntimeArray %39
+         %41 = OpTypeStruct %40
+         %42 = OpTypePointer StorageBuffer %41
+         %43 = OpVariable %42 StorageBuffer
+         %70 = OpTypeVoid
+         %71 = OpTypeFunction %70
+         %72 = OpTypeRayQueryKHR
+         %73 = OpTypePointer Function %72
+         %78 = OpTypeBool
+         %80 = OpTypePointer StorageBuffer %39
+         %81 = OpTypeInt 32 1
+         %82 = OpConstant %81 0
+         %84 = OpTypePointer StorageBuffer %9
+         %87 = OpConstant %9 3
+         %89 = OpTypePointer Uniform %5
+         %95 = OpTypePointer StorageBuffer %29
+         %97 = OpConstant %4 0
+         %98 = OpTypeStruct %4 %4 %4
+         %99 = OpConstantComposite %98 %97 %97 %97
+        %101 = OpConstant %4 1
+        %102 = OpTypeStruct %4 %4 %4 %4 %4 %4
+        %104 = OpTypePointer StorageBuffer %34
+        %107 = OpConstant %9 1
+        %108 = OpTypeStruct %9
+        %109 = OpConstantComposite %108 %107
+        %111 = OpConstant %9 0
+        %114 = OpConstant %81 1
+        %115 = OpTypePointer StorageBuffer %4
+        %120 = OpConstant %81 2
+        %123 = OpConstant %81 4
+        %126 = OpConstant %81 3
+        %129 = OpConstant %81 5
+        %138 = OpTypeVector %4 3
+        %142 = OpConstant %9 513
+        %143 = OpConstant %9 255
+        %144 = OpConstant %4 0.00100000004749745
+        %145 = OpConstant %4 1000
+        %159 = OpConstant %4 0.5
+        %160 = OpConstant %4 0.699999988079071
+        %161 = OpConstantComposite %138 %159 %160 %101
+        %170 = OpTypeStruct %9 %9 %4
+        %172 = OpTypeVector %9 4
+        %173 = OpConstantTrue %78
+        %179 = OpTypePointer StorageBuffer %19
+        %186 = OpTypePointer StorageBuffer %24
+         %44 = OpFunction %70 None %71
          %45 = OpLabel
-        %107 = OpAccessChain %106 %18 %60 %66
-        %108 = OpAccessChain %63 %107 %60
-        %109 = OpAtomicIAdd %4 %108 %84 %66 %102
-               OpBranch %46
+         %74 = OpVariable %73 Function
+         %75 = OpLoad %14 %16
+         %76 = OpCompositeExtract %9 %75 0
+         %77 = OpArrayLength %9 %33 0
+         %79 = OpUGreaterThanEqual %78 %76 %77
+               OpSelectionMerge %47 None
+               OpBranchConditional %79 %46 %47
          %46 = OpLabel
-        %110 = OpPhi %4 %109 %45 %66 %44
-        %111 = OpGroupNonUniformBroadcastFirst %4 %100 %110
-        %112 = OpIAdd %4 %111 %104
-        %114 = OpAccessChain %113 %24 %60 %112
-        %115 = OpCopyLogical %20 %97
-               OpStore %114 %115
                OpReturn
          %47 = OpLabel
+         %83 = OpAccessChain %80 %43 %82 %76
+         %85 = OpAccessChain %84 %83 %82
+         %86 = OpLoad %9 %85
+         %88 = OpIEqual %78 %86 %87
+               OpSelectionMerge %52 None
+               OpBranchConditional %88 %48 %49
+         %48 = OpLabel
+         %90 = OpAccessChain %89 %8 %82
+         %91 = OpLoad %5 %90
+         %92 = OpCompositeExtract %4 %91 0
+         %93 = OpCompositeExtract %4 %91 1
+         %94 = OpCompositeExtract %4 %91 2
+         %96 = OpAccessChain %95 %33 %82 %76
+        %100 = OpCopyLogical %29 %99
+               OpStore %96 %100
+        %103 = OpCompositeConstruct %102 %92 %93 %94 %97 %101 %97
+        %105 = OpAccessChain %104 %38 %82 %76
+        %106 = OpCopyLogical %34 %103
+               OpStore %105 %106
+        %110 = OpCopyLogical %39 %109
+               OpStore %83 %110
+               OpBranch %52
+         %49 = OpLabel
+        %112 = OpIEqual %78 %86 %111
+               OpSelectionMerge %51 None
+               OpBranchConditional %112 %50 %51
+         %50 = OpLabel
+               OpReturn
+         %51 = OpLabel
+        %113 = OpAccessChain %104 %38 %82 %76
+        %116 = OpAccessChain %115 %113 %114
+        %117 = OpLoad %4 %116
+        %118 = OpAccessChain %115 %113 %82
+        %119 = OpLoad %4 %118
+        %121 = OpAccessChain %115 %113 %120
+        %122 = OpLoad %4 %121
+        %124 = OpAccessChain %115 %113 %123
+        %125 = OpLoad %4 %124
+        %127 = OpAccessChain %115 %113 %126
+        %128 = OpLoad %4 %127
+        %130 = OpAccessChain %115 %113 %129
+        %131 = OpLoad %4 %130
+               OpBranch %52
+         %52 = OpLabel
+        %132 = OpPhi %4 %93 %48 %117 %51
+        %133 = OpPhi %4 %92 %48 %119 %51
+        %134 = OpPhi %4 %94 %48 %122 %51
+        %135 = OpPhi %4 %101 %48 %125 %51
+        %136 = OpPhi %4 %97 %48 %128 %51
+        %137 = OpPhi %4 %97 %48 %131 %51
+        %139 = OpCompositeConstruct %138 %133 %132 %134
+        %140 = OpCompositeConstruct %138 %136 %135 %137
+        %141 = OpLoad %1 %3
+               OpRayQueryInitializeKHR %74 %141 %142 %143 %139 %144 %140 %145
+               OpBranch %53
+         %53 = OpLabel
+        %146 = OpRayQueryProceedKHR %78 %74
+               OpLoopMerge %58 %57 None
+               OpBranchConditional %146 %54 %58
+         %54 = OpLabel
+        %147 = OpRayQueryGetIntersectionTypeKHR %9 %74 %111
+        %148 = OpIEqual %78 %147 %111
+               OpSelectionMerge %56 None
+               OpBranchConditional %148 %55 %56
+         %55 = OpLabel
+               OpRayQueryConfirmIntersectionKHR %74
+               OpBranch %56
+         %56 = OpLabel
+               OpBranch %57
+         %57 = OpLabel
+               OpBranch %53
+         %58 = OpLabel
+        %149 = OpRayQueryGetIntersectionTypeKHR %9 %74 %107
+        %150 = OpINotEqual %78 %149 %107
+               OpSelectionMerge %69 None
+               OpBranchConditional %150 %59 %60
+         %59 = OpLabel
+        %151 = OpAccessChain %95 %33 %82 %76
+        %152 = OpAccessChain %115 %151 %114
+        %153 = OpLoad %4 %152
+        %154 = OpAccessChain %115 %151 %82
+        %155 = OpLoad %4 %154
+        %156 = OpAccessChain %115 %151 %120
+        %157 = OpLoad %4 %156
+        %158 = OpCompositeConstruct %138 %155 %153 %157
+        %162 = OpFAdd %138 %158 %161
+               OpStore %85 %111
+        %163 = OpCompositeExtract %4 %162 0
+        %164 = OpCompositeExtract %4 %162 1
+        %165 = OpCompositeExtract %4 %162 2
+               OpStore %154 %163
+               OpStore %152 %164
+               OpStore %156 %165
+               OpReturn
+         %60 = OpLabel
+        %166 = OpRayQueryGetIntersectionTKHR %4 %74 %107
+        %167 = OpRayQueryGetIntersectionPrimitiveIndexKHR %9 %74 %107
+        %168 = OpAccessChain %84 %13 %82 %167
+        %169 = OpLoad %9 %168
+        %171 = OpCompositeConstruct %170 %76 %169 %166
+        %174 = OpGroupNonUniformBallot %172 %87 %173
+        %175 = OpGroupNonUniformBallotBitCount %9 %87 Reduce %174
+        %176 = OpGroupNonUniformBallot %172 %87 %173
+        %177 = OpGroupNonUniformBallotBitCount %9 %87 ExclusiveScan %176
+        %178 = OpGroupNonUniformElect %78 %87
+               OpSelectionMerge %62 None
+               OpBranchConditional %178 %61 %62
+         %61 = OpLabel
+        %180 = OpAccessChain %179 %23 %82 %111
+        %181 = OpAccessChain %84 %180 %114
+        %182 = OpAtomicIAdd %9 %181 %107 %111 %175
+               OpBranch %62
+         %62 = OpLabel
+        %183 = OpPhi %9 %182 %61 %111 %60
+        %184 = OpGroupNonUniformBroadcastFirst %9 %87 %183
+        %185 = OpIAdd %9 %184 %177
+        %187 = OpAccessChain %186 %28 %82 %185
+        %188 = OpCopyLogical %24 %171
+               OpStore %187 %188
+        %189 = OpUMod %9 %169 %17
+               OpBranch %63
+         %63 = OpLabel
+               OpLoopMerge %65 %68 None
+               OpBranch %64
+         %64 = OpLabel
+        %190 = OpGroupNonUniformBroadcastFirst %9 %87 %189
+        %191 = OpIEqual %78 %189 %190
+        %192 = OpGroupNonUniformBallot %172 %87 %191
+        %193 = OpGroupNonUniformBallotBitCount %9 %87 Reduce %192
+        %194 = OpGroupNonUniformElect %78 %87
+               OpBranchConditional %191 %65 %68
+         %65 = OpLabel
+               OpSelectionMerge %67 None
+               OpBranchConditional %194 %66 %67
+         %66 = OpLabel
+        %195 = OpAccessChain %179 %23 %82 %111
+        %196 = OpAccessChain %84 %195 %120 %189
+        %197 = OpAtomicIAdd %9 %196 %107 %111 %193
+               OpBranch %67
+         %67 = OpLabel
+               OpReturn
+         %68 = OpLabel
+               OpBranch %63
+         %69 = OpLabel
                OpUnreachable
                OpFunctionEnd
 ; entry tail_constant_init
 ; SPIR-V
 ; Version: 1.6
 ; Generator: Khronos; 0
-; Bound: 43
+; Bound: 34
 ; Schema: 0
                OpCapability Shader
                OpMemoryModel Logical GLSL450
-               OpEntryPoint GLCompute %16 "tail_constant_init" %5 %9 %15
+               OpEntryPoint GLCompute %16 "tail_constant_init" %4 %10 %15
                OpExecutionMode %16 LocalSize 64 1 1
-               OpName %3 "CameraParams_block"
-               OpMemberName %3 0 "eye"
-               OpMemberName %3 1 "params"
-               OpName %5 "camera"
-               OpName %9 "dispatch_id"
-               OpName %11 "YiriRayState_tail_constant_std430"
-               OpMemberName %11 0 "accum"
-               OpMemberName %11 1 "yiri_alive"
-               OpMemberName %11 2 "pos"
-               OpMemberName %11 3 "dir"
-               OpName %13 "buffer<YiriRayState_tail_constant>"
-               OpName %15 "yiri_tail_constant_state"
+               OpName %4 "dispatch_id"
+               OpName %6 "YiriRayState_tail_constant_std430"
+               OpMemberName %6 0 "accum_x"
+               OpMemberName %6 1 "accum_y"
+               OpMemberName %6 2 "accum_z"
+               OpName %8 "buffer<YiriRayState_tail_constant>"
+               OpName %10 "yiri_tail_constant_state"
+               OpName %11 "YiriRayAlive_tail_constant_std430"
+               OpMemberName %11 0 "yiri_alive"
+               OpName %13 "buffer<YiriRayAlive_tail_constant>"
+               OpName %15 "yiri_tail_constant_alive"
                OpName %16 "tail_constant_init"
-               OpName %38 "YiriRayState_tail_constant"
-               OpMemberName %38 0 "accum"
-               OpMemberName %38 1 "yiri_alive"
-               OpMemberName %38 2 "pos"
-               OpMemberName %38 3 "dir"
-               OpDecorate %3 Block
-               OpMemberDecorate %3 0 Offset 0
-               OpMemberDecorate %3 1 Offset 16
-               OpDecorate %5 Binding 1
-               OpDecorate %5 DescriptorSet 0
-               OpDecorate %9 BuiltIn GlobalInvocationId
+               OpDecorate %4 BuiltIn GlobalInvocationId
+               OpMemberDecorate %6 0 Offset 0
+               OpMemberDecorate %6 1 Offset 4
+               OpMemberDecorate %6 2 Offset 8
+               OpDecorate %7 ArrayStride 12
+               OpDecorate %8 Block
+               OpMemberDecorate %8 0 Offset 0
+               OpDecorate %10 Binding 7
+               OpDecorate %10 DescriptorSet 0
                OpMemberDecorate %11 0 Offset 0
-               OpMemberDecorate %11 1 Offset 12
-               OpMemberDecorate %11 2 Offset 16
-               OpMemberDecorate %11 3 Offset 32
-               OpDecorate %12 ArrayStride 48
+               OpDecorate %12 ArrayStride 4
                OpDecorate %13 Block
                OpMemberDecorate %13 0 Offset 0
-               OpDecorate %15 Binding 7
+               OpDecorate %15 Binding 10
                OpDecorate %15 DescriptorSet 0
-          %1 = OpTypeFloat 32
-          %2 = OpTypeVector %1 4
-          %3 = OpTypeStruct %2 %2
-          %4 = OpTypePointer Uniform %3
-          %5 = OpVariable %4 Uniform
-          %6 = OpTypeInt 32 0
-          %7 = OpTypeVector %6 3
-          %8 = OpTypePointer Input %7
-          %9 = OpVariable %8 Input
-         %10 = OpTypeVector %1 3
-         %11 = OpTypeStruct %10 %6 %10 %10
+          %1 = OpTypeInt 32 0
+          %2 = OpTypeVector %1 3
+          %3 = OpTypePointer Input %2
+          %4 = OpVariable %3 Input
+          %5 = OpTypeFloat 32
+          %6 = OpTypeStruct %5 %5 %5
+          %7 = OpTypeRuntimeArray %6
+          %8 = OpTypeStruct %7
+          %9 = OpTypePointer StorageBuffer %8
+         %10 = OpVariable %9 StorageBuffer
+         %11 = OpTypeStruct %1
          %12 = OpTypeRuntimeArray %11
          %13 = OpTypeStruct %12
          %14 = OpTypePointer StorageBuffer %13
@@ -281,41 +425,32 @@
          %20 = OpTypeVoid
          %21 = OpTypeFunction %20
          %25 = OpTypeBool
-         %27 = OpTypeInt 32 1
-         %28 = OpConstant %27 0
-         %29 = OpTypePointer Uniform %2
-         %33 = OpConstant %1 0
-         %34 = OpConstantComposite %10 %33 %33 %33
-         %35 = OpConstant %6 1
-         %36 = OpConstant %1 1
-         %37 = OpConstantComposite %10 %33 %36 %33
-         %38 = OpTypeStruct %10 %6 %10 %10
-         %40 = OpTypePointer StorageBuffer %11
+         %27 = OpTypePointer StorageBuffer %11
+         %28 = OpTypeInt 32 1
+         %29 = OpConstant %28 0
+         %31 = OpTypePointer StorageBuffer %1
+         %33 = OpConstant %1 3
          %16 = OpFunction %20 None %21
          %17 = OpLabel
-         %22 = OpLoad %7 %9
-         %23 = OpCompositeExtract %6 %22 0
-         %24 = OpArrayLength %6 %15 0
+         %22 = OpLoad %2 %4
+         %23 = OpCompositeExtract %1 %22 0
+         %24 = OpArrayLength %1 %10 0
          %26 = OpUGreaterThanEqual %25 %23 %24
                OpSelectionMerge %19 None
                OpBranchConditional %26 %18 %19
          %18 = OpLabel
                OpReturn
          %19 = OpLabel
-         %30 = OpAccessChain %29 %5 %28
-         %31 = OpLoad %2 %30
-         %32 = OpVectorShuffle %10 %31 %31 0 1 2
-         %39 = OpCompositeConstruct %38 %34 %35 %32 %37
-         %41 = OpAccessChain %40 %15 %28 %23
-         %42 = OpCopyLogical %11 %39
-               OpStore %41 %42
+         %30 = OpAccessChain %27 %15 %29 %23
+         %32 = OpAccessChain %31 %30 %29
+               OpStore %32 %33
                OpReturn
                OpFunctionEnd
 ; entry tail_constant_prepare_dispatch
 ; SPIR-V
 ; Version: 1.6
 ; Generator: Khronos; 0
-; Bound: 34
+; Bound: 51
 ; Schema: 0
                OpCapability Shader
                OpMemoryModel Logical GLSL450
@@ -358,30 +493,56 @@
          %10 = OpTypeStruct %9
          %11 = OpTypePointer StorageBuffer %10
          %12 = OpVariable %11 StorageBuffer
-         %15 = OpTypeVoid
-         %16 = OpTypeFunction %15
-         %17 = OpTypePointer StorageBuffer %4
-         %18 = OpTypeInt 32 1
-         %19 = OpConstant %18 0
-         %20 = OpConstant %1 0
-         %22 = OpTypePointer StorageBuffer %1
-         %25 = OpConstant %1 64
-         %27 = OpConstant %1 1
-         %32 = OpConstant %1 2
-         %13 = OpFunction %15 None %16
+         %19 = OpTypeVoid
+         %20 = OpTypeFunction %19
+         %21 = OpTypePointer StorageBuffer %4
+         %22 = OpTypeInt 32 1
+         %23 = OpConstant %22 0
+         %24 = OpConstant %1 0
+         %26 = OpConstant %22 1
+         %27 = OpTypePointer StorageBuffer %1
+         %31 = OpConstant %1 64
+         %33 = OpConstant %1 1
+         %38 = OpConstant %1 2
+         %44 = OpTypeBool
+         %46 = OpConstant %22 3
+         %48 = OpConstant %22 2
+         %13 = OpFunction %19 None %20
          %14 = OpLabel
-         %21 = OpAccessChain %17 %8 %19 %20
-         %23 = OpAccessChain %22 %21 %19
-         %24 = OpLoad %1 %23
-         %26 = OpIAdd %1 %24 %25
-         %28 = OpISub %1 %26 %27
-         %29 = OpUDiv %1 %28 %25
-         %30 = OpAccessChain %22 %12 %19 %20
+         %25 = OpAccessChain %21 %8 %23 %24
+         %28 = OpAccessChain %27 %25 %26
+         %29 = OpLoad %1 %28
+         %30 = OpAccessChain %27 %25 %23
                OpStore %30 %29
-         %31 = OpAccessChain %22 %12 %19 %27
-               OpStore %31 %27
-         %33 = OpAccessChain %22 %12 %19 %32
-               OpStore %33 %27
+               OpStore %28 %24
+         %32 = OpIAdd %1 %29 %31
+         %34 = OpISub %1 %32 %33
+         %35 = OpUDiv %1 %34 %31
+         %36 = OpAccessChain %27 %12 %23 %24
+               OpStore %36 %35
+         %37 = OpAccessChain %27 %12 %23 %33
+               OpStore %37 %33
+         %39 = OpAccessChain %27 %12 %23 %38
+               OpStore %39 %33
+               OpBranch %15
+         %15 = OpLabel
+         %41 = OpPhi %1 %24 %14 %40 %17
+         %43 = OpPhi %1 %24 %14 %42 %17
+         %45 = OpULessThan %44 %43 %2
+               OpLoopMerge %18 %17 None
+               OpBranchConditional %45 %16 %18
+         %16 = OpLabel
+         %47 = OpAccessChain %27 %25 %46 %43
+               OpStore %47 %41
+         %49 = OpAccessChain %27 %25 %48 %43
+         %50 = OpLoad %1 %49
+               OpStore %49 %24
+         %40 = OpIAdd %1 %41 %50
+               OpBranch %17
+         %17 = OpLabel
+         %42 = OpIAdd %1 %43 %33
+               OpBranch %15
+         %18 = OpLabel
                OpReturn
                OpFunctionEnd
 ; entry tail_constant_queue_reset
@@ -461,12 +622,12 @@
 ; SPIR-V
 ; Version: 1.6
 ; Generator: Khronos; 0
-; Bound: 52
+; Bound: 53
 ; Schema: 0
                OpCapability Shader
                OpMemoryModel Logical GLSL450
-               OpEntryPoint GLCompute %20 "tail_constant_resolve" %5 %9 %13 %19
-               OpExecutionMode %20 LocalSize 64 1 1
+               OpEntryPoint GLCompute %19 "tail_constant_resolve" %5 %9 %13 %18
+               OpExecutionMode %19 LocalSize 64 1 1
                OpName %3 "CameraParams_block"
                OpMemberName %3 0 "eye"
                OpMemberName %3 1 "params"
@@ -474,14 +635,13 @@
                OpName %7 "buffer<f32x4>"
                OpName %9 "radiance"
                OpName %13 "dispatch_id"
-               OpName %15 "YiriRayState_tail_constant_std430"
-               OpMemberName %15 0 "accum"
-               OpMemberName %15 1 "yiri_alive"
-               OpMemberName %15 2 "pos"
-               OpMemberName %15 3 "dir"
-               OpName %17 "buffer<YiriRayState_tail_constant>"
-               OpName %19 "yiri_tail_constant_state"
-               OpName %20 "tail_constant_resolve"
+               OpName %14 "YiriRayState_tail_constant_std430"
+               OpMemberName %14 0 "accum_x"
+               OpMemberName %14 1 "accum_y"
+               OpMemberName %14 2 "accum_z"
+               OpName %16 "buffer<YiriRayState_tail_constant>"
+               OpName %18 "yiri_tail_constant_state"
+               OpName %19 "tail_constant_resolve"
                OpDecorate %3 Block
                OpMemberDecorate %3 0 Offset 0
                OpMemberDecorate %3 1 Offset 16
@@ -493,15 +653,14 @@
                OpDecorate %9 Binding 2
                OpDecorate %9 DescriptorSet 0
                OpDecorate %13 BuiltIn GlobalInvocationId
-               OpMemberDecorate %15 0 Offset 0
-               OpMemberDecorate %15 1 Offset 12
-               OpMemberDecorate %15 2 Offset 16
-               OpMemberDecorate %15 3 Offset 32
-               OpDecorate %16 ArrayStride 48
-               OpDecorate %17 Block
-               OpMemberDecorate %17 0 Offset 0
-               OpDecorate %19 Binding 7
-               OpDecorate %19 DescriptorSet 0
+               OpMemberDecorate %14 0 Offset 0
+               OpMemberDecorate %14 1 Offset 4
+               OpMemberDecorate %14 2 Offset 8
+               OpDecorate %15 ArrayStride 12
+               OpDecorate %16 Block
+               OpMemberDecorate %16 0 Offset 0
+               OpDecorate %18 Binding 7
+               OpDecorate %18 DescriptorSet 0
           %1 = OpTypeFloat 32
           %2 = OpTypeVector %1 4
           %3 = OpTypeStruct %2 %2
@@ -515,61 +674,62 @@
          %11 = OpTypeVector %10 3
          %12 = OpTypePointer Input %11
          %13 = OpVariable %12 Input
-         %14 = OpTypeVector %1 3
-         %15 = OpTypeStruct %14 %10 %14 %14
-         %16 = OpTypeRuntimeArray %15
-         %17 = OpTypeStruct %16
-         %18 = OpTypePointer StorageBuffer %17
-         %19 = OpVariable %18 StorageBuffer
-         %24 = OpTypeVoid
-         %25 = OpTypeFunction %24
-         %29 = OpTypeBool
-         %31 = OpTypePointer StorageBuffer %15
-         %32 = OpTypeInt 32 1
-         %33 = OpConstant %32 0
-         %35 = OpTypePointer StorageBuffer %14
-         %38 = OpConstant %32 1
-         %39 = OpTypePointer Uniform %1
-         %48 = OpConstant %1 1
-         %50 = OpTypePointer StorageBuffer %2
-         %20 = OpFunction %24 None %25
+         %14 = OpTypeStruct %1 %1 %1
+         %15 = OpTypeRuntimeArray %14
+         %16 = OpTypeStruct %15
+         %17 = OpTypePointer StorageBuffer %16
+         %18 = OpVariable %17 StorageBuffer
+         %23 = OpTypeVoid
+         %24 = OpTypeFunction %23
+         %28 = OpTypeBool
+         %30 = OpTypePointer StorageBuffer %14
+         %31 = OpTypeInt 32 1
+         %32 = OpConstant %31 0
+         %34 = OpConstant %31 1
+         %35 = OpTypePointer StorageBuffer %1
+         %40 = OpConstant %31 2
+         %43 = OpTypePointer Uniform %1
+         %49 = OpConstant %1 1
+         %51 = OpTypePointer StorageBuffer %2
+         %19 = OpFunction %23 None %24
+         %20 = OpLabel
+         %25 = OpLoad %11 %13
+         %26 = OpCompositeExtract %10 %25 0
+         %27 = OpArrayLength %10 %18 0
+         %29 = OpUGreaterThanEqual %28 %26 %27
+               OpSelectionMerge %22 None
+               OpBranchConditional %29 %21 %22
          %21 = OpLabel
-         %26 = OpLoad %11 %13
-         %27 = OpCompositeExtract %10 %26 0
-         %28 = OpArrayLength %10 %19 0
-         %30 = OpUGreaterThanEqual %29 %27 %28
-               OpSelectionMerge %23 None
-               OpBranchConditional %30 %22 %23
-         %22 = OpLabel
                OpReturn
-         %23 = OpLabel
-         %34 = OpAccessChain %31 %19 %33 %27
-         %36 = OpAccessChain %35 %34 %33
-         %37 = OpLoad %14 %36
-         %40 = OpAccessChain %39 %5 %38 %33
-         %41 = OpLoad %1 %40
-         %42 = OpCompositeExtract %1 %37 0
-         %43 = OpFMul %1 %42 %41
-         %44 = OpCompositeExtract %1 %37 1
-         %45 = OpFMul %1 %44 %41
-         %46 = OpCompositeExtract %1 %37 2
-         %47 = OpFMul %1 %46 %41
-         %49 = OpCompositeConstruct %2 %43 %45 %47 %48
-         %51 = OpAccessChain %50 %9 %33 %27
-               OpStore %51 %49
+         %22 = OpLabel
+         %33 = OpAccessChain %30 %18 %32 %26
+         %36 = OpAccessChain %35 %33 %34
+         %37 = OpLoad %1 %36
+         %38 = OpAccessChain %35 %33 %32
+         %39 = OpLoad %1 %38
+         %41 = OpAccessChain %35 %33 %40
+         %42 = OpLoad %1 %41
+         %44 = OpAccessChain %43 %5 %34 %32
+         %45 = OpLoad %1 %44
+         %46 = OpFMul %1 %39 %45
+         %47 = OpFMul %1 %37 %45
+         %48 = OpFMul %1 %42 %45
+         %50 = OpCompositeConstruct %2 %46 %47 %48 %49
+         %52 = OpAccessChain %51 %9 %32 %26
+               OpStore %52 %50
                OpReturn
                OpFunctionEnd
 ; entry tail_constant_shade
 ; SPIR-V
 ; Version: 1.6
 ; Generator: Khronos; 0
-; Bound: 79
+; Bound: 113
 ; Schema: 0
                OpCapability Shader
-         %77 = OpExtInstImport "GLSL.std.450"
+        %102 = OpExtInstImport "GLSL.std.450"
                OpMemoryModel Logical GLSL450
-               OpEntryPoint GLCompute %24 "tail_constant_shade" %4 %11 %17 %23
-               OpExecutionMode %24 LocalSize 64 1 1
+               OpEntryPoint GLCompute %28 "tail_constant_shade" %4 %11 %17 %22 %27
+               OpExecutionMode %28 LocalSize 64 1 1
                OpName %4 "dispatch_id"
                OpName %7 "YiriQueueHeader_std430"
                OpMemberName %7 0 "count"
@@ -584,18 +744,26 @@
                OpMemberName %13 2 "hit_t"
                OpName %15 "buffer<YiriWorkItem_tail_constant>"
                OpName %17 "yiri_tail_constant_sorted"
-               OpName %19 "YiriRayState_tail_constant_std430"
-               OpMemberName %19 0 "accum"
-               OpMemberName %19 1 "yiri_alive"
-               OpMemberName %19 2 "pos"
-               OpMemberName %19 3 "dir"
-               OpName %21 "buffer<YiriRayState_tail_constant>"
-               OpName %23 "yiri_tail_constant_state"
-               OpName %24 "tail_constant_shade"
-               OpName %44 "YiriWorkItem_tail_constant"
-               OpMemberName %44 0 "ray_index"
-               OpMemberName %44 1 "sort_key"
-               OpMemberName %44 2 "hit_t"
+               OpName %18 "YiriRayState_tail_constant_std430"
+               OpMemberName %18 0 "accum_x"
+               OpMemberName %18 1 "accum_y"
+               OpMemberName %18 2 "accum_z"
+               OpName %20 "buffer<YiriRayState_tail_constant>"
+               OpName %22 "yiri_tail_constant_state"
+               OpName %23 "YiriRayState1_tail_constant_std430"
+               OpMemberName %23 0 "pos_x"
+               OpMemberName %23 1 "pos_y"
+               OpMemberName %23 2 "pos_z"
+               OpMemberName %23 3 "dir_x"
+               OpMemberName %23 4 "dir_y"
+               OpMemberName %23 5 "dir_z"
+               OpName %25 "buffer<YiriRayState1_tail_constant>"
+               OpName %27 "yiri_tail_constant_state1"
+               OpName %28 "tail_constant_shade"
+               OpName %48 "YiriWorkItem_tail_constant"
+               OpMemberName %48 0 "ray_index"
+               OpMemberName %48 1 "sort_key"
+               OpMemberName %48 2 "hit_t"
                OpDecorate %4 BuiltIn GlobalInvocationId
                OpDecorate %6 ArrayStride 4
                OpMemberDecorate %7 0 Offset 0
@@ -615,15 +783,25 @@
                OpMemberDecorate %15 0 Offset 0
                OpDecorate %17 Binding 6
                OpDecorate %17 DescriptorSet 0
-               OpMemberDecorate %19 0 Offset 0
-               OpMemberDecorate %19 1 Offset 12
-               OpMemberDecorate %19 2 Offset 16
-               OpMemberDecorate %19 3 Offset 32
-               OpDecorate %20 ArrayStride 48
-               OpDecorate %21 Block
-               OpMemberDecorate %21 0 Offset 0
-               OpDecorate %23 Binding 7
-               OpDecorate %23 DescriptorSet 0
+               OpMemberDecorate %18 0 Offset 0
+               OpMemberDecorate %18 1 Offset 4
+               OpMemberDecorate %18 2 Offset 8
+               OpDecorate %19 ArrayStride 12
+               OpDecorate %20 Block
+               OpMemberDecorate %20 0 Offset 0
+               OpDecorate %22 Binding 7
+               OpDecorate %22 DescriptorSet 0
+               OpMemberDecorate %23 0 Offset 0
+               OpMemberDecorate %23 1 Offset 4
+               OpMemberDecorate %23 2 Offset 8
+               OpMemberDecorate %23 3 Offset 12
+               OpMemberDecorate %23 4 Offset 16
+               OpMemberDecorate %23 5 Offset 20
+               OpDecorate %24 ArrayStride 24
+               OpDecorate %25 Block
+               OpMemberDecorate %25 0 Offset 0
+               OpDecorate %27 Binding 9
+               OpDecorate %27 DescriptorSet 0
           %1 = OpTypeInt 32 0
           %2 = OpTypeVector %1 3
           %3 = OpTypePointer Input %2
@@ -641,283 +819,153 @@
          %15 = OpTypeStruct %14
          %16 = OpTypePointer StorageBuffer %15
          %17 = OpVariable %16 StorageBuffer
-         %18 = OpTypeVector %12 3
-         %19 = OpTypeStruct %18 %1 %18 %18
-         %20 = OpTypeRuntimeArray %19
-         %21 = OpTypeStruct %20
-         %22 = OpTypePointer StorageBuffer %21
-         %23 = OpVariable %22 StorageBuffer
-         %28 = OpTypeVoid
-         %29 = OpTypeFunction %28
-         %32 = OpTypePointer StorageBuffer %7
-         %33 = OpTypeInt 32 1
-         %34 = OpConstant %33 0
-         %35 = OpConstant %1 0
-         %37 = OpTypePointer StorageBuffer %1
-         %40 = OpTypeBool
-         %42 = OpTypePointer StorageBuffer %13
-         %44 = OpTypeStruct %1 %1 %12
-         %48 = OpTypePointer StorageBuffer %19
-         %52 = OpTypePointer StorageBuffer %18
-         %55 = OpConstant %33 2
-         %58 = OpConstant %33 3
-         %61 = OpConstant %1 1
-         %65 = OpConstant %12 0.0500000007450581
-         %66 = OpConstantComposite %18 %65 %65 %65
-         %72 = OpConstant %12 0.00999999977648258
-         %73 = OpConstant %12 0.0199999995529652
-         %74 = OpConstant %12 0.0299999993294477
-         %75 = OpConstantComposite %18 %72 %73 %74
-         %24 = OpFunction %28 None %29
-         %25 = OpLabel
-         %30 = OpLoad %2 %4
-         %31 = OpCompositeExtract %1 %30 0
-         %36 = OpAccessChain %32 %11 %34 %35
-         %38 = OpAccessChain %37 %36 %34
-         %39 = OpLoad %1 %38
-         %41 = OpUGreaterThanEqual %40 %31 %39
-               OpSelectionMerge %27 None
-               OpBranchConditional %41 %26 %27
-         %26 = OpLabel
+         %18 = OpTypeStruct %12 %12 %12
+         %19 = OpTypeRuntimeArray %18
+         %20 = OpTypeStruct %19
+         %21 = OpTypePointer StorageBuffer %20
+         %22 = OpVariable %21 StorageBuffer
+         %23 = OpTypeStruct %12 %12 %12 %12 %12 %12
+         %24 = OpTypeRuntimeArray %23
+         %25 = OpTypeStruct %24
+         %26 = OpTypePointer StorageBuffer %25
+         %27 = OpVariable %26 StorageBuffer
+         %32 = OpTypeVoid
+         %33 = OpTypeFunction %32
+         %36 = OpTypePointer StorageBuffer %7
+         %37 = OpTypeInt 32 1
+         %38 = OpConstant %37 0
+         %39 = OpConstant %1 0
+         %41 = OpTypePointer StorageBuffer %1
+         %44 = OpTypeBool
+         %46 = OpTypePointer StorageBuffer %13
+         %48 = OpTypeStruct %1 %1 %12
+         %54 = OpTypePointer StorageBuffer %18
+         %56 = OpConstant %37 1
+         %57 = OpTypePointer StorageBuffer %12
+         %62 = OpConstant %37 2
+         %65 = OpTypeVector %12 3
+         %67 = OpTypePointer StorageBuffer %23
+         %76 = OpConstant %37 4
+         %79 = OpConstant %37 3
+         %82 = OpConstant %37 5
+         %86 = OpConstant %1 1
+         %90 = OpConstant %12 0.0500000007450581
+         %91 = OpConstantComposite %65 %90 %90 %90
+         %97 = OpConstant %12 0.00999999977648258
+         %98 = OpConstant %12 0.0199999995529652
+         %99 = OpConstant %12 0.0299999993294477
+        %100 = OpConstantComposite %65 %97 %98 %99
+         %28 = OpFunction %32 None %33
+         %29 = OpLabel
+         %34 = OpLoad %2 %4
+         %35 = OpCompositeExtract %1 %34 0
+         %40 = OpAccessChain %36 %11 %38 %39
+         %42 = OpAccessChain %41 %40 %38
+         %43 = OpLoad %1 %42
+         %45 = OpUGreaterThanEqual %44 %35 %43
+               OpSelectionMerge %31 None
+               OpBranchConditional %45 %30 %31
+         %30 = OpLabel
                OpReturn
-         %27 = OpLabel
-         %43 = OpAccessChain %42 %17 %34 %31
-         %45 = OpLoad %13 %43
-         %46 = OpCopyLogical %44 %45
-         %47 = OpCompositeExtract %1 %46 0
-         %49 = OpAccessChain %48 %23 %34 %47
-         %50 = OpCompositeExtract %12 %46 2
-         %51 = OpCompositeExtract %1 %46 1
-         %53 = OpAccessChain %52 %49 %34
-         %54 = OpLoad %18 %53
-         %56 = OpAccessChain %52 %49 %55
-         %57 = OpLoad %18 %56
-         %59 = OpAccessChain %52 %49 %58
-         %60 = OpLoad %18 %59
-         %62 = OpIAdd %1 %51 %61
-         %63 = OpConvertUToF %12 %62
-         %64 = OpCompositeConstruct %18 %63 %63 %63
-         %67 = OpFMul %18 %66 %64
-         %68 = OpFAdd %18 %54 %67
-         %69 = OpCompositeConstruct %18 %50 %50 %50
-         %70 = OpFMul %18 %60 %69
-         %71 = OpFAdd %18 %57 %70
-         %76 = OpFAdd %18 %60 %75
-         %78 = OpExtInst %18 %77 Normalize %76
-               OpStore %53 %68
-               OpStore %56 %71
-               OpStore %59 %78
+         %31 = OpLabel
+         %47 = OpAccessChain %46 %17 %38 %35
+         %49 = OpLoad %13 %47
+         %50 = OpCopyLogical %48 %49
+         %51 = OpCompositeExtract %1 %50 0
+         %52 = OpCompositeExtract %12 %50 2
+         %53 = OpCompositeExtract %1 %50 1
+         %55 = OpAccessChain %54 %22 %38 %51
+         %58 = OpAccessChain %57 %55 %56
+         %59 = OpLoad %12 %58
+         %60 = OpAccessChain %57 %55 %38
+         %61 = OpLoad %12 %60
+         %63 = OpAccessChain %57 %55 %62
+         %64 = OpLoad %12 %63
+         %66 = OpCompositeConstruct %65 %61 %59 %64
+         %68 = OpAccessChain %67 %27 %38 %51
+         %69 = OpAccessChain %57 %68 %56
+         %70 = OpLoad %12 %69
+         %71 = OpAccessChain %57 %68 %38
+         %72 = OpLoad %12 %71
+         %73 = OpAccessChain %57 %68 %62
+         %74 = OpLoad %12 %73
+         %75 = OpCompositeConstruct %65 %72 %70 %74
+         %77 = OpAccessChain %57 %68 %76
+         %78 = OpLoad %12 %77
+         %80 = OpAccessChain %57 %68 %79
+         %81 = OpLoad %12 %80
+         %83 = OpAccessChain %57 %68 %82
+         %84 = OpLoad %12 %83
+         %85 = OpCompositeConstruct %65 %81 %78 %84
+         %87 = OpIAdd %1 %53 %86
+         %88 = OpConvertUToF %12 %87
+         %89 = OpCompositeConstruct %65 %88 %88 %88
+         %92 = OpFMul %65 %91 %89
+         %93 = OpFAdd %65 %66 %92
+         %94 = OpCompositeConstruct %65 %52 %52 %52
+         %95 = OpFMul %65 %85 %94
+         %96 = OpFAdd %65 %75 %95
+        %101 = OpFAdd %65 %85 %100
+        %103 = OpExtInst %65 %102 Normalize %101
+        %104 = OpCompositeExtract %12 %93 0
+        %105 = OpCompositeExtract %12 %93 1
+        %106 = OpCompositeExtract %12 %93 2
+               OpStore %60 %104
+               OpStore %58 %105
+               OpStore %63 %106
+        %107 = OpCompositeExtract %12 %96 0
+        %108 = OpCompositeExtract %12 %96 1
+        %109 = OpCompositeExtract %12 %96 2
+               OpStore %71 %107
+               OpStore %69 %108
+               OpStore %73 %109
+        %110 = OpCompositeExtract %12 %103 0
+        %111 = OpCompositeExtract %12 %103 1
+        %112 = OpCompositeExtract %12 %103 2
+               OpStore %80 %110
+               OpStore %77 %111
+               OpStore %83 %112
                OpReturn
                OpFunctionEnd
 ; entry tail_constant_sort_count
 ; SPIR-V
 ; Version: 1.6
 ; Generator: Khronos; 0
-; Bound: 73
+; Bound: 5
 ; Schema: 0
                OpCapability Shader
-               OpCapability GroupNonUniform
-               OpCapability GroupNonUniformBallot
                OpMemoryModel Logical GLSL450
-               OpEntryPoint GLCompute %18 "tail_constant_sort_count" %4 %11 %17
-               OpExecutionMode %18 LocalSize 64 1 1
-               OpName %4 "dispatch_id"
-               OpName %7 "YiriQueueHeader_std430"
-               OpMemberName %7 0 "count"
-               OpMemberName %7 1 "cursor"
-               OpMemberName %7 2 "bucket_count"
-               OpMemberName %7 3 "bucket_offset"
-               OpName %9 "buffer<YiriQueueHeader>"
-               OpName %11 "yiri_tail_constant_header"
-               OpName %13 "YiriWorkItem_tail_constant_std430"
-               OpMemberName %13 0 "ray_index"
-               OpMemberName %13 1 "sort_key"
-               OpMemberName %13 2 "hit_t"
-               OpName %15 "buffer<YiriWorkItem_tail_constant>"
-               OpName %17 "yiri_tail_constant_items"
-               OpName %18 "tail_constant_sort_count"
-               OpDecorate %4 BuiltIn GlobalInvocationId
-               OpDecorate %6 ArrayStride 4
-               OpMemberDecorate %7 0 Offset 0
-               OpMemberDecorate %7 1 Offset 4
-               OpMemberDecorate %7 2 Offset 8
-               OpMemberDecorate %7 3 Offset 40
-               OpDecorate %8 ArrayStride 72
-               OpDecorate %9 Block
-               OpMemberDecorate %9 0 Offset 0
-               OpDecorate %11 Binding 4
-               OpDecorate %11 DescriptorSet 0
-               OpMemberDecorate %13 0 Offset 0
-               OpMemberDecorate %13 1 Offset 4
-               OpMemberDecorate %13 2 Offset 8
-               OpDecorate %14 ArrayStride 12
-               OpDecorate %15 Block
-               OpMemberDecorate %15 0 Offset 0
-               OpDecorate %17 Binding 5
-               OpDecorate %17 DescriptorSet 0
-          %1 = OpTypeInt 32 0
-          %2 = OpTypeVector %1 3
-          %3 = OpTypePointer Input %2
-          %4 = OpVariable %3 Input
-          %5 = OpConstant %1 8
-          %6 = OpTypeArray %1 %5
-          %7 = OpTypeStruct %1 %1 %6 %6
-          %8 = OpTypeRuntimeArray %7
-          %9 = OpTypeStruct %8
-         %10 = OpTypePointer StorageBuffer %9
-         %11 = OpVariable %10 StorageBuffer
-         %12 = OpTypeFloat 32
-         %13 = OpTypeStruct %1 %1 %12
-         %14 = OpTypeRuntimeArray %13
-         %15 = OpTypeStruct %14
-         %16 = OpTypePointer StorageBuffer %15
-         %17 = OpVariable %16 StorageBuffer
-         %30 = OpTypeVoid
-         %31 = OpTypeFunction %30
-         %34 = OpTypePointer StorageBuffer %7
-         %35 = OpTypeInt 32 1
-         %36 = OpConstant %35 0
-         %37 = OpConstant %1 0
-         %39 = OpTypePointer StorageBuffer %1
-         %42 = OpTypeBool
-         %44 = OpTypePointer StorageBuffer %13
-         %46 = OpConstant %35 1
-         %52 = OpConstantTrue %42
-         %55 = OpConstant %1 64
-         %59 = OpConstant %35 2
-         %61 = OpConstant %1 1
-         %63 = OpConstant %1 3
-         %66 = OpTypeVector %1 4
-         %72 = OpConstant %1 2
-         %18 = OpFunction %30 None %31
-         %19 = OpLabel
-         %32 = OpLoad %2 %4
-         %33 = OpCompositeExtract %1 %32 0
-         %38 = OpAccessChain %34 %11 %36 %37
-         %40 = OpAccessChain %39 %38 %36
-         %41 = OpLoad %1 %40
-         %43 = OpUGreaterThanEqual %42 %33 %41
-               OpSelectionMerge %21 None
-               OpBranchConditional %43 %20 %21
-         %20 = OpLabel
+               OpEntryPoint GLCompute %1 "tail_constant_sort_count"
+               OpExecutionMode %1 LocalSize 64 1 1
+               OpName %1 "tail_constant_sort_count"
+          %3 = OpTypeVoid
+          %4 = OpTypeFunction %3
+          %1 = OpFunction %3 None %4
+          %2 = OpLabel
                OpReturn
-         %21 = OpLabel
-         %45 = OpAccessChain %44 %17 %36 %33
-         %47 = OpAccessChain %39 %45 %46
-         %48 = OpLoad %1 %47
-         %49 = OpUMod %1 %48 %5
-               OpBranch %22
-         %22 = OpLabel
-         %51 = OpPhi %1 %37 %21 %50 %29
-         %54 = OpPhi %42 %52 %21 %53 %29
-               OpLoopMerge %28 %29 None
-               OpBranch %23
-         %23 = OpLabel
-         %56 = OpUGreaterThanEqual %42 %51 %55
-         %57 = OpLogicalNot %42 %54
-         %58 = OpLogicalOr %42 %56 %57
-               OpSelectionMerge %25 None
-               OpBranchConditional %58 %24 %25
-         %24 = OpLabel
-         %60 = OpAccessChain %39 %38 %59 %49
-         %62 = OpAtomicIAdd %1 %60 %61 %37 %61
-               OpBranch %28
-         %25 = OpLabel
-         %64 = OpGroupNonUniformBroadcastFirst %1 %63 %49
-         %65 = OpIEqual %42 %49 %64
-         %67 = OpGroupNonUniformBallot %66 %63 %65
-         %68 = OpGroupNonUniformBallotBitCount %1 %63 Reduce %67
-         %69 = OpGroupNonUniformElect %42 %63
-               OpSelectionMerge %27 None
-               OpBranchConditional %69 %26 %27
-         %26 = OpLabel
-         %70 = OpAccessChain %39 %38 %59 %64
-         %71 = OpAtomicIAdd %1 %70 %61 %37 %68
-               OpBranch %27
-         %27 = OpLabel
-         %53 = OpUGreaterThanEqual %42 %68 %72
-               OpBranchConditional %65 %28 %29
-         %28 = OpLabel
-               OpReturn
-         %29 = OpLabel
-         %50 = OpIAdd %1 %51 %61
-               OpBranch %22
                OpFunctionEnd
 ; entry tail_constant_sort_offsets
 ; SPIR-V
 ; Version: 1.6
 ; Generator: Khronos; 0
-; Bound: 35
+; Bound: 5
 ; Schema: 0
                OpCapability Shader
                OpMemoryModel Logical GLSL450
-               OpEntryPoint GLCompute %9 "tail_constant_sort_offsets" %8
-               OpExecutionMode %9 LocalSize 1 1 1
-               OpName %4 "YiriQueueHeader_std430"
-               OpMemberName %4 0 "count"
-               OpMemberName %4 1 "cursor"
-               OpMemberName %4 2 "bucket_count"
-               OpMemberName %4 3 "bucket_offset"
-               OpName %6 "buffer<YiriQueueHeader>"
-               OpName %8 "yiri_tail_constant_header"
-               OpName %9 "tail_constant_sort_offsets"
-               OpDecorate %3 ArrayStride 4
-               OpMemberDecorate %4 0 Offset 0
-               OpMemberDecorate %4 1 Offset 4
-               OpMemberDecorate %4 2 Offset 8
-               OpMemberDecorate %4 3 Offset 40
-               OpDecorate %5 ArrayStride 72
-               OpDecorate %6 Block
-               OpMemberDecorate %6 0 Offset 0
-               OpDecorate %8 Binding 4
-               OpDecorate %8 DescriptorSet 0
-          %1 = OpTypeInt 32 0
-          %2 = OpConstant %1 8
-          %3 = OpTypeArray %1 %2
-          %4 = OpTypeStruct %1 %1 %3 %3
-          %5 = OpTypeRuntimeArray %4
-          %6 = OpTypeStruct %5
-          %7 = OpTypePointer StorageBuffer %6
-          %8 = OpVariable %7 StorageBuffer
-         %15 = OpTypeVoid
-         %16 = OpTypeFunction %15
-         %17 = OpConstant %1 0
-         %22 = OpTypeBool
-         %24 = OpTypePointer StorageBuffer %4
-         %25 = OpTypeInt 32 1
-         %26 = OpConstant %25 0
-         %28 = OpConstant %25 3
-         %29 = OpTypePointer StorageBuffer %1
-         %31 = OpConstant %25 2
-         %34 = OpConstant %1 1
-          %9 = OpFunction %15 None %16
-         %10 = OpLabel
-               OpBranch %11
-         %11 = OpLabel
-         %19 = OpPhi %1 %17 %10 %18 %13
-         %21 = OpPhi %1 %17 %10 %20 %13
-         %23 = OpULessThan %22 %21 %2
-               OpLoopMerge %14 %13 None
-               OpBranchConditional %23 %12 %14
-         %12 = OpLabel
-         %27 = OpAccessChain %24 %8 %26 %17
-         %30 = OpAccessChain %29 %27 %28 %21
-               OpStore %30 %19
-         %32 = OpAccessChain %29 %27 %31 %21
-         %33 = OpLoad %1 %32
-         %18 = OpIAdd %1 %19 %33
-               OpBranch %13
-         %13 = OpLabel
-         %20 = OpIAdd %1 %21 %34
-               OpBranch %11
-         %14 = OpLabel
+               OpEntryPoint GLCompute %1 "tail_constant_sort_offsets"
+               OpExecutionMode %1 LocalSize 1 1 1
+               OpName %1 "tail_constant_sort_offsets"
+          %3 = OpTypeVoid
+          %4 = OpTypeFunction %3
+          %1 = OpFunction %3 None %4
+          %2 = OpLabel
                OpReturn
                OpFunctionEnd
 ; entry tail_constant_sort_scatter
 ; SPIR-V
 ; Version: 1.6
 ; Generator: Khronos; 0
-; Bound: 85
+; Bound: 74
 ; Schema: 0
                OpCapability Shader
                OpCapability GroupNonUniform
@@ -941,10 +989,10 @@
                OpName %17 "yiri_tail_constant_items"
                OpName %18 "yiri_tail_constant_sorted"
                OpName %19 "tail_constant_sort_scatter"
-               OpName %48 "YiriWorkItem_tail_constant"
-               OpMemberName %48 0 "ray_index"
-               OpMemberName %48 1 "sort_key"
-               OpMemberName %48 2 "hit_t"
+               OpName %49 "YiriWorkItem_tail_constant"
+               OpMemberName %49 0 "ray_index"
+               OpMemberName %49 1 "sort_key"
+               OpMemberName %49 2 "hit_t"
                OpDecorate %4 BuiltIn GlobalInvocationId
                OpDecorate %6 ArrayStride 4
                OpMemberDecorate %7 0 Offset 0
@@ -984,88 +1032,77 @@
          %16 = OpTypePointer StorageBuffer %15
          %17 = OpVariable %16 StorageBuffer
          %18 = OpVariable %16 StorageBuffer
-         %32 = OpTypeVoid
-         %33 = OpTypeFunction %32
-         %36 = OpTypePointer StorageBuffer %7
-         %37 = OpTypeInt 32 1
-         %38 = OpConstant %37 0
-         %39 = OpConstant %1 0
-         %41 = OpTypePointer StorageBuffer %1
-         %44 = OpTypeBool
-         %46 = OpTypePointer StorageBuffer %13
-         %48 = OpTypeStruct %1 %1 %12
-         %55 = OpConstantTrue %44
-         %58 = OpConstant %1 64
-         %62 = OpConstant %37 3
-         %64 = OpConstant %1 1
-         %68 = OpConstant %1 3
-         %71 = OpTypeVector %1 4
-         %82 = OpConstant %1 2
-         %19 = OpFunction %32 None %33
+         %33 = OpTypeVoid
+         %34 = OpTypeFunction %33
+         %37 = OpTypePointer StorageBuffer %7
+         %38 = OpTypeInt 32 1
+         %39 = OpConstant %38 0
+         %40 = OpConstant %1 0
+         %42 = OpTypePointer StorageBuffer %1
+         %45 = OpTypeBool
+         %47 = OpTypePointer StorageBuffer %13
+         %49 = OpTypeStruct %1 %1 %12
+         %54 = OpConstant %1 3
+         %57 = OpTypeVector %1 4
+         %63 = OpConstant %38 3
+         %65 = OpConstant %1 1
+         %19 = OpFunction %33 None %34
          %20 = OpLabel
-         %34 = OpLoad %2 %4
-         %35 = OpCompositeExtract %1 %34 0
-         %40 = OpAccessChain %36 %11 %38 %39
-         %42 = OpAccessChain %41 %40 %38
-         %43 = OpLoad %1 %42
-         %45 = OpUGreaterThanEqual %44 %35 %43
+         %35 = OpLoad %2 %4
+         %36 = OpCompositeExtract %1 %35 0
+         %41 = OpAccessChain %37 %11 %39 %40
+         %43 = OpAccessChain %42 %41 %39
+         %44 = OpLoad %1 %43
+         %46 = OpUGreaterThanEqual %45 %36 %44
                OpSelectionMerge %22 None
-               OpBranchConditional %45 %21 %22
+               OpBranchConditional %46 %21 %22
          %21 = OpLabel
                OpReturn
          %22 = OpLabel
-         %47 = OpAccessChain %46 %17 %38 %35
-         %49 = OpLoad %13 %47
-         %50 = OpCopyLogical %48 %49
-         %51 = OpCompositeExtract %1 %50 1
-         %52 = OpUMod %1 %51 %5
+         %48 = OpAccessChain %47 %17 %39 %36
+         %50 = OpLoad %13 %48
+         %51 = OpCopyLogical %49 %50
+         %52 = OpCompositeExtract %1 %51 1
+         %53 = OpUMod %1 %52 %5
                OpBranch %23
          %23 = OpLabel
-         %54 = OpPhi %1 %39 %22 %53 %31
-         %57 = OpPhi %44 %55 %22 %56 %31
-               OpLoopMerge %30 %31 None
+               OpLoopMerge %25 %32 None
                OpBranch %24
          %24 = OpLabel
-         %59 = OpUGreaterThanEqual %44 %54 %58
-         %60 = OpLogicalNot %44 %57
-         %61 = OpLogicalOr %44 %59 %60
-               OpSelectionMerge %26 None
-               OpBranchConditional %61 %25 %26
+         %55 = OpGroupNonUniformBroadcastFirst %1 %54 %53
+         %56 = OpIEqual %45 %53 %55
+         %58 = OpGroupNonUniformBallot %57 %54 %56
+         %59 = OpGroupNonUniformBallotBitCount %1 %54 Reduce %58
+         %60 = OpGroupNonUniformBallot %57 %54 %56
+         %61 = OpGroupNonUniformBallotBitCount %1 %54 ExclusiveScan %60
+         %62 = OpGroupNonUniformElect %45 %54
+               OpBranchConditional %56 %25 %32
          %25 = OpLabel
-         %63 = OpAccessChain %41 %40 %62 %52
-         %65 = OpAtomicIAdd %1 %63 %64 %39 %64
-         %66 = OpAccessChain %46 %18 %38 %65
-         %67 = OpCopyLogical %13 %50
-               OpStore %66 %67
-               OpBranch %30
+               OpSelectionMerge %27 None
+               OpBranchConditional %62 %26 %27
          %26 = OpLabel
-         %69 = OpGroupNonUniformBroadcastFirst %1 %68 %52
-         %70 = OpIEqual %44 %52 %69
-         %72 = OpGroupNonUniformBallot %71 %68 %70
-         %73 = OpGroupNonUniformBallotBitCount %1 %68 Reduce %72
-         %74 = OpGroupNonUniformBallot %71 %68 %70
-         %75 = OpGroupNonUniformBallotBitCount %1 %68 ExclusiveScan %74
-         %76 = OpGroupNonUniformElect %44 %68
-               OpSelectionMerge %28 None
-               OpBranchConditional %76 %27 %28
+         %64 = OpAccessChain %42 %41 %63 %53
+         %66 = OpAtomicIAdd %1 %64 %65 %40 %59
+               OpBranch %27
          %27 = OpLabel
-         %77 = OpAccessChain %41 %40 %62 %69
-         %78 = OpAtomicIAdd %1 %77 %64 %39 %73
+         %67 = OpPhi %1 %66 %26 %40 %25
                OpBranch %28
          %28 = OpLabel
-         %79 = OpPhi %1 %78 %27 %39 %26
-         %80 = OpGroupNonUniformBroadcastFirst %1 %68 %79
-         %81 = OpIAdd %1 %80 %75
-         %56 = OpUGreaterThanEqual %44 %73 %82
-               OpBranchConditional %70 %29 %31
+               OpLoopMerge %30 %31 None
+               OpBranch %29
          %29 = OpLabel
-         %83 = OpAccessChain %46 %18 %38 %81
-         %84 = OpCopyLogical %13 %50
-               OpStore %83 %84
-               OpBranch %30
+         %68 = OpGroupNonUniformBroadcastFirst %1 %54 %53
+         %69 = OpIEqual %45 %53 %68
+         %70 = OpGroupNonUniformBroadcastFirst %1 %54 %67
+               OpBranchConditional %69 %30 %31
          %30 = OpLabel
+         %71 = OpIAdd %1 %70 %61
+         %72 = OpAccessChain %47 %18 %39 %71
+         %73 = OpCopyLogical %13 %51
+               OpStore %72 %73
                OpReturn
          %31 = OpLabel
-         %53 = OpIAdd %1 %54 %64
+               OpBranch %28
+         %32 = OpLabel
                OpBranch %23
                OpFunctionEnd

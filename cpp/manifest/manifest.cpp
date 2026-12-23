@@ -168,7 +168,9 @@ bool parse_kernel(const json::Json& v, KernelManifest& k, std::string& err) {
     }
     bool per_bounce = false;
     if (!opt_bool(*so, "per_bounce", false, per_bounce, err)) return false;
-    k.stages.push_back(StageInfo{*entry, dispatch, per_bounce});
+    std::optional<uint32_t> rounds;
+    if (!opt_u32(*so, "rounds", rounds, err)) return false;
+    k.stages.push_back(StageInfo{*entry, dispatch, per_bounce, rounds});
   }
 
   auto* bindings_v = get(*obj, "bindings");
@@ -389,13 +391,21 @@ static constexpr uint64_t kMaxPlannedDispatches = 1048576;
 
 bool plan_kernel(const KernelManifest& k, const HostRequest& req, HostPlan& out, std::string& err) {
   if (!k.validate(err)) return false;
-  const uint64_t cap = k.capacity.value_or(req.ray_count);
+  const uint64_t group_x = k.numthreads[0];
+  const uint64_t all = req.ray_count / group_x + (req.ray_count % group_x != 0);
+  uint64_t part = all;
+  if (k.schedule == "wavefront" && req.part_rays != 0) {
+    part = std::min(all, req.part_rays / group_x + (req.part_rays % group_x != 0));
+  }
+  const uint64_t at_once = part < all ? part * group_x : req.ray_count;
+  const uint64_t cap = k.capacity.value_or(at_once);
   const bool queued = std::any_of(k.bindings.begin(), k.bindings.end(), [](const BindingInfo& b) {
     return b.generated && b.domain && *b.domain == "queue";
   });
-  if (queued && k.capacity && *k.capacity < req.ray_count) {
+  if (queued && k.capacity && *k.capacity < at_once) {
     err = "kernel `" + k.name + "`: capacity is less than ray_count: its queue has room for " +
-          std::to_string(*k.capacity) + " rays, and there are " + std::to_string(req.ray_count);
+          std::to_string(*k.capacity) + " rays, and there are " + std::to_string(at_once) +
+          (part < all ? " in a part of the frame" : "");
     return false;
   }
   bool needs_extent = false;
@@ -443,8 +453,19 @@ bool plan_kernel(const KernelManifest& k, const HostRequest& req, HostPlan& out,
           std::to_string(kMaxPlannedDispatches) + ": ask for fewer bounces, or give the bounce loop a smaller bound";
     return false;
   }
-  const auto names = k.frame_order(bounce_n);
-  for (const auto& name : names) {
+  const auto once = k.frame_order(bounce_n);
+  const uint64_t parts = part < all && !once.empty() ? all / part + (all % part != 0) : 1;
+  if (parts > 1 && parts > kMaxPlannedDispatches / once.size()) {
+    err = "kernel `" + k.name + "`: " + std::to_string(parts) + " parts of " + std::to_string(at_once) + " rays take " +
+          std::to_string(once.size()) + " dispatches each, and a plan holds at most " +
+          std::to_string(kMaxPlannedDispatches) + ": ask for larger parts";
+    return false;
+  }
+  std::vector<std::pair<std::string, uint64_t>> names;
+  for (uint64_t i = 0; i < parts; ++i) {
+    for (const auto& name : once) names.emplace_back(name, i * part);
+  }
+  for (const auto& [name, base] : names) {
     const StageInfo* st = nullptr;
     for (const auto& s : k.stages) {
       if (s.entry == name) {
@@ -471,21 +492,37 @@ bool plan_kernel(const KernelManifest& k, const HostRequest& req, HostPlan& out,
       d.groups_y = static_cast<uint32_t>((uint64_t{req.height} + k.numthreads[1] - 1) / k.numthreads[1]);
       d.groups_z = 1;
     } else {
-      const uint64_t groups = req.ray_count / k.numthreads[0] + (req.ray_count % k.numthreads[0] != 0);
-      if (groups > std::numeric_limits<uint32_t>::max()) {
+      if (all > std::numeric_limits<uint32_t>::max()) {
         err = "ray_count " + std::to_string(req.ray_count) + " needs more than " +
               std::to_string(std::numeric_limits<uint32_t>::max()) + " thread groups for `" +
               st->entry + "`";
         return false;
       }
-      d.groups_x = static_cast<uint32_t>(groups);
+      d.groups_x = static_cast<uint32_t>(std::min(part, all - base));
       d.groups_y = 1;
       d.groups_z = 1;
+      d.base_x = static_cast<uint32_t>(base);
     }
     p.sequence.push_back(std::move(d));
   }
   out = std::move(p);
   return true;
+}
+
+uint64_t part_rays_for_cache(const KernelManifest& k, uint64_t ray_count, uint64_t cache_bytes) {
+  if (k.schedule != "wavefront") return 0;
+  uint64_t per_ray = 0;
+  for (const auto& b : k.bindings) {
+    if (b.kind != "buffer") continue;
+    if (b.generated && b.domain && *b.domain != "rays" && *b.domain != "queue") continue;
+    per_ray += b.stride.value_or(4);
+  }
+  if (per_ray == 0) return 0;
+  const uint64_t fit = cache_bytes / per_ray;
+  if (fit < 65536 || ray_count / 2 < fit) return 0;
+  const uint64_t parts = ray_count / fit + (ray_count % fit >= fit - fit / 2);
+  const uint64_t rays = ray_count / parts + (ray_count % parts != 0);
+  return (rays / k.numthreads[0] + (rays % k.numthreads[0] != 0)) * k.numthreads[0];
 }
 
 std::vector<std::string> KernelManifest::frame_order(uint32_t bounce_count) const {
@@ -507,7 +544,9 @@ std::vector<std::string> KernelManifest::frame_order(uint32_t bounce_count) cons
     if (lead_before_body[j]) out.push_back(lead[j]->entry);
   }
   for (uint32_t i = 0; i < n; i++) {
-    for (auto* s : body) out.push_back(s->entry);
+    for (auto* s : body) {
+      if (!s->rounds || i < *s->rounds) out.push_back(s->entry);
+    }
   }
   for (size_t j = 1; j + 1 < lead.size(); j++) {
     if (!lead_before_body[j]) out.push_back(lead[j]->entry);
@@ -539,7 +578,9 @@ std::string Manifest::to_json() const {
     for (size_t j = 0; j < k.stages.size(); j++) {
       auto& st = k.stages[j];
       s << "        { \"entry\": " << quote(st.entry) << ", \"dispatch\": " << quote(as_str(st.dispatch))
-        << ", \"per_bounce\": " << (st.per_bounce ? "true" : "false") << " }";
+        << ", \"per_bounce\": " << (st.per_bounce ? "true" : "false");
+      if (st.rounds) s << ", \"rounds\": " << *st.rounds;
+      s << " }";
       s << (j + 1 == k.stages.size() ? "\n" : ",\n");
     }
     s << "      ],\n";

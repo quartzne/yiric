@@ -1,0 +1,60 @@
+struct View { w: uint, h: uint, step: int, sharp: float }
+struct Texel { n: float3, id: uint, c: float3, w: float }
+
+resource view: constant<View>;
+resource guide: buffer<float4>;
+resource color: buffer<float4>;
+resource texels: buffer<Texel>;
+resource out: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+fn filter(@dispatch_id d: uint3) {
+    let i = d.x;
+    if i >= view.w * view.h { return; }
+    let x = int(i % view.w);
+    let y = int(i / view.w);
+    let g = guide[i];
+    let c = color[i];
+    let sum = c.xyz;
+    let sw = 1.0;
+    for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+            if dx == 0 && dy == 0 { continue; }
+            let px = x + dx * view.step;
+            let py = y + dy * view.step;
+            if px < 0 || py < 0 || px >= int(view.w) || py >= int(view.h) { continue; }
+            let j = uint(py) * view.w + uint(px);
+            let gt = guide[j];
+            if abs(gt.w - g.w) > 0.5 { continue; }
+            let k = pow(max(dot(gt.xyz, g.xyz), 0.0), 8.0);
+            if k < 0.001 { continue; }
+            sum += color[j].xyz * k;
+            sw += k;
+        }
+    }
+    out[i] = float4(sum.x / sw, sum.y / sw, sum.z / sw, sw);
+}
+
+@kernel
+@numthreads(64, 1, 1)
+fn members(@dispatch_id d: uint3) {
+    let i = d.x;
+    let t = texels[i];
+    let lo = 0.0;
+    let hi = 0.0;
+    let same = 0u;
+    for (let k = 0; k < 8; k++) {
+        let j = int(i) + k * 3 - 12;
+        if j >= 0 && j < int(view.w * view.h) {
+            let id = texels[j].id;
+            if id == t.id {
+                lo += dot(texels[j].c, t.n) * texels[j].w;
+                same += 1u;
+            } else {
+                hi = max(hi, texels[j].w);
+            }
+        }
+    }
+    out[i] = float4(lo, hi, float(same), t.w);
+}

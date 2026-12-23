@@ -1032,9 +1032,21 @@ fn topt_fold_switch(inout o: TOpt, inout m: TMod, x: int) -> bool {
 }
 
 fn topt_fold_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
-    let c: TCfg = tir_cfg(m, f);
+    topt_cfg(o, m, f);
     let was: bool = o.changed;
+    let cut0: bool = o.cut;
     o.changed = false;
+    o.cut = false;
+    topt_fold_c(o, m, o.cs[f]);
+    if o.cut { topt_stale(o, f); }
+    topt_sweep(o, m, f);
+    let did: bool = o.changed;
+    o.changed = was || did;
+    o.cut = cut0 || o.cut;
+    return did;
+}
+
+fn topt_fold_c(inout o: TOpt, inout m: TMod, inout c: TCfg) {
     let r: int = 0;
     while r < c.rpo.len() {
         let b: int = c.bl[c.rpo[r]];
@@ -1069,8 +1081,4 @@ fn topt_fold_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
         }
         r = r + 1;
     }
-    topt_sweep(o, m, f);
-    let did: bool = o.changed;
-    o.changed = was || did;
-    return did;
 }

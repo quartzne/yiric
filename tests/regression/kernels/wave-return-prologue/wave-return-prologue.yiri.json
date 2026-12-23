@@ -19,7 +19,9 @@
         { "slot": 1, "name": "origins", "kind": "buffer", "stride": 16, "generated": false },
         { "slot": 2, "name": "radiance", "kind": "buffer", "stride": 16, "generated": false },
         { "slot": 4, "name": "shading_cost", "kind": "buffer", "stride": 4, "generated": false },
-        { "slot": 5, "name": "yiri_path_trace_state", "kind": "buffer", "generated": true, "stride": 64, "domain": "rays" }
+        { "slot": 5, "name": "yiri_path_trace_state", "kind": "buffer", "generated": true, "stride": 36, "domain": "rays" },
+        { "slot": 6, "name": "yiri_path_trace_state1", "kind": "buffer", "generated": true, "stride": 12, "domain": "rays" },
+        { "slot": 7, "name": "yiri_path_trace_alive", "kind": "buffer", "generated": true, "stride": 4, "domain": "rays" }
       ]
     }
   ]

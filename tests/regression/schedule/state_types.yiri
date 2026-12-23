@@ -1,0 +1,74 @@
+struct Tint { gain: float, hue: float2 }
+struct Frame { m3: float3x3, m4: float4x4 }
+
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+resource material_ids: buffer<uint>;
+resource frames: buffer<Frame>;
+resource frames_out: buffer<Frame>;
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "material")
+fn sorted(@dispatch_id id: uint3) {
+    let o = origins[id.x];
+    let pos = o.xyz;
+    let turn = frames[id.x].m3;
+    let view = frames[id.x].m4;
+    let tick = int2(1, -2);
+    let table = float[4](0.0, 0.0, 0.0, 0.0);
+    let tint = Tint(1.0, float2(0.5, 0.25));
+    let lit = false;
+    let wide = uint4(1u, 2u, 3u, 4u);
+    for (let b = 0; b < 4; b += 1) {
+        let q = ray_query();
+        q.trace(scene, 0u, 255u, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if q.committed() {
+            let h = q.committed_hit();
+            @sort_key let mat = material_ids[h.primitive];
+            pos.y += h.t;
+            tick.x += int(mat);
+            table[mat % 4u] += h.t;
+            tint.hue = tint.hue.yx * 0.5;
+            lit = lit || mat == 2u;
+            if mat == 5u { turn = frames[h.primitive].m3; }
+            wide.zw = wide.wz + uint2(mat);
+        } else {
+            tint.gain = 0.5;
+            break;
+        }
+    }
+    let t = table[0] + table[1] * 2.0 + table[2] * 3.0 + table[3] * 4.0;
+    frames_out[id.x].m3 = turn;
+    frames_out[id.x].m4 = view;
+    radiance[id.x] = float4(t, float(tick.x * tick.y) + tint.hue.x * tint.gain, lit ? 1.0 : 2.0, float(wide.x + wide.y + wide.z * wide.w));
+}
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "none")
+fn fused(@dispatch_id id: uint3) {
+    let o = origins[id.x];
+    let pos = o.xyz;
+    let view = frames[id.x].m4;
+    let seen = false;
+    let table = float2[2](float2(0.0), float2(1.0));
+    for (let b = 0; b < 4; b += 1) {
+        let q = ray_query();
+        q.trace(scene, 0u, 255u, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if q.committed() {
+            let h = q.committed_hit();
+            pos.y += h.t;
+            seen = !seen;
+            table[h.primitive % 2u].x += h.t;
+        } else {
+            if b == 2 { view = frames[0].m4; }
+            break;
+        }
+    }
+    frames_out[id.x].m4 = view;
+    radiance[id.x] = float4(table[0].x + table[1].y, table[1].x, seen ? 1.0 : 2.0, pos.y);
+}

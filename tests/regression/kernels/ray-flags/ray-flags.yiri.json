@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "any_hit",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "any_hit", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "pts", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "out", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "closest_hit",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "closest_hit", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "pts", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 3, "name": "dist", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "only_opaque",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "only_opaque", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "pts", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "out", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "some_hits",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "some_hits", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "pts", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "out", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 4, "name": "cfg", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "two_traces",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "two_traces", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "pts", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "out", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "flags_at_run_time",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "flags_at_run_time", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "pts", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "out", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 4, "name": "cfg", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "given_flags",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "given_flags", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "pts", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "out", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 3, "name": "dist", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    },
+    {
+      "name": "other_shapes",
+      "schedule": "megakernel",
+      "numthreads": [64, 1, 1],
+      "stages": [
+        { "entry": "other_shapes", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "pts", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "out", "kind": "buffer", "stride": 4, "generated": false }
+      ]
+    }
+  ]
+}

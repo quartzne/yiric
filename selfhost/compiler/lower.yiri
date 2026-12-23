@@ -27,9 +27,15 @@ fn low_kernels(inout u: Unit, inout m: TMod, force_mega: bool, wcfg: TWCfg, inou
 
 fn low_drop_dangling(inout x: LowCtx, inout u: Unit, lenient: vec<string>, dangling: vec<string>) {
     if dangling.len() == 0 { return; }
-    let v: Unit = drop_dangling(u, lenient, dangling);
-    low_drop_items(x.sm, u, v);
-    u = v;
+    let gone: vec<bool> = reach_gone(u, lenient, dangling);
+    low_drop_items(x.sm, gone);
+    let kept: vec<Item> = vec_new();
+    let i: int = 0;
+    while i < u.items.len() {
+        if !gone[i] { kept.push(val_take(u.items[i])); }
+        i = i + 1;
+    }
+    u.items = val_take(kept);
 }
 
 fn low_verify(inout m: TMod, inout u: Unit, when: string) -> vec<LowDiag> {

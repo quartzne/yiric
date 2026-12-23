@@ -6,7 +6,16 @@ import tir_verify;
 import tir_opt_core;
 
 fn topt_clean_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
-    let c: TCfg = tir_cfg(m, f);
+    topt_cfg(o, m, f);
+    let changed: bool = false;
+    if o.cs[f].rpo.len() != o.cs[f].nb { changed = topt_clean_blocks(m, o.cs[f]); }
+    if changed { topt_stale(o, f); }
+    if topt_fix_phis(o, m, f) { changed = true; }
+    if changed { o.changed = true; }
+    return changed;
+}
+
+fn topt_clean_blocks(inout m: TMod, inout c: TCfg) -> bool {
     let keep: vec<bool> = vec_new();
     let need: vec<int> = tir_ints(c.nb, 0);
     let hdrof: vec<int> = tir_ints(c.nb, 0 - 1);
@@ -77,19 +86,49 @@ fn topt_clean_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
         }
         k = k + 1;
     }
-    if topt_fix_phis(o, m, f) { changed = true; }
-    if changed { o.changed = true; }
     return changed;
 }
 
 fn topt_fix_phis(inout o: TOpt, inout m: TMod, f: int) -> bool {
-    let c: TCfg = tir_cfg(m, f);
+    topt_cfg(o, m, f);
+    let changed: bool = topt_fix_phis_c(m, o.cs[f]);
+    if changed { o.changed = true; }
+    return changed;
+}
+
+fn topt_phi_fits(inout m: TMod, inout c: TCfg, k: int, x: int) -> bool {
+    let n: int = tir_phi_count(m, x);
+    if n != c.pn[k] || m.insts[x].on % 2 != 0 { return false; }
+    let j: int = 0;
+    while j < n {
+        let from: int = tir_phi_from(m, x, j);
+        let fl: int = tir_cfg_local(m, c, from);
+        if fl < 0 || !tir_cfg_is_pred(c, fl, k) { return false; }
+        let q: int = 0;
+        while q < j {
+            if tir_phi_from(m, x, q) == from { return false; }
+            q = q + 1;
+        }
+        let pv: int = tir_phi_val(m, x, j);
+        if pv < 0 || pv >= m.insts.len() { return false; }
+        let op: int = m.insts[pv].op;
+        if op == TOP_DEAD || (op != TOP_UNDEF && !tir_cfg_reachable(c, fl)) { return false; }
+        j = j + 1;
+    }
+    return true;
+}
+
+fn topt_fix_phis_c(inout m: TMod, inout c: TCfg) -> bool {
     let changed: bool = false;
     let k: int = 0;
     while k < c.nb {
         let b: int = c.bl[k];
         let x: int = m.blks[b].first;
         while x >= 0 && m.insts[x].op == TOP_PHI {
+            if topt_phi_fits(m, c, k, x) {
+                x = m.insts[x].next;
+                continue;
+            }
             let n: int = tir_phi_count(m, x);
             let keep: vec<int> = vec_new();
             let seen: vec<int> = vec_new();
@@ -144,7 +183,6 @@ fn topt_fix_phis(inout o: TOpt, inout m: TMod, f: int) -> bool {
         }
         k = k + 1;
     }
-    if changed { o.changed = true; }
     return changed;
 }
 
@@ -153,7 +191,13 @@ fn topt_top_level(inout m: TMod, inout c: TCfg, h: int, p: int) -> bool {
 }
 
 fn topt_single_trip_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
-    let c: TCfg = tir_cfg(m, f);
+    topt_cfg(o, m, f);
+    let changed: bool = topt_single_trip_c(m, o.cs[f]);
+    if changed { o.changed = true; }
+    return changed;
+}
+
+fn topt_single_trip_c(inout m: TMod, inout c: TCfg) -> bool {
     let changed: bool = false;
     let r: int = 0;
     while r < c.rpo.len() {
@@ -198,7 +242,6 @@ fn topt_single_trip_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
         }
         changed = true;
     }
-    if changed { o.changed = true; }
     return changed;
 }
 
@@ -214,7 +257,16 @@ fn topt_remerge_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
 }
 
 fn topt_remerge_one(inout o: TOpt, inout m: TMod, f: int) -> bool {
-    let c: TCfg = tir_cfg(m, f);
+    topt_cfg(o, m, f);
+    let changed: bool = topt_remerge_c(m, f, o.cs[f]);
+    if changed {
+        topt_stale(o, f);
+        o.changed = true;
+    }
+    return changed;
+}
+
+fn topt_remerge_c(inout m: TMod, f: int, inout c: TCfg) -> bool {
     let changed: bool = false;
     let r: int = 0;
     while r < c.rpo.len() {
@@ -328,7 +380,6 @@ fn topt_remerge_one(inout o: TOpt, inout m: TMod, f: int) -> bool {
         changed = true;
         break;
     }
-    if changed { o.changed = true; }
     return changed;
 }
 
@@ -426,9 +477,9 @@ fn topt_empty_arm(inout m: TMod, inout c: TCfg, inout tgt: vec<int>, h: int, x: 
     if m.blks[x].first < 0 || m.blks[x].first != m.blks[x].last { return false; }
     let t: int = m.blks[x].last;
     if m.insts[t].op != TOP_BR || m.insts[t].a != mg { return false; }
-    if m.blks[x].hdr != THDR_NONE || tgt[x] != 0 { return false; }
+    if m.blks[x].hdr != THDR_NONE { return false; }
     let xl: int = tir_cfg_local(m, c, x);
-    if xl < 0 || c.pn[xl] != 1 { return false; }
+    if xl < 0 || tgt[xl] != 0 || c.pn[xl] != 1 { return false; }
     return c.bl[c.pred[c.pp0[xl]]] == h;
 }
 
@@ -442,8 +493,18 @@ fn topt_phi_in(inout o: TOpt, inout m: TMod, x: int, from: int) -> int {
 }
 
 fn topt_empty_sel_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
-    let c: TCfg = tir_cfg(m, f);
-    let tgt: vec<int> = topt_struct_targets(m, f);
+    topt_cfg(o, m, f);
+    let changed: bool = topt_empty_sel_c(o, m, f, o.cs[f]);
+    if changed {
+        topt_stale(o, f);
+        topt_sweep(o, m, f);
+        o.changed = true;
+    }
+    return changed;
+}
+
+fn topt_empty_sel_c(inout o: TOpt, inout m: TMod, f: int, inout c: TCfg) -> bool {
+    let tgt: vec<int> = vec_new();
     let changed: bool = false;
     let r: int = 0;
     while r < c.rpo.len() {
@@ -456,6 +517,7 @@ fn topt_empty_sel_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
         let ta: int = m.insts[t].a;
         let tb: int = m.insts[t].b;
         if ta == tb { continue; }
+        if tgt.len() == 0 { tgt = topt_struct_targets(m, c); }
         if !topt_empty_arm(m, c, tgt, h, ta, mg) || !topt_empty_arm(m, c, tgt, h, tb, mg) { continue; }
         let st: int = ta;
         if ta == mg { st = h; }
@@ -502,16 +564,22 @@ fn topt_empty_sel_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
         m.blks[h].merge = 0 - 1;
         changed = true;
     }
+    return changed;
+}
+
+fn topt_empty_switch_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
+    topt_cfg(o, m, f);
+    let changed: bool = topt_empty_switch_c(o, m, o.cs[f]);
     if changed {
+        topt_stale(o, f);
         topt_sweep(o, m, f);
         o.changed = true;
     }
     return changed;
 }
 
-fn topt_empty_switch_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
-    let c: TCfg = tir_cfg(m, f);
-    let tgt: vec<int> = topt_struct_targets(m, f);
+fn topt_empty_switch_c(inout o: TOpt, inout m: TMod, inout c: TCfg) -> bool {
+    let tgt: vec<int> = vec_new();
     let changed: bool = false;
     let r: int = 0;
     while r < c.rpo.len() {
@@ -521,6 +589,7 @@ fn topt_empty_switch_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
         let t: int = topt_term(m, h);
         if t < 0 || m.insts[t].op != TOP_SWITCH { continue; }
         let mg: int = m.blks[h].merge;
+        if tgt.len() == 0 { tgt = topt_struct_targets(m, c); }
         let ss: vec<int> = vec_new();
         tir_switch_succs(m, t, ss);
         let ok: bool = true;
@@ -560,16 +629,22 @@ fn topt_empty_switch_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
         m.blks[h].merge = 0 - 1;
         changed = true;
     }
+    return changed;
+}
+
+fn topt_merge_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
+    topt_cfg(o, m, f);
+    let changed: bool = topt_merge_c(o, m, f, o.cs[f]);
     if changed {
+        topt_stale(o, f);
         topt_sweep(o, m, f);
         o.changed = true;
     }
     return changed;
 }
 
-fn topt_merge_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
-    let c: TCfg = tir_cfg(m, f);
-    let tgt: vec<int> = topt_struct_targets(m, f);
+fn topt_merge_c(inout o: TOpt, inout m: TMod, f: int, inout c: TCfg) -> bool {
+    let tgt: vec<int> = vec_new();
     let entry: int = m.fns[f].bfirst;
     let changed: bool = false;
     let b: int = m.fns[f].bfirst;
@@ -585,7 +660,8 @@ fn topt_merge_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
             let sl: int = tir_cfg_local(m, c, s);
             if sl < 0 { break; }
             if c.pn[sl] != 1 { break; }
-            if tgt[s] != 0 { break; }
+            if tgt.len() == 0 { tgt = topt_struct_targets(m, c); }
+            if tgt[sl] != 0 { break; }
             if m.blks[s].hdr == THDR_LOOP { break; }
             let x: int = m.blks[s].first;
             while x >= 0 && m.insts[x].op == TOP_PHI {
@@ -610,10 +686,6 @@ fn topt_merge_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
         }
         b = m.blks[b].next;
     }
-    if changed {
-        topt_sweep(o, m, f);
-        o.changed = true;
-    }
     return changed;
 }
 
@@ -626,12 +698,7 @@ fn topt_is_root(op: int) -> bool {
 
 fn topt_dce_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
     topt_sweep(o, m, f);
-    let live: vec<bool> = vec_new();
-    let i: int = 0;
-    while i < m.insts.len() {
-        live.push(false);
-        i = i + 1;
-    }
+    topt_tab_open(o.live, m.insts.len());
     let work: vec<int> = vec_new();
     let sp: int = 0;
     let b: int = m.fns[f].bfirst;
@@ -639,7 +706,7 @@ fn topt_dce_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
         let x: int = m.blks[b].first;
         while x >= 0 {
             if topt_is_root(m.insts[x].op) {
-                live[x] = true;
+                topt_tab_set(o.live, x, 0);
                 if sp < work.len() { work[sp] = x; } else { work.push(x); }
                 sp = sp + 1;
             }
@@ -656,8 +723,8 @@ fn topt_dce_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
         let k: int = 0;
         while k < n {
             let v: int = m.ops[m.insts[x].o0 + k];
-            if v >= 0 && v < live.len() && !live[v] && m.insts[v].func == f && m.insts[v].blk >= 0 {
-                live[v] = true;
+            if v >= 0 && v < m.insts.len() && m.insts[v].func == f && m.insts[v].blk >= 0 && topt_tab_get(o.live, v) < 0 {
+                topt_tab_set(o.live, v, 0);
                 if sp < work.len() { work[sp] = v; } else { work.push(v); }
                 sp = sp + 1;
             }
@@ -670,7 +737,7 @@ fn topt_dce_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
         let x: int = m.blks[b].first;
         while x >= 0 {
             let nx: int = m.insts[x].next;
-            if !live[x] {
+            if topt_tab_get(o.live, x) < 0 {
                 topt_kill(m, x);
                 changed = true;
             }
@@ -702,33 +769,68 @@ fn topt_cse_ok(inout m: TMod, x: int, imgs: bool) -> bool {
     return false;
 }
 
-fn topt_key(inout m: TMod, x: int) -> string {
-    let k: string = int_to_str(m.insts[x].op) + ":" + int_to_str(m.insts[x].ty) + ":" + int_to_str(m.insts[x].a);
-    str_push(k, ":" + int_to_str(m.insts[x].b) + ":" + int_to_str(m.insts[x].c) + ":" + int_to_str(m.insts[x].flags) + "|");
-    let n: int = m.insts[x].on;
+fn topt_same_inst(inout m: TMod, x: int, y: int) -> bool {
+    if m.insts[x].op != m.insts[y].op || m.insts[x].ty != m.insts[y].ty || m.insts[x].on != m.insts[y].on { return false; }
+    if m.insts[x].a != m.insts[y].a || m.insts[x].b != m.insts[y].b || m.insts[x].c != m.insts[y].c { return false; }
+    if m.insts[x].flags != m.insts[y].flags { return false; }
+    let ox: int = m.insts[x].o0;
+    let oy: int = m.insts[y].o0;
     let j: int = 0;
-    while j < n {
-        str_push(k, int_to_str(m.ops[m.insts[x].o0 + j]) + ",");
+    while j < m.insts[x].on {
+        if m.ops[ox + j] != m.ops[oy + j] { return false; }
         j = j + 1;
     }
-    return k;
+    return true;
+}
+
+fn topt_mix(h: int, v: int) -> int {
+    return (h * 1000003 + v) & 1099511627775;
+}
+
+fn topt_hash_inst(inout m: TMod, x: int) -> int {
+    let h: int = topt_mix(m.insts[x].op, m.insts[x].ty);
+    h = topt_mix(topt_mix(h, m.insts[x].a), m.insts[x].b);
+    h = topt_mix(topt_mix(h, m.insts[x].c), m.insts[x].flags);
+    let o0: int = m.insts[x].o0;
+    let j: int = 0;
+    while j < m.insts[x].on {
+        h = topt_mix(h, m.ops[o0 + j]);
+        j = j + 1;
+    }
+    return h ^ (h >> 19);
 }
 
 fn topt_cse_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
-    let c: TCfg = tir_cfg(m, f);
+    topt_cfg(o, m, f);
+    let changed: bool = topt_cse_c(o, m, f, o.cs[f]);
+    if changed {
+        topt_sweep(o, m, f);
+        o.changed = true;
+    }
+    return changed;
+}
+
+fn topt_cse_c(inout o: TOpt, inout m: TMod, f: int, inout c: TCfg) -> bool {
     let d: TDom = topt_dom(c);
     let imgs: bool = true;
+    let cnt: int = 0;
     let b0: int = m.fns[f].bfirst;
     while b0 >= 0 {
         let y: int = m.blks[b0].first;
         while y >= 0 {
             if m.insts[y].op == TOP_IMG_WRITE { imgs = false; }
+            cnt = cnt + 1;
             y = m.insts[y].next;
         }
         b0 = m.blks[b0].next;
     }
-    let tbl: map<int> = map_new();
-    let keys: vec<string> = vec_new();
+    let size: int = 64;
+    while size < cnt { size = size * 2; }
+    let mask: int = size - 1;
+    let head: vec<int> = tir_ints(size, 0 - 1);
+    let ex: vec<int> = vec_new();
+    let eh: vec<int> = vec_new();
+    let en: vec<int> = vec_new();
     let kn: int = 0;
     let st_n: vec<int> = vec_new();
     let st_i: vec<int> = vec_new();
@@ -741,11 +843,7 @@ fn topt_cse_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
     st_l.push(0);
     sp = 1;
     let first_visit: vec<bool> = vec_new();
-    let q: int = 0;
-    while q < c.nb {
-        first_visit.push(true);
-        q = q + 1;
-    }
+    vec_grow(first_visit, c.nb, true);
     while sp > 0 {
         let k: int = st_n[sp - 1];
         if first_visit[k] {
@@ -756,20 +854,24 @@ fn topt_cse_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
                 let nx: int = m.insts[x].next;
                 if topt_cse_ok(m, x, imgs) {
                     topt_resolve(o, m, x);
-                    let key: string = topt_key(m, x);
-                    let hit: bool = false;
-                    if tbl.has(key) {
-                        let y: int = tbl.get(key);
-                        if y >= 0 {
-                            topt_replace(o, m, x, y);
-                            topt_kill(m, x);
-                            hit = true;
-                            changed = true;
+                    let h: int = topt_hash_inst(m, x) & mask;
+                    let e: int = head[h];
+                    while e >= 0 && !topt_same_inst(m, ex[e], x) { e = en[e]; }
+                    if e >= 0 {
+                        topt_replace(o, m, x, ex[e]);
+                        topt_kill(m, x);
+                        changed = true;
+                    } else {
+                        if kn < ex.len() {
+                            ex[kn] = x;
+                            eh[kn] = h;
+                            en[kn] = head[h];
+                        } else {
+                            ex.push(x);
+                            eh.push(h);
+                            en.push(head[h]);
                         }
-                    }
-                    if !hit {
-                        tbl.set(key, x);
-                        if kn < keys.len() { keys[kn] = key; } else { keys.push(key); }
+                        head[h] = kn;
                         kn = kn + 1;
                     }
                 }
@@ -794,14 +896,10 @@ fn topt_cse_fn(inout o: TOpt, inout m: TMod, f: int) -> bool {
             let lo: int = st_l[sp - 1];
             while kn > lo {
                 kn = kn - 1;
-                tbl.set(keys[kn], 0 - 1);
+                head[eh[kn]] = en[kn];
             }
             sp = sp - 1;
         }
-    }
-    if changed {
-        topt_sweep(o, m, f);
-        o.changed = true;
     }
     return changed;
 }

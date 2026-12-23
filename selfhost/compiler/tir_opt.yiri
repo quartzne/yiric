@@ -8,6 +8,8 @@ import tir_opt_cfg;
 import tir_opt_mem;
 import tir_opt_fold;
 import tir_opt_inline;
+import tir_opt_ray;
+import tir_opt_flat;
 
 struct TOptCfg {
     level: int,
@@ -20,12 +22,100 @@ fn tir_optimize(inout m: TMod, level: int) {
     tir_optimize_ex(m, level, ve);
 }
 
+fn topt_note(inout o: TOpt, inout hit: vec<bool>, f: int) {
+    if o.changed { hit[f] = true; }
+    o.changed = false;
+}
+
 fn topt_each_clean(inout o: TOpt, inout m: TMod) {
     let f: int = 0;
     while f < m.fns.len() {
         topt_clean_fn(o, m, f);
         f = f + 1;
     }
+}
+
+fn topt_fix_point(inout o: TOpt, inout m: TMod, most: int) {
+    let f: int = 0;
+    topt_forget(o);
+    let act: vec<bool> = vec_new();
+    vec_grow(act, m.fns.len(), true);
+    let hit: vec<bool> = vec_new();
+    vec_grow(hit, m.fns.len(), false);
+    let iter: int = 0;
+    while iter < most {
+        o.changed = false;
+        o.cut = false;
+        f = 0;
+        while f < m.fns.len() {
+            if act[f] { topt_fold_fn(o, m, f); }
+            topt_note(o, hit, f);
+            f = f + 1;
+        }
+        f = 0;
+        while o.cut && f < m.fns.len() {
+            if act[f] {
+                topt_dead_cont_fn(m, f);
+                topt_stale(o, f);
+            }
+            f = f + 1;
+        }
+        topt_check(o, m, "fold");
+        f = 0;
+        while f < m.fns.len() {
+            if act[f] {
+                topt_clean_fn(o, m, f);
+                topt_empty_sel_fn(o, m, f);
+                topt_empty_switch_fn(o, m, f);
+                topt_single_trip_fn(o, m, f);
+                topt_remerge_fn(o, m, f);
+                topt_clean_fn(o, m, f);
+                topt_merge_fn(o, m, f);
+            }
+            topt_note(o, hit, f);
+            f = f + 1;
+        }
+        topt_check(o, m, "cfg");
+        f = 0;
+        while f < m.fns.len() {
+            if act[f] { topt_m2r_fn(o, m, f); }
+            topt_note(o, hit, f);
+            f = f + 1;
+        }
+        topt_check(o, m, "mem2reg");
+        f = 0;
+        while f < m.fns.len() {
+            if act[f] { topt_cse_fn(o, m, f); }
+            topt_note(o, hit, f);
+            f = f + 1;
+        }
+        topt_check(o, m, "cse");
+        f = 0;
+        while f < m.fns.len() {
+            if act[f] { topt_lf_fn(o, m, f); }
+            topt_note(o, hit, f);
+            f = f + 1;
+        }
+        topt_check(o, m, "load-forward");
+        let any: bool = false;
+        f = 0;
+        while f < m.fns.len() {
+            if act[f] { topt_dce_fn(o, m, f); }
+            topt_note(o, hit, f);
+            act[f] = hit[f];
+            hit[f] = false;
+            if act[f] { any = true; }
+            f = f + 1;
+        }
+        topt_check(o, m, "dce");
+        if !any { break; }
+        iter = iter + 1;
+    }
+}
+
+fn topt_skips(v: string, name: string) -> bool {
+    if v == "flatten,ray-flags" { return true; }
+    return (v == "flatten" || v == "ray-flags") && (name == "" || name == v);
 }
 
 fn tir_optimize_ex(inout m: TMod, level: int, verify_each: bool) -> int {
@@ -47,60 +137,22 @@ fn tir_optimize_ex(inout m: TMod, level: int, verify_each: bool) -> int {
         f = f + 1;
     }
     topt_check(o, m, "mem2reg");
-    let iter: int = 0;
-    while iter < 12 {
-        o.changed = false;
-        o.cut = false;
-        f = 0;
-        while f < m.fns.len() {
-            topt_fold_fn(o, m, f);
-            f = f + 1;
-        }
-        f = 0;
-        while o.cut && f < m.fns.len() {
-            topt_dead_cont_fn(m, f);
-            f = f + 1;
-        }
-        topt_check(o, m, "fold");
-        f = 0;
-        while f < m.fns.len() {
-            topt_clean_fn(o, m, f);
-            topt_empty_sel_fn(o, m, f);
-            topt_empty_switch_fn(o, m, f);
-            topt_single_trip_fn(o, m, f);
-            topt_remerge_fn(o, m, f);
-            topt_clean_fn(o, m, f);
-            topt_merge_fn(o, m, f);
-            f = f + 1;
-        }
-        topt_check(o, m, "cfg");
-        f = 0;
-        while f < m.fns.len() {
-            topt_m2r_fn(o, m, f);
-            f = f + 1;
-        }
-        topt_check(o, m, "mem2reg");
-        f = 0;
-        while f < m.fns.len() {
-            topt_cse_fn(o, m, f);
-            f = f + 1;
-        }
-        topt_check(o, m, "cse");
-        f = 0;
-        while f < m.fns.len() {
-            topt_lf_fn(o, m, f);
-            f = f + 1;
-        }
-        topt_check(o, m, "load-forward");
-        f = 0;
-        while f < m.fns.len() {
-            topt_dce_fn(o, m, f);
-            f = f + 1;
-        }
-        topt_check(o, m, "dce");
-        if !o.changed { break; }
-        iter = iter + 1;
+    topt_fix_point(o, m, 12);
+    let skip: string = env_get("YIRI_OPT_SKIP");
+    let flat: bool = false;
+    f = 0;
+    while f < m.fns.len() && !topt_skips(skip, "flatten") {
+        if topt_flat_fn(o, m, f) { flat = true; }
+        f = f + 1;
     }
+    topt_check(o, m, "flatten");
+    if flat { topt_fix_point(o, m, 1); }
+    f = 0;
+    while f < m.fns.len() && !topt_skips(skip, "ray-flags") {
+        topt_ray_fn(o, m, f);
+        f = f + 1;
+    }
+    topt_check(o, m, "ray-flags");
     f = 0;
     while f < m.fns.len() {
         tir_fn_sort_rpo(m, f);

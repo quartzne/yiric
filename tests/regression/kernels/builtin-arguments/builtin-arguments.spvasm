@@ -10,6 +10,7 @@
                OpCapability GroupNonUniform
                OpCapability GroupNonUniformArithmetic
                OpCapability RayQueryKHR
+               OpCapability RayTraversalPrimitiveCullingKHR
                OpExtension "SPV_KHR_ray_query"
          %60 = OpExtInstImport "GLSL.std.450"
                OpMemoryModel Logical GLSL450
@@ -123,7 +124,7 @@
         %160 = OpConstant %25 3
         %167 = OpConstantComposite %57 %43 %43 %43
         %190 = OpConstantComposite %46 %68 %76 %68
-        %200 = OpConstant %25 0
+        %200 = OpConstant %25 644
         %201 = OpConstant %4 100
         %203 = OpConstant %25 1
          %29 = OpFunction %35 None %36

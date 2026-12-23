@@ -1848,7 +1848,7 @@ fn from_xml(path: string, src: string, inout errs: int, inout warns: int) -> Uni
     }
     errs = r.errs;
     warns = warns + r.warns;
-    let u: Unit = Unit("", vec_new(), items, false, vec_new(), 0);
+    let u: Unit = Unit("", vec_new(), items, false, vec_new(), 0, vec_new(), 0);
     parse_unit_notes(u);
     return u;
 }

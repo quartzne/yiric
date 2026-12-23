@@ -1,0 +1,361 @@
+resource scene: accel;
+resource fin: buffer<float4>;
+resource fout: buffer<float4>;
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(sort: "none")
+fn many(@dispatch_id id: uint3) {
+    let pos = fin[id.x].xyz;
+    let a0 = 0.0; let a1 = 0.0; let a2 = 0.0; let a3 = 0.0; let a4 = 0.0; let a5 = 0.0; let a6 = 0.0; let a7 = 0.0;
+    let a8 = 0.0; let a9 = 0.0; let a10 = 0.0; let a11 = 0.0; let a12 = 0.0; let a13 = 0.0; let a14 = 0.0; let a15 = 0.0;
+    let a16 = 0.0; let a17 = 0.0; let a18 = 0.0; let a19 = 0.0; let a20 = 0.0; let a21 = 0.0; let a22 = 0.0; let a23 = 0.0;
+    let a24 = 0.0; let a25 = 0.0; let a26 = 0.0; let a27 = 0.0; let a28 = 0.0; let a29 = 0.0; let a30 = 0.0; let a31 = 0.0;
+    let a32 = 0.0; let a33 = 0.0; let a34 = 0.0; let a35 = 0.0; let a36 = 0.0; let a37 = 0.0; let a38 = 0.0; let a39 = 0.0;
+    let a40 = 0.0; let a41 = 0.0; let a42 = 0.0; let a43 = 0.0; let a44 = 0.0; let a45 = 0.0; let a46 = 0.0; let a47 = 0.0;
+    let a48 = 0.0; let a49 = 0.0; let a50 = 0.0; let a51 = 0.0; let a52 = 0.0; let a53 = 0.0; let a54 = 0.0; let a55 = 0.0;
+    let a56 = 0.0; let a57 = 0.0; let a58 = 0.0; let a59 = 0.0; let a60 = 0.0; let a61 = 0.0; let a62 = 0.0; let a63 = 0.0;
+    let a64 = 0.0; let a65 = 0.0; let a66 = 0.0; let a67 = 0.0; let a68 = 0.0; let a69 = 0.0; let a70 = 0.0; let a71 = 0.0;
+    let a72 = 0.0; let a73 = 0.0; let a74 = 0.0; let a75 = 0.0; let a76 = 0.0; let a77 = 0.0; let a78 = 0.0; let a79 = 0.0;
+    let a80 = 0.0; let a81 = 0.0; let a82 = 0.0; let a83 = 0.0; let a84 = 0.0; let a85 = 0.0; let a86 = 0.0; let a87 = 0.0;
+    let a88 = 0.0; let a89 = 0.0; let a90 = 0.0; let a91 = 0.0; let a92 = 0.0; let a93 = 0.0; let a94 = 0.0; let a95 = 0.0;
+    let a96 = 0.0; let a97 = 0.0; let a98 = 0.0; let a99 = 0.0; let a100 = 0.0; let a101 = 0.0; let a102 = 0.0; let a103 = 0.0;
+    let a104 = 0.0; let a105 = 0.0; let a106 = 0.0; let a107 = 0.0; let a108 = 0.0; let a109 = 0.0; let a110 = 0.0; let a111 = 0.0;
+    let a112 = 0.0; let a113 = 0.0; let a114 = 0.0; let a115 = 0.0; let a116 = 0.0; let a117 = 0.0; let a118 = 0.0; let a119 = 0.0;
+    let a120 = 0.0; let a121 = 0.0; let a122 = 0.0; let a123 = 0.0; let a124 = 0.0; let a125 = 0.0; let a126 = 0.0; let a127 = 0.0;
+    let a128 = 0.0; let a129 = 0.0; let a130 = 0.0; let a131 = 0.0; let a132 = 0.0; let a133 = 0.0; let a134 = 0.0; let a135 = 0.0;
+    let a136 = 0.0; let a137 = 0.0; let a138 = 0.0; let a139 = 0.0; let a140 = 0.0; let a141 = 0.0; let a142 = 0.0; let a143 = 0.0;
+    let a144 = 0.0; let a145 = 0.0; let a146 = 0.0; let a147 = 0.0; let a148 = 0.0; let a149 = 0.0; let a150 = 0.0; let a151 = 0.0;
+    let a152 = 0.0; let a153 = 0.0; let a154 = 0.0; let a155 = 0.0; let a156 = 0.0; let a157 = 0.0; let a158 = 0.0; let a159 = 0.0;
+    let a160 = 0.0; let a161 = 0.0; let a162 = 0.0; let a163 = 0.0; let a164 = 0.0; let a165 = 0.0; let a166 = 0.0; let a167 = 0.0;
+    let a168 = 0.0; let a169 = 0.0; let a170 = 0.0; let a171 = 0.0; let a172 = 0.0; let a173 = 0.0; let a174 = 0.0; let a175 = 0.0;
+    let a176 = 0.0; let a177 = 0.0; let a178 = 0.0; let a179 = 0.0; let a180 = 0.0; let a181 = 0.0; let a182 = 0.0; let a183 = 0.0;
+    let a184 = 0.0; let a185 = 0.0; let a186 = 0.0; let a187 = 0.0; let a188 = 0.0; let a189 = 0.0; let a190 = 0.0; let a191 = 0.0;
+    let a192 = 0.0; let a193 = 0.0; let a194 = 0.0; let a195 = 0.0; let a196 = 0.0; let a197 = 0.0; let a198 = 0.0; let a199 = 0.0;
+    let a200 = 0.0; let a201 = 0.0; let a202 = 0.0; let a203 = 0.0; let a204 = 0.0; let a205 = 0.0; let a206 = 0.0; let a207 = 0.0;
+    let a208 = 0.0; let a209 = 0.0; let a210 = 0.0; let a211 = 0.0; let a212 = 0.0; let a213 = 0.0; let a214 = 0.0; let a215 = 0.0;
+    let a216 = 0.0; let a217 = 0.0; let a218 = 0.0; let a219 = 0.0; let a220 = 0.0; let a221 = 0.0; let a222 = 0.0; let a223 = 0.0;
+    let a224 = 0.0; let a225 = 0.0; let a226 = 0.0; let a227 = 0.0; let a228 = 0.0; let a229 = 0.0; let a230 = 0.0; let a231 = 0.0;
+    let a232 = 0.0; let a233 = 0.0; let a234 = 0.0; let a235 = 0.0; let a236 = 0.0; let a237 = 0.0; let a238 = 0.0; let a239 = 0.0;
+    let a240 = 0.0; let a241 = 0.0; let a242 = 0.0; let a243 = 0.0; let a244 = 0.0; let a245 = 0.0; let a246 = 0.0; let a247 = 0.0;
+    let a248 = 0.0; let a249 = 0.0; let a250 = 0.0; let a251 = 0.0; let a252 = 0.0; let a253 = 0.0; let a254 = 0.0; let a255 = 0.0;
+    let a256 = 0.0; let a257 = 0.0; let a258 = 0.0; let a259 = 0.0; let a260 = 0.0; let a261 = 0.0; let a262 = 0.0; let a263 = 0.0;
+    let a264 = 0.0; let a265 = 0.0; let a266 = 0.0; let a267 = 0.0; let a268 = 0.0; let a269 = 0.0; let a270 = 0.0; let a271 = 0.0;
+    let a272 = 0.0; let a273 = 0.0; let a274 = 0.0; let a275 = 0.0; let a276 = 0.0; let a277 = 0.0; let a278 = 0.0; let a279 = 0.0;
+    let a280 = 0.0; let a281 = 0.0; let a282 = 0.0; let a283 = 0.0; let a284 = 0.0; let a285 = 0.0; let a286 = 0.0; let a287 = 0.0;
+    let a288 = 0.0; let a289 = 0.0; let a290 = 0.0; let a291 = 0.0; let a292 = 0.0; let a293 = 0.0; let a294 = 0.0; let a295 = 0.0;
+    let a296 = 0.0; let a297 = 0.0; let a298 = 0.0; let a299 = 0.0; let a300 = 0.0; let a301 = 0.0; let a302 = 0.0; let a303 = 0.0;
+    let a304 = 0.0; let a305 = 0.0; let a306 = 0.0; let a307 = 0.0; let a308 = 0.0; let a309 = 0.0; let a310 = 0.0; let a311 = 0.0;
+    let a312 = 0.0; let a313 = 0.0; let a314 = 0.0; let a315 = 0.0; let a316 = 0.0; let a317 = 0.0; let a318 = 0.0; let a319 = 0.0;
+    let a320 = 0.0; let a321 = 0.0; let a322 = 0.0; let a323 = 0.0; let a324 = 0.0; let a325 = 0.0; let a326 = 0.0; let a327 = 0.0;
+    let a328 = 0.0; let a329 = 0.0; let a330 = 0.0; let a331 = 0.0; let a332 = 0.0; let a333 = 0.0; let a334 = 0.0; let a335 = 0.0;
+    let a336 = 0.0; let a337 = 0.0; let a338 = 0.0; let a339 = 0.0; let a340 = 0.0; let a341 = 0.0; let a342 = 0.0; let a343 = 0.0;
+    let a344 = 0.0; let a345 = 0.0; let a346 = 0.0; let a347 = 0.0; let a348 = 0.0; let a349 = 0.0; let a350 = 0.0; let a351 = 0.0;
+    let a352 = 0.0; let a353 = 0.0; let a354 = 0.0; let a355 = 0.0; let a356 = 0.0; let a357 = 0.0; let a358 = 0.0; let a359 = 0.0;
+    let a360 = 0.0; let a361 = 0.0; let a362 = 0.0; let a363 = 0.0; let a364 = 0.0; let a365 = 0.0; let a366 = 0.0; let a367 = 0.0;
+    let a368 = 0.0; let a369 = 0.0; let a370 = 0.0; let a371 = 0.0; let a372 = 0.0; let a373 = 0.0; let a374 = 0.0; let a375 = 0.0;
+    let a376 = 0.0; let a377 = 0.0; let a378 = 0.0; let a379 = 0.0; let a380 = 0.0; let a381 = 0.0; let a382 = 0.0; let a383 = 0.0;
+    let a384 = 0.0; let a385 = 0.0; let a386 = 0.0; let a387 = 0.0; let a388 = 0.0; let a389 = 0.0; let a390 = 0.0; let a391 = 0.0;
+    let a392 = 0.0; let a393 = 0.0; let a394 = 0.0; let a395 = 0.0; let a396 = 0.0; let a397 = 0.0; let a398 = 0.0; let a399 = 0.0;
+    let a400 = 0.0; let a401 = 0.0; let a402 = 0.0; let a403 = 0.0; let a404 = 0.0; let a405 = 0.0; let a406 = 0.0; let a407 = 0.0;
+    let a408 = 0.0; let a409 = 0.0; let a410 = 0.0; let a411 = 0.0; let a412 = 0.0; let a413 = 0.0; let a414 = 0.0; let a415 = 0.0;
+    let a416 = 0.0; let a417 = 0.0; let a418 = 0.0; let a419 = 0.0; let a420 = 0.0; let a421 = 0.0; let a422 = 0.0; let a423 = 0.0;
+    let a424 = 0.0; let a425 = 0.0; let a426 = 0.0; let a427 = 0.0; let a428 = 0.0; let a429 = 0.0; let a430 = 0.0; let a431 = 0.0;
+    let a432 = 0.0; let a433 = 0.0; let a434 = 0.0; let a435 = 0.0; let a436 = 0.0; let a437 = 0.0; let a438 = 0.0; let a439 = 0.0;
+    let a440 = 0.0; let a441 = 0.0; let a442 = 0.0; let a443 = 0.0; let a444 = 0.0; let a445 = 0.0; let a446 = 0.0; let a447 = 0.0;
+    let a448 = 0.0; let a449 = 0.0; let a450 = 0.0; let a451 = 0.0; let a452 = 0.0; let a453 = 0.0; let a454 = 0.0; let a455 = 0.0;
+    let a456 = 0.0; let a457 = 0.0; let a458 = 0.0; let a459 = 0.0; let a460 = 0.0; let a461 = 0.0; let a462 = 0.0; let a463 = 0.0;
+    let a464 = 0.0; let a465 = 0.0; let a466 = 0.0; let a467 = 0.0; let a468 = 0.0; let a469 = 0.0; let a470 = 0.0; let a471 = 0.0;
+    let a472 = 0.0; let a473 = 0.0; let a474 = 0.0; let a475 = 0.0; let a476 = 0.0; let a477 = 0.0; let a478 = 0.0; let a479 = 0.0;
+    let a480 = 0.0; let a481 = 0.0; let a482 = 0.0; let a483 = 0.0; let a484 = 0.0; let a485 = 0.0; let a486 = 0.0; let a487 = 0.0;
+    let a488 = 0.0; let a489 = 0.0; let a490 = 0.0; let a491 = 0.0; let a492 = 0.0; let a493 = 0.0; let a494 = 0.0; let a495 = 0.0;
+    let a496 = 0.0; let a497 = 0.0; let a498 = 0.0; let a499 = 0.0; let a500 = 0.0; let a501 = 0.0; let a502 = 0.0; let a503 = 0.0;
+    let a504 = 0.0; let a505 = 0.0; let a506 = 0.0; let a507 = 0.0; let a508 = 0.0; let a509 = 0.0; let a510 = 0.0; let a511 = 0.0;
+    let a512 = 0.0; let a513 = 0.0; let a514 = 0.0; let a515 = 0.0; let a516 = 0.0; let a517 = 0.0; let a518 = 0.0; let a519 = 0.0;
+    let a520 = 0.0; let a521 = 0.0; let a522 = 0.0; let a523 = 0.0; let a524 = 0.0; let a525 = 0.0; let a526 = 0.0; let a527 = 0.0;
+    let a528 = 0.0; let a529 = 0.0; let a530 = 0.0; let a531 = 0.0; let a532 = 0.0; let a533 = 0.0; let a534 = 0.0; let a535 = 0.0;
+    let a536 = 0.0; let a537 = 0.0; let a538 = 0.0; let a539 = 0.0; let a540 = 0.0; let a541 = 0.0; let a542 = 0.0; let a543 = 0.0;
+    let a544 = 0.0; let a545 = 0.0; let a546 = 0.0; let a547 = 0.0; let a548 = 0.0; let a549 = 0.0; let a550 = 0.0; let a551 = 0.0;
+    let a552 = 0.0; let a553 = 0.0; let a554 = 0.0; let a555 = 0.0; let a556 = 0.0; let a557 = 0.0; let a558 = 0.0; let a559 = 0.0;
+    let a560 = 0.0; let a561 = 0.0; let a562 = 0.0; let a563 = 0.0; let a564 = 0.0; let a565 = 0.0; let a566 = 0.0; let a567 = 0.0;
+    let a568 = 0.0; let a569 = 0.0; let a570 = 0.0; let a571 = 0.0; let a572 = 0.0; let a573 = 0.0; let a574 = 0.0; let a575 = 0.0;
+    let a576 = 0.0; let a577 = 0.0; let a578 = 0.0; let a579 = 0.0; let a580 = 0.0; let a581 = 0.0; let a582 = 0.0; let a583 = 0.0;
+    let a584 = 0.0; let a585 = 0.0; let a586 = 0.0; let a587 = 0.0; let a588 = 0.0; let a589 = 0.0; let a590 = 0.0; let a591 = 0.0;
+    let a592 = 0.0; let a593 = 0.0; let a594 = 0.0; let a595 = 0.0; let a596 = 0.0; let a597 = 0.0; let a598 = 0.0; let a599 = 0.0;
+    let a600 = 0.0; let a601 = 0.0; let a602 = 0.0; let a603 = 0.0; let a604 = 0.0; let a605 = 0.0; let a606 = 0.0; let a607 = 0.0;
+    let a608 = 0.0; let a609 = 0.0; let a610 = 0.0; let a611 = 0.0; let a612 = 0.0; let a613 = 0.0; let a614 = 0.0; let a615 = 0.0;
+    let a616 = 0.0; let a617 = 0.0; let a618 = 0.0; let a619 = 0.0; let a620 = 0.0; let a621 = 0.0; let a622 = 0.0; let a623 = 0.0;
+    let a624 = 0.0; let a625 = 0.0; let a626 = 0.0; let a627 = 0.0; let a628 = 0.0; let a629 = 0.0; let a630 = 0.0; let a631 = 0.0;
+    let a632 = 0.0; let a633 = 0.0; let a634 = 0.0; let a635 = 0.0; let a636 = 0.0; let a637 = 0.0; let a638 = 0.0; let a639 = 0.0;
+    let a640 = 0.0; let a641 = 0.0; let a642 = 0.0; let a643 = 0.0; let a644 = 0.0; let a645 = 0.0; let a646 = 0.0; let a647 = 0.0;
+    let a648 = 0.0; let a649 = 0.0; let a650 = 0.0; let a651 = 0.0; let a652 = 0.0; let a653 = 0.0; let a654 = 0.0; let a655 = 0.0;
+    let a656 = 0.0; let a657 = 0.0; let a658 = 0.0; let a659 = 0.0; let a660 = 0.0; let a661 = 0.0; let a662 = 0.0; let a663 = 0.0;
+    let a664 = 0.0; let a665 = 0.0; let a666 = 0.0; let a667 = 0.0; let a668 = 0.0; let a669 = 0.0; let a670 = 0.0; let a671 = 0.0;
+    let a672 = 0.0; let a673 = 0.0; let a674 = 0.0; let a675 = 0.0; let a676 = 0.0; let a677 = 0.0; let a678 = 0.0; let a679 = 0.0;
+    let a680 = 0.0; let a681 = 0.0; let a682 = 0.0; let a683 = 0.0; let a684 = 0.0; let a685 = 0.0; let a686 = 0.0; let a687 = 0.0;
+    let a688 = 0.0; let a689 = 0.0; let a690 = 0.0; let a691 = 0.0; let a692 = 0.0; let a693 = 0.0; let a694 = 0.0; let a695 = 0.0;
+    let a696 = 0.0; let a697 = 0.0; let a698 = 0.0; let a699 = 0.0; let a700 = 0.0; let a701 = 0.0; let a702 = 0.0; let a703 = 0.0;
+    let a704 = 0.0; let a705 = 0.0; let a706 = 0.0; let a707 = 0.0; let a708 = 0.0; let a709 = 0.0; let a710 = 0.0; let a711 = 0.0;
+    let a712 = 0.0; let a713 = 0.0; let a714 = 0.0; let a715 = 0.0; let a716 = 0.0; let a717 = 0.0; let a718 = 0.0; let a719 = 0.0;
+    let a720 = 0.0; let a721 = 0.0; let a722 = 0.0; let a723 = 0.0; let a724 = 0.0; let a725 = 0.0; let a726 = 0.0; let a727 = 0.0;
+    let a728 = 0.0; let a729 = 0.0; let a730 = 0.0; let a731 = 0.0; let a732 = 0.0; let a733 = 0.0; let a734 = 0.0; let a735 = 0.0;
+    let a736 = 0.0; let a737 = 0.0; let a738 = 0.0; let a739 = 0.0; let a740 = 0.0; let a741 = 0.0; let a742 = 0.0; let a743 = 0.0;
+    let a744 = 0.0; let a745 = 0.0; let a746 = 0.0; let a747 = 0.0; let a748 = 0.0; let a749 = 0.0; let a750 = 0.0; let a751 = 0.0;
+    let a752 = 0.0; let a753 = 0.0; let a754 = 0.0; let a755 = 0.0; let a756 = 0.0; let a757 = 0.0; let a758 = 0.0; let a759 = 0.0;
+    let a760 = 0.0; let a761 = 0.0; let a762 = 0.0; let a763 = 0.0; let a764 = 0.0; let a765 = 0.0; let a766 = 0.0; let a767 = 0.0;
+    let a768 = 0.0; let a769 = 0.0; let a770 = 0.0; let a771 = 0.0; let a772 = 0.0; let a773 = 0.0; let a774 = 0.0; let a775 = 0.0;
+    let a776 = 0.0; let a777 = 0.0; let a778 = 0.0; let a779 = 0.0; let a780 = 0.0; let a781 = 0.0; let a782 = 0.0; let a783 = 0.0;
+    let a784 = 0.0; let a785 = 0.0; let a786 = 0.0; let a787 = 0.0; let a788 = 0.0; let a789 = 0.0; let a790 = 0.0; let a791 = 0.0;
+    let a792 = 0.0; let a793 = 0.0; let a794 = 0.0; let a795 = 0.0; let a796 = 0.0; let a797 = 0.0; let a798 = 0.0; let a799 = 0.0;
+    for (let b = 0; b < 4; b += 1) {
+        let q = ray_query();
+        q.trace(scene, 0u, 255u, ray_make(pos, 0.001, float3(0.0, 1.0, 0.0), 1000.0));
+        while q.proceed() { }
+        if !q.committed() { break; }
+        let h = q.committed_hit();
+        let m = h.primitive;
+        pos.y += h.t;
+        if m == 0u { a0 += h.t; } if m == 1u { a1 += h.t; } if m == 2u { a2 += h.t; } if m == 3u { a3 += h.t; }
+        if m == 4u { a4 += h.t; } if m == 5u { a5 += h.t; } if m == 6u { a6 += h.t; } if m == 7u { a7 += h.t; }
+        if m == 8u { a8 += h.t; } if m == 9u { a9 += h.t; } if m == 10u { a10 += h.t; } if m == 11u { a11 += h.t; }
+        if m == 12u { a12 += h.t; } if m == 13u { a13 += h.t; } if m == 14u { a14 += h.t; } if m == 15u { a15 += h.t; }
+        if m == 16u { a16 += h.t; } if m == 17u { a17 += h.t; } if m == 18u { a18 += h.t; } if m == 19u { a19 += h.t; }
+        if m == 20u { a20 += h.t; } if m == 21u { a21 += h.t; } if m == 22u { a22 += h.t; } if m == 23u { a23 += h.t; }
+        if m == 24u { a24 += h.t; } if m == 25u { a25 += h.t; } if m == 26u { a26 += h.t; } if m == 27u { a27 += h.t; }
+        if m == 28u { a28 += h.t; } if m == 29u { a29 += h.t; } if m == 30u { a30 += h.t; } if m == 31u { a31 += h.t; }
+        if m == 32u { a32 += h.t; } if m == 33u { a33 += h.t; } if m == 34u { a34 += h.t; } if m == 35u { a35 += h.t; }
+        if m == 36u { a36 += h.t; } if m == 37u { a37 += h.t; } if m == 38u { a38 += h.t; } if m == 39u { a39 += h.t; }
+        if m == 40u { a40 += h.t; } if m == 41u { a41 += h.t; } if m == 42u { a42 += h.t; } if m == 43u { a43 += h.t; }
+        if m == 44u { a44 += h.t; } if m == 45u { a45 += h.t; } if m == 46u { a46 += h.t; } if m == 47u { a47 += h.t; }
+        if m == 48u { a48 += h.t; } if m == 49u { a49 += h.t; } if m == 50u { a50 += h.t; } if m == 51u { a51 += h.t; }
+        if m == 52u { a52 += h.t; } if m == 53u { a53 += h.t; } if m == 54u { a54 += h.t; } if m == 55u { a55 += h.t; }
+        if m == 56u { a56 += h.t; } if m == 57u { a57 += h.t; } if m == 58u { a58 += h.t; } if m == 59u { a59 += h.t; }
+        if m == 60u { a60 += h.t; } if m == 61u { a61 += h.t; } if m == 62u { a62 += h.t; } if m == 63u { a63 += h.t; }
+        if m == 64u { a64 += h.t; } if m == 65u { a65 += h.t; } if m == 66u { a66 += h.t; } if m == 67u { a67 += h.t; }
+        if m == 68u { a68 += h.t; } if m == 69u { a69 += h.t; } if m == 70u { a70 += h.t; } if m == 71u { a71 += h.t; }
+        if m == 72u { a72 += h.t; } if m == 73u { a73 += h.t; } if m == 74u { a74 += h.t; } if m == 75u { a75 += h.t; }
+        if m == 76u { a76 += h.t; } if m == 77u { a77 += h.t; } if m == 78u { a78 += h.t; } if m == 79u { a79 += h.t; }
+        if m == 80u { a80 += h.t; } if m == 81u { a81 += h.t; } if m == 82u { a82 += h.t; } if m == 83u { a83 += h.t; }
+        if m == 84u { a84 += h.t; } if m == 85u { a85 += h.t; } if m == 86u { a86 += h.t; } if m == 87u { a87 += h.t; }
+        if m == 88u { a88 += h.t; } if m == 89u { a89 += h.t; } if m == 90u { a90 += h.t; } if m == 91u { a91 += h.t; }
+        if m == 92u { a92 += h.t; } if m == 93u { a93 += h.t; } if m == 94u { a94 += h.t; } if m == 95u { a95 += h.t; }
+        if m == 96u { a96 += h.t; } if m == 97u { a97 += h.t; } if m == 98u { a98 += h.t; } if m == 99u { a99 += h.t; }
+        if m == 100u { a100 += h.t; } if m == 101u { a101 += h.t; } if m == 102u { a102 += h.t; } if m == 103u { a103 += h.t; }
+        if m == 104u { a104 += h.t; } if m == 105u { a105 += h.t; } if m == 106u { a106 += h.t; } if m == 107u { a107 += h.t; }
+        if m == 108u { a108 += h.t; } if m == 109u { a109 += h.t; } if m == 110u { a110 += h.t; } if m == 111u { a111 += h.t; }
+        if m == 112u { a112 += h.t; } if m == 113u { a113 += h.t; } if m == 114u { a114 += h.t; } if m == 115u { a115 += h.t; }
+        if m == 116u { a116 += h.t; } if m == 117u { a117 += h.t; } if m == 118u { a118 += h.t; } if m == 119u { a119 += h.t; }
+        if m == 120u { a120 += h.t; } if m == 121u { a121 += h.t; } if m == 122u { a122 += h.t; } if m == 123u { a123 += h.t; }
+        if m == 124u { a124 += h.t; } if m == 125u { a125 += h.t; } if m == 126u { a126 += h.t; } if m == 127u { a127 += h.t; }
+        if m == 128u { a128 += h.t; } if m == 129u { a129 += h.t; } if m == 130u { a130 += h.t; } if m == 131u { a131 += h.t; }
+        if m == 132u { a132 += h.t; } if m == 133u { a133 += h.t; } if m == 134u { a134 += h.t; } if m == 135u { a135 += h.t; }
+        if m == 136u { a136 += h.t; } if m == 137u { a137 += h.t; } if m == 138u { a138 += h.t; } if m == 139u { a139 += h.t; }
+        if m == 140u { a140 += h.t; } if m == 141u { a141 += h.t; } if m == 142u { a142 += h.t; } if m == 143u { a143 += h.t; }
+        if m == 144u { a144 += h.t; } if m == 145u { a145 += h.t; } if m == 146u { a146 += h.t; } if m == 147u { a147 += h.t; }
+        if m == 148u { a148 += h.t; } if m == 149u { a149 += h.t; } if m == 150u { a150 += h.t; } if m == 151u { a151 += h.t; }
+        if m == 152u { a152 += h.t; } if m == 153u { a153 += h.t; } if m == 154u { a154 += h.t; } if m == 155u { a155 += h.t; }
+        if m == 156u { a156 += h.t; } if m == 157u { a157 += h.t; } if m == 158u { a158 += h.t; } if m == 159u { a159 += h.t; }
+        if m == 160u { a160 += h.t; } if m == 161u { a161 += h.t; } if m == 162u { a162 += h.t; } if m == 163u { a163 += h.t; }
+        if m == 164u { a164 += h.t; } if m == 165u { a165 += h.t; } if m == 166u { a166 += h.t; } if m == 167u { a167 += h.t; }
+        if m == 168u { a168 += h.t; } if m == 169u { a169 += h.t; } if m == 170u { a170 += h.t; } if m == 171u { a171 += h.t; }
+        if m == 172u { a172 += h.t; } if m == 173u { a173 += h.t; } if m == 174u { a174 += h.t; } if m == 175u { a175 += h.t; }
+        if m == 176u { a176 += h.t; } if m == 177u { a177 += h.t; } if m == 178u { a178 += h.t; } if m == 179u { a179 += h.t; }
+        if m == 180u { a180 += h.t; } if m == 181u { a181 += h.t; } if m == 182u { a182 += h.t; } if m == 183u { a183 += h.t; }
+        if m == 184u { a184 += h.t; } if m == 185u { a185 += h.t; } if m == 186u { a186 += h.t; } if m == 187u { a187 += h.t; }
+        if m == 188u { a188 += h.t; } if m == 189u { a189 += h.t; } if m == 190u { a190 += h.t; } if m == 191u { a191 += h.t; }
+        if m == 192u { a192 += h.t; } if m == 193u { a193 += h.t; } if m == 194u { a194 += h.t; } if m == 195u { a195 += h.t; }
+        if m == 196u { a196 += h.t; } if m == 197u { a197 += h.t; } if m == 198u { a198 += h.t; } if m == 199u { a199 += h.t; }
+        if m == 200u { a200 += h.t; } if m == 201u { a201 += h.t; } if m == 202u { a202 += h.t; } if m == 203u { a203 += h.t; }
+        if m == 204u { a204 += h.t; } if m == 205u { a205 += h.t; } if m == 206u { a206 += h.t; } if m == 207u { a207 += h.t; }
+        if m == 208u { a208 += h.t; } if m == 209u { a209 += h.t; } if m == 210u { a210 += h.t; } if m == 211u { a211 += h.t; }
+        if m == 212u { a212 += h.t; } if m == 213u { a213 += h.t; } if m == 214u { a214 += h.t; } if m == 215u { a215 += h.t; }
+        if m == 216u { a216 += h.t; } if m == 217u { a217 += h.t; } if m == 218u { a218 += h.t; } if m == 219u { a219 += h.t; }
+        if m == 220u { a220 += h.t; } if m == 221u { a221 += h.t; } if m == 222u { a222 += h.t; } if m == 223u { a223 += h.t; }
+        if m == 224u { a224 += h.t; } if m == 225u { a225 += h.t; } if m == 226u { a226 += h.t; } if m == 227u { a227 += h.t; }
+        if m == 228u { a228 += h.t; } if m == 229u { a229 += h.t; } if m == 230u { a230 += h.t; } if m == 231u { a231 += h.t; }
+        if m == 232u { a232 += h.t; } if m == 233u { a233 += h.t; } if m == 234u { a234 += h.t; } if m == 235u { a235 += h.t; }
+        if m == 236u { a236 += h.t; } if m == 237u { a237 += h.t; } if m == 238u { a238 += h.t; } if m == 239u { a239 += h.t; }
+        if m == 240u { a240 += h.t; } if m == 241u { a241 += h.t; } if m == 242u { a242 += h.t; } if m == 243u { a243 += h.t; }
+        if m == 244u { a244 += h.t; } if m == 245u { a245 += h.t; } if m == 246u { a246 += h.t; } if m == 247u { a247 += h.t; }
+        if m == 248u { a248 += h.t; } if m == 249u { a249 += h.t; } if m == 250u { a250 += h.t; } if m == 251u { a251 += h.t; }
+        if m == 252u { a252 += h.t; } if m == 253u { a253 += h.t; } if m == 254u { a254 += h.t; } if m == 255u { a255 += h.t; }
+        if m == 256u { a256 += h.t; } if m == 257u { a257 += h.t; } if m == 258u { a258 += h.t; } if m == 259u { a259 += h.t; }
+        if m == 260u { a260 += h.t; } if m == 261u { a261 += h.t; } if m == 262u { a262 += h.t; } if m == 263u { a263 += h.t; }
+        if m == 264u { a264 += h.t; } if m == 265u { a265 += h.t; } if m == 266u { a266 += h.t; } if m == 267u { a267 += h.t; }
+        if m == 268u { a268 += h.t; } if m == 269u { a269 += h.t; } if m == 270u { a270 += h.t; } if m == 271u { a271 += h.t; }
+        if m == 272u { a272 += h.t; } if m == 273u { a273 += h.t; } if m == 274u { a274 += h.t; } if m == 275u { a275 += h.t; }
+        if m == 276u { a276 += h.t; } if m == 277u { a277 += h.t; } if m == 278u { a278 += h.t; } if m == 279u { a279 += h.t; }
+        if m == 280u { a280 += h.t; } if m == 281u { a281 += h.t; } if m == 282u { a282 += h.t; } if m == 283u { a283 += h.t; }
+        if m == 284u { a284 += h.t; } if m == 285u { a285 += h.t; } if m == 286u { a286 += h.t; } if m == 287u { a287 += h.t; }
+        if m == 288u { a288 += h.t; } if m == 289u { a289 += h.t; } if m == 290u { a290 += h.t; } if m == 291u { a291 += h.t; }
+        if m == 292u { a292 += h.t; } if m == 293u { a293 += h.t; } if m == 294u { a294 += h.t; } if m == 295u { a295 += h.t; }
+        if m == 296u { a296 += h.t; } if m == 297u { a297 += h.t; } if m == 298u { a298 += h.t; } if m == 299u { a299 += h.t; }
+        if m == 300u { a300 += h.t; } if m == 301u { a301 += h.t; } if m == 302u { a302 += h.t; } if m == 303u { a303 += h.t; }
+        if m == 304u { a304 += h.t; } if m == 305u { a305 += h.t; } if m == 306u { a306 += h.t; } if m == 307u { a307 += h.t; }
+        if m == 308u { a308 += h.t; } if m == 309u { a309 += h.t; } if m == 310u { a310 += h.t; } if m == 311u { a311 += h.t; }
+        if m == 312u { a312 += h.t; } if m == 313u { a313 += h.t; } if m == 314u { a314 += h.t; } if m == 315u { a315 += h.t; }
+        if m == 316u { a316 += h.t; } if m == 317u { a317 += h.t; } if m == 318u { a318 += h.t; } if m == 319u { a319 += h.t; }
+        if m == 320u { a320 += h.t; } if m == 321u { a321 += h.t; } if m == 322u { a322 += h.t; } if m == 323u { a323 += h.t; }
+        if m == 324u { a324 += h.t; } if m == 325u { a325 += h.t; } if m == 326u { a326 += h.t; } if m == 327u { a327 += h.t; }
+        if m == 328u { a328 += h.t; } if m == 329u { a329 += h.t; } if m == 330u { a330 += h.t; } if m == 331u { a331 += h.t; }
+        if m == 332u { a332 += h.t; } if m == 333u { a333 += h.t; } if m == 334u { a334 += h.t; } if m == 335u { a335 += h.t; }
+        if m == 336u { a336 += h.t; } if m == 337u { a337 += h.t; } if m == 338u { a338 += h.t; } if m == 339u { a339 += h.t; }
+        if m == 340u { a340 += h.t; } if m == 341u { a341 += h.t; } if m == 342u { a342 += h.t; } if m == 343u { a343 += h.t; }
+        if m == 344u { a344 += h.t; } if m == 345u { a345 += h.t; } if m == 346u { a346 += h.t; } if m == 347u { a347 += h.t; }
+        if m == 348u { a348 += h.t; } if m == 349u { a349 += h.t; } if m == 350u { a350 += h.t; } if m == 351u { a351 += h.t; }
+        if m == 352u { a352 += h.t; } if m == 353u { a353 += h.t; } if m == 354u { a354 += h.t; } if m == 355u { a355 += h.t; }
+        if m == 356u { a356 += h.t; } if m == 357u { a357 += h.t; } if m == 358u { a358 += h.t; } if m == 359u { a359 += h.t; }
+        if m == 360u { a360 += h.t; } if m == 361u { a361 += h.t; } if m == 362u { a362 += h.t; } if m == 363u { a363 += h.t; }
+        if m == 364u { a364 += h.t; } if m == 365u { a365 += h.t; } if m == 366u { a366 += h.t; } if m == 367u { a367 += h.t; }
+        if m == 368u { a368 += h.t; } if m == 369u { a369 += h.t; } if m == 370u { a370 += h.t; } if m == 371u { a371 += h.t; }
+        if m == 372u { a372 += h.t; } if m == 373u { a373 += h.t; } if m == 374u { a374 += h.t; } if m == 375u { a375 += h.t; }
+        if m == 376u { a376 += h.t; } if m == 377u { a377 += h.t; } if m == 378u { a378 += h.t; } if m == 379u { a379 += h.t; }
+        if m == 380u { a380 += h.t; } if m == 381u { a381 += h.t; } if m == 382u { a382 += h.t; } if m == 383u { a383 += h.t; }
+        if m == 384u { a384 += h.t; } if m == 385u { a385 += h.t; } if m == 386u { a386 += h.t; } if m == 387u { a387 += h.t; }
+        if m == 388u { a388 += h.t; } if m == 389u { a389 += h.t; } if m == 390u { a390 += h.t; } if m == 391u { a391 += h.t; }
+        if m == 392u { a392 += h.t; } if m == 393u { a393 += h.t; } if m == 394u { a394 += h.t; } if m == 395u { a395 += h.t; }
+        if m == 396u { a396 += h.t; } if m == 397u { a397 += h.t; } if m == 398u { a398 += h.t; } if m == 399u { a399 += h.t; }
+        if m == 400u { a400 += h.t; } if m == 401u { a401 += h.t; } if m == 402u { a402 += h.t; } if m == 403u { a403 += h.t; }
+        if m == 404u { a404 += h.t; } if m == 405u { a405 += h.t; } if m == 406u { a406 += h.t; } if m == 407u { a407 += h.t; }
+        if m == 408u { a408 += h.t; } if m == 409u { a409 += h.t; } if m == 410u { a410 += h.t; } if m == 411u { a411 += h.t; }
+        if m == 412u { a412 += h.t; } if m == 413u { a413 += h.t; } if m == 414u { a414 += h.t; } if m == 415u { a415 += h.t; }
+        if m == 416u { a416 += h.t; } if m == 417u { a417 += h.t; } if m == 418u { a418 += h.t; } if m == 419u { a419 += h.t; }
+        if m == 420u { a420 += h.t; } if m == 421u { a421 += h.t; } if m == 422u { a422 += h.t; } if m == 423u { a423 += h.t; }
+        if m == 424u { a424 += h.t; } if m == 425u { a425 += h.t; } if m == 426u { a426 += h.t; } if m == 427u { a427 += h.t; }
+        if m == 428u { a428 += h.t; } if m == 429u { a429 += h.t; } if m == 430u { a430 += h.t; } if m == 431u { a431 += h.t; }
+        if m == 432u { a432 += h.t; } if m == 433u { a433 += h.t; } if m == 434u { a434 += h.t; } if m == 435u { a435 += h.t; }
+        if m == 436u { a436 += h.t; } if m == 437u { a437 += h.t; } if m == 438u { a438 += h.t; } if m == 439u { a439 += h.t; }
+        if m == 440u { a440 += h.t; } if m == 441u { a441 += h.t; } if m == 442u { a442 += h.t; } if m == 443u { a443 += h.t; }
+        if m == 444u { a444 += h.t; } if m == 445u { a445 += h.t; } if m == 446u { a446 += h.t; } if m == 447u { a447 += h.t; }
+        if m == 448u { a448 += h.t; } if m == 449u { a449 += h.t; } if m == 450u { a450 += h.t; } if m == 451u { a451 += h.t; }
+        if m == 452u { a452 += h.t; } if m == 453u { a453 += h.t; } if m == 454u { a454 += h.t; } if m == 455u { a455 += h.t; }
+        if m == 456u { a456 += h.t; } if m == 457u { a457 += h.t; } if m == 458u { a458 += h.t; } if m == 459u { a459 += h.t; }
+        if m == 460u { a460 += h.t; } if m == 461u { a461 += h.t; } if m == 462u { a462 += h.t; } if m == 463u { a463 += h.t; }
+        if m == 464u { a464 += h.t; } if m == 465u { a465 += h.t; } if m == 466u { a466 += h.t; } if m == 467u { a467 += h.t; }
+        if m == 468u { a468 += h.t; } if m == 469u { a469 += h.t; } if m == 470u { a470 += h.t; } if m == 471u { a471 += h.t; }
+        if m == 472u { a472 += h.t; } if m == 473u { a473 += h.t; } if m == 474u { a474 += h.t; } if m == 475u { a475 += h.t; }
+        if m == 476u { a476 += h.t; } if m == 477u { a477 += h.t; } if m == 478u { a478 += h.t; } if m == 479u { a479 += h.t; }
+        if m == 480u { a480 += h.t; } if m == 481u { a481 += h.t; } if m == 482u { a482 += h.t; } if m == 483u { a483 += h.t; }
+        if m == 484u { a484 += h.t; } if m == 485u { a485 += h.t; } if m == 486u { a486 += h.t; } if m == 487u { a487 += h.t; }
+        if m == 488u { a488 += h.t; } if m == 489u { a489 += h.t; } if m == 490u { a490 += h.t; } if m == 491u { a491 += h.t; }
+        if m == 492u { a492 += h.t; } if m == 493u { a493 += h.t; } if m == 494u { a494 += h.t; } if m == 495u { a495 += h.t; }
+        if m == 496u { a496 += h.t; } if m == 497u { a497 += h.t; } if m == 498u { a498 += h.t; } if m == 499u { a499 += h.t; }
+        if m == 500u { a500 += h.t; } if m == 501u { a501 += h.t; } if m == 502u { a502 += h.t; } if m == 503u { a503 += h.t; }
+        if m == 504u { a504 += h.t; } if m == 505u { a505 += h.t; } if m == 506u { a506 += h.t; } if m == 507u { a507 += h.t; }
+        if m == 508u { a508 += h.t; } if m == 509u { a509 += h.t; } if m == 510u { a510 += h.t; } if m == 511u { a511 += h.t; }
+        if m == 512u { a512 += h.t; } if m == 513u { a513 += h.t; } if m == 514u { a514 += h.t; } if m == 515u { a515 += h.t; }
+        if m == 516u { a516 += h.t; } if m == 517u { a517 += h.t; } if m == 518u { a518 += h.t; } if m == 519u { a519 += h.t; }
+        if m == 520u { a520 += h.t; } if m == 521u { a521 += h.t; } if m == 522u { a522 += h.t; } if m == 523u { a523 += h.t; }
+        if m == 524u { a524 += h.t; } if m == 525u { a525 += h.t; } if m == 526u { a526 += h.t; } if m == 527u { a527 += h.t; }
+        if m == 528u { a528 += h.t; } if m == 529u { a529 += h.t; } if m == 530u { a530 += h.t; } if m == 531u { a531 += h.t; }
+        if m == 532u { a532 += h.t; } if m == 533u { a533 += h.t; } if m == 534u { a534 += h.t; } if m == 535u { a535 += h.t; }
+        if m == 536u { a536 += h.t; } if m == 537u { a537 += h.t; } if m == 538u { a538 += h.t; } if m == 539u { a539 += h.t; }
+        if m == 540u { a540 += h.t; } if m == 541u { a541 += h.t; } if m == 542u { a542 += h.t; } if m == 543u { a543 += h.t; }
+        if m == 544u { a544 += h.t; } if m == 545u { a545 += h.t; } if m == 546u { a546 += h.t; } if m == 547u { a547 += h.t; }
+        if m == 548u { a548 += h.t; } if m == 549u { a549 += h.t; } if m == 550u { a550 += h.t; } if m == 551u { a551 += h.t; }
+        if m == 552u { a552 += h.t; } if m == 553u { a553 += h.t; } if m == 554u { a554 += h.t; } if m == 555u { a555 += h.t; }
+        if m == 556u { a556 += h.t; } if m == 557u { a557 += h.t; } if m == 558u { a558 += h.t; } if m == 559u { a559 += h.t; }
+        if m == 560u { a560 += h.t; } if m == 561u { a561 += h.t; } if m == 562u { a562 += h.t; } if m == 563u { a563 += h.t; }
+        if m == 564u { a564 += h.t; } if m == 565u { a565 += h.t; } if m == 566u { a566 += h.t; } if m == 567u { a567 += h.t; }
+        if m == 568u { a568 += h.t; } if m == 569u { a569 += h.t; } if m == 570u { a570 += h.t; } if m == 571u { a571 += h.t; }
+        if m == 572u { a572 += h.t; } if m == 573u { a573 += h.t; } if m == 574u { a574 += h.t; } if m == 575u { a575 += h.t; }
+        if m == 576u { a576 += h.t; } if m == 577u { a577 += h.t; } if m == 578u { a578 += h.t; } if m == 579u { a579 += h.t; }
+        if m == 580u { a580 += h.t; } if m == 581u { a581 += h.t; } if m == 582u { a582 += h.t; } if m == 583u { a583 += h.t; }
+        if m == 584u { a584 += h.t; } if m == 585u { a585 += h.t; } if m == 586u { a586 += h.t; } if m == 587u { a587 += h.t; }
+        if m == 588u { a588 += h.t; } if m == 589u { a589 += h.t; } if m == 590u { a590 += h.t; } if m == 591u { a591 += h.t; }
+        if m == 592u { a592 += h.t; } if m == 593u { a593 += h.t; } if m == 594u { a594 += h.t; } if m == 595u { a595 += h.t; }
+        if m == 596u { a596 += h.t; } if m == 597u { a597 += h.t; } if m == 598u { a598 += h.t; } if m == 599u { a599 += h.t; }
+        if m == 600u { a600 += h.t; } if m == 601u { a601 += h.t; } if m == 602u { a602 += h.t; } if m == 603u { a603 += h.t; }
+        if m == 604u { a604 += h.t; } if m == 605u { a605 += h.t; } if m == 606u { a606 += h.t; } if m == 607u { a607 += h.t; }
+        if m == 608u { a608 += h.t; } if m == 609u { a609 += h.t; } if m == 610u { a610 += h.t; } if m == 611u { a611 += h.t; }
+        if m == 612u { a612 += h.t; } if m == 613u { a613 += h.t; } if m == 614u { a614 += h.t; } if m == 615u { a615 += h.t; }
+        if m == 616u { a616 += h.t; } if m == 617u { a617 += h.t; } if m == 618u { a618 += h.t; } if m == 619u { a619 += h.t; }
+        if m == 620u { a620 += h.t; } if m == 621u { a621 += h.t; } if m == 622u { a622 += h.t; } if m == 623u { a623 += h.t; }
+        if m == 624u { a624 += h.t; } if m == 625u { a625 += h.t; } if m == 626u { a626 += h.t; } if m == 627u { a627 += h.t; }
+        if m == 628u { a628 += h.t; } if m == 629u { a629 += h.t; } if m == 630u { a630 += h.t; } if m == 631u { a631 += h.t; }
+        if m == 632u { a632 += h.t; } if m == 633u { a633 += h.t; } if m == 634u { a634 += h.t; } if m == 635u { a635 += h.t; }
+        if m == 636u { a636 += h.t; } if m == 637u { a637 += h.t; } if m == 638u { a638 += h.t; } if m == 639u { a639 += h.t; }
+        if m == 640u { a640 += h.t; } if m == 641u { a641 += h.t; } if m == 642u { a642 += h.t; } if m == 643u { a643 += h.t; }
+        if m == 644u { a644 += h.t; } if m == 645u { a645 += h.t; } if m == 646u { a646 += h.t; } if m == 647u { a647 += h.t; }
+        if m == 648u { a648 += h.t; } if m == 649u { a649 += h.t; } if m == 650u { a650 += h.t; } if m == 651u { a651 += h.t; }
+        if m == 652u { a652 += h.t; } if m == 653u { a653 += h.t; } if m == 654u { a654 += h.t; } if m == 655u { a655 += h.t; }
+        if m == 656u { a656 += h.t; } if m == 657u { a657 += h.t; } if m == 658u { a658 += h.t; } if m == 659u { a659 += h.t; }
+        if m == 660u { a660 += h.t; } if m == 661u { a661 += h.t; } if m == 662u { a662 += h.t; } if m == 663u { a663 += h.t; }
+        if m == 664u { a664 += h.t; } if m == 665u { a665 += h.t; } if m == 666u { a666 += h.t; } if m == 667u { a667 += h.t; }
+        if m == 668u { a668 += h.t; } if m == 669u { a669 += h.t; } if m == 670u { a670 += h.t; } if m == 671u { a671 += h.t; }
+        if m == 672u { a672 += h.t; } if m == 673u { a673 += h.t; } if m == 674u { a674 += h.t; } if m == 675u { a675 += h.t; }
+        if m == 676u { a676 += h.t; } if m == 677u { a677 += h.t; } if m == 678u { a678 += h.t; } if m == 679u { a679 += h.t; }
+        if m == 680u { a680 += h.t; } if m == 681u { a681 += h.t; } if m == 682u { a682 += h.t; } if m == 683u { a683 += h.t; }
+        if m == 684u { a684 += h.t; } if m == 685u { a685 += h.t; } if m == 686u { a686 += h.t; } if m == 687u { a687 += h.t; }
+        if m == 688u { a688 += h.t; } if m == 689u { a689 += h.t; } if m == 690u { a690 += h.t; } if m == 691u { a691 += h.t; }
+        if m == 692u { a692 += h.t; } if m == 693u { a693 += h.t; } if m == 694u { a694 += h.t; } if m == 695u { a695 += h.t; }
+        if m == 696u { a696 += h.t; } if m == 697u { a697 += h.t; } if m == 698u { a698 += h.t; } if m == 699u { a699 += h.t; }
+        if m == 700u { a700 += h.t; } if m == 701u { a701 += h.t; } if m == 702u { a702 += h.t; } if m == 703u { a703 += h.t; }
+        if m == 704u { a704 += h.t; } if m == 705u { a705 += h.t; } if m == 706u { a706 += h.t; } if m == 707u { a707 += h.t; }
+        if m == 708u { a708 += h.t; } if m == 709u { a709 += h.t; } if m == 710u { a710 += h.t; } if m == 711u { a711 += h.t; }
+        if m == 712u { a712 += h.t; } if m == 713u { a713 += h.t; } if m == 714u { a714 += h.t; } if m == 715u { a715 += h.t; }
+        if m == 716u { a716 += h.t; } if m == 717u { a717 += h.t; } if m == 718u { a718 += h.t; } if m == 719u { a719 += h.t; }
+        if m == 720u { a720 += h.t; } if m == 721u { a721 += h.t; } if m == 722u { a722 += h.t; } if m == 723u { a723 += h.t; }
+        if m == 724u { a724 += h.t; } if m == 725u { a725 += h.t; } if m == 726u { a726 += h.t; } if m == 727u { a727 += h.t; }
+        if m == 728u { a728 += h.t; } if m == 729u { a729 += h.t; } if m == 730u { a730 += h.t; } if m == 731u { a731 += h.t; }
+        if m == 732u { a732 += h.t; } if m == 733u { a733 += h.t; } if m == 734u { a734 += h.t; } if m == 735u { a735 += h.t; }
+        if m == 736u { a736 += h.t; } if m == 737u { a737 += h.t; } if m == 738u { a738 += h.t; } if m == 739u { a739 += h.t; }
+        if m == 740u { a740 += h.t; } if m == 741u { a741 += h.t; } if m == 742u { a742 += h.t; } if m == 743u { a743 += h.t; }
+        if m == 744u { a744 += h.t; } if m == 745u { a745 += h.t; } if m == 746u { a746 += h.t; } if m == 747u { a747 += h.t; }
+        if m == 748u { a748 += h.t; } if m == 749u { a749 += h.t; } if m == 750u { a750 += h.t; } if m == 751u { a751 += h.t; }
+        if m == 752u { a752 += h.t; } if m == 753u { a753 += h.t; } if m == 754u { a754 += h.t; } if m == 755u { a755 += h.t; }
+        if m == 756u { a756 += h.t; } if m == 757u { a757 += h.t; } if m == 758u { a758 += h.t; } if m == 759u { a759 += h.t; }
+        if m == 760u { a760 += h.t; } if m == 761u { a761 += h.t; } if m == 762u { a762 += h.t; } if m == 763u { a763 += h.t; }
+        if m == 764u { a764 += h.t; } if m == 765u { a765 += h.t; } if m == 766u { a766 += h.t; } if m == 767u { a767 += h.t; }
+        if m == 768u { a768 += h.t; } if m == 769u { a769 += h.t; } if m == 770u { a770 += h.t; } if m == 771u { a771 += h.t; }
+        if m == 772u { a772 += h.t; } if m == 773u { a773 += h.t; } if m == 774u { a774 += h.t; } if m == 775u { a775 += h.t; }
+        if m == 776u { a776 += h.t; } if m == 777u { a777 += h.t; } if m == 778u { a778 += h.t; } if m == 779u { a779 += h.t; }
+        if m == 780u { a780 += h.t; } if m == 781u { a781 += h.t; } if m == 782u { a782 += h.t; } if m == 783u { a783 += h.t; }
+        if m == 784u { a784 += h.t; } if m == 785u { a785 += h.t; } if m == 786u { a786 += h.t; } if m == 787u { a787 += h.t; }
+        if m == 788u { a788 += h.t; } if m == 789u { a789 += h.t; } if m == 790u { a790 += h.t; } if m == 791u { a791 += h.t; }
+        if m == 792u { a792 += h.t; } if m == 793u { a793 += h.t; } if m == 794u { a794 += h.t; } if m == 795u { a795 += h.t; }
+        if m == 796u { a796 += h.t; } if m == 797u { a797 += h.t; } if m == 798u { a798 += h.t; } if m == 799u { a799 += h.t; }
+    }
+    let sum = 0.0;
+    sum += a0 + a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9 + a10 + a11 + a12 + a13 + a14 + a15 + a16 + a17 + a18 + a19;
+    sum += a20 + a21 + a22 + a23 + a24 + a25 + a26 + a27 + a28 + a29 + a30 + a31 + a32 + a33 + a34 + a35 + a36 + a37 + a38 + a39;
+    sum += a40 + a41 + a42 + a43 + a44 + a45 + a46 + a47 + a48 + a49 + a50 + a51 + a52 + a53 + a54 + a55 + a56 + a57 + a58 + a59;
+    sum += a60 + a61 + a62 + a63 + a64 + a65 + a66 + a67 + a68 + a69 + a70 + a71 + a72 + a73 + a74 + a75 + a76 + a77 + a78 + a79;
+    sum += a80 + a81 + a82 + a83 + a84 + a85 + a86 + a87 + a88 + a89 + a90 + a91 + a92 + a93 + a94 + a95 + a96 + a97 + a98 + a99;
+    sum += a100 + a101 + a102 + a103 + a104 + a105 + a106 + a107 + a108 + a109 + a110 + a111 + a112 + a113 + a114 + a115 + a116 + a117 + a118 + a119;
+    sum += a120 + a121 + a122 + a123 + a124 + a125 + a126 + a127 + a128 + a129 + a130 + a131 + a132 + a133 + a134 + a135 + a136 + a137 + a138 + a139;
+    sum += a140 + a141 + a142 + a143 + a144 + a145 + a146 + a147 + a148 + a149 + a150 + a151 + a152 + a153 + a154 + a155 + a156 + a157 + a158 + a159;
+    sum += a160 + a161 + a162 + a163 + a164 + a165 + a166 + a167 + a168 + a169 + a170 + a171 + a172 + a173 + a174 + a175 + a176 + a177 + a178 + a179;
+    sum += a180 + a181 + a182 + a183 + a184 + a185 + a186 + a187 + a188 + a189 + a190 + a191 + a192 + a193 + a194 + a195 + a196 + a197 + a198 + a199;
+    sum += a200 + a201 + a202 + a203 + a204 + a205 + a206 + a207 + a208 + a209 + a210 + a211 + a212 + a213 + a214 + a215 + a216 + a217 + a218 + a219;
+    sum += a220 + a221 + a222 + a223 + a224 + a225 + a226 + a227 + a228 + a229 + a230 + a231 + a232 + a233 + a234 + a235 + a236 + a237 + a238 + a239;
+    sum += a240 + a241 + a242 + a243 + a244 + a245 + a246 + a247 + a248 + a249 + a250 + a251 + a252 + a253 + a254 + a255 + a256 + a257 + a258 + a259;
+    sum += a260 + a261 + a262 + a263 + a264 + a265 + a266 + a267 + a268 + a269 + a270 + a271 + a272 + a273 + a274 + a275 + a276 + a277 + a278 + a279;
+    sum += a280 + a281 + a282 + a283 + a284 + a285 + a286 + a287 + a288 + a289 + a290 + a291 + a292 + a293 + a294 + a295 + a296 + a297 + a298 + a299;
+    sum += a300 + a301 + a302 + a303 + a304 + a305 + a306 + a307 + a308 + a309 + a310 + a311 + a312 + a313 + a314 + a315 + a316 + a317 + a318 + a319;
+    sum += a320 + a321 + a322 + a323 + a324 + a325 + a326 + a327 + a328 + a329 + a330 + a331 + a332 + a333 + a334 + a335 + a336 + a337 + a338 + a339;
+    sum += a340 + a341 + a342 + a343 + a344 + a345 + a346 + a347 + a348 + a349 + a350 + a351 + a352 + a353 + a354 + a355 + a356 + a357 + a358 + a359;
+    sum += a360 + a361 + a362 + a363 + a364 + a365 + a366 + a367 + a368 + a369 + a370 + a371 + a372 + a373 + a374 + a375 + a376 + a377 + a378 + a379;
+    sum += a380 + a381 + a382 + a383 + a384 + a385 + a386 + a387 + a388 + a389 + a390 + a391 + a392 + a393 + a394 + a395 + a396 + a397 + a398 + a399;
+    sum += a400 + a401 + a402 + a403 + a404 + a405 + a406 + a407 + a408 + a409 + a410 + a411 + a412 + a413 + a414 + a415 + a416 + a417 + a418 + a419;
+    sum += a420 + a421 + a422 + a423 + a424 + a425 + a426 + a427 + a428 + a429 + a430 + a431 + a432 + a433 + a434 + a435 + a436 + a437 + a438 + a439;
+    sum += a440 + a441 + a442 + a443 + a444 + a445 + a446 + a447 + a448 + a449 + a450 + a451 + a452 + a453 + a454 + a455 + a456 + a457 + a458 + a459;
+    sum += a460 + a461 + a462 + a463 + a464 + a465 + a466 + a467 + a468 + a469 + a470 + a471 + a472 + a473 + a474 + a475 + a476 + a477 + a478 + a479;
+    sum += a480 + a481 + a482 + a483 + a484 + a485 + a486 + a487 + a488 + a489 + a490 + a491 + a492 + a493 + a494 + a495 + a496 + a497 + a498 + a499;
+    sum += a500 + a501 + a502 + a503 + a504 + a505 + a506 + a507 + a508 + a509 + a510 + a511 + a512 + a513 + a514 + a515 + a516 + a517 + a518 + a519;
+    sum += a520 + a521 + a522 + a523 + a524 + a525 + a526 + a527 + a528 + a529 + a530 + a531 + a532 + a533 + a534 + a535 + a536 + a537 + a538 + a539;
+    sum += a540 + a541 + a542 + a543 + a544 + a545 + a546 + a547 + a548 + a549 + a550 + a551 + a552 + a553 + a554 + a555 + a556 + a557 + a558 + a559;
+    sum += a560 + a561 + a562 + a563 + a564 + a565 + a566 + a567 + a568 + a569 + a570 + a571 + a572 + a573 + a574 + a575 + a576 + a577 + a578 + a579;
+    sum += a580 + a581 + a582 + a583 + a584 + a585 + a586 + a587 + a588 + a589 + a590 + a591 + a592 + a593 + a594 + a595 + a596 + a597 + a598 + a599;
+    sum += a600 + a601 + a602 + a603 + a604 + a605 + a606 + a607 + a608 + a609 + a610 + a611 + a612 + a613 + a614 + a615 + a616 + a617 + a618 + a619;
+    sum += a620 + a621 + a622 + a623 + a624 + a625 + a626 + a627 + a628 + a629 + a630 + a631 + a632 + a633 + a634 + a635 + a636 + a637 + a638 + a639;
+    sum += a640 + a641 + a642 + a643 + a644 + a645 + a646 + a647 + a648 + a649 + a650 + a651 + a652 + a653 + a654 + a655 + a656 + a657 + a658 + a659;
+    sum += a660 + a661 + a662 + a663 + a664 + a665 + a666 + a667 + a668 + a669 + a670 + a671 + a672 + a673 + a674 + a675 + a676 + a677 + a678 + a679;
+    sum += a680 + a681 + a682 + a683 + a684 + a685 + a686 + a687 + a688 + a689 + a690 + a691 + a692 + a693 + a694 + a695 + a696 + a697 + a698 + a699;
+    sum += a700 + a701 + a702 + a703 + a704 + a705 + a706 + a707 + a708 + a709 + a710 + a711 + a712 + a713 + a714 + a715 + a716 + a717 + a718 + a719;
+    sum += a720 + a721 + a722 + a723 + a724 + a725 + a726 + a727 + a728 + a729 + a730 + a731 + a732 + a733 + a734 + a735 + a736 + a737 + a738 + a739;
+    sum += a740 + a741 + a742 + a743 + a744 + a745 + a746 + a747 + a748 + a749 + a750 + a751 + a752 + a753 + a754 + a755 + a756 + a757 + a758 + a759;
+    sum += a760 + a761 + a762 + a763 + a764 + a765 + a766 + a767 + a768 + a769 + a770 + a771 + a772 + a773 + a774 + a775 + a776 + a777 + a778 + a779;
+    sum += a780 + a781 + a782 + a783 + a784 + a785 + a786 + a787 + a788 + a789 + a790 + a791 + a792 + a793 + a794 + a795 + a796 + a797 + a798 + a799;
+    fout[id.x] = float4(pos, sum);
+}
