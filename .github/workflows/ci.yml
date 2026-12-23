@@ -26,8 +26,8 @@ jobs:
       matrix:
         cxx: [g++, clang++]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Vulkan SDK
@@ -55,7 +55,7 @@ jobs:
     name: Linux ASan, UBSan, LSan
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Configure
         run: cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DYIRI_ASAN=ON -DYIRI_UBSAN=ON -DYIRI_BUILD_RUNTIME=OFF -DYIRI_BUILD_BENCH=OFF
       - name: Build
@@ -70,8 +70,8 @@ jobs:
     name: Windows MSVC
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Vulkan SDK
@@ -103,7 +103,7 @@ jobs:
     runs-on: macos-14
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DYIRI_BUILD_RUNTIME=OFF -DYIRI_BUILD_BENCH=OFF
       - name: Build
@@ -115,7 +115,7 @@ jobs:
     name: Source archive
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Package
         run: |
           V=$(cat VERSION)
@@ -128,7 +128,7 @@ jobs:
           cmake -S "$RUNNER_TEMP/src" -B "$RUNNER_TEMP/src/build" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$RUNNER_TEMP/src/build" --parallel 4
           ctest --test-dir "$RUNNER_TEMP/src/build" -LE runtime -j 4 --output-on-failure
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-source
           path: yiri-*-Source.tar.gz
@@ -144,7 +144,7 @@ jobs:
           - { name: windows-x64, os: windows-2022, generator: ZIP }
           - { name: linux-x64, os: ubuntu-22.04, generator: TGZ }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Vulkan SDK (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -171,7 +171,7 @@ jobs:
           cmake --build build --config Release --parallel 4
           cd build
           cpack -C Release -G ${{ matrix.generator }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-${{ matrix.name }}
           path: |
@@ -186,8 +186,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: package-*
           path: out
