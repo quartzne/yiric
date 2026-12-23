@@ -3424,7 +3424,7 @@
     ],
     "code": 1,
     "contains": [
-      "diag_json_bytes\\.yiri:9:30: error: undefined name `missing_dj`\r?\n{\"file\":\"[^\"]*diag_json_bytes\\.yiri\",\"line\":9,\"col\":30,\"severity\":\"error\",\"message\":\"undefined name `missing_dj`\"}"
+      "diag_json_bytes\\.yiri:8:30: error: undefined name `missing_dj`\r?\n{\"file\":\"[^\"]*diag_json_bytes\\.yiri\",\"line\":8,\"col\":30,\"severity\":\"error\",\"message\":\"undefined name `missing_dj`\"}"
     ],
     "no_output": true
   },
@@ -3655,7 +3655,7 @@
     ],
     "code": 0,
     "contains": [
-      "lex_unterminated_comment\\.yiri:12:1: warning: unterminated block comment"
+      "lex_unterminated_comment\\.yiri:11:1: warning: unterminated block comment"
     ],
     "outputs": [
       ".k.spv"
@@ -4637,7 +4637,7 @@
     ],
     "code": 1,
     "contains": [
-      "lex_unterminated_comment\\.yiri:12:1: warning: unterminated block comment",
+      "lex_unterminated_comment\\.yiri:11:1: warning: unterminated block comment",
       "yiric: 0 error\\(s\\), 1 warning\\(s\\)"
     ],
     "no_output": true
