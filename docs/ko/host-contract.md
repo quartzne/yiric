@@ -34,8 +34,8 @@ yiric kernel.yiri --target dxil -o out/k    # out/k.yiri.json, out/k.<entry>.dxi
 예외는 게임이 직접 커널을 컴파일하는 경우입니다. 모드를 지원하거나 게임을 켜 둔 채 셰이더를 다시 읽는 기능이 그런 예입니다. 그때는 `yiric`도 넣으세요.
 파일 하나이고 설치할 필요가 없습니다. `dxc`는 `--target dxil`을 쓸 때만 필요합니다.
 
-셰이더와 매니페스트에는 라이선스 표기가 필요 없습니다. 프로그램에 이 라이브러리나 `yiric`이 들어 있으면 [`LICENSE`](../../LICENSE)의 내용을 함께
-넣으세요. `yiric`을 넣는다면
+셰이더와 매니페스트에는 라이선스 표기가 필요 없지만, 디노이저([`lib/yiri-Denoiser`](../../lib/yiri-Denoiser/README.ko.md))를 컴파일한 셰이더는
+예외입니다. 프로그램에 그런 셰이더나 이 라이브러리, `yiric`이 들어 있으면 [`LICENSE`](../../LICENSE)의 내용을 함께 넣으세요. `yiric`을 넣는다면
 [`NOTICE.md`](../../NOTICE.md)의 내용도 넣으세요.
 
 ## 할 일

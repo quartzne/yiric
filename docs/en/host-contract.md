@@ -35,8 +35,9 @@ Compile the kernels when you build your game, and ship only the results. The gam
 The exception is a game that compiles kernels itself. Support for mods and reloading a shader while the game runs are examples. In that case, ship
 `yiric` too. It is a single file and needs no installation. `dxc` is needed only for `--target dxil`.
 
-The shaders and the manifest need no license notice. If your program contains one of these libraries or `yiric`, include the text of
-[`LICENSE`](../../LICENSE) with it. If you ship `yiric`, include
+The shaders and the manifest need no license notice, except for shaders compiled from the denoiser
+([`lib/yiri-Denoiser`](../../lib/yiri-Denoiser/README.md)). If your program contains such shaders, one of these libraries or `yiric`, include the text
+of [`LICENSE`](../../LICENSE) with it. If you ship `yiric`, include
 [`NOTICE.md`](../../NOTICE.md) as well.
 
 ## What to do

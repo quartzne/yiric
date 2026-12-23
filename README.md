@@ -280,4 +280,5 @@ picture, and [`samples/host-plan`](samples/host-plan) is a small one that only r
 [BSD 3-Clause](LICENSE). Copyright (c) 2026, quartzne.
 
 The shaders and manifests that you compile with yiri belong to you, and they do not need yiri's license notice. The same goes for the code that the
-compiler adds to them, such as sorting and queues.
+compiler adds to them, such as sorting and queues. The denoiser is an exception. If you distribute shaders compiled from the kernels in
+[`lib/yiri-Denoiser`](lib/yiri-Denoiser/README.md), include the text of [`LICENSE`](LICENSE) with them.
