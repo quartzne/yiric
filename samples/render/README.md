@@ -65,8 +65,8 @@ That takes about two and a half minutes on an AMD Radeon RX 9070 XT. The median 
 
 | Size | megakernel (ms) | wavefront (ms) |
 |---|---:|---:|
-| 1280×720 | 2.15 | 5.01 |
-| 1920×1080 | 4.60 | 9.17 |
+| 1280×720 | 2.15 | 5.13 |
+| 1920×1080 | 4.50 | 9.28 |
 
 - **Ice.** Every block is a closed shape. A ray enters it through a rough surface that is partly covered with frost, changes its direction again and
   again inside, and leaves it somewhere else. On the way the ice absorbs red light most, green less and blue hardly at all, with the values that were
@@ -93,14 +93,14 @@ sample on an AMD Radeon RX 9070 XT with driver 32.0.32031.5009:
 
 | Size | megakernel (ms) | wavefront (ms) |
 |---|---:|---:|
-| 1280×720 | 1.32 | 3.84 |
-| 1920×1080 | 2.85 | 8.32 |
+| 1280×720 | 1.28 | 3.87 |
+| 1920×1080 | 2.77 | 8.34 |
 
 The megakernel is about three times as fast here. Shading a hit is cheap in this scene, while the wavefront schedule has to store the state of every
 ray and runs four dispatches in each of the 24 bounces. Wavefront pays off when shading is much more expensive.
 
-Both kernels are compiled with `--fp-contract off`. That makes the two pictures equal bit for bit. Without it, the last digits differ, and so do the
-paths. On this card, the option did not make the megakernel slower.
+Both kernels are compiled with `--fp-contract off`. On this card, the two pictures were then equal bit for bit. Without it, the last digits differ,
+and so do the paths. The option did not make the megakernel slower here.
 
 The table is for the pool. The other scene has its own above, and its paths may take 64 bounces.
 

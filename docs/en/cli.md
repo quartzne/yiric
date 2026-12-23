@@ -57,7 +57,7 @@ These options change the generated code. Normally you keep the defaults. Change 
 | Option | Meaning |
 |---|---|
 | `--opt 0\|1` | Compiler optimizations. The default is 1. With 0, the generated code is not optimized |
-| `--fp-contract on\|off` | Whether a multiplication and an addition may be fused into one FMA. The default is `on`. With `off`, the floating-point additions, subtractions and multiplications are marked `NoContraction` in SPIR-V and declared `precise` in HLSL. Use it to compare the results of the two schedules bit for bit |
+| `--fp-contract on\|off` | Whether a multiplication and an addition may be fused into one FMA. The default is `on`. With `off`, the floating-point additions, subtractions and multiplications are marked `NoContraction` in SPIR-V and declared `precise` in HLSL. Use it when you compare the results of [the two schedules](host-contract.md#schedules-and-results) |
 | `--wave-queue wave\|parity` | The queue and the sort of `sort: "material"` kernels. `wave` (default) combines the atomic operations of each wave (subgroup in Vulkan) and puts only the values that shading reads into the queue. `parity` does one atomic operation per hit and puts in all values of the hit. With `parity`, the compiler adds no wave operations to the shaders |
 | `--wave-state live\|parity` | The ray state that is stored between wavefront stages. `live` (default) stores only the values that are used across stages, divides them among several buffers, and lets each stage read and write only the fields that it needs. `parity` keeps the whole state in one buffer and does not reduce it in this way |
 
@@ -91,7 +91,8 @@ It is an error to give `--target` or `--schedule` twice. For the other options, 
 `yiri doctor` shows which one is found and whether it can compile. The Vulkan SDK for Windows includes `dxc`.
 
 `yiric` runs `dxc` for several entry points at the same time. It prints the messages of `dxc` in the order of the entry points, as if it had run them
-one after the other. If `dxc` fails for one entry point, no `.dxil` file is left for any of them, not even one from an earlier run.
+one after the other. If `dxc` fails for one entry point, no `.dxil` file of these entry points is left, not even one from an earlier run. If you stop
+`yiric` while `dxc` runs, the manifest is missing, and temporary `.hlsl` files can remain next to the output. You can delete them.
 
 `--target hlsl` and `--target dxil` refuse kernels that cannot be used on D3D12. The message gives the position and the name. Declarations that the
 kernel does not use and functions that it does not call do not matter. The following is refused:
@@ -499,7 +500,7 @@ The remaining variables are for developing the compiler. Their meaning can chang
 | `YIRI_TIR_VERIFY_DUMP` | `1` | Also prints the TIR when that verification fails |
 | `YIRI_OPT_SKIP` | `flatten`, `ray-flags`, `flatten,ray-flags` | Switches off the named [optimization passes](architecture.md#optimization), so that you can measure what they bring |
 | `YIRI_WAVE_SORT_ROUNDS` | `0` to `64` | With `0`, the sort of `--wave-queue wave` uses one atomic operation per item. Any other value groups the threads of a wave that have the same key, which is the default |
-| `YIRI_WAVE_SORT_RUNS` | `0` to `64` | Into how many runs of neighbouring items the sort divides the queue. `0` and `1` do not divide it. Without the variable, a kernel with a ray state of 240 bytes or more uses up to 64, all others do not divide |
+| `YIRI_WAVE_SORT_RUNS` | `0` to `64` | Into how many runs of neighbouring items the sort divides the queue. `0` and `1` do not divide it. Without the variable, a kernel with a ray state of 240 bytes or more uses up to 64, all others do not divide. A run has at least 4,096 × `sort_buckets` items, so a small frame is sorted in one piece |
 
 ## Non-ASCII paths on Windows
 

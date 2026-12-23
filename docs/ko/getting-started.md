@@ -21,7 +21,7 @@ cd yiri-cli-v1-linux-x64
 
 설치가 끝날 때 `yiri install`이 `. "$HOME/.yiri/env"` 한 줄을 출력합니다. 이 줄을 셸의 시작 파일(`~/.bashrc`나 `~/.zshrc`)에 넣고 새 터미널을 여세요.
 
-**소스에서 빌드하기.** macOS(이 버전은 테스트하지 않았습니다)를 쓰거나 yiri를 직접 빌드하고 싶다면 C++20 컴파일러와 CMake 3.20 이상이 필요합니다.
+**소스에서 빌드하기.** macOS를 쓰거나 yiri를 직접 빌드하고 싶다면 C++20 컴파일러와 CMake 3.20 이상이 필요합니다.
 
 ```bash
 git clone https://github.com/quartzne/yiric

@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## v1 (출시 전)
+## v1
 
 첫 공개 릴리스입니다. 언어 v1, 매니페스트 schema 1, XML 교환 형식 1을 담고 있습니다. 이후의 모든 버전에 무엇을 약속하는지는
 [버전과 호환](docs/ko/compatibility.md)에 있습니다.
@@ -74,13 +74,16 @@ Visual Studio 2022용 Release와 Debug 라이브러리가 들어 있습니다.
 
 - `yiri_bench`: 손으로 쓴 HLSL과의 비교, 두 스케줄의 시간과 출력 비교. `--view`를 주면 Sponza 장면을 내려받아 그리고 BMP로 씁니다.
 - 테스트는 출력의 SPIR-V, 매니페스트, XML을 저장된 결과와 바이트로 비교하고, 진단과 명령줄을 확인합니다. 도구가 있으면 저장소의 모든 커널을
-  `spirv-val`과 `dxc`로 검증합니다. CI는 Ubuntu(GCC, Clang)와 Windows(MSVC)에서 실행됩니다.
+  `spirv-val`과 `dxc`로 검증합니다. CI는 Ubuntu(GCC, Clang)와 Windows(MSVC)에서 실행됩니다. v1 직전의
+  개발 버전은 macOS(Clang)에서도 테스트를 통과했습니다.
 
 ### 알려진 제한
 
 - 측정과 GPU 테스트는 AMD Radeon RX 9070 XT 한 장에서 했습니다. NVIDIA와 Intel GPU, Linux의 Vulkan 런타임은 확인하지 않았습니다. macOS에서는
-  이 버전을 테스트하지 않았고, 런타임도 빌드하지 않습니다.
+  런타임을 빌드하지 않습니다.
 - wavefront의 바운스 루프는 횟수를 컴파일할 때 알 수 있어야 합니다. 시작과 조건과 증가가 상수로 정해진 `for` 루프를 셉니다. 셀 수 없으면 경고하거나
   컴파일을 거부합니다.
 - Godot 4.8에서 wavefront 커널을 실행하려면 Godot를 `--generate-spirv-debug-info`로 시작해야 합니다.
+- 드라이버 32.0.32031.5009를 쓰는 AMD Radeon RX 9070 XT에서, 바운스 루프가 수를 줄여 가며 세고 `% 3`으로 일부 반복을 건너뛰는 D3D12 megakernel이 틀린
+  값을 계산했습니다. Vulkan과 wavefront 스케줄에서는 값이 맞았습니다.
 - 레이 트레이싱 파이프라인(raygen, closest hit 셰이더)은 다루지 않습니다.

@@ -56,7 +56,7 @@ yiric kernel.yiri --emit-spvasm -o out/k            # SPIR-V 어셈블리를 표
 | 옵션 | 뜻 |
 |---|---|
 | `--opt 0\|1` | 컴파일러의 최적화. 기본은 1이고, 0이면 최적화하지 않은 코드를 출력합니다 |
-| `--fp-contract on\|off` | 곱셈과 덧셈을 FMA 하나로 합쳐도 되는지 정합니다. 기본은 `on`입니다. `off`면 SPIR-V의 부동소수점 덧셈, 뺄셈, 곱셈에 `NoContraction`을 붙이고 HLSL에서는 `precise`로 선언합니다. 두 스케줄의 결과가 비트 단위로 같은지 비교할 때 씁니다 |
+| `--fp-contract on\|off` | 곱셈과 덧셈을 FMA 하나로 합쳐도 되는지 정합니다. 기본은 `on`입니다. `off`면 SPIR-V의 부동소수점 덧셈, 뺄셈, 곱셈에 `NoContraction`을 붙이고 HLSL에서는 `precise`로 선언합니다. [두 스케줄](host-contract.md#스케줄과-결과)의 결과를 비교할 때 씁니다 |
 | `--wave-queue wave\|parity` | `sort: "material"` 커널의 큐와 정렬. `wave`(기본)는 원자 연산을 웨이브(Vulkan의 서브그룹)마다 합치고, 셰이딩이 읽는 값만 큐에 넣습니다. `parity`는 히트마다 원자 연산을 하고 히트의 값을 모두 넣습니다. 이때는 컴파일러가 셰이더에 웨이브 연산을 넣지 않습니다 |
 | `--wave-state live\|parity` | wavefront 스테이지 사이에 저장하는 광선 상태. `live`(기본)는 스테이지를 넘어 쓰이는 값만 저장하고, 여러 버퍼에 나눠 두어 스테이지마다 필요한 필드만 읽고 쓰게 합니다. `parity`는 상태 전체를 버퍼 하나에 두고, 그렇게 줄이지 않습니다 |
 
@@ -90,7 +90,8 @@ yiric kernel.yiri --emit-spvasm -o out/k            # SPIR-V 어셈블리를 표
 컴파일되는지는 `yiri doctor`로 확인할 수 있습니다. Windows용 Vulkan SDK에 `dxc`가 들어 있습니다.
 
 `yiric`은 여러 엔트리의 `dxc`를 동시에 실행합니다. `dxc`의 메시지는 하나씩 실행했을 때와 똑같이 엔트리 순서대로 출력합니다. 엔트리 하나라도 `dxc`가
-실패하면 어느 엔트리의 `.dxil` 파일도 남지 않으며, 지난번에 컴파일한 것도 남지 않습니다.
+실패하면 이 엔트리들의 `.dxil` 파일은 하나도 남지 않으며, 지난번에 컴파일한 것도 남지 않습니다. `dxc`가 실행되는 동안 `yiric`을 멈추면 매니페스트는
+남지 않고, 출력 옆에 임시 `.hlsl` 파일이 남을 수 있습니다. 이 파일은 지워도 됩니다.
 
 `--target hlsl`과 `--target dxil`은 D3D12에서 쓸 수 없는 커널을 거부하고, 그 위치와 이름을 알려 줍니다. 커널이 쓰지 않는 선언과 호출하지 않는 함수는
 보지 않습니다. 다음은 거부합니다.
@@ -467,7 +468,7 @@ sequence path_trace_init path_trace_bounce path_trace_bounce path_trace_bounce p
 | `YIRI_TIR_VERIFY_DUMP` | `1` | 그 검증이 멈출 때 TIR도 출력합니다 |
 | `YIRI_OPT_SKIP` | `flatten`, `ray-flags`, `flatten,ray-flags` | 이름을 적은 [최적화 패스](architecture.md#최적화)를 끕니다. 그 패스의 효과를 측정할 때 씁니다 |
 | `YIRI_WAVE_SORT_ROUNDS` | `0`~`64` | `0`이면 `--wave-queue wave`의 정렬이 항목마다 원자 연산을 합니다. 다른 값이면 웨이브에서 키가 같은 스레드를 묶으며, 이것이 기본입니다 |
-| `YIRI_WAVE_SORT_RUNS` | `0`~`64` | 정렬할 때 큐를 이웃한 항목의 구간 몇 개로 나누는지 정합니다. `0`과 `1`은 나누지 않습니다. 변수가 없으면 광선 상태가 240바이트 이상인 커널은 최대 64개로 나누고, 나머지 커널은 나누지 않습니다 |
+| `YIRI_WAVE_SORT_RUNS` | `0`~`64` | 정렬할 때 큐를 이웃한 항목의 구간 몇 개로 나누는지 정합니다. `0`과 `1`은 나누지 않습니다. 변수가 없으면 광선 상태가 240바이트 이상인 커널은 최대 64개로 나누고, 나머지 커널은 나누지 않습니다. 한 구간의 항목은 적어도 4,096 × `sort_buckets`개이므로, 작은 프레임은 나누지 않고 한 번에 정렬합니다 |
 
 ## Windows의 한글 경로
 

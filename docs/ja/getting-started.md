@@ -18,7 +18,7 @@ cd yiri-cli-v1-linux-x64
 
 インストールの最後に、`yiri install`が`. "$HOME/.yiri/env"`の1行を表示します。この行をシェルの起動ファイル(`~/.bashrc`または`~/.zshrc`)に追加し、新しいターミナルを開いてください。
 
-**ソースからビルドする場合**: macOS(このバージョンはテストしていません)で使うときや、yiriを自分でビルドするときは、C++20のコンパイラとCMake 3.20以降が必要です。
+**ソースからビルドする場合**: macOSで使うときや、yiriを自分でビルドするときは、C++20のコンパイラとCMake 3.20以降が必要です。
 
 ```bash
 git clone https://github.com/quartzne/yiric

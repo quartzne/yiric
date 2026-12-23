@@ -843,7 +843,7 @@ same width, each component is selected separately: `a` where the component is no
 - An assignment evaluates the right side first and then the index on the left side. A compound assignment evaluates the index on the left side only
   once.
 - The driver may fuse a floating-point multiplication and an addition into one operation (FMA), so the last digit of a result can differ.
-  `--fp-contract off` prevents this ([cli.md](cli.md)).
+  With `--fp-contract off`, nothing is fused ([cli.md](cli.md)).
 
 ## Built-in functions
 
@@ -1401,8 +1401,8 @@ read after it. Each field of a struct is considered on its own. You can see the 
 
 Both schedules do the same computation for each ray. However, there are these differences:
 
-- The driver fuses multiplications and additions in different places, so the last digit of a floating-point result can differ. `--fp-contract off`
-  prevents this.
+- The driver fuses multiplications and additions in different places, so the last digit of a floating-point result can differ. With
+  `--fp-contract off`, nothing is fused, but for a large kernel the last digits can [still differ](host-contract.md#schedules-and-results).
 - The rays run in a different order. A kernel that relies on the value returned by `atomic_add`, or on a buffer that another ray has written, gives
   different results.
 - In each stage, a wave consists of different rays, so `wave_lane` and `wave_active_sum` have different values.

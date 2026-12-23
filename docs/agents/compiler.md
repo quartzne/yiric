@@ -108,7 +108,8 @@ All files become one C++ translation unit, so every top-level name in the compil
 
 The C++ side: `cpp/src/` is the **seed**, a small compiler for host units only. `cpp/include/yiri_host_rt.hpp` and `cpp/src/host_rt.cpp` are the
 runtime of generated host programs. `cpp/src/pool_alloc.cpp` replaces `operator new` with a faster allocator for small objects, in `yiric`,
-`yiric_stage1` and `yiri_jit` only. `cpp/vm/` interprets host units (section 3).
+`yiric_stage1` and `yiri_jit` only. It is empty with AddressSanitizer and with MinGW (libstdc++ can be a DLL that does not see the replaced
+`operator new`). `cpp/vm/` interprets host units (section 3).
 
 ## 2. The language the compiler is written in
 
@@ -138,7 +139,8 @@ Host units use the syntax of kernels with these differences:
   `vec_new map_new vec_grow val_take`. `read_file` and `write_file` end the program if they fail; `try_write_file` returns `false`. Write the outputs
   of `yiric` with `write_output` in `util`.
 - `run_all(exe, argvs)` runs a program once for each argument list, several at a time. It prints nothing. It returns three strings for each list, in
-  the order of the lists: exit code, stdout, stderr.
+  the order of the lists: exit code, stdout, stderr. On Windows the children live in a job object and end when the caller is stopped. On POSIX, if
+  descriptors run out, it waits until one of its children has ended and tries again.
 - A new host built-in goes into the tables of `sema.yiri` (`host_builtin_ret` and the number of arguments beside it), `hostcpp.yiri` and
   `cpp/src/host_emit.cpp`, into the runtime, and into `cpp/vm/`.
 - Append with `str_push(s, x)`; `s = s + x` in a loop copies the string each time.
@@ -571,8 +573,8 @@ only those of the state. `B` is the largest `sort_buckets` of all kernels in the
   only, and `_sort_count` and `_sort_offsets` are empty. The manifest says so with `rounds` (1, 0, 0). A host that ignores `rounds` and runs all seven
   must get the same result: keep it that way.
 - **Runs** (`tws_run_count`). A kernel with 240 bytes of state or more (`TWQ_RUN_STATE`) is sorted in up to 64 runs of neighbouring items, so that the
-  state of one run stays in the cache while `_shade` goes through all keys. The counters are in the buffer `_runs`, all seven stages have work, and
-  the manifest has no `rounds`.
+  state of one run stays in the cache while `_shade` goes through all keys. A run has at least 4,096 × `sort_buckets` items (`TWQ_RUN_ITEMS`), so a
+  small frame is sorted in one piece. The counters are in the buffer `_runs`, all seven stages have work, and the manifest has no `rounds`.
 - `count` is the number of items of the round from the end of `_prepare_dispatch` on, in every variant. This is promised to hosts.
 
 `--wave-queue parity` and `--wave-state parity` choose a simpler form of each: one atomic operation per item, and a state in one buffer that is read
@@ -931,7 +933,7 @@ First find the step that is wrong, from the end:
 | `--wave-queue parity\|wave`, `--wave-state parity\|live` | simpler or optimized queue and state; also `YIRI_WAVE_QUEUE`, `YIRI_WAVE_STATE` |
 | `YIRI_OPT_SKIP=flatten`, `ray-flags`, `flatten,ray-flags` | leaves the named passes out |
 | `YIRI_WAVE_SORT_ROUNDS=0..64` | 0: one atomic operation per item in the sort. Any other value: lanes with the same key are grouped (default) |
-| `YIRI_WAVE_SORT_RUNS=0..64` | number of runs of the sort. 0 and 1: no runs. Default: by the size of the state |
+| `YIRI_WAVE_SORT_RUNS=0..64` | number of runs of the sort. 0 and 1: no runs. Default: by the size of the state. A run has at least 4,096 × `sort_buckets` items |
 | `YIRI_OPT`, `YIRI_FP_CONTRACT` | the same as `--opt`, `--fp-contract`, for programs that start `yiric` themselves |
 | `--tir-selftest`, `--spv-selftest <file>`, `--tir-spv-selftest <dir>`, `--tir-hlsl-selftest <dir>` | the built-in tests of the IR, the SPIR-V writer and the two back ends |
 
@@ -943,7 +945,8 @@ Then make the kernel smaller until a few lines are left, and add it to `tests/re
 wrong message, it belongs into `diagnostics/`, `cli/` or `schedule/` beside it.
 
 Scripts: `scripts/tir-gate.ps1` builds and verifies the TIR of every kernel in the repository, `scripts/tir-wave-selfcheck.py` checks the stages with
-an analysis of its own (reads before writes, stale fields, strides), `scripts/tir-opt-size.ps1` compares sizes. For speed, `yiri_shader_lab`
-(without arguments it prints its usage) runs two versions of a shader in turn in one submission and compares their outputs, and
-`yiri_bench` also measures wavefront frames in parts if `YIRI_BENCH_CACHE_MB` gives the size of the last-level cache in MB. For a GPU that hangs see
+an analysis of its own (reads before writes, stale fields, strides), `scripts/tir-opt-size.ps1` compares sizes. For speed, `yiri_shader_lab` runs two
+versions of a shader in turn in one submission and compares their outputs; `yiri_shader_lab --help` explains its scripts. `scripts/shader-lab.py`
+makes a folder that measures the card of another computer (without the GI chain, whose kernels are not in the repository). `yiri_bench` also measures
+wavefront frames in parts if `YIRI_BENCH_CACHE_MB` gives the size of the last-level cache in MB. For a GPU that hangs see
 [docs/en/gpu-tracking.md](../en/gpu-tracking.md).

@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## v1 (unreleased)
+## v1
 
 This is the first public release, with language v1, manifest schema 1 and XML interchange format 1.
 [Versions and compatibility](docs/en/compatibility.md) says what is promised for every later version.
@@ -83,13 +83,15 @@ The library package for Windows contains Release and Debug libraries for Visual 
   Sponza scene, renders it and writes a BMP.
 - The tests compare the SPIR-V, the manifest and the XML that the compiler writes with stored results, byte for byte, and check the diagnostics and
   the command line. If the tools are present, every kernel in the repository is validated with `spirv-val` and `dxc`. CI runs on Ubuntu (GCC, Clang)
-  and on Windows (MSVC).
+  and on Windows (MSVC). A development version shortly before v1 also passed the tests on macOS (Clang).
 
 ### Known limitations
 
 - Measurements and GPU tests were done on a single AMD Radeon RX 9070 XT. NVIDIA and Intel GPUs and the Vulkan runtime on Linux have not been checked.
-  This version has not been tested on macOS, and the runtimes are not built there.
+  On macOS, the runtimes are not built.
 - In a wavefront kernel, the number of iterations of the bounce loop must be known when the kernel is compiled. The compiler counts `for` loops whose
   start, condition and step are determined by constants. If it cannot count the iterations, it warns or refuses to compile.
 - To run wavefront kernels in Godot 4.8, you have to start Godot with `--generate-spirv-debug-info`.
+- On an AMD Radeon RX 9070 XT with driver 32.0.32031.5009, a D3D12 megakernel whose bounce loop counts down and skips iterations with `% 3` gave wrong
+  values. Vulkan and the wavefront schedule gave the right ones.
 - Ray tracing pipelines (raygen and closest-hit shaders) are not covered.

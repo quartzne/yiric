@@ -23,7 +23,7 @@ cd yiri-cli-v1-linux-x64
 At the end, `yiri install` prints the line `. "$HOME/.yiri/env"`. Add that line to your shell's startup file (`~/.bashrc` or `~/.zshrc`) and open a new
 terminal.
 
-**From source.** On macOS (not tested with this version), or if you want to build yiri yourself, you need a C++20 compiler and CMake 3.20 or later.
+**From source.** On macOS, or if you want to build yiri yourself, you need a C++20 compiler and CMake 3.20 or later.
 
 ```bash
 git clone https://github.com/quartzne/yiric

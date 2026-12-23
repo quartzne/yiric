@@ -72,6 +72,10 @@ Vulkan 런타임은 스레드 그룹이 장치의 `maxComputeWorkGroupSize`나 `
 | 저장 형식을 적은 텍스처 | `StorageImageExtendedFormats`. `r32_float`, `r32_uint`, `rgba32_float`, `rgba16_float`, `rgba8_unorm`, `rgba8_snorm`에는 붙지 않습니다 | `shaderStorageImageExtendedFormats` |
 | 저장 형식을 적지 않은 `rwtexture2d`, `rwtexture3d` | 읽으면 `StorageImageReadWithoutFormat`, 쓰면 `StorageImageWriteWithoutFormat`. 성분 하나만 대입하면 둘 다 붙습니다 | `shaderStorageImageReadWithoutFormat`, `shaderStorageImageWriteWithoutFormat`. Vulkan 1.3에서는 이 기능이 없어도, 바인딩하는 이미지의 형식이 `VK_FORMAT_FEATURE_2_STORAGE_READ_WITHOUT_FORMAT_BIT`와 `VK_FORMAT_FEATURE_2_STORAGE_WRITE_WITHOUT_FORMAT_BIT`를 지원하면 됩니다 |
 
+정렬하는 커널에는 직접 선언한 버퍼 말고도 [컴파일러가 만든 버퍼](#컴파일러가-만든-버퍼)가 최대 13개 필요하며, 이것도 모두 스토리지 버퍼입니다.
+파이프라인 레이아웃마다 커널의 바인딩이 모두 들어가므로, 스토리지 버퍼의 수를 `maxPerStageDescriptorStorageBuffers`와 비교하세요. 컴파일러는 이것을
+검사하지 않습니다.
+
 ### D3D12
 
 DXIL은 `cs_6_5` 프로파일입니다. ray query를 쓰면 레이 트레이싱 티어 1.1, `sort: "material"`이나 `wave_*`를 쓰면 `WaveOps`, `half`를 쓰면
@@ -367,16 +371,19 @@ megakernel은 `rays`입니다.
 
 광선 상태와 큐가 GPU의 마지막 단계 캐시보다 크면 스테이지마다 그것을 메모리에서 다시 가져와야 합니다. 이럴 때는 wavefront 프레임을 구간으로 나눠
 실행하는 편이 빠를 수 있습니다. 광선을 여러 구간으로 나누고, 첫 스테이지부터 마지막 스테이지까지의 순서 전체를 구간마다 한 번씩 실행합니다. 구간
-사이에는 스테이지 사이와 같은 배리어를 넣습니다. 한 광선이 쓴 것을 같은 프레임에서 다른 광선이 읽지 않는 한 결과는 같습니다. 셰이더와 매니페스트는
-바뀌지 않습니다.
+사이에는 스테이지 사이와 같은 배리어를 넣습니다. 셰이더와 매니페스트는 바뀌지 않습니다.
+
+한 광선이 쓴 것을 같은 프레임에서 다른 광선이 읽지 않는 한 결과는 같습니다. 그런 원소를 바운스 루프에 들어가기 전에 읽는 커널은 결과가 달라질 수
+있습니다. 다음 구간이 시작하기 전에 첫 구간이 이미 끝나 있기 때문입니다. 이 순서는 megakernel에서도 정해져 있지 않습니다.
 
 구간이 늘 때마다 디스패치도 늘어나므로, 캐시에 들어가는 프레임은 오히려 느려집니다. 광선이 262,144개인 `path_trace`를 두 구간으로 나누자 25% 더 오래
 걸렸습니다(AMD Radeon RX 9070 XT). 둘 다 측정해 보세요.
 
 **계획.** `HostRequest::part_rays`에 한 구간의 광선 수를 넣습니다. 이 값은 스레드 그룹 단위로 올림합니다. 그러면 계획의 `sequence`에 모든 구간이
 순서대로 이어서 들어갑니다. `rays` 디스패치마다 `base_x`에는 첫 그룹이, `groups_x`에는 그 구간의 그룹 수가 있습니다. 다른 디스패치는 그대로입니다.
-커널에 `capacity`가 없으면 `domain: "queue"`인 버퍼의 크기는 한 구간만큼이면 됩니다. 모든 구간을 합친 디스패치는 1,048,576개까지입니다. 기본값
-0이면 프레임을 나누지 않고 실행합니다.
+커널에 `capacity`가 없으면 `domain: "queue"`인 버퍼의 크기는 한 구간만큼이면 됩니다. 모든 구간을 합친 디스패치는 1,048,576개까지입니다. 기본값 0이면
+프레임을 나누지 않고 실행합니다. 호스트가 디스패치를 `base_x`에서 시작할 수 없으면 `part_rays`를 지정하지 마세요. `base_x`가 없으면 구간마다 첫
+광선들을 다시 실행하게 됩니다.
 
 `yiri::part_rays_for_cache(kernel, ray_count, cache_bytes)`는 구간의 크기를 제안합니다. 프레임을 나누지 않는 편이 나으면 0을 돌려줍니다. megakernel일
 때, 프레임의 크기가 캐시의 두 배보다 작을 때, 캐시에 광선 65,536개가 들어가지 않을 때 그렇습니다. 캐시의 크기는 Vulkan도 D3D12도 알려 주지 않습니다.
@@ -487,8 +494,10 @@ find_package(yiri CONFIG REQUIRED)
 
 add_executable(print_plan print_plan.cpp)
 target_link_libraries(print_plan PRIVATE yiri::manifest)
-target_compile_features(print_plan PRIVATE cxx_std_20)
 ```
+
+헤더에는 C++20이 필요하지만 따로 설정할 필요는 없습니다. `yiri::manifest`와 런타임이 컴파일 기능 `cxx_std_20`을 내보내므로, 여기에 링크하는 타깃에는
+CMake가 알아서 설정합니다.
 
 | 타깃 | 헤더 | 들어 있는 조건 |
 |---|---|---|
@@ -844,8 +853,10 @@ void record_frame(const yiri::vk::Gpu& gpu, const yiri::vk::StagedKernel& kernel
 ## 스케줄과 결과
 
 megakernel과 wavefront는 광선마다 같은 계산을 합니다. 그러나 드라이버가 곱셈과 덧셈을 FMA로 합치는 위치는 셰이더마다 다를 수 있어 마지막 자리가 달라질
-수 있고, 경로 추적에서는 그 한 자리가 광선이 삼각형을 맞히는지를 바꾸기도 합니다. 두 결과를 비트 단위로 비교하려면 둘 다 `--fp-contract off`로
-컴파일하세요. 합치지 않는 만큼 느려질 수 있습니다. 그 밖의 차이는 언어 명세의 [두 스케줄의 차이](language.md#두-스케줄의-차이)에 있습니다.
+수 있고, 경로 추적에서는 그 한 자리가 광선이 삼각형을 맞히는지를 바꾸기도 합니다. 두 결과를 비교하려면 둘 다 `--fp-contract off`로 컴파일하세요.
+합치지 않는 만큼 느려질 수 있습니다. 이렇게 하면 `yiri_bench`가 측정하는 커널의 결과는 AMD Radeon RX 9070 XT의 Vulkan에서 비트 단위로 같았습니다. 전역
+조명 추적기처럼 큰 커널에서는 그래도 마지막 자리가 다를 수 있습니다. 그 밖의 차이는 언어 명세의 [두 스케줄의 차이](language.md#두-스케줄의-차이)에
+있습니다.
 
 ## Godot
 

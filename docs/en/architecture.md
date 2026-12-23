@@ -210,9 +210,9 @@ instructions out of a loop, and it does not unroll loops.
 Only step 5 moves instructions from one branch to another. A loop over the neighbours of a pixel often skips some of them with `continue`. Each branch
 then makes the GPU wait for the memory that was read before it. After step 5 the whole body runs for every neighbour, and the results that the source
 would have skipped are thrown away. The GPU can therefore fetch the elements of several iterations at once. Where the source would have skipped a
-read, the loop reads an element again that it has already read, so it never reads outside the buffer. The compiler does this only if the number of
-iterations is a small constant and the body has no effect that another thread could see. The loop usually gets faster. It can get slower if nearly all
-neighbours are skipped. `YIRI_OPT_SKIP=flatten` [switches the step off](cli.md#environment-variables), so that you can compare.
+read, the loop reads an element that it has already read or written, so it never reads outside the buffer. The compiler does this only if the number
+of iterations is a small constant and the body has no effect that another thread could see. The loop usually gets faster. It can get slower if nearly
+all neighbours are skipped. `YIRI_OPT_SKIP=flatten` [switches the step off](cli.md#environment-variables), so that you can compare.
 
 With `--fp-contract off`, floating-point additions, subtractions and multiplications are marked after optimization. The mark becomes `NoContraction`
 in SPIR-V and `precise` in HLSL. In HLSL, divisions and the built-in functions that `dxc` expands into several operations (`dot`, `normalize`, `lerp`

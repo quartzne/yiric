@@ -76,6 +76,10 @@ the ones that the kernel uses. The `OpCapability` instructions of a module show 
 | Textures with a storage format | `StorageImageExtendedFormats`. Not present for `r32_float`, `r32_uint`, `rgba32_float`, `rgba16_float`, `rgba8_unorm`, `rgba8_snorm` | `shaderStorageImageExtendedFormats` |
 | `rwtexture2d`, `rwtexture3d` without a storage format | `StorageImageReadWithoutFormat` for reading, `StorageImageWriteWithoutFormat` for writing. If you assign to a single component, both are present | `shaderStorageImageReadWithoutFormat`, `shaderStorageImageWriteWithoutFormat`. On Vulkan 1.3, you do not need these features if the format of the bound image supports `VK_FORMAT_FEATURE_2_STORAGE_READ_WITHOUT_FORMAT_BIT` and `VK_FORMAT_FEATURE_2_STORAGE_WRITE_WITHOUT_FORMAT_BIT` |
 
+A kernel that sorts needs up to 13 storage buffers besides your own, for the [buffers that the compiler generates](#generated-buffers). Each pipeline
+layout contains all bindings of the kernel, so compare the number of its storage buffers with `maxPerStageDescriptorStorageBuffers`. The compiler does
+not check it.
+
 ### D3D12
 
 The DXIL uses the `cs_6_5` profile. Ray queries need raytracing tier 1.1, `sort: "material"` and `wave_*` need `WaveOps`, and `half` needs
@@ -382,8 +386,10 @@ values.
 
 If the ray state and the queue are larger than the last-level cache of the GPU, every stage has to fetch them from memory again. In that case it can
 be faster to run a wavefront frame in parts: the whole order, from the first stage to the last, once for each part of the rays, with a barrier between
-the parts as between two stages. The result is the same, unless a ray reads what another ray writes in the same frame. Neither the shaders nor the
-manifest change.
+the parts as between two stages. Neither the shaders nor the manifest change.
+
+The result is the same, unless a ray reads what another ray writes in the same frame. A kernel that reads such an element before the bounce loop can
+give another result, because the first part has finished before the next one starts. The megakernel does not define that order either.
 
 Every part adds dispatches, so a frame that fits into the cache gets slower: `path_trace` with 262,144 rays took 25% longer in two parts (AMD Radeon
 RX 9070 XT). Measure both.
@@ -391,7 +397,8 @@ RX 9070 XT). Measure both.
 **Planning.** Set `HostRequest::part_rays` to the number of rays in a part. It is rounded up to whole thread groups. The `sequence` of the plan then
 contains all parts one after the other. Each `rays` dispatch has its first group in `base_x` and the group count of its part in `groups_x`. The other
 dispatches do not change. The buffers with `domain: "queue"` are only as large as one part, unless the kernel has a `capacity`. All parts together may
-have at most 1,048,576 dispatches. With 0, the default, the frame runs in one piece.
+have at most 1,048,576 dispatches. With 0, the default, the frame runs in one piece. Do not set `part_rays` for a host that cannot start a dispatch at
+`base_x`: without `base_x`, every part would run the first rays again.
 
 `yiri::part_rays_for_cache(kernel, ray_count, cache_bytes)` suggests a size. It returns 0 if the frame should run in one piece: for a megakernel, for
 a frame that is less than twice as large as the cache, and for a cache that does not hold 65,536 rays. Neither Vulkan nor D3D12 tells you the size of
@@ -509,8 +516,10 @@ find_package(yiri CONFIG REQUIRED)
 
 add_executable(print_plan print_plan.cpp)
 target_link_libraries(print_plan PRIVATE yiri::manifest)
-target_compile_features(print_plan PRIVATE cxx_std_20)
 ```
+
+The headers need C++20, but you do not have to set it: `yiri::manifest` and the runtimes export the compile feature `cxx_std_20`, so CMake sets it for
+every target that links to them.
 
 | Target | Header | When it is included |
 |---|---|---|
@@ -873,9 +882,10 @@ If the GPU hangs or the device is lost, see [When the GPU hangs or the device is
 
 The megakernel and the wavefront schedule do the same computation for each ray. However, the places where the driver fuses a multiplication and an
 addition into an FMA can differ from shader to shader. The last digit can therefore differ, and in path tracing this one digit sometimes decides
-whether a ray hits a triangle. To compare the two results bit for bit, compile both with `--fp-contract off`. This can be slower, because nothing is
-fused. The other differences are listed in the language reference, in
-[Differences between the two schedules](language.md#differences-between-the-two-schedules).
+whether a ray hits a triangle. To compare the two results, compile both with `--fp-contract off`. This can be slower, because nothing is fused. The
+results of the kernels that `yiri_bench` measures were then equal bit for bit on Vulkan with an AMD Radeon RX 9070 XT. In a large kernel, such as a
+global illumination tracer, the last digits can still differ. The other differences are listed in the language reference, in [Differences between the
+two schedules](language.md#differences-between-the-two-schedules).
 
 ## Godot
 
