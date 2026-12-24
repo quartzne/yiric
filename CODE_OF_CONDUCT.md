@@ -1,4 +1,4 @@
-English | [한국어](CODE_OF_CONDUCT.ko.md) | [日本語](CODE_OF_CONDUCT.ja.md)
+English | [한국어](docs/ko/code-of-conduct.md) | [日本語](docs/ja/code-of-conduct.md)
 
 # Code of conduct
 

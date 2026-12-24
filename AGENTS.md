@@ -235,7 +235,8 @@ the output, and which tests ran. One subject per commit. Do not commit `.spv`, `
 | agents | `AGENTS.md`, `docs/agents/`, `tests/**/README.md` | English |
 
 - The three versions have the same headings, tables and code. In `docs/en/`, `docs/ko/`, `docs/ja/` the files have the same names; elsewhere the
-  Korean and Japanese files end in `.ko.md` and `.ja.md`.
+  Korean and Japanese files end in `.ko.md` and `.ja.md`. Only `CODE_OF_CONDUCT.md` is in the root, with its translations in `docs/ko/code-of-conduct.md` and
+  `docs/ja/code-of-conduct.md`, because GitHub would otherwise show a translation as the code of conduct.
 - **Change all three in the same commit.** If you cannot write one of the languages well, say so in your report instead of leaving it behind silently.
 - A change of behaviour that a user can see belongs into the reference and into the changelog, in the same commit as the code.
 - Compile every code block you touch. Take numbers, messages and flags from the program, not from memory.

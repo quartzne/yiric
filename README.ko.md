@@ -281,7 +281,7 @@ Vulkan과 D3D12의 참조 런타임(`yiri::runtime_vk`, `yiri::runtime_dx12`)은
 | [예제](examples/README.ko.md) | 기능을 하나씩 보여 주는 작은 커널 |
 | [명령줄 도구](docs/ko/cli.md) | `yiric`과 `yiri`의 옵션, 환경 변수, 기계가 읽는 진단 |
 | [호스트 계약](docs/ko/host-contract.md) | 매니페스트를 읽어 엔진에서 커널을 실행하는 방법 |
-| [행동 강령](CODE_OF_CONDUCT.ko.md) | 기여할 때 지킬 규칙. 코딩 에이전트를 쓸 때의 규칙도 있습니다 |
+| [행동 강령](docs/ko/code-of-conduct.md) | 기여할 때 지킬 규칙. 코딩 에이전트를 쓸 때의 규칙도 있습니다 |
 | [문서 목록](docs/ko/README.md) | 나머지 문서 전부. 컴파일러의 구조, 호환, XML, GPU가 멈췄을 때 |
 
 ## 상태
