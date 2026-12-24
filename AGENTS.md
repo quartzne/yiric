@@ -21,6 +21,8 @@ what to allocate, bind and dispatch. `yiri` is the toolchain command (install, c
 4. Before you finish, run every test that needs no GPU. Say which tests did not run.
 5. Sources carry no comments, except licence notices. See [Style](#style).
 6. Documents for people exist in English, Korean and Japanese. Change all three together. See [Documents](#documents).
+7. You do not open issues or pull requests, comment or merge on your own. A person reads the whole change first and decides. See the
+   [code of conduct](CODE_OF_CONDUCT.md#coding-agents).
 
 ## Layout
 
@@ -229,7 +231,7 @@ the output, and which tests ran. One subject per commit. Do not commit `.spv`, `
 
 | for | files | languages |
 |---|---|---|
-| people | `README.md`, `CHANGELOG.md`, `docs/en/`, `docs/ko/`, `docs/ja/`, `examples/README.md`, `samples/render/README.md`, `lib/yiri-Denoiser/README.md`, `tools/vscode-yiri/README.md` | English, Korean, Japanese |
+| people | `README.md`, `CHANGELOG.md`, `CODE_OF_CONDUCT.md`, `docs/en/`, `docs/ko/`, `docs/ja/`, `examples/README.md`, `samples/render/README.md`, `lib/yiri-Denoiser/README.md`, `tools/vscode-yiri/README.md` | English, Korean, Japanese |
 | agents | `AGENTS.md`, `docs/agents/`, `tests/**/README.md` | English |
 
 - The three versions have the same headings, tables and code. In `docs/en/`, `docs/ko/`, `docs/ja/` the files have the same names; elsewhere the

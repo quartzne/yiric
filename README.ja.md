@@ -237,6 +237,7 @@ VulkanとD3D12のリファレンスランタイム(`yiri::runtime_vk`、`yiri::r
 | [サンプル](examples/README.ja.md) | 機能を1つずつ示す小さなカーネル |
 | [コマンドラインツール](docs/ja/cli.md) | `yiric`と`yiri`のオプション、環境変数、機械可読の診断メッセージ |
 | [ホスト契約](docs/ja/host-contract.md) | マニフェストを読み込んでエンジンで実行する方法 |
+| [行動規範](CODE_OF_CONDUCT.ja.md) | 貢献するときの規則。コーディングエージェントを使うときの規則も含みます |
 | [ドキュメント一覧](docs/ja/README.md) | そのほかのすべてのドキュメント。コンパイラのアーキテクチャ、互換性、XML、GPUが止まったとき |
 
 ## 現在の状況

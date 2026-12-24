@@ -290,6 +290,7 @@ picture, and [`samples/host-plan`](samples/host-plan) is a small one that only r
 | [Examples](examples/README.md) | Small kernels that each show one feature |
 | [Command-line tools](docs/en/cli.md) | The options of `yiric` and `yiri`, environment variables, machine-readable diagnostics |
 | [Host contract](docs/en/host-contract.md) | How to read the manifest and run the kernels in an engine |
+| [Code of conduct](CODE_OF_CONDUCT.md) | The rules for contributions, also for the use of coding agents |
 | [Documentation index](docs/en/README.md) | Everything else: the architecture of the compiler, compatibility, XML, what to do when the GPU hangs |
 
 ## Status
