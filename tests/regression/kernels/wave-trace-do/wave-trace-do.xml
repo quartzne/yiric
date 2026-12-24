@@ -1,0 +1,645 @@
+<yiri version="1">
+  <resource name="scene">
+    <type name="accel" />
+  </resource>
+  <resource name="origins">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="radiance">
+    <type name="buffer">
+      <type name="float4" />
+    </type>
+  </resource>
+  <resource name="material_ids">
+    <type name="buffer">
+      <type name="uint" />
+    </type>
+  </resource>
+  <const name="MAX_BOUNCE">
+    <lit kind="int" value="3" />
+  </const>
+  <fn name="next">
+    <param name="seed" inout="true">
+      <type name="uint" />
+    </param>
+    <returns>
+      <type name="float" />
+    </returns>
+    <body>
+      <assign op="assign">
+        <target>
+          <ident name="seed" />
+        </target>
+        <value>
+          <binary op="add">
+            <binary op="mul">
+              <ident name="seed" />
+              <lit kind="uint" value="747796405" />
+            </binary>
+            <lit kind="uint" value="2891336453" />
+          </binary>
+        </value>
+      </assign>
+      <let name="w">
+        <binary op="mul">
+          <binary op="bitxor">
+            <binary op="shr">
+              <ident name="seed" />
+              <binary op="add">
+                <binary op="shr">
+                  <ident name="seed" />
+                  <lit kind="uint" value="28" />
+                </binary>
+                <lit kind="uint" value="4" />
+              </binary>
+            </binary>
+            <ident name="seed" />
+          </binary>
+          <lit kind="uint" value="277803737" />
+        </binary>
+      </let>
+      <return>
+        <binary op="div">
+          <call callee="float">
+            <arg>
+              <binary op="bitxor">
+                <binary op="shr">
+                  <ident name="w" />
+                  <lit kind="uint" value="22" />
+                </binary>
+                <ident name="w" />
+              </binary>
+            </arg>
+          </call>
+          <lit kind="float" value="4294967296.0" />
+        </binary>
+      </return>
+    </body>
+  </fn>
+  <fn name="path_trace">
+    <annotation name="kernel" />
+    <annotation name="numthreads">
+      <arg kind="int" value="64" />
+      <arg kind="int" value="1" />
+      <arg kind="int" value="1" />
+    </annotation>
+    <annotation name="wavefront">
+      <arg key="queue" kind="str" value="hits" />
+      <arg key="sort" kind="str" value="none" />
+    </annotation>
+    <param name="id" inout="false">
+      <annotation name="dispatch_id" />
+      <type name="uint3" />
+    </param>
+    <body>
+      <let name="i">
+        <member name="x">
+          <ident name="id" />
+        </member>
+      </let>
+      <let name="pos">
+        <member name="xyz">
+          <index>
+            <ident name="origins" />
+            <ident name="i" />
+          </index>
+        </member>
+      </let>
+      <let name="dir">
+        <call callee="float3">
+          <arg>
+            <lit kind="float" value="0.0" />
+          </arg>
+          <arg>
+            <lit kind="float" value="1.0" />
+          </arg>
+          <arg>
+            <lit kind="float" value="0.0" />
+          </arg>
+        </call>
+      </let>
+      <let name="seed">
+        <binary op="add">
+          <binary op="mul">
+            <ident name="i" />
+            <lit kind="uint" value="9781" />
+          </binary>
+          <lit kind="uint" value="1" />
+        </binary>
+      </let>
+      <let name="sum">
+        <call callee="float3">
+          <arg>
+            <lit kind="float" value="0.0" />
+          </arg>
+          <arg>
+            <lit kind="float" value="0.0" />
+          </arg>
+          <arg>
+            <lit kind="float" value="0.0" />
+          </arg>
+        </call>
+      </let>
+      <for>
+        <init>
+          <let name="bounce">
+            <lit kind="int" value="0" />
+          </let>
+        </init>
+        <cond>
+          <binary op="lt">
+            <ident name="bounce" />
+            <ident name="MAX_BOUNCE" />
+          </binary>
+        </cond>
+        <step>
+          <assign op="add">
+            <target>
+              <ident name="bounce" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </step>
+        <body>
+          <let name="q">
+            <call callee="ray_query">
+            </call>
+          </let>
+          <exprstmt>
+            <method name="trace">
+              <recv>
+                <ident name="q" />
+              </recv>
+              <arg>
+                <ident name="scene" />
+              </arg>
+              <arg key="flags">
+                <lit kind="uint" value="0" />
+              </arg>
+              <arg key="mask">
+                <lit kind="uint" value="255" />
+              </arg>
+              <arg>
+                <call callee="ray_make">
+                  <arg>
+                    <ident name="pos" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="0.001" />
+                  </arg>
+                  <arg>
+                    <ident name="dir" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="1000.0" />
+                  </arg>
+                </call>
+              </arg>
+            </method>
+          </exprstmt>
+          <while>
+            <cond>
+              <method name="proceed">
+                <recv>
+                  <ident name="q" />
+                </recv>
+              </method>
+            </cond>
+            <body>
+              <if>
+                <cond>
+                  <method name="candidate_is_nonopaque_triangle">
+                    <recv>
+                      <ident name="q" />
+                    </recv>
+                  </method>
+                </cond>
+                <then>
+                  <exprstmt>
+                    <method name="commit_candidate">
+                      <recv>
+                        <ident name="q" />
+                      </recv>
+                    </method>
+                  </exprstmt>
+                </then>
+              </if>
+            </body>
+          </while>
+          <if>
+            <cond>
+              <unary op="not">
+                <method name="committed">
+                  <recv>
+                    <ident name="q" />
+                  </recv>
+                </method>
+              </unary>
+            </cond>
+            <then>
+              <assign op="add">
+                <target>
+                  <ident name="sum" />
+                </target>
+                <value>
+                  <call callee="float3">
+                    <arg>
+                      <lit kind="float" value="0.5" />
+                    </arg>
+                    <arg>
+                      <lit kind="float" value="0.7" />
+                    </arg>
+                    <arg>
+                      <lit kind="float" value="1.0" />
+                    </arg>
+                  </call>
+                </value>
+              </assign>
+              <break />
+            </then>
+          </if>
+          <let name="h">
+            <method name="committed_hit">
+              <recv>
+                <ident name="q" />
+              </recv>
+            </method>
+          </let>
+          <assign op="add">
+            <target>
+              <ident name="pos" />
+            </target>
+            <value>
+              <binary op="sub">
+                <binary op="mul">
+                  <ident name="dir" />
+                  <member name="t">
+                    <ident name="h" />
+                  </member>
+                </binary>
+                <call callee="float3">
+                  <arg>
+                    <lit kind="float" value="0.0" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="0.5" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="0.0" />
+                  </arg>
+                </call>
+              </binary>
+            </value>
+          </assign>
+          <let name="tries">
+            <lit kind="uint" value="0" />
+          </let>
+          <do>
+            <body>
+              <let name="s">
+                <call callee="ray_query">
+                </call>
+              </let>
+              <exprstmt>
+                <method name="trace">
+                  <recv>
+                    <ident name="s" />
+                  </recv>
+                  <arg>
+                    <ident name="scene" />
+                  </arg>
+                  <arg key="flags">
+                    <lit kind="uint" value="0" />
+                  </arg>
+                  <arg key="mask">
+                    <lit kind="uint" value="255" />
+                  </arg>
+                  <arg>
+                    <call callee="ray_make">
+                      <arg>
+                        <ident name="pos" />
+                      </arg>
+                      <arg>
+                        <lit kind="float" value="0.001" />
+                      </arg>
+                      <arg>
+                        <call callee="normalize">
+                          <arg>
+                            <call callee="float3">
+                              <arg>
+                                <binary op="sub">
+                                  <call callee="next">
+                                    <arg>
+                                      <ident name="seed" />
+                                    </arg>
+                                  </call>
+                                  <lit kind="float" value="0.5" />
+                                </binary>
+                              </arg>
+                              <arg>
+                                <binary op="sub">
+                                  <call callee="next">
+                                    <arg>
+                                      <ident name="seed" />
+                                    </arg>
+                                  </call>
+                                  <lit kind="float" value="0.2" />
+                                </binary>
+                              </arg>
+                              <arg>
+                                <binary op="sub">
+                                  <call callee="next">
+                                    <arg>
+                                      <ident name="seed" />
+                                    </arg>
+                                  </call>
+                                  <lit kind="float" value="0.5" />
+                                </binary>
+                              </arg>
+                            </call>
+                          </arg>
+                        </call>
+                      </arg>
+                      <arg>
+                        <lit kind="float" value="2.0" />
+                      </arg>
+                    </call>
+                  </arg>
+                </method>
+              </exprstmt>
+              <while>
+                <cond>
+                  <method name="proceed">
+                    <recv>
+                      <ident name="s" />
+                    </recv>
+                  </method>
+                </cond>
+                <body>
+                  <if>
+                    <cond>
+                      <method name="candidate_is_nonopaque_triangle">
+                        <recv>
+                          <ident name="s" />
+                        </recv>
+                      </method>
+                    </cond>
+                    <then>
+                      <exprstmt>
+                        <method name="commit_candidate">
+                          <recv>
+                            <ident name="s" />
+                          </recv>
+                        </method>
+                      </exprstmt>
+                    </then>
+                  </if>
+                </body>
+              </while>
+              <assign op="add">
+                <target>
+                  <ident name="tries" />
+                </target>
+                <value>
+                  <lit kind="uint" value="1" />
+                </value>
+              </assign>
+              <if>
+                <cond>
+                  <method name="committed">
+                    <recv>
+                      <ident name="s" />
+                    </recv>
+                  </method>
+                </cond>
+                <then>
+                  <continue />
+                </then>
+              </if>
+              <assign op="add">
+                <target>
+                  <ident name="sum" />
+                </target>
+                <value>
+                  <binary op="div">
+                    <call callee="float3">
+                      <arg>
+                        <lit kind="float" value="0.4" />
+                      </arg>
+                      <arg>
+                        <lit kind="float" value="0.3" />
+                      </arg>
+                      <arg>
+                        <lit kind="float" value="0.2" />
+                      </arg>
+                    </call>
+                    <call callee="float">
+                      <arg>
+                        <ident name="tries" />
+                      </arg>
+                    </call>
+                  </binary>
+                </value>
+              </assign>
+              <break />
+            </body>
+            <cond>
+              <binary op="lt">
+                <ident name="tries" />
+                <lit kind="uint" value="4" />
+              </binary>
+            </cond>
+          </do>
+          <assign op="assign">
+            <target>
+              <ident name="dir" />
+            </target>
+            <value>
+              <call callee="normalize">
+                <arg>
+                  <call callee="float3">
+                    <arg>
+                      <binary op="sub">
+                        <call callee="next">
+                          <arg>
+                            <ident name="seed" />
+                          </arg>
+                        </call>
+                        <lit kind="float" value="0.5" />
+                      </binary>
+                    </arg>
+                    <arg>
+                      <lit kind="float" value="1.0" />
+                    </arg>
+                    <arg>
+                      <binary op="sub">
+                        <call callee="next">
+                          <arg>
+                            <ident name="seed" />
+                          </arg>
+                        </call>
+                        <lit kind="float" value="0.5" />
+                      </binary>
+                    </arg>
+                  </call>
+                </arg>
+              </call>
+            </value>
+          </assign>
+        </body>
+      </for>
+      <let name="k">
+        <lit kind="int" value="0" />
+      </let>
+      <do>
+        <body>
+          <let name="e">
+            <call callee="ray_query">
+            </call>
+          </let>
+          <exprstmt>
+            <method name="trace">
+              <recv>
+                <ident name="e" />
+              </recv>
+              <arg>
+                <ident name="scene" />
+              </arg>
+              <arg key="flags">
+                <lit kind="uint" value="0" />
+              </arg>
+              <arg key="mask">
+                <lit kind="uint" value="255" />
+              </arg>
+              <arg>
+                <call callee="ray_make">
+                  <arg>
+                    <ident name="pos" />
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="0.001" />
+                  </arg>
+                  <arg>
+                    <call callee="normalize">
+                      <arg>
+                        <call callee="float3">
+                          <arg>
+                            <binary op="sub">
+                              <call callee="next">
+                                <arg>
+                                  <ident name="seed" />
+                                </arg>
+                              </call>
+                              <lit kind="float" value="0.5" />
+                            </binary>
+                          </arg>
+                          <arg>
+                            <lit kind="float" value="1.0" />
+                          </arg>
+                          <arg>
+                            <lit kind="float" value="0.0" />
+                          </arg>
+                        </call>
+                      </arg>
+                    </call>
+                  </arg>
+                  <arg>
+                    <lit kind="float" value="1.0" />
+                  </arg>
+                </call>
+              </arg>
+            </method>
+          </exprstmt>
+          <while>
+            <cond>
+              <method name="proceed">
+                <recv>
+                  <ident name="e" />
+                </recv>
+              </method>
+            </cond>
+            <body>
+              <if>
+                <cond>
+                  <method name="candidate_is_nonopaque_triangle">
+                    <recv>
+                      <ident name="e" />
+                    </recv>
+                  </method>
+                </cond>
+                <then>
+                  <exprstmt>
+                    <method name="commit_candidate">
+                      <recv>
+                        <ident name="e" />
+                      </recv>
+                    </method>
+                  </exprstmt>
+                </then>
+              </if>
+            </body>
+          </while>
+          <if>
+            <cond>
+              <unary op="not">
+                <method name="committed">
+                  <recv>
+                    <ident name="e" />
+                  </recv>
+                </method>
+              </unary>
+            </cond>
+            <then>
+              <assign op="add">
+                <target>
+                  <member name="z">
+                    <ident name="sum" />
+                  </member>
+                </target>
+                <value>
+                  <lit kind="float" value="0.25" />
+                </value>
+              </assign>
+            </then>
+          </if>
+          <assign op="add">
+            <target>
+              <ident name="k" />
+            </target>
+            <value>
+              <lit kind="int" value="1" />
+            </value>
+          </assign>
+        </body>
+        <cond>
+          <binary op="lt">
+            <ident name="k" />
+            <lit kind="int" value="2" />
+          </binary>
+        </cond>
+      </do>
+      <assign op="assign">
+        <target>
+          <index>
+            <ident name="radiance" />
+            <ident name="i" />
+          </index>
+        </target>
+        <value>
+          <call callee="float4">
+            <arg>
+              <ident name="sum" />
+            </arg>
+            <arg>
+              <lit kind="float" value="1.0" />
+            </arg>
+          </call>
+        </value>
+      </assign>
+    </body>
+  </fn>
+</yiri>

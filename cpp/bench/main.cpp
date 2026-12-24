@@ -574,8 +574,8 @@ bool compare_one_schedule(yiri::vk::Gpu& gpu, const std::filesystem::path& root,
   for (const auto& s : wave.stages) {
     const auto entry = entry_suffix(s.entry);
     const char* disp = s.dispatch == "queue" ? "indirect" : s.dispatch.c_str();
-    std::cout << "      " << std::left << std::setw(14) << entry << std::right
-              << " dispatch=" << std::left << std::setw(6) << disp << " "
+    std::cout << "      " << std::left << std::setw(14) << entry
+              << " dispatch=" << std::setw(6) << disp << std::right << " "
               << (s.per_bounce ? "per bounce" : "once") << "\n";
   }
 
@@ -591,10 +591,10 @@ bool compare_one_schedule(yiri::vk::Gpu& gpu, const std::filesystem::path& root,
     parts_seq = unwrap(in_parts->frame_sequence(), "parts frame_sequence");
   }
 
-  std::cout << "    " << std::setw(12) << "shading cost" << std::setw(14) << "megakernel (ms)"
-            << std::setw(14) << "wavefront (ms)" << std::setw(12) << "wavefront";
+  std::cout << "    " << std::setw(14) << "shading cost" << std::setw(18) << "megakernel (ms)"
+            << std::setw(18) << "wavefront (ms)" << std::setw(12) << "speed ratio";
   if (in_parts) std::cout << "   in parts of " << part_rays << " rays (ms)";
-  std::cout << "\n";
+  std::cout << "\n" << std::flush;
 
   const auto mega_seq = unwrap(mega.frame_sequence(), "mega frame_sequence");
   const auto wave_seq = unwrap(wave.frame_sequence(), "wave frame_sequence");
@@ -656,8 +656,8 @@ bool compare_one_schedule(yiri::vk::Gpu& gpu, const std::filesystem::path& root,
     std::ostringstream label;
     if (c.sweep_n == 0) label << "n/a";
     else label << w;
-    std::cout << "    " << std::setw(12) << label.str() << std::setw(14) << std::fixed
-              << std::setprecision(4) << m.min << std::setw(14) << v.min << std::setw(11)
+    std::cout << "    " << std::setw(14) << label.str() << std::setw(18) << std::fixed
+              << std::setprecision(4) << m.min << std::setw(18) << v.min << std::setw(11)
               << std::setprecision(2) << ratio << "x";
     if (in_parts) {
       const auto whole = unwrap(gpu.read_back_staged<std::uint32_t>(wave_out, words), "wave read_back");
@@ -771,7 +771,7 @@ void sort_bucket_matrix(yiri::vk::Gpu& gpu, const std::filesystem::path& root,
   std::cout << "shading cost: 2048/materials (max iterations per hit ~= 2048 in every row)\n";
   std::cout << std::setw(10) << "materials" << std::setw(9) << "mega(ms)";
   for (const auto b : buckets_set) {
-    std::cout << " " << std::setw(14) << ("b=" + std::to_string(b) + " ms (x)");
+    std::cout << " " << std::setw(18) << ("b=" + std::to_string(b) + " ms (x)");
   }
   std::cout << "\n";
 
@@ -797,6 +797,7 @@ void sort_bucket_matrix(yiri::vk::Gpu& gpu, const std::filesystem::path& root,
     std::cout << std::setw(10) << mats << " " << std::setw(8) << std::fixed << std::setprecision(4)
               << mega.min;
 
+    std::ostringstream diag;
     for (const auto b : buckets_set) {
       yiri::vk::HostResources host{};
       host.tlas = accel.tlas;
@@ -848,13 +849,13 @@ void sort_bucket_matrix(yiri::vk::Gpu& gpu, const std::filesystem::path& root,
         if (const auto* h = kernel.queue_header()) {
           const auto depth_v = unwrap(gpu.read_back_staged<std::uint32_t>(*h, 1), "queue_header");
           const std::uint32_t depth = depth_v.empty() ? 0 : depth_v[0];
-          std::cerr << "    [diag] first-bounce queue depth = " << depth << " of " << RAY_COUNT
+          diag << "    [diag] first-bounce queue depth = " << depth << " of " << RAY_COUNT
                     << " rays (" << (static_cast<double>(depth) / static_cast<double>(RAY_COUNT) * 100.0)
                     << "% hit)\n";
           if (const auto* d = kernel.dispatch_args()) {
             const auto args = unwrap(gpu.read_back_staged<std::uint32_t>(*d, 3), "dispatch_args");
             const std::uint32_t got = args.empty() ? 0 : args[0];
-            std::cerr << "    [diag] indirect groups = " << got << " (expected "
+            diag << "    [diag] indirect groups = " << got << " (expected "
                       << div_ceil_u32(depth, GROUP_SIZE) << ", full would be "
                       << div_ceil_u32(static_cast<std::uint32_t>(RAY_COUNT), GROUP_SIZE) << ")\n";
           }
@@ -862,7 +863,8 @@ void sort_bucket_matrix(yiri::vk::Gpu& gpu, const std::filesystem::path& root,
       }
       kernel.destroy();
     }
-    std::cout << "\n";
+    std::cout << "\n" << std::flush;
+    std::cerr << diag.str();
     gpu.destroy_buffer(mat_buf);
   }
 

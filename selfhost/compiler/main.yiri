@@ -310,7 +310,7 @@ fn usage() {
     print("                         compiling, --check)\n");
     print("  --fp-contract on|off   off: keep the driver from joining a multiply and an add into one step,\n");
     print("                         by marking every float add/sub/mul (default on; env YIRI_FP_CONTRACT=off\n");
-    print("                         when the flag is absent, compiling only)\n");
+    print("                         when the flag is absent; compiling, --check)\n");
     print("  --tir-verify-each      check the IR after every step of --opt 1 (also env YIRI_TIR_VERIFY_EACH=1)\n");
     print("  --wave-queue parity|wave  how sorted @wavefront stages fill their queue: wave (default) = one atomic\n");
     print("                         per wave and per sort key, items trimmed to what shading reads; parity =\n");

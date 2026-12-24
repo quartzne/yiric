@@ -280,7 +280,8 @@ if(YIRI_BUILD_VIEW AND TARGET yiri_runtime_dx12)
     set(_yiri_wc_dxc "${YIRI_DXC_EXE}")
   endif()
   if(TARGET yiric AND _yiri_wc_dxc)
-    foreach(YIRI_WC wave-continue wave-continue-sort wave-continue-carried wave-continue-carried-sort wave-step-effect)
+    foreach(YIRI_WC wave-continue wave-continue-sort wave-continue-carried wave-continue-carried-sort wave-step-effect
+        wave-trace-switch wave-trace-switch-sort wave-trace-do)
       add_test(NAME "dx12_${YIRI_WC}"
         COMMAND ${CMAKE_COMMAND}
           -D YIRIC=$<TARGET_FILE:yiric>

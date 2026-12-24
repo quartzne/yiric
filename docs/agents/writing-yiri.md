@@ -577,6 +577,8 @@ continues and reports more; fix the first message and compile again.
 | ``kernel `…` makes more than 100000 calls, …`` | functions that call functions many times over: every call puts a copy into the shader | a loop, or fewer calls |
 | ``` `@wavefront` needs a bounce loop, and `…` has none: … ``` | no trace in the bounce loop, or it is inside a function | trace in the loop |
 | ``the number of rounds of `…`'s bounce loop must be known when the kernel is compiled; …`` | the loop head | section 9, rule 2 |
+| ``the trace that starts a round of `…` is inside a `switch`; …`` (or an inner loop, or an `if` with an `else`) | the first trace of the loop body | move it to the top level of the loop body |
+| ``a `do`/`while` loop cannot be the bounce loop of `…`, …`` | the loop | write it as a `for` |
 | ``the bounce loop of `…` traces more than one ray at its top level, …`` | a second `q.trace` beside the first | put it into a function or into the hit branch |
 | ``the bounce loop of `…` has statements after the `if` that holds the trace; …`` | code after that `if` | move it inside, or above it |
 | ``the first `if` after the trace of `…` must test `q.committed()`, …`` | another `if` comes first | test `q.committed()` first |

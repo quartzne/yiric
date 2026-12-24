@@ -1067,6 +1067,15 @@ fn has_bounce_trace(inout f: Func) -> bool {
     return false;
 }
 
+fn sema_do_trace_at(inout f: Func) -> int {
+    let i = 0;
+    while i < f.body.len() {
+        if f.body[i].kind == ST_DO && stmts_have_trace(f.body[i].body) { return f.body[i].start; }
+        i = i + 1;
+    }
+    return 0 - 1;
+}
+
 fn expr_calls(inout u: Unit, inout e: Expr, name: string) -> bool {
     if e.kind == EX_CALL && e.name == name && sema_user_call(u, e) { return true; }
     let i = 0;
@@ -2622,7 +2631,12 @@ fn check_fn(inout s: Sema, inout u: Unit, inout f: Func, at: int) {
             sema_err(s, sema_ann_at(f, "numthreads", at), "@wavefront dispatch is 1-D: `@numthreads` y and z must be 1");
         }
         if !has_bounce_trace(f) {
-            sema_err(s, sema_ann_at(f, "wavefront", at), "`@wavefront` needs a bounce loop, and `" + f.name + "` has none: put the `trace` of its ray query into a `for` or `while` loop of the kernel, or remove `@wavefront`");
+            let dat: int = sema_do_trace_at(f);
+            if dat >= 0 {
+                sema_err(s, dat, "a `do`/`while` loop cannot be the bounce loop of `" + f.name + "`, because the number of rounds is read from the head of a loop: write it as a `for`, as in `for (let i = 0; i < 4; i += 1)`, and leave it early with `break`");
+            } else {
+                sema_err(s, sema_ann_at(f, "wavefront", at), "`@wavefront` needs a bounce loop, and `" + f.name + "` has none: put the `trace` of its ray query into a `for` or `while` loop of the kernel, or remove `@wavefront`");
+            }
         }
     }
     let mark = s.env.n;
@@ -3971,9 +3985,6 @@ fn sema_array_inout_arg(inout s: Sema, inout e: Expr) {
 
 fn sema_stmt_v11(inout s: Sema, inout u: Unit, inout st: Stmt) {
     if st.kind == ST_DO {
-        if s.in_wave && stmts_have_trace(st.body) {
-            sema_err(s, st.start, "a `do`/`while` loop cannot hold the @wavefront trace: the bounce loop must be a `for` or `while` whose head gives the bounce count");
-        }
         s.loop_depth = s.loop_depth + 1;
         check_stmts(s, u, st.body);
         s.loop_depth = s.loop_depth - 1;
@@ -3989,9 +4000,6 @@ fn sema_stmt_v11(inout s: Sema, inout u: Unit, inout st: Stmt) {
     }
     if st.body.len() == 0 {
         sema_err(s, st.start, "`switch` has no `case` or `default`");
-    }
-    if s.in_wave && stmts_have_trace(st.body) {
-        sema_err(s, st.start, "a `switch` cannot hold the @wavefront trace: put the trace at the top level of the bounce loop, or inside one `if` with no `else`");
     }
     if s.loop_depth == 0 { sema_v11_stray_continue(s, st.body); }
     let seen: vec<int> = vec_new();

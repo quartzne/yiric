@@ -825,7 +825,7 @@ void record_frame(const yiri::vk::Gpu& gpu, const yiri::vk::StagedKernel& kernel
 | Create pipelines, generated buffers and descriptors | `StagedKernel::build` | `StagedKernel::build` |
 | Get the steps of a frame | `StagedKernel::frame_sequence` | `StagedKernel::frame_sequence` |
 | Record into the engine's command buffer | `record_sequence(gpu, cmd, steps)` | `record_sequence(cmd, steps)` |
-| Submit and measure the GPU time | `run_sequence`, `run_sequence_timed` | `Queue::run_sequence_gpu`, `Queue::run_sequence_timed` |
+| Submit and measure the GPU time, in milliseconds. `run_sequence_timed` gives one number for each step | `run_sequence`, `run_sequence_timed` | `Queue::run_sequence_gpu`, `Queue::run_sequence_timed` |
 | Add a set in which only the resources differ | `StagedKernel::add_binding_set` | `StagedKernel::add_binding_set` |
 
 You put the resources into `HostResources` under their `resource` names in the kernel. `named` is bound to `buffer` and `constant`, `images` to

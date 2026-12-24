@@ -36,7 +36,6 @@ What is not open source, the NVIDIA NRD SDK, and everything derived from it:
 - every other denoiser that was written for this project, and notes about it
 - the source of the path tracer that makes the input. Its text can name the methods of other denoisers. Section 2 of the contract says completely what
   it delivers
-- `docs/licensing/`, if the directory exists
 
 If you open any of this, nobody can say any more that your work is independent, and **it is thrown away**. Such denoisers and the path tracer are not
 in this repository; if you come across them somewhere else, leave them closed. Taking a file out of a git history, with `git show` or in any other

@@ -28,7 +28,7 @@ yiri를 새 버전으로 바꿀 때 무엇이 그대로이고 무엇이 달라�
 약속하는 것은 소스의 뜻이지 출력의 바이트가 아닙니다. 생성된 SPIR-V, DXIL, HLSL은 버전마다 다를 수 있고, 생성 버퍼도 마찬가지입니다. 셰이더와
 매니페스트는 항상 같은 컴파일에서 나온 것을 함께 쓰세요.
 
-**명령줄.** `yiric`과 `yiri`의 옵션과 명령, 종료 코드, 출력 파일의 이름 규칙, 진단의 위치 형식(`<file>:<line>:<col>`), `--diag-json`의 필드를 없애거나
+**명령줄.** `yiric`과 `yiri`의 옵션과 명령([아래](#약속하지-않는-것)에 적은 것은 제외), 종료 코드, 출력 파일의 이름 규칙, 진단의 위치 형식(`<file>:<line>:<col>`), `--diag-json`의 필드를 없애거나
 뜻을 바꾸지 않습니다. 다음 환경 변수도 마찬가지입니다.
 
 - `YIRI_HOME`, `YIRI_YIRIC`, `YIRI_LIB`, `YIRI_DXC`, `YIRI_D3D12_DEBUG`
@@ -54,6 +54,8 @@ yiri를 새 버전으로 바꿀 때 무엇이 그대로이고 무엇이 달라�
 - 생성 버퍼의 이름, 개수, 슬롯, `stride`, 내용과 한 바운스의 디스패치 수. 커널마다 매니페스트에 적혀 있습니다. 버퍼
   `yiri_<kernel>_header`의 맨 앞에 있는 항목 수만 예외이며, [호스트 계약](host-contract.md#컴파일러가-만든-버퍼)에서 설명합니다.
 - 커널이 실행되는 속도와, `yiri::part_rays_for_cache`가 제안하는 구간의 크기.
+- 컴파일러 자체를 개발할 때 쓰는 옵션: `--dump-types`, `--emit-tir`, `--emit-tir-wave`, `--tir-verify-each`, `--spv-selftest`, `--tir-selftest`,
+  `--tir-spv-selftest`, `--tir-hlsl-selftest`. 없어질 수도 있습니다.
 - 컴파일러 개발용 환경 변수: `YIRI_TIR_VERIFY_*`, `YIRI_WAVE_SORT_*`, `YIRI_OPT_SKIP`.
 - GPU가 멈춘 곳을 찾는 환경 변수: `YIRI_GPU_TRACE`, `YIRI_GPU_TIMEOUT_MS`.
 - 벤치마크 `yiri_bench`의 내용과 기준값, 뷰어(`yiri_view`, `yiri_dx12_view`), 이 프로그램들이 읽는 환경 변수(`YIRI_BENCH_*`, `YIRI_VIEW_*`),

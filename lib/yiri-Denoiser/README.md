@@ -5,8 +5,9 @@ English | [한국어](README.ko.md) | [日本語](README.ja.md)
 These kernels turn a path-traced picture with one sample per pixel into one that a person can look at while the camera moves. They run as nine passes
 in every frame, on Vulkan and on D3D12, and are written entirely in the kernel profile of yiri.
 
-`lib/` is not installed, and nothing in it is covered by the [compatibility promise](../../docs/en/compatibility.md). To use the denoiser, copy this
-folder into your project.
+`lib/` is not installed, and nothing in it is covered by the [compatibility promise](../../docs/en/compatibility.md). The library package holds only
+this guide, not the kernels. To use the denoiser, copy the folder `lib/yiri-Denoiser` from the [repository](https://github.com/quartzne/yiric) into
+your project.
 
 ## What it needs
 

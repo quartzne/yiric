@@ -192,7 +192,8 @@ jobs:
           TAG="$GITHUB_REF_NAME"
           V=v$(cat VERSION)
           test "$TAG" = "$V"
-          awk -v h="## $TAG" '/^## /{on = $0 == h} on' CHANGELOG.md | sed -E "1d; s#\]\((docs|examples|tools)/#](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/\1/#g" > notes.md
+          awk -v h="## $TAG" '/^## /{on = $0 == h} on' CHANGELOG.md | sed -E "1d; s#\]\((docs|examples|tools)/#](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/\1/#g" > wrapped.md
+          awk 'function flush(){if(p!="")print p;p=""} /^$/{flush();print;next} /^(#|- |\|)/{flush();p=$0;next} {l=$0;sub(/^ +/,"",l);p=(p==""?l:p" "l)} END{flush()}' wrapped.md > notes.md
           test -s notes.md
           cd out
           FILES="yiri-cli-$V-windows-x64-setup.exe yiri-cli-$V-linux-x64.tar.gz yiri-lib-$V-windows-x64.zip yiri-lib-$V-linux-x64.tar.gz"

@@ -179,7 +179,8 @@ Everything in this list keeps working in every later version. The details are in
 | CMake package `yiri` | the targets `yiri::manifest`, `yiri::runtime_vk`, `yiri::runtime_dx12` |
 
 Not promised: the generated code and its speed, the names, number, slots and layout of the generated buffers, the number of dispatches in a round, the
-wording of messages, `YIRI_TIR_VERIFY_*`, `YIRI_WAVE_SORT_*`, `YIRI_OPT_SKIP`, benchmark, viewers, scripts, `lib/`, headers that are not installed.
+wording of messages, the options for work on the compiler (`--dump-types`, `--emit-tir`, `--emit-tir-wave`, `--tir-verify-each`, `--*-selftest`),
+`YIRI_TIR_VERIFY_*`, `YIRI_WAVE_SORT_*`, `YIRI_OPT_SKIP`, benchmark, viewers, scripts, `lib/`, headers that are not installed.
 
 **Adding is allowed. These are breaks**, also when they look like improvements:
 
@@ -228,7 +229,7 @@ the output, and which tests ran. One subject per commit. Do not commit `.spv`, `
 
 | for | files | languages |
 |---|---|---|
-| people | `README.md`, `CHANGELOG.md`, `docs/en/`, `docs/ko/`, `docs/ja/`, `examples/README.md`, `lib/yiri-Denoiser/README.md`, `tools/vscode-yiri/README.md` | English, Korean, Japanese |
+| people | `README.md`, `CHANGELOG.md`, `docs/en/`, `docs/ko/`, `docs/ja/`, `examples/README.md`, `samples/render/README.md`, `lib/yiri-Denoiser/README.md`, `tools/vscode-yiri/README.md` | English, Korean, Japanese |
 | agents | `AGENTS.md`, `docs/agents/`, `tests/**/README.md` | English |
 
 - The three versions have the same headings, tables and code. In `docs/en/`, `docs/ko/`, `docs/ja/` the files have the same names; elsewhere the

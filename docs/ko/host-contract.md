@@ -802,7 +802,7 @@ void record_frame(const yiri::vk::Gpu& gpu, const yiri::vk::StagedKernel& kernel
 | 파이프라인, 생성 버퍼, 디스크립터를 만듭니다 | `StagedKernel::build` | `StagedKernel::build` |
 | 한 프레임의 스텝을 얻습니다 | `StagedKernel::frame_sequence` | `StagedKernel::frame_sequence` |
 | 엔진의 커맨드 버퍼에 기록합니다 | `record_sequence(gpu, cmd, steps)` | `record_sequence(cmd, steps)` |
-| 제출하고 GPU 시간을 측정합니다 | `run_sequence`, `run_sequence_timed` | `Queue::run_sequence_gpu`, `Queue::run_sequence_timed` |
+| 제출하고 GPU 시간을 밀리초 단위로 측정합니다. `run_sequence_timed`는 스텝마다 값을 하나씩 돌려줍니다 | `run_sequence`, `run_sequence_timed` | `Queue::run_sequence_gpu`, `Queue::run_sequence_timed` |
 | 리소스만 바꾼 세트를 더합니다 | `StagedKernel::add_binding_set` | `StagedKernel::add_binding_set` |
 
 `HostResources`에는 커널의 `resource` 이름으로 리소스를 넣습니다. `named`는 `buffer`와 `constant`에, `images`는 텍스처에, `samplers`는 샘플러에

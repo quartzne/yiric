@@ -489,7 +489,8 @@ stage is a new function that clones a region of the kernel's blocks. The origina
 | `"none"` | `_init`, `_bounce`, `_resolve` |
 | `"material"` | `_init`, `_queue_reset`, `_generate`, `_prepare_dispatch`, `_sort_count`, `_sort_offsets`, `_sort_scatter`, `_shade`, `_resolve` |
 
-**Shape** (`tw_shape`): the bounce loop is the last top-level loop that contains a trace. The trace stands at the top level of its body, or in one
+**Shape** (`tw_shape`): the bounce loop is the last top-level `for` or `while` that contains a trace (`tw_has_head`; a `do`/`while`
+is an ordinary loop). The trace stands at the top level of its body, or in one
 `if` without `else` at the end of the body. The hit branch for `"material"` starts with the `committed_hit` binding and the `@sort_key` binding; the
 cut lies behind them. A shape that cannot be cut is an error at the statement that is in the way (`tw_err`).
 
@@ -947,6 +948,6 @@ wrong message, it belongs into `diagnostics/`, `cli/` or `schedule/` beside it.
 Scripts: `scripts/tir-gate.ps1` builds and verifies the TIR of every kernel in the repository, `scripts/tir-wave-selfcheck.py` checks the stages with
 an analysis of its own (reads before writes, stale fields, strides), `scripts/tir-opt-size.ps1` compares sizes. For speed, `yiri_shader_lab` runs two
 versions of a shader in turn in one submission and compares their outputs; `yiri_shader_lab --help` explains its scripts. `scripts/shader-lab.py`
-makes a folder that measures the card of another computer (without the GI chain, whose kernels are not in the repository). `yiri_bench` also measures
+makes a folder that measures the card of another computer. `yiri_bench` also measures
 wavefront frames in parts if `YIRI_BENCH_CACHE_MB` gives the size of the last-level cache in MB. For a GPU that hangs see
 [docs/en/gpu-tracking.md](../en/gpu-tracking.md).

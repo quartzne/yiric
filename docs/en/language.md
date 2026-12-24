@@ -100,6 +100,9 @@ dispatch the kernel.
 
 If you know HLSL, these are the differences that you run into first:
 
+- You declare variables with `let`: `let c: float3 = v;` or `let c = v;`, not `float3 c = v;` ([`let` and `const`](#let-and-const)).
+- You convert with `float(x)`, not `(float)x` ([Type conversion](#type-conversion)).
+- `if`, `for` and `while` always need braces ([`if`](#if)).
 - The ternary operator always evaluates both sides. Use `if` for a range check ([The ternary operator](#the-ternary-operator)).
 - A floating-point number never becomes an integer implicitly. `id.xy + 0.5` is an error, so write `float2(id.xy) + 0.5`
   ([Types in arithmetic](#types-in-arithmetic), [Arguments of different types](#arguments-of-different-types)).
@@ -1274,7 +1277,7 @@ For the compiler to split a kernel into stages, the body must have the following
    Leaving with `if !q.committed() { break; }` and writing the hit code after it works only with `sort: "none"`.
 
 The rest is up to you. You can use statements before and after the loop, inner loops, `switch`, `continue` and `return`. If a bounce traces more rays,
-such as shadow rays, put them into a function or into the hit branch.
+such as shadow rays, put them into a function or into the hit branch. There they can also stand in an `if`, a loop, a `do ... while` or a `switch`.
 
 **A ray query does not survive from one stage to the next.** Reading `q` in the following places is an error. For the hit, use the copy that you have
 stored in `h`.

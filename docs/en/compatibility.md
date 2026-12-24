@@ -32,7 +32,7 @@ the result of a kernel, the [CHANGELOG](../../CHANGELOG.md) says so.
 The promise covers the meaning of the source, not the bytes of the output. The generated SPIR-V, DXIL and HLSL can differ from version to version, and
 so can the generated buffers. Always use shaders and a manifest that come from the same compilation.
 
-**Command line.** The options and commands of `yiric` and `yiri`, the exit codes, the rules for the names of output files, the position format of
+**Command line.** The options and commands of `yiric` and `yiri` (except the ones [below](#what-is-not-promised)), the exit codes, the rules for the names of output files, the position format of
 diagnostics (`<file>:<line>:<col>`) and the fields of `--diag-json` are not removed and do not change their meaning. The same is true of these
 environment variables:
 
@@ -62,6 +62,8 @@ The following can change in any version, without a warning:
   lists them for each kernel. The only exception is the item count at the start of the buffer `yiri_<kernel>_header`, which the [Host
   contract](host-contract.md#generated-buffers) describes.
 - How fast a kernel runs, and the size of a part that `yiri::part_rays_for_cache` suggests.
+- The options for work on the compiler itself: `--dump-types`, `--emit-tir`, `--emit-tir-wave`, `--tir-verify-each`, `--spv-selftest`,
+  `--tir-selftest`, `--tir-spv-selftest` and `--tir-hlsl-selftest`. They can also disappear.
 - Environment variables for developing the compiler: `YIRI_TIR_VERIFY_*`, `YIRI_WAVE_SORT_*`, `YIRI_OPT_SKIP`.
 - Environment variables for finding where the GPU hangs: `YIRI_GPU_TRACE`, `YIRI_GPU_TIMEOUT_MS`.
 - The contents and the thresholds of the benchmark `yiri_bench`, the viewers (`yiri_view`, `yiri_dx12_view`), the environment variables that these

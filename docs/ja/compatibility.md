@@ -23,7 +23,7 @@ yiriを新しいバージョンに変えるとき、何が変わらず、何が�
 
 約束するのはソースの意味であり、出力のバイトではありません。生成されるSPIR-V、DXIL、HLSLも、生成バッファも、バージョンによって違うことがあります。シェーダーとマニフェストは、必ず同じコンパイルで出力されたものを組み合わせて使ってください。
 
-**コマンドライン**: `yiric`と`yiri`のオプションとコマンド、終了コード、出力ファイルの名前の規則、診断メッセージの位置の形式(`<file>:<line>:<col>`)、`--diag-json`のフィールドは、削除したり、意味を変えたりしません。次の環境変数も同じです。
+**コマンドライン**: `yiric`と`yiri`のオプションとコマンド([後の節](#約束しないこと)に挙げるものを除く)、終了コード、出力ファイルの名前の規則、診断メッセージの位置の形式(`<file>:<line>:<col>`)、`--diag-json`のフィールドは、削除したり、意味を変えたりしません。次の環境変数も同じです。
 
 - `YIRI_HOME`、`YIRI_YIRIC`、`YIRI_LIB`、`YIRI_DXC`、`YIRI_D3D12_DEBUG`
 - `YIRI_OPT`、`YIRI_FP_CONTRACT`、`YIRI_WAVE_QUEUE`、`YIRI_WAVE_STATE`
@@ -45,6 +45,7 @@ yiriを新しいバージョンに変えるとき、何が変わらず、何が�
 - `--emit-spvasm`、`--emit-hlsl`、`--emit-tir`、`--emit-tir-wave`、`--dump-types`が出力するテキスト。
 - 生成バッファの名前、数、スロット、`stride`、内容と、1回のバウンスのディスパッチの数。カーネルごとの値は、マニフェストに書かれています。例外は、バッファ`yiri_<カーネル>_header`の先頭にあるワークアイテムの数だけで、[ホスト契約](host-contract.md#コンパイラが作ったバッファ)で説明しています。
 - カーネルの速度と、`yiri::part_rays_for_cache`が提案するパートのサイズ。
+- コンパイラ自体を開発するためのオプション: `--dump-types`、`--emit-tir`、`--emit-tir-wave`、`--tir-verify-each`、`--spv-selftest`、`--tir-selftest`、`--tir-spv-selftest`、`--tir-hlsl-selftest`。なくなることもあります。
 - コンパイラ開発用の環境変数: `YIRI_TIR_VERIFY_*`、`YIRI_WAVE_SORT_*`、`YIRI_OPT_SKIP`。
 - GPUが停止した箇所を調べるための環境変数: `YIRI_GPU_TRACE`、`YIRI_GPU_TIMEOUT_MS`。
 - ベンチマーク`yiri_bench`の内容と基準値、ビューアー(`yiri_view`、`yiri_dx12_view`)、これらのプログラムが読み取る環境変数(`YIRI_BENCH_*`、`YIRI_VIEW_*`)、`scripts/`。

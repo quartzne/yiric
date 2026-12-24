@@ -10,6 +10,7 @@ set(YIRI_COND_GATES
   dx12_wave-continue dx12_wave-continue-sort
   dx12_wave-continue-carried dx12_wave-continue-carried-sort dx12_wave-step-effect
   dx12_wave-return-prologue dx12_wave-return-stale dx12_wave-return-loop
+  dx12_wave-trace-switch dx12_wave-trace-switch-sort dx12_wave-trace-do
   windows_utf8_manifest
   yiri.install_registry yiri.uninstall_self
   yiri.install_env

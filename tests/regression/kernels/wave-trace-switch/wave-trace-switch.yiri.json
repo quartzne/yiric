@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "kernels": [
+    {
+      "name": "path_trace",
+      "schedule": "wavefront",
+      "numthreads": [64, 1, 1],
+      "fused": true,
+      "queue": "hits",
+      "sort": "none",
+      "bounces": 3,
+      "stages": [
+        { "entry": "path_trace_init", "dispatch": "rays", "per_bounce": false },
+        { "entry": "path_trace_bounce", "dispatch": "rays", "per_bounce": true },
+        { "entry": "path_trace_resolve", "dispatch": "rays", "per_bounce": false }
+      ],
+      "bindings": [
+        { "slot": 0, "name": "scene", "kind": "accel", "generated": false },
+        { "slot": 1, "name": "origins", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 2, "name": "radiance", "kind": "buffer", "stride": 16, "generated": false },
+        { "slot": 3, "name": "material_ids", "kind": "buffer", "stride": 4, "generated": false },
+        { "slot": 4, "name": "yiri_path_trace_state", "kind": "buffer", "generated": true, "stride": 16, "domain": "rays" },
+        { "slot": 5, "name": "yiri_path_trace_state1", "kind": "buffer", "generated": true, "stride": 12, "domain": "rays" },
+        { "slot": 6, "name": "yiri_path_trace_state2", "kind": "buffer", "generated": true, "stride": 4, "domain": "rays" },
+        { "slot": 7, "name": "yiri_path_trace_state3", "kind": "buffer", "generated": true, "stride": 12, "domain": "rays" },
+        { "slot": 8, "name": "yiri_path_trace_alive", "kind": "buffer", "generated": true, "stride": 4, "domain": "rays" }
+      ]
+    }
+  ]
+}

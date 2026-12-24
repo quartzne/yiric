@@ -1,0 +1,65 @@
+resource scene: accel;
+resource origins: buffer<float4>;
+resource radiance: buffer<float4>;
+resource material_ids: buffer<uint>;
+
+const MAX_BOUNCE = 3;
+
+fn next(inout seed: uint) -> float {
+    seed = seed * 747796405u + 2891336453u;
+    let w = ((seed >> ((seed >> 28u) + 4u)) ^ seed) * 277803737u;
+    return float((w >> 22u) ^ w) / 4294967296.0;
+}
+
+@kernel
+@numthreads(64, 1, 1)
+@wavefront(queue: "hits", sort: "material")
+fn path_trace(@dispatch_id id: uint3) {
+    let i = id.x;
+    let pos = origins[i].xyz;
+    let dir = float3(0.0, 1.0, 0.0);
+    let seed = i * 9781u + 1u;
+    let throughput = 1.0;
+    let sum = float3(0.0, 0.0, 0.0);
+    for (let bounce = 0; bounce < MAX_BOUNCE; bounce += 1) {
+        let q = ray_query();
+        q.trace(scene, flags: 0u, mask: 0xFFu, ray_make(pos, 0.001, dir, 1000.0));
+        while q.proceed() { if q.candidate_is_nonopaque_triangle() { q.commit_candidate(); } }
+        if q.committed() {
+            let h = q.committed_hit();
+            @sort_key let mat = material_ids[h.primitive];
+            pos += dir * h.t - float3(0.0, 0.5, 0.0);
+            switch mat % 4u {
+                case 0u:
+                    let light = normalize(float3(next(seed) - 0.5, next(seed) + 0.1, next(seed) - 0.5));
+                    let s = ray_query();
+                    s.trace(scene, flags: 0u, mask: 0xFFu, ray_make(pos, 0.001, light, 1.0));
+                    while s.proceed() { if s.candidate_is_nonopaque_triangle() { s.commit_candidate(); } }
+                    if s.committed() { break; }
+                    sum += float3(0.8, 0.6, 0.4) * throughput * light.y;
+                    break;
+                case 1u:
+                    let g = ray_query();
+                    g.trace(scene, flags: 0u, mask: 0xFFu, ray_make(pos, 0.001, normalize(float3(next(seed) - 0.5, 1.0, 0.0)), 10.0));
+                    while g.proceed() { if g.candidate_is_nonopaque_triangle() { g.commit_candidate(); } }
+                    if g.committed() && g.committed_hit().t < 0.51 {
+                        throughput *= 0.9;
+                        continue;
+                    }
+                    sum.y += 0.1 * throughput;
+                    break;
+                case 2u:
+                    radiance[i] = float4(sum + float3(throughput, 0.0, 0.0), 2.0);
+                    return;
+                default:
+                    break;
+            }
+            throughput *= 0.5;
+            dir = normalize(float3(next(seed) - 0.5, 1.0, next(seed) - 0.5));
+        } else {
+            sum += float3(0.5, 0.7, 1.0) * throughput;
+            break;
+        }
+    }
+    radiance[i] = float4(sum, 1.0);
+}

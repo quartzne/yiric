@@ -10,15 +10,13 @@ The outputs are compared bit for bit. `yiri_shader_lab --help` explains the scri
   1-rays      ray flags (tir_opt_ray.yiri): the kernels of the benchmark, shadow rays, nearest hits and ambient light
   2-ties      a scene in which every triangle exists twice: which of two triangles at the same distance stays? A difference here is an answer, not an error
   3-filters   flattened loops over neighbours (tir_opt_flat.yiri): number of taps x work for each tap; `all` is ordinary data, `none` rejects every tap
-  4-chain     the GI tracer, ReSTIR and the denoiser in the Cornell box (1280x720); left out if the kernels of the tracer are not in the source tree
-  5-lists     loops that read the numbers of their neighbours from a buffer (particles, meshes); the last word says how full the lists are
+  4-lists     loops that read the numbers of their neighbours from a buffer (particles, meshes); the last word says how full the lists are
 A line that says "words differ" can mean that the driver has fused multiplications and additions differently, which the default allows. The lines whose names
 end in -nc are compiled with --fp-contract off and have to be equal.
 """
 from pathlib import Path
 import argparse
 import json
-import math
 import os
 import shutil
 import struct
@@ -253,130 +251,7 @@ def lists(b):
     for name, slots, tap in LISTS:
         b.text('l' + name, LIST_SRC % (slots, slots, tap))
         lines += ['time l%s-%s %s %d 1 1 {l%s:lst:old,new}' % (name, fill, fill, n // 64, name) for fill in ('all', 'half', 'few')]
-    b.script('5-lists', lines)
-
-def box(c, h, mat):
-    v, n, ix = [], [], []
-    for a in range(3):
-        for s in (1, -1):
-            nn = [0.0] * 3
-            nn[a] = float(s)
-            ai, bi = [(1, 2), (2, 0), (0, 1)][a][::s]
-            b0 = len(v)
-            for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-                p = [c[k] + nn[k] * h[a] for k in range(3)]
-                p[ai] += su * h[ai]
-                p[bi] += sv * h[bi]
-                v.append(p)
-                n.append(nn)
-            ix += [b0 + k for k in (0, 1, 2, 0, 2, 3)]
-    return v, n, ix, mat
-
-
-def sphere(c, r, radial, rings, mat):
-    v, n, ix = [], [], []
-    for j in range(rings + 2):
-        w, y = math.sin(math.pi * j / (rings + 1)), r * math.cos(math.pi * j / (rings + 1))
-        for i in range(radial + 1):
-            u = 2 * math.pi * i / radial
-            p = [math.sin(u) * r * w, y, math.cos(u) * r * w]
-            l = math.sqrt(sum(q * q for q in p))
-            if i > 0 and j > 0:
-                d = len(v)
-                e = d - radial - 1
-                ix += [e - 1, d - 1, e, e, d - 1, d]
-            v.append([c[k] + p[k] for k in range(3)])
-            n.append([q / l for q in p])
-    return v, n, ix, mat
-
-
-def cornell(b):
-    white, light = (0.73, 0.72, 0.70, 1, 0, 0, 0, 0), (0.05, 0.05, 0.05, 1, 7.0, 6.44, 5.46, 0)
-    parts = [box((0, 0, 0), (5, 0.05, 6), white), box((0, 7, 0), (5, 0.05, 6), white), box((0, 3.5, -6), (5, 3.5, 0.05), white), box((0, 3.5, 6), (5, 3.5, 0.05), white),
-             box((-5, 3.5, 0), (0.05, 3.5, 6), (0.68, 0.09, 0.07, 1, 0, 0, 0, 0)), box((5, 3.5, 0), (0.05, 3.5, 6), (0.10, 0.52, 0.12, 1, 0, 0, 0, 0)),
-             box((0, 6.9, -1), (2.8, 0.05, 2.4), light), sphere((-2.1, 1.25, -2.2), 1.25, 48, 24, (0.94, 0.95, 0.97, 0.02, 0, 0, 0, 1)),
-             sphere((2.1, 1.25, -0.4), 1.25, 48, 24, (0.92, 0.76, 0.42, 0.28, 0, 0, 0, 1)), box((-2.4, 1.7, -4.6), (0.85, 1.7, 0.85), white)]
-    v, n, ix, mats, tri, emit = [], [], [], [], [], []
-    for part, (pv, pn, pi, mat) in enumerate(parts):
-        if mat[4] > 0:
-            emit += range(len(ix) // 3, (len(ix) + len(pi)) // 3)
-        ix += [len(v) + k for k in pi]
-        v += pv
-        n += pn
-        mats += mat
-        tri += [part] * (len(pi) // 3)
-    flat = lambda rows, pad: [q for r in rows for q in r + [0.0] * pad]
-    files = {'verts3': ('f', flat(v, 0)), 'verts': ('f', flat(v, 1)), 'normals': ('f', flat(n, 1)), 'indices': ('I', ix), 'materials': ('f', mats), 'tri_material': ('I', tri), 'emissive': ('I', emit)}
-    for name, (fmt, d) in files.items():
-        (b.out / 'data' / (name + '.bin')).write_bytes(struct.pack('<%d%s' % (len(d), fmt), *d))
-    shutil.copy(ROOT / 'spike' / 'godot-view' / 'bluenoise64.f32', b.out / 'data' / 'bluenoise.bin')
-    return len(emit)
-
-
-def camera(frame, sample, tuning, emitters):
-    def pose(n):
-        yaw = 0.35 + 0.004 * max(n, 0)
-        cy, sy = math.cos(yaw), math.sin(yaw)
-        return [0.2 * math.sin(yaw * 2), 3.6, 4.2], [-sy, 0, -cy], [cy, 0, -sy], [0, 1, 0]
-    a, p = pose(frame), pose(frame - 1)
-    tan, flags = math.tan(math.radians(37.5)), 1 | 2 | 4 | 8 | 16 | 512 | 4194304 | 8388608
-    q = a[0] + [1.0] + a[1] + [sample] + a[2] + [0] + a[3] + [0] + [W, H, tan, frame] + p[0] + [1.0] + p[1] + [0] + p[2] + [0] + p[3] + [0] + [W, H, tan, flags] + [4.0, emitters, 0, 0] + tuning
-    return ' '.join('%.9g' % x for x in q)
-
-
-ALIAS = {'in_radiance': 'raw_out', 'in_position': 'sgeo', 'in_normal': 'snrm', 'in_surface': 'sprim', 'in_albedo': 'rkd', 'in_view': 'sdir'}
-
-
-def resource(name, kind, cam, now):
-    if kind == 'accel':
-        return 'scene'
-    if kind == 'constant':
-        return cam
-    if kind == 'push':
-        return 'push'
-    if name.startswith('hist_'):
-        return '%s_%d' % (name.replace('_read', '').replace('_write', ''), 1 - now if name.endswith('_read') else now)
-    if name in ('geo_a', 'geo_b', 'tr_a', 'tr_b', 'tr_c', 'tr_d'):
-        return '%s_%d' % (name, now)
-    if name in ('pgeo_a', 'pgeo_b', 'ptr_a', 'ptr_b', 'ptr_c', 'ptr_d'):
-        return '%s_%d' % (name[1:], 1 - now)
-    if name in ('in_a', 'in_b', 'in_c'):
-        return 'tr_%s_%d' % (name[-1], now)
-    if name in ('out_a', 'out_b', 'out_c', 's_a', 's_b', 's_c'):
-        return 'sr_' + name[-1]
-    return ALIAS.get(name, name)
-
-
-def chain(b, frames=12):
-    emitters = cornell(b)
-    gi, dn = ROOT / 'spike' / 'godot-view', ROOT / 'lib' / 'yiri-Denoiser'
-    steps = [('gi', gi, 'cam_%d' % j, '') for j in range(4)] + [('rs_temporal', gi, 'cam_0', ''), ('rs_spatial', gi, 'cam_0', ''), ('rs_resolve', gi, 'cam_0', '')]
-    steps += [('dn_temporal', dn, 'dn_0', ''), ('dn_variance', dn, 'dn_0', '')]
-    steps += [('dn_atrous_b' if k % 2 == 0 else 'dn_atrous_a', dn, 'dn_%d' % (1 << k), '-%d' % (1 << k)) for k in range(5)] + [('dn_resolve', dn, 'dn_0', ''), ('dn_stabilize', dn, 'dn_0', '')]
-    info = {k: b.compile(k, d / (k + '.yiri')) for k, d in {s[0]: s[1] for s in steps}.items()}
-    word = lambda x: '%08x' % struct.unpack('<I', struct.pack('<f', x))[0]
-    push = {'rs_temporal': '%s %s 4 0' % (word(5.0), word(10.0)), 'rs_spatial': '4 %s 0 %s 0' % (word(24.0 * H / 400.0), word(10.0))}
-    cams = {'cam_%d' % j: (j, [0, 192.0, 1.0, 0.0]) for j in range(4)}
-    cams.update({'dn_%d' % s: (0, [s, 1 if s == 1 else 0, 0, 0]) for s in (0, 1, 2, 4, 8, 16)})
-    fixed = ('verts', 'normals', 'indices', 'materials', 'tri_material', 'emissive', 'bluenoise')
-    lines = ['accel scene mesh data/verts3.bin data/indices.bin'] + ['buffer %s %d file data/%s.bin' % (n, (b.out / 'data' / (n + '.bin')).stat().st_size, n) for n in fixed]
-    lines += ['uniform %s 192 floats %s' % (c, camera(0, s, t, emitters)) for c, (s, t) in cams.items()]
-    sets, made = [], []
-    for now in (0, 1):
-        for i, (k, _, cam, _) in enumerate(steps):
-            bind = [(slot, resource(n, kind, cam, now), kind) for slot, n, kind in info[k][1]]
-            made += [r for _, r, kind in bind if kind == 'buffer' and r not in fixed and r not in made]
-            sets.append('set s%d_%d %s' % (i, now, ' '.join('%d=%s' % (slot, r) for slot, r, _ in bind)))
-    lines += ['buffer %s %d zero' % (r, W * H * 16) for r in made] + sets
-    for f in range(frames):
-        lines += ['fill %s floats %s' % (c, camera(f, s, t, emitters)) for c, (s, t) in cams.items()]
-        for i, (k, _, cam, tag) in enumerate(steps):
-            if k in push:
-                lines.append('push ' + push[k])
-            if f == frames - 1 and cam not in ('cam_2', 'cam_3'):
-                lines.append('time %s%s s%d_%d %d 1 1 {%s:%s:old,new}' % (k, '-more' if cam == 'cam_1' else tag, i, f & 1, W * H // 64, k, info[k][0]))
-            lines.append('dispatch {%s:%s:} s%d_%d %d 1 1' % (k, info[k][0], i, f & 1, W * H // 64))
-    b.script('4-chain', lines)
+    b.script('4-lists', lines)
 
 
 RUN = '''@echo off
@@ -407,10 +282,6 @@ def main():
     b = Bundle(ap.parse_args())
     rays(b)
     filters(b)
-    if (ROOT / 'spike' / 'godot-view' / 'gi.yiri').is_file():
-        chain(b)
-    else:
-        print('4-chain is left out: the kernels of the GI tracer are not part of this source tree')
     lists(b)
     (b.out / 'shaders.lst').write_text(''.join('shaders/%s\n' % p.name for p in sorted((b.out / 'shaders').glob('*.spv'))), encoding='utf-8', newline='\n')
     (b.out / 'run.cmd').write_text(RUN.replace('@PARTS@', ' '.join(b.parts)), encoding='ascii', newline='\r\n')

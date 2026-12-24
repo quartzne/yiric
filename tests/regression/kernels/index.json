@@ -462,5 +462,17 @@
   {
     "name": "wave-hit-renamed",
     "code": 0
+  },
+  {
+    "name": "wave-trace-switch",
+    "code": 0
+  },
+  {
+    "name": "wave-trace-switch-sort",
+    "code": 0
+  },
+  {
+    "name": "wave-trace-do",
+    "code": 0
   }
 ]

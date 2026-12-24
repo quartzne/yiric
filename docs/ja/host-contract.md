@@ -19,7 +19,7 @@ yiric kernel.yiri --target dxil -o out/k    # out/k.yiri.json, out/k.<entry>.dxi
 
 ### ゲームに含めるファイル
 
-カーネルはゲームをビルドするときにコンパイルし、ゲームにはその結果だけを含めてください。コンパイラーを含める必要はありません。
+カーネルはゲームをビルドするときにコンパイルし、ゲームにはその結果だけを含めてください。コンパイラを含める必要はありません。
 
 | ファイル | ゲームに含めるか |
 |---|---|
@@ -709,7 +709,7 @@ void record_frame(const yiri::vk::Gpu& gpu, const yiri::vk::StagedKernel& kernel
 | パイプライン、生成バッファ、ディスクリプタの作成 | `StagedKernel::build` | `StagedKernel::build` |
 | 1フレーム分のステップの取得 | `StagedKernel::frame_sequence` | `StagedKernel::frame_sequence` |
 | エンジンのコマンドバッファへの記録 | `record_sequence(gpu, cmd, steps)` | `record_sequence(cmd, steps)` |
-| サブミットとGPU時間の測定 | `run_sequence`、`run_sequence_timed` | `Queue::run_sequence_gpu`、`Queue::run_sequence_timed` |
+| サブミットとGPU時間の測定(ミリ秒単位)。`run_sequence_timed`は、ステップごとに値を1つずつ返します | `run_sequence`、`run_sequence_timed` | `Queue::run_sequence_gpu`、`Queue::run_sequence_timed` |
 | リソースだけを変えたセットの追加 | `StagedKernel::add_binding_set` | `StagedKernel::add_binding_set` |
 
 `HostResources`には、カーネルの`resource`の名前でリソースを入れます。`named`は`buffer`と`constant`に、`images`はテクスチャに、`samplers`はサンプラーにバインドされます。`ray_count`と`extent`もここに書きます。Vulkanでは`part_rays`も書けます。足りない名前があると、`build`は、その名前と入れる場所を示して失敗します。

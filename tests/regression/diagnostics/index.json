@@ -1746,7 +1746,7 @@
     "name": "wavefront_switch_trace",
     "code": 1,
     "contains": [
-      "a `switch` cannot hold the @wavefront trace: put the trace at the top level of the bounce loop",
+      "wavefront_switch_trace.yiri:13:17: error: the trace that starts a round of `k` is inside a `switch`; put it at the top level of the bounce loop's body",
       "yiric: 1 error"
     ]
   },
@@ -1754,7 +1754,7 @@
     "name": "wavefront_do_trace",
     "code": 1,
     "contains": [
-      "a `do`/`while` loop cannot hold the @wavefront trace",
+      "wavefront_do_trace.yiri:13:13: error: the trace that starts a round of `k` is inside an inner loop; put it at the top level of the bounce loop's body",
       "yiric: 1 error"
     ]
   },
@@ -1762,7 +1762,8 @@
     "name": "wavefront_do_bounce_loop",
     "code": 1,
     "contains": [
-      "a `do`/`while` loop cannot hold the @wavefront trace"
+      "wavefront_do_bounce_loop.yiri:10:5: error: a `do`/`while` loop cannot be the bounce loop of `k`, because the number of rounds is read from the head of a loop: write it as a `for`",
+      "yiric: 1 error"
     ]
   },
   {

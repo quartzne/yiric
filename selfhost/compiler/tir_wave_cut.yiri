@@ -1148,6 +1148,21 @@ fn tw_body_start(inout m: TMod, h: int) -> int {
     return 0 - 1;
 }
 
+fn tw_has_head(inout m: TMod, h: int) -> bool {
+    let none: vec<bool> = tw_bools(m.blks.len());
+    let bl: vec<int> = tw_construct(m, h, none);
+    let mg: int = m.blks[h].merge;
+    let i: int = 0;
+    while i < bl.len() {
+        let t: int = tw_term(m, bl[i]);
+        if t >= 0 && m.insts[t].op == TOP_BR_COND {
+            if m.insts[t].b == mg && m.insts[t].a != h { return true; }
+        }
+        i = i + 1;
+    }
+    return false;
+}
+
 fn tw_top_traces(inout m: TMod, inout kinds: vec<int>, inout blks: vec<int>, inout at: int) -> int {
     let n: int = 0;
     let i: int = 0;
@@ -1263,7 +1278,7 @@ fn tw_shape(inout m: TMod, inout sl: TWSlice) {
     while i < kk.len() {
         if kk[i] == TWI_LOOP {
             let cb: vec<int> = tw_construct(m, kb[i], none);
-            if tw_blocks_have(m, cb, TOP_RQ_INIT) { li = i; }
+            if tw_blocks_have(m, cb, TOP_RQ_INIT) && tw_has_head(m, kb[i]) { li = i; }
         }
         i = i + 1;
     }
@@ -1353,8 +1368,12 @@ fn tw_shape(inout m: TMod, inout sl: TWSlice) {
             let g: int = bb[gi];
             let gt: int = tw_term(m, g);
             let has_else: bool = gt >= 0 && m.insts[gt].op == TOP_BR_COND && m.insts[gt].b != m.blks[g].merge;
-            if bk[gi] != TWI_SEL || has_else {
-                tw_err(sl, tsrc, "the trace that starts a round of `" + f + "` is inside an inner loop or an `if` with an `else`; put it at the top level of the bounce loop's body, or in an `if` with no `else`");
+            let sw: bool = gt >= 0 && m.insts[gt].op == TOP_SWITCH;
+            if bk[gi] != TWI_SEL || has_else || sw {
+                let where: string = "an `if` with an `else`";
+                if bk[gi] != TWI_SEL { where = "an inner loop"; }
+                if sw { where = "a `switch`"; }
+                tw_err(sl, tsrc, "the trace that starts a round of `" + f + "` is inside " + where + "; put it at the top level of the bounce loop's body, or in an `if` with no `else`. The other rays of a round, such as shadow rays, can stand anywhere in the hit branch");
                 return;
             }
             let gm: int = m.blks[g].merge;

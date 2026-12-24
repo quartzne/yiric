@@ -163,7 +163,6 @@ it:
 - ports, translations and descriptions of it, whoever wrote them
 - every other denoiser that was written for this project, and notes about it
 - the source of the path tracer that makes the input. Its text can name the methods of other denoisers. What it delivers is in section 2, completely
-- `docs/licensing/`, if the directory exists
 
 Such denoisers and the path tracer are not in this repository. If you come across them somewhere else (another checkout, an archive, an old revision),
 leave them closed. Taking a file out of a git history is opening it.
